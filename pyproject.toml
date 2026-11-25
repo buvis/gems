@@ -34,10 +34,11 @@ morph = ["markdownify>=0.14,<2", "pillow>=13,<14"]
 bim-web = ["fastapi>=0.115,<1", "uvicorn[standard]>=0.34,<1", "watchfiles>=1.0,<2"]
 doc = ["ocrmypdf>=17,<18", "pdfminer.six>=20240706", "requests>=2.33.0,<3", "Unidecode>=1.3,<2"]
 dot = ["textual>=3,<9"]
+engram = ["sqlite-vec==0.1.9", "tree-sitter==0.26.1", "tree-sitter-language-pack==1.25.2"]
 sysup-cert = ["cryptography>=42,<51"]
 postup = ["textual>=3,<9"]
 postup-web = ["fastapi>=0.115,<1", "uvicorn[standard]>=0.34,<1", "watchfiles>=1.0,<2"]
-all = ["buvis-gems[backup,bim,bim-web,doc,dot,fren,morph,muc,pinger,postup,postup-web,readerctl,sysup-cert]"]
+all = ["buvis-gems[backup,bim,bim-web,doc,dot,engram,fren,morph,muc,pinger,postup,postup-web,readerctl,sysup-cert]"]
 
 [project.scripts]
 backup = "backup.cli:cli"
@@ -85,6 +86,7 @@ packages = [
   "src/tools/bim",
   "src/tools/braid",
   "src/tools/dot",
+  "src/tools/engram",
   "src/tools/fctracker",
   "src/tools/fren",
   "src/tools/klyreon",
@@ -113,6 +115,7 @@ markers = [
     "bim: bim tests",
     "braid: braid tests",
     "dot: dot tests",
+    "engram: engram tests",
     "fctracker: fctracker tests",
     "fren: fren tests",
     "klyreon: klyreon tests",
@@ -147,7 +150,7 @@ namespace_packages = true
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["jira.*", "inflection.*", "win32com.*", "ffmpeg.*", "ping3.*", "buvis.pybase.zettel._core", "tomli", "slugify", "markdownify"]
+module = ["jira.*", "inflection.*", "win32com.*", "ffmpeg.*", "ping3.*", "buvis.pybase.zettel._core", "tomli", "slugify", "markdownify", "sqlite_vec", "tree_sitter_language_pack"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
