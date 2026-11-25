@@ -1034,3 +1034,10 @@
 {"id":"b937e2de","kind":"pat","task":"3","queued_at":1795561583,"prompt_bytes":18184}
 {"id":"b937e2de","ended_at":1795561607,"elapsed_s":24,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1795561961,"phase":"review","prd":"00162-bim-migrate-ids-to-utc-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1795586569,"phase":"review","prd":"00162-bim-migrate-ids-to-utc-v1.md"}
+{"id":"d269aa53","kind":"bob","task":"review-00162c1","queued_at":1795586748,"prompt_bytes":13589}
+{"id":"607dc6e2","kind":"carl","task":"review-00162c1","queued_at":1795586748,"prompt_bytes":6612}
+{"id":"d269aa53","ended_at":1795586989,"elapsed_s":241,"outcome":"ok","detail":null}
+{"id":"607dc6e2","ended_at":1795586990,"elapsed_s":242,"outcome":"ok","detail":null}
+{"id":"d269aa53","ended_at":1795587098,"elapsed_s":350,"outcome":"ok","detail":null}
+{"id":"607dc6e2","ended_at":1795587098,"elapsed_s":350,"outcome":"ok","detail":null}

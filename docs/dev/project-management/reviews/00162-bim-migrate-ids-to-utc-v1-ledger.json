@@ -1,0 +1,122 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Stem collision checks casefold names, but rewriting and leftover checks match exact bytes. On a case-insensitive vault, `[[12345678901234-MEETING]]` can resolve to `12345678901234-meeting.md` before the rename and silently lose its target afterward. Handle these links consistently with the casefolded inventory and verify exact undo.",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:155",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The missing-date fallback can abort planning when UTC conversion overflows. A year-one old id at local midnight in Prague reaches `_Note.base` without the guard used for explicit dates. Validate UTC conversion before accepting the fallback and report the note as skipped.",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:233",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "A planning read error escapes the CLI as a traceback because `_read_notes` runs outside the apply error wrapper and `main` catches only `MigrationError`. Translate planning filesystem errors into a path-specific `MigrationError` and test exit code 1.",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:342",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The CLI gives only aggregate skip counts in dry run and gives no skip summary on apply. The owner cannot identify which notes need follow-up. Print each skipped path with its reason.",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:751",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`_free_id` repeats the same UTC conversion and formatting for every suffix. Compute the base id once and use it to generate the candidates.",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:290",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "migrate_ids.py is exactly 800 lines, because the task 3 commit compacted blank lines and reflowed about 20 hunks to fit under the cap. Any later edit breaks the 800-line limit, and the churn hides the real diff. Move the undo or apply helpers to a sibling module, or leave it as is for a throwaway spike",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:800",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Both error wrappers format `exc.filename`, which is None for an OSError raised without a path. The message then reads \"None: ...\", although the contract says the message names the file. Fall back to `exc` alone, or track a `current` path as `_execute` does",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:578",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`--undo` labels every skipped entry \"skipped, changed since apply\". Skips from the blocked-chain and link-loss fixpoint rules are not edits, so the label misleads. Use a neutral label such as \"skipped, left untouched\"",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:756",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The apply premise \"the vault is the one given with `--vault`\" is vacuous in code. `plan_migration` resolves the vault, so a later comparison against `plan.vault` cannot fail. The map-dir-outside-vault half is enforced and tested. Drop the claim or document it as satisfied by construction",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:762",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The diff overwrites the whole PRD 00161 assumptions ledger with the 00162 ledger, so the 00161 entries are gone from the file. It also adds the unrelated `intake/new/00165-bim-naive-timezone/discovery.md`. Confirm that the per-PRD overwrite is the autopilot convention, and that git history for the 00161 entries is enough",
+    "file": "docs/dev/project-management/meta/assumptions.md:1",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "A note whose new id equals its old id (\"already on UTC\") still gets a changed `date` line when the date was naive or missing. The spec says such a note \"is left alone\". The outcome is defensible because the spec also says to write the offset into `date`, but the two rules conflict and the code resolves them silently",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:367",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The script adds skip reasons and guards the spec does not list: symlink, non-UTF-8 frontmatter, stem shared by two files, block-scalar `type`, stem-collision-aware id choice, drift-since-plan refusal, a reversibility pre-check, and an `.undo-…` temp scheme. All are fail-safe and add no flags, so I judge this harmless scope growth",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:28",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`_execute` checks `op.dest.exists()` and then calls `atomic_write_bytes`, which uses `os.replace`. This is a check-then-act gap: a file created between the check and the write (for example by Obsidian) would be overwritten. The impact is low because the script is single-user and the spec tells the owner to close Obsidian",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:465",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Called directly, `plan_migration` raises an uncaught `ZoneInfoNotFoundError` for a bad zone. Only the CLI path validates the zone and turns it into a `MigrationError`",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:348",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "The post-apply leftover scan reads only `<vault>/notes` (`_read_notes(plan.vault / \"notes\")`). `.md` files elsewhere in the vault that link an old stem are only reported as a stderr warning and are never rewritten or failed.",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:576",
+    "reason": "requirements ambiguity: the PRD input is `.md` under <vault>/notes and it forbids changing templates; the reviewed design chose warn-only for files outside notes/. Deferred to the owner, not reworked."
+  }
+]
