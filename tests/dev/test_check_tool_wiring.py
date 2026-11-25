@@ -92,10 +92,13 @@ class TestCheckToolWiring:
         assert any("pyproject.toml not found" in e for e in errors)
 
     def test_deferred_tool_needs_no_script(self, wired_repo, monkeypatch):
-        monkeypatch.setattr(_mod, "DEFERRED_SCRIPTS", {"deferred-tool": "reason"})
+        deferred = {"deferred-tool": "reason"}
+        monkeypatch.setattr(_mod, "DEFERRED_SCRIPTS", deferred)
         _make_tool(wired_repo, "deferred_tool")
         (wired_repo / "pyproject.toml").write_text(_pyproject_with_packages("deferred_tool"))
         assert check(wired_repo) == []
+        assert check(wired_repo) == []
+        assert deferred == {"deferred-tool": "reason"}
 
     def test_deferred_tool_still_needs_package(self, wired_repo, monkeypatch):
         monkeypatch.setattr(_mod, "DEFERRED_SCRIPTS", {"deferred-tool": "reason"})
@@ -108,32 +111,58 @@ class TestCheckToolWiring:
         monkeypatch.setattr(
             _mod,
             "DEFERRED_SCRIPTS",
-            {"deferred-tool": "reason", "late-bird": "other reason"},
+            {"deferred-tool": "reason", "late-bird": "other reason", "night-owl": "third reason"},
         )
-        _make_tool(wired_repo, "deferred_tool")
-        _make_tool(wired_repo, "late_bird")
-        (wired_repo / "pyproject.toml").write_text(_pyproject_with_packages("deferred_tool", "late_bird"))
+        snakes = ("deferred_tool", "late_bird", "night_owl")
+        for snake in snakes:
+            _make_tool(wired_repo, snake)
+        (wired_repo / "pyproject.toml").write_text(_pyproject_with_packages(*snakes))
         assert check(wired_repo) == []
 
     def test_non_deferred_tool_beside_deferred_still_needs_script(self, wired_repo, monkeypatch):
-        """Near misses: a superstring and a substring of the deferred key."""
+        """Near misses: longer, shorter, prefix, suffix and same-length names."""
         monkeypatch.setattr(_mod, "DEFERRED_SCRIPTS", {"deferred-tool": "reason"})
-        for snake in ("deferred_tool", "deferred_tools", "tool"):
+        snakes = ("deferred_tool", "deferred_tools", "tool", "my_deferred_tool", "deferred", "deferred_toot")
+        for snake in snakes:
             _make_tool(wired_repo, snake)
-        (wired_repo / "pyproject.toml").write_text(_pyproject_with_packages("deferred_tool", "deferred_tools", "tool"))
-        assert check(wired_repo) == [
-            'Missing [project.scripts] entry: deferred-tools = "deferred_tools.cli:cli"',
-            'Missing [project.scripts] entry: tool = "tool.cli:cli"',
-        ]
+        (wired_repo / "pyproject.toml").write_text(_pyproject_with_packages(*snakes))
+        assert sorted(check(wired_repo)) == sorted(
+            [
+                'Missing [project.scripts] entry: deferred-tools = "deferred_tools.cli:cli"',
+                'Missing [project.scripts] entry: tool = "tool.cli:cli"',
+                'Missing [project.scripts] entry: my-deferred-tool = "my_deferred_tool.cli:cli"',
+                'Missing [project.scripts] entry: deferred = "deferred.cli:cli"',
+                'Missing [project.scripts] entry: deferred-toot = "deferred_toot.cli:cli"',
+            ]
+        )
+
+    def test_deferred_tool_does_not_silence_other_package_errors(self, wired_repo, monkeypatch):
+        monkeypatch.setattr(_mod, "DEFERRED_SCRIPTS", {"deferred-tool": "reason"})
+        _make_tool(wired_repo, "deferred_tool")
+        _make_tool(wired_repo, "charlie")
+        text = _pyproject_with_packages("deferred_tool").replace(
+            "[project.scripts]",
+            '[project.scripts]\ncharlie = "charlie.cli:cli"',
+        )
+        (wired_repo / "pyproject.toml").write_text(text)
+        assert check(wired_repo) == ['Missing [tool.hatch.build.targets.wheel] package: "src/tools/charlie"']
 
     def test_empty_deferral_map_keeps_missing_script_error(self, wired_repo, monkeypatch):
         monkeypatch.setattr(_mod, "DEFERRED_SCRIPTS", {})
-        _make_tool(wired_repo, "deferred_tool")
-        (wired_repo / "pyproject.toml").write_text(_pyproject_with_packages("deferred_tool"))
-        assert check(wired_repo) == ['Missing [project.scripts] entry: deferred-tool = "deferred_tool.cli:cli"']
+        snakes = ("deferred_tool", "engram", "engram_web")
+        for snake in snakes:
+            _make_tool(wired_repo, snake)
+        (wired_repo / "pyproject.toml").write_text(_pyproject_with_packages(*snakes))
+        assert sorted(check(wired_repo)) == sorted(
+            [
+                'Missing [project.scripts] entry: deferred-tool = "deferred_tool.cli:cli"',
+                'Missing [project.scripts] entry: engram = "engram.cli:cli"',
+                'Missing [project.scripts] entry: engram-web = "engram_web.cli:cli"',
+            ]
+        )
 
     def test_engram_script_deferral_carries_a_reason(self):
-        assert "engram" in _mod.DEFERRED_SCRIPTS
+        assert set(_mod.DEFERRED_SCRIPTS) == {"engram"}
         reason = _mod.DEFERRED_SCRIPTS["engram"]
         assert isinstance(reason, str)
         assert reason.strip()
