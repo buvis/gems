@@ -1053,3 +1053,4 @@
 {"id":"aa91e77e","ended_at":1795588245,"elapsed_s":85,"outcome":"ok","detail":null}
 {"id":"35bc6ee2","kind":"pat","task":"4","queued_at":1795588268,"prompt_bytes":45936}
 {"id":"35bc6ee2","ended_at":1795588307,"elapsed_s":39,"outcome":"ok","detail":"native autopilot:pat agent (sonnet-run OAuth expired)"}
+{"kind":"handoff","site":"review","edge":"leave","at":1795588504,"phase":"review","prd":"00162-bim-migrate-ids-to-utc-v1.md"}
