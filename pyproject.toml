@@ -191,3 +191,12 @@ combine-as-imports = true
 # TUI and serve entry points mirror the CLI flags one to one instead of bundling them.
 "src/tools/bim/commands/serve/_app.py" = ["PLR0913", "PLR0917"]
 "src/tools/bim/tui/create_note.py" = ["PLR0913", "PLR0917"]
+# Engram port (PRD 00174): parity forbids the code changes these rules ask for. sha1 is the git blob
+# hash that keys stored chunks (S324); SQL text and signatures are the standalone contract (S608,
+# PLR0913, PLR0917); branch shapes stay byte-for-byte (PLR0911/0912/0915); pack.py's unused id_ is a
+# positional parameter of the private _task_prose_entries that tests call positionally (ARG001);
+# client.py opens the configured embedding URL (S310).
+"src/tools/engram/client.py" = ["PLR0913", "PLR0917", "S310"]
+"src/tools/engram/corpora.py" = ["S324"]
+"src/tools/engram/migrate.py" = ["PLR0911"]
+"src/tools/engram/store.py" = ["S324", "S608"]
