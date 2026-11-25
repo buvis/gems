@@ -197,6 +197,7 @@ combine-as-imports = true
 # positional parameter of the private _task_prose_entries that tests call positionally (ARG001);
 # client.py opens the configured embedding URL (S310).
 "src/tools/engram/chunker.py" = ["PLR0913", "PLR0917"]
+"src/tools/engram/cli.py" = ["PLR0911"]
 "src/tools/engram/client.py" = ["PLR0913", "PLR0917", "S310"]
 "src/tools/engram/corpora.py" = ["S324"]
 "src/tools/engram/diffmap.py" = ["PLR0913", "PLR0917"]
@@ -204,5 +205,6 @@ combine-as-imports = true
 "src/tools/engram/harvest.py" = ["PLR0911"]
 "src/tools/engram/indexer.py" = ["PLR0912", "PLR0915"]
 "src/tools/engram/migrate.py" = ["PLR0911"]
+"src/tools/engram/pack.py" = ["ARG001", "PLR0913", "PLR0917"]
 "src/tools/engram/query.py" = ["PLR0913", "PLR0917"]
 "src/tools/engram/store.py" = ["S324", "S608"]
