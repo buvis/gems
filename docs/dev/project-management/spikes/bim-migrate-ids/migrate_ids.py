@@ -16,7 +16,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from buvis.pybase.filesystem import atomic_write_bytes
@@ -50,7 +50,6 @@ from migrate_ids_text import (  # the text module is registered above
     TYPE_DOCUMENT,
     _hits,
     _link_targets,
-    _unprotected,
     leftover_pattern,
     rewrite_references,
     stem_pattern,
@@ -86,7 +85,7 @@ class Plan:
     local_digit_mismatch: tuple[Path, ...]  # old id (12 digits padded "00") != wall-clock digits of the resolved date
     kept_attachments: tuple[Path, ...]  # non-.md files under notes/ whose stem starts with a migrating old id
     reference_count: int  # references the apply will rewrite
-    hashes: Mapping[Path, str]  # sha256 hex of every .md under notes/ as read by the plan
+    hashes: Mapping[Path, str]  # sha256 hex of every .md under notes/ and inbox/ as read by the plan
 
 
 class MigrationError(Exception):
@@ -100,7 +99,7 @@ class MigrationError(Exception):
 @dataclass(frozen=True)
 class ApplyResult:
     map_file: Path
-    outside_references: tuple[Path, ...]  # .md files outside notes/ that link to an old stem; not rewritten
+    outside_references: tuple[Path, ...]  # .md files outside notes/ and inbox/ that link an old stem; not rewritten
 
 
 @dataclass(frozen=True)
@@ -218,6 +217,14 @@ def _read_notes(notes_dir: Path) -> tuple[dict[Path, bytes], list[Skip]]:
     return files, skips
 
 
+def _read_inbox(vault: Path) -> dict[Path, bytes]:
+    """Every .md under inbox/, at any depth, symlinks skipped; a missing inbox/ reads as no files."""
+    inbox = vault / "inbox"
+    if inbox.is_symlink():
+        raise MigrationError(f"{inbox} is a symlink")
+    return _read_notes(inbox)[0] if inbox.is_dir() else {}
+
+
 def _select(files: Mapping[Path, bytes], zone: ZoneInfo, skips: list[Skip]) -> tuple[list[_Note], set[str]]:
     """Resolve every note; return the resolved notes and the ids that are kept."""
     notes: list[_Note] = []
@@ -296,6 +303,7 @@ def plan_migration(vault: Path, naive_timezone: str = DEFAULT_ZONE) -> Plan:
     if notes_dir.is_symlink() or not notes_dir.is_dir():
         raise MigrationError(f"{notes_dir} is not a directory")
     files, skips = _read_notes(notes_dir)
+    inbox = _read_inbox(vault)  # inbox files are never notes: links only
     notes, taken = _select(files, ZoneInfo(naive_timezone), skips)
     entries = _vault_entries(vault)
     md_stems = Counter(p.stem.casefold() for p in entries if p.suffix == ".md" and (p.is_symlink() or p.is_file()))
@@ -312,7 +320,7 @@ def plan_migration(vault: Path, naive_timezone: str = DEFAULT_ZONE) -> Plan:
         taken.add(note.old_id)
     renaming = {n.path for n in moving if n.rest is not None}
     occupied = {p.stem.casefold() for p in entries if p not in renaming}
-    occupied |= _link_targets(files.values()) - {p.stem.casefold() for p in renaming}
+    occupied |= _link_targets([*files.values(), *inbox.values()]) - {p.stem.casefold() for p in renaming}
     new_ids, kept = _assign_ids(sorted(moving, key=lambda n: (n.old_id, n.path)), taken, occupied)
     skips += [Skip(n.path, REASON_NO_SUFFIX) for n in kept]
     changes = [_change(n, n.old_id) for n in already if n.date_changed]
@@ -333,8 +341,8 @@ def plan_migration(vault: Path, naive_timezone: str = DEFAULT_ZONE) -> Plan:
             for p in sorted(entries)
             if p.is_relative_to(notes_dir) and p.suffix != ".md" and p.is_file() and p.stem.startswith(migrating)
         ),
-        reference_count=_reference_count(files, changes),
-        hashes={path: hashlib.sha256(data).hexdigest() for path, data in files.items()},
+        reference_count=_reference_count(files | inbox, changes),
+        hashes={path: hashlib.sha256(data).hexdigest() for path, data in (files | inbox).items()},
     )
 
 
@@ -423,12 +431,12 @@ class _Kept:
 
 
 def _prepare(plan: Plan, stem_map: Mapping[str, str]) -> list[_Kept]:
-    """After bytes of every changed file; refuses a linked notes root, drift since the plan, and an old
-    stem left in the after bytes of any note."""
+    """After bytes of every changed file; refuses a linked notes or inbox root, drift since the plan, and
+    an old stem left in the after bytes of any note or inbox file."""
     notes = plan.vault / "notes"
     if notes.is_symlink() or not notes.is_dir():
         raise MigrationError(f"{notes} is not a directory")
-    files, _ = _read_notes(notes)
+    files = _read_notes(notes)[0] | _read_inbox(plan.vault)
     hashes = {path: _sha(data) for path, data in files.items()}
     drift = sorted(p for p in hashes.keys() | plan.hashes.keys() if hashes.get(p) != plan.hashes.get(p))
     if drift:
@@ -462,12 +470,13 @@ def _check_reversible(kept: list[_Kept], stem_map: Mapping[str, str]) -> None:
 
 
 def _outside_references(vault: Path, stems: list[str]) -> list[Path]:
-    """.md files outside notes/ that link an old stem; read only."""
+    """.md files outside notes/ and inbox/ that link an old stem; read only."""
     if not stems:
         return []
-    notes = vault / "notes"
-    md = [p for p in sorted(_vault_entries(vault)) if p.suffix == ".md" and p.is_file() and not p.is_relative_to(notes)]
-    return _hits({p: p.read_bytes() for p in md}, stem_pattern(stems))
+    homes = (vault / "notes", vault / "inbox")
+    md = [p for p in sorted(_vault_entries(vault)) if p.suffix == ".md" and p.is_file()]
+    outside = [p for p in md if not any(p.is_relative_to(home) for home in homes)]
+    return _hits({p: p.read_bytes() for p in outside}, stem_pattern(stems))
 
 
 def _apply_temp(path: Path, run_id: str) -> Path:
@@ -518,174 +527,20 @@ def apply_migration(plan: Plan, map_dir: Path, *, now: datetime | None = None) -
             temp = _apply_temp(k.path, run_id) if k.path != k.new_path else None
             ops.append(_Op(k.new_path, k.after, temp is not None, temp and (k.path, temp), (temp,) if temp else ()))
         _execute(ops, map_file)
-        _refuse_leftovers(_read_notes(plan.vault / "notes")[0], leftover, map_file)
+        _refuse_leftovers(_read_notes(plan.vault / "notes")[0] | _read_inbox(plan.vault), leftover, map_file)
     except OSError as exc:
         raise MigrationError(f"{exc.filename}: {exc}", map_file) from exc
     return ApplyResult(map_file, tuple(outside))
 
 
-# --- undo --------------------------------------------------------------------------
-_HEX = re.compile(r"[0-9a-f]{64}")
-_RUN_ID = re.compile(r"\d{8}T\d{6}Z")
-_MAP_SCHEMA = {"version": (int,), "vault": (str,), "run_id": (str,), "naive_timezone": (str,), "files": (list,)}
-_RECORD_SCHEMA = dict.fromkeys(("old_path", "new_path", "sha256_before", "sha256_after"), (str,)) | dict.fromkeys(
-    ("temp_path", "old_id", "new_id", "old_date_line", "new_date_line"), (str, type(None))
-)
-
-
-def _typed(obj: object, schema: Mapping[str, tuple[type, ...]]) -> bool:
-    return isinstance(obj, dict) and all(k in obj and isinstance(obj[k], t) for k, t in schema.items())
-
-
-def _check_record(rec: object, notes: Path, map_file: Path) -> None:
-    ok = _typed(rec, _RECORD_SCHEMA) and all(_HEX.fullmatch(rec[k]) for k in ("sha256_before", "sha256_after"))
-    for key in ("old_path", "new_path", "temp_path"):
-        value = rec[key] if ok else None
-        if value is not None:
-            pure = PurePosixPath(value)
-            inside = (notes.parent / value).resolve().is_relative_to(notes)
-            ok = not pure.is_absolute() and ".." not in pure.parts and inside
-    if not ok:
-        raise MigrationError(f"{map_file}: bad record {rec!r}")
-
-
-def _load_map(vault: Path, map_file: Path) -> dict:
-    try:
-        data = json.loads(map_file.read_text("utf-8"))
-    except (OSError, ValueError) as exc:
-        raise MigrationError(f"{map_file}: cannot read the map: {exc}") from exc
-    if not _typed(data, _MAP_SCHEMA) or data["version"] != MAP_VERSION or not _RUN_ID.fullmatch(data["run_id"]):
-        raise MigrationError(f"{map_file}: not a version {MAP_VERSION} migration map")
-    if data["vault"] != str(vault):
-        raise MigrationError(f"{map_file}: the map is for vault {data['vault']}, not {vault}")
-    notes = vault / "notes"
-    if notes.is_symlink():
-        raise MigrationError(f"{notes} is a symlink")
-    for rec in data["files"]:
-        _check_record(rec, notes, map_file)
-        if rec["temp_path"] not in (None, f"{rec['old_path']}.{data['run_id']}{TEMP_SUFFIX}"):
-            raise MigrationError(f"{map_file}: {rec['temp_path']} is not the apply temp of {rec['old_path']}")
-    for key in ("old_path", "new_path"):
-        if len({rec[key] for rec in data["files"]}) != len(data["files"]):
-            raise MigrationError(f"{map_file}: two records share a {key}")
-    return data
-
-
-@dataclass(frozen=True)
-class _Entry:
-    """One map record with absolute paths."""
-
-    old: Path
-    new: Path
-    temp: Path | None
-    undo_temp: Path
-    before: str
-    after: str
-    note: tuple[str, str | None, str] | None  # old_id, old_date_line, new_date_line
-
-
-def _entry(vault: Path, run_id: str, rec: Mapping) -> _Entry:
-    new, temp = vault / rec["new_path"], vault / rec["temp_path"] if rec["temp_path"] else None
-    note = (rec["old_id"], rec["old_date_line"], rec["new_date_line"]) if rec["old_id"] is not None else None
-    undo_temp = new.with_name(f"{new.name}.undo-{run_id}{TEMP_SUFFIX}")
-    return _Entry(vault / rec["old_path"], new, temp, undo_temp, rec["sha256_before"], rec["sha256_after"], note)
-
-
-@dataclass(frozen=True)
-class _State:
-    kind: str  # "unchanged", "restore" (reverse the source), "temp" (source holds the old bytes), "skip"
-    source: Path | None
-    data: bytes | None  # bytes of the file where the entry sits now
-    cleanup: tuple[Path, ...]  # tool temps to remove
-
-
-def _read(path: Path | None) -> bytes | None:
-    return path.read_bytes() if path is not None and path.is_file() else None
-
-
-def _classify(e: _Entry, owner_before: str | None, moved_onto: bool) -> _State:
-    """The first rule that holds, from the bytes on disk; moved_onto: another entry moves bytes equal to
-    e.before onto e.old, so those bytes are that entry's and never prove e unchanged."""
-    old, new, undo, temp = _read(e.old), _read(e.new), _read(e.undo_temp), _read(e.temp)
-    temp_done = (e.temp,) if temp is not None and _sha(temp) == e.before else ()
-    if old is not None and _sha(old) == e.before and not moved_onto:
-        undo_done = (e.undo_temp,) if undo is not None and _sha(undo) == e.after else ()
-        return _State("unchanged", None, old, temp_done + undo_done)
-    if new is not None and _sha(new) == e.after:
-        return _State("restore", e.new, new, temp_done)
-    if undo is not None and _sha(undo) == e.after:
-        return _State("restore", e.undo_temp, undo, temp_done)
-    if new is not None and _sha(new) != owner_before:
-        return _State("skip", None, new, ())
-    if temp_done:
-        return _State("temp", e.temp, temp, temp_done)
-    return _State("skip", None, None, ())
-
-
-def _linked(targets: Mapping[str, int], blobs: Iterable[bytes | None]) -> set[int]:
-    """Indices of the targets whose stem a blob links, in unprotected spans."""
-    if not targets:
-        return set()
-    pattern = stem_pattern(targets)
-    return {
-        targets[m.group(2).decode()]
-        for data in blobs
-        if data
-        for a, b in _unprotected(data)
-        for m in pattern.finditer(data, a, b)
-    }
-
-
-def _settle(entries: list[_Entry], states: list[_State], unmapped: list[bytes]) -> tuple[list[int], dict[int, bytes]]:
-    """Skip fixpoint; returns the entries to restore and their old bytes. unmapped: the notes no entry names."""
-    skipped = {i for i, s in enumerate(states) if s.kind == "skip"}
-    while True:
-        live = [i for i, e in enumerate(entries) if i not in skipped and e.old != e.new]
-        inverse = _rewriter({entries[i].new.stem: entries[i].old.stem for i in live})
-        restoring = [i for i, s in enumerate(states) if s.kind in ("restore", "temp") and i not in skipped]
-        out = {
-            i: states[i].data if states[i].kind == "temp" else _reverse(states[i].data, inverse, entries[i].note)
-            for i in restoring
-        }
-        add = {i for i in restoring if _sha(out[i]) != entries[i].before}
-        targets = {entries[i].new.stem: i for i in restoring if i in live}
-        # only skipped and unmapped files keep their after-state links; unchanged files still link old stems
-        blobs = [s.data for i, s in enumerate(states) if i in skipped] + unmapped
-        add |= _linked(targets, blobs)
-        staged = {entries[i].new for i in targets.values() if states[i].source == entries[i].new}
-        add |= {i for i in targets.values() if entries[i].old.exists() and entries[i].old not in staged}
-        if not add:
-            return restoring, out
-        skipped |= add
-
-
-def _undo_op(e: _Entry, s: _State, data: bytes) -> _Op:
-    stage = (e.new, e.undo_temp) if s.source == e.new and e.old != e.new else None
-    via_undo_temp = stage is not None or s.source == e.undo_temp
-    return _Op(e.old, data, e.old != e.new, stage, ((e.undo_temp,) if via_undo_temp else ()) + s.cleanup)
-
-
-def undo_migration(vault: Path, map_file: Path) -> UndoReport:
-    vault = vault.resolve()
-    data = _load_map(vault, map_file)
-    entries = [_entry(vault, data["run_id"], rec) for rec in data["files"]]
-    owners = {e.old: e.before for e in entries}
-    moved_in = {(e.new, e.after) for e in entries if e.old != e.new}
-    mapped = {p for e in entries for p in (e.old, e.new)}
-    try:
-        states = [_classify(e, owners.get(e.new), (e.old, e.before) in moved_in) for e in entries]
-        unmapped = [d for p, d in _read_notes(vault / "notes")[0].items() if p not in mapped]
-    except OSError as exc:
-        raise MigrationError(f"{exc.filename}: {exc}") from exc
-    restoring, out = _settle(entries, states, unmapped)
-    unchanged = [i for i, s in enumerate(states) if s.kind == "unchanged"]
-    ops = [_undo_op(entries[i], states[i], out[i]) for i in restoring]
-    _execute(ops, map_file, [p for i in unchanged for p in states[i].cleanup])
-    return UndoReport(
-        restored=tuple(entries[i].old for i in restoring),
-        unchanged=tuple(entries[i].old for i in unchanged),
-        skipped=tuple(e.new for i, e in enumerate(entries) if i not in restoring and i not in unchanged),
-    )
+# --- undo ------------------------------------------------------------------------
+# the undo lives in migrate_ids_undo.py; load it by path, bound to this module
+_undo_spec = importlib.util.spec_from_file_location(f"{__name__}_undo", Path(__file__).with_name("migrate_ids_undo.py"))
+_undo = importlib.util.module_from_spec(_undo_spec)
+_undo._m = sys.modules[__name__]
+sys.modules[_undo_spec.name] = _undo
+_undo_spec.loader.exec_module(_undo)
+undo_migration = _undo.undo_migration
 
 
 # --- command line ------------------------------------------------------------------
