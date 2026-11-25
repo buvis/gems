@@ -110,5 +110,53 @@
     "issue": "Called directly, `plan_migration` raises an uncaught `ZoneInfoNotFoundError` for a bad zone. Only the CLI path validates the zone and turns it into a `MigrationError`",
     "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:348",
     "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "settled-deferral",
+    "severity": "high",
+    "issue": "A stopped undo can become impossible to resume in the byte-identical chain this rework targets. If undo restores B first and stops before restoring A, B’s restored bytes can match A’s after hash while A’s verified undo temp still exists. `_classify` chooses the live path first, so the retry tries to stage it into the occupied temp. Resolve source ownership using the verified undo temp and test a stop after B’s restore.",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:606",
+    "reason": "owner decision 2026-11-25 at the cycle 2 cap pause: fix only the inbox gap, defer single-voice edge cases to batch end"
+  },
+  {
+    "cycle": 2,
+    "disposition": "settled-deferral",
+    "severity": "high",
+    "issue": "Undo excludes all old map paths from the new dependency scan. If the owner creates a note at A’s vacated old path and links it to B’s migrated stem, undo preserves the new note but can move B and break its link. Scan live files that no entry actually owns, including files at reused old paths.",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:668",
+    "reason": "owner decision 2026-11-25 at the cycle 2 cap pause: fix only the inbox gap, defer single-voice edge cases to batch end"
+  },
+  {
+    "cycle": 2,
+    "disposition": "settled-deferral",
+    "severity": "high",
+    "issue": "The temp preflight uses `exists()`, which misses dangling symlinks. An existing dangling symlink at an apply temp path can be replaced by `os.rename` after the map is written. Treat symlinks as occupied in both the preflight and staging checks.",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:498",
+    "reason": "owner decision 2026-11-25 at the cycle 2 cap pause: fix only the inbox gap, defer single-voice edge cases to batch end"
+  },
+  {
+    "cycle": 2,
+    "disposition": "settled-deferral",
+    "severity": "high",
+    "issue": "The fence fix checks whether the opener has a blockquote prefix, then permits any closing quote depth. Inside a one-level quoted fence, a `> >` line with a backtick marker is code content but can close the regex match. Links later in the same fence can then be rewritten. Match the opener’s quote depth and add a nested-marker regression.",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids_text.py:19",
+    "reason": "owner decision 2026-11-25 at the cycle 2 cap pause: fix only the inbox gap, defer single-voice edge cases to batch end"
+  },
+  {
+    "cycle": 2,
+    "disposition": "settled-deferral",
+    "severity": "high",
+    "issue": "A comment-only `type: # scanned` line followed by an indented `document` is valid YAML. Neither type regex recognizes it, so the script can rename the PDF-linked note. Treat a comment-only type line as indeterminate and add a regression.",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids_text.py:27",
+    "reason": "owner decision 2026-11-25 at the cycle 2 cap pause: fix only the inbox gap, defer single-voice edge cases to batch end"
+  },
+  {
+    "cycle": 2,
+    "disposition": "settled-deferral",
+    "severity": "high",
+    "issue": "Undo still checks path uniqueness on raw JSON strings. `notes/a.md` and `notes/./a.md` pass that check but become the same `Path`, so two map records can act on one file. Reject duplicate normalized paths before classification.",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:552",
+    "reason": "owner decision 2026-11-25 at the cycle 2 cap pause: fix only the inbox gap, defer single-voice edge cases to batch end"
   }
 ]

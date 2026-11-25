@@ -1059,3 +1059,4 @@
 {"id":"ed7749ba","kind":"carl","task":"review-00162c2","queued_at":1795591584,"prompt_bytes":16372}
 {"id":"eb1ad47a","ended_at":1795591856,"elapsed_s":272,"outcome":"ok","detail":null}
 {"id":"ed7749ba","ended_at":1795591857,"elapsed_s":273,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1795592545,"phase":"review","prd":"00162-bim-migrate-ids-to-utc-v1.md"}
