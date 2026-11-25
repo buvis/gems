@@ -110,13 +110,5 @@
     "issue": "Called directly, `plan_migration` raises an uncaught `ZoneInfoNotFoundError` for a bad zone. Only the CLI path validates the zone and turns it into a `MigrationError`",
     "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:348",
     "reason": "single-voice"
-  },
-  {
-    "cycle": 1,
-    "disposition": "settled-deferral",
-    "severity": "medium",
-    "issue": "The post-apply leftover scan reads only `<vault>/notes` (`_read_notes(plan.vault / \"notes\")`). `.md` files elsewhere in the vault that link an old stem are only reported as a stderr warning and are never rewritten or failed.",
-    "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:576",
-    "reason": "requirements ambiguity: the PRD input is `.md` under <vault>/notes and it forbids changing templates; the reviewed design chose warn-only for files outside notes/. Deferred to the owner, not reworked."
   }
 ]
