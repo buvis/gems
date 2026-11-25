@@ -158,5 +158,53 @@
     "issue": "Undo still checks path uniqueness on raw JSON strings. `notes/a.md` and `notes/./a.md` pass that check but become the same `Path`, so two map records can act on one file. Reject duplicate normalized paths before classification.",
     "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:552",
     "reason": "owner decision 2026-11-25 at the cycle 2 cap pause: fix only the inbox gap, defer single-voice edge cases to batch end"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The rework adds no test for any inbox behavior (rewrite of inbox links, an inbox leftover failing apply, undo restoring inbox bytes, the undo link guard seeing inbox links). `test_migrate_ids_review.py` only builds fixtures under `notes/`.",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/test_migrate_ids_review.py:1",
+    "reason": "folded into rework task 5 (owner decision C')"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "No test covers inbox rewrite, inbox in the map file, inbox restore on undo, or the inbox leftover scan. The named test list does not require one, but the revised Apply behavior is untested.",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/test_migrate_ids_apply.py",
+    "reason": "folded into rework task 5 (owner decision C')"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The `vault-root` case of the foreign-temp regression already passes against the previous revision because confinement rejects the path before the new temp-ownership check matters. Keep it as a confinement check and exclude it from the fail-first cases for temp ownership.",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/test_migrate_ids_review.py:303",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The new review test module copies fixture helpers for loading the script, building vaults, and taking snapshots from the apply test module. Share the identical helpers through one test support module and keep scenario-specific assertions in their test files.",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/test_migrate_ids_review.py:45",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`test_yaml_tagged_type_is_skipped` asserts the constant `_mod.REASON_TYPE_UNKNOWN == \"type is a block scalar or empty\"` (self-pinning, can never fail on logic). The reason text is now also misleading for anchor, tag and alias values, which the TYPE_BLOCK widening skips under it. Drop the constant assert, or reword the reason in both the code and the design.",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/test_migrate_ids_review.py:1308",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Apart from the inbox gap, I found no other spec deviation. Map-dir-inside-vault abort, the XDG default, atomic writes, longest-first single-pass rewrite, the four CLI flags, and the dry-run counts all match the spec. I did not run any tests. The test gate reports 7578 passed and 0 failed for the cycle.",
+    "file": "docs/dev/project-management/spikes/bim-migrate-ids/migrate_ids.py:498",
+    "reason": "all-clear note, no defect"
   }
 ]

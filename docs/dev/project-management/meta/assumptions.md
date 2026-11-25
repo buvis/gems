@@ -72,3 +72,25 @@ Ivan:
 - Finding 3 scans what `_read_notes` returns, so symlinked `.md` files are not scanned.
 - migrate_ids_text.py is loaded fresh on every import of migrate_ids, never reused from `sys.modules`.
 - The text helpers moved to the sibling module migrate_ids_text.py to stay under 800 lines (migrate_ids.py 758 lines); reflow tripwire flagged 20 hunks in migrate_ids.py from the move.
+
+## 5: [D2] Rewrite inbox links (review cycle 2 rework, owner decision C')
+
+Tess:
+- "Every .md file under <vault>/inbox" is recursive at any depth.
+- An inbox `.md` with no rewritten reference gets no map record and is not in the undo report.
+- Drift covers every `.md` under inbox, including files with no link to an old stem.
+- A non-`.md` inbox file is never rewritten, counted or listed in outside_references.
+- When undo keeps a renamed note, the mapped inbox file that links it is also skipped and keeps the new stem.
+- outside_references lists any `.md` outside notes/ and inbox/ at any depth, vault root included (`inboxes/` and `archive/inbox/` count as outside).
+- An inbox file with id/date frontmatter keeps its frontmatter; only its links change.
+- A "non-migrating 14-digit stem" is a stem with no note.
+- An inbox file that already links a new id is accepted either way: apply refuses it, or the plan picks another id and undo restores the vault byte for byte (the current script does the second, because a linked stem is occupied).
+
+Ivan:
+- A map record is an inbox record when its old_path or new_path resolves under vault/inbox; it must have a null temp_path and old_path == new_path. Null id/date fields are not checked.
+- The undo code moved to migrate_ids_undo.py (migrate_ids.py 751 -> 606 lines). The sibling binds to the loading module through a `_m` global set before exec, and binds its helpers at load time; `atomic_write_bytes` and `os.rename` stay the patch points through `_execute`.
+- A symlinked `inbox/` root raises MigrationError "<path> is a symlink" in plan, apply and undo; no test checks the message.
+
+Orchestrator:
+- sonnet-run.sh failed auth again (no CLAUDE_CODE_OAUTH_TOKEN in this session), so Pat ran as the native autopilot:pat agent (sonnet). Pat resolved all three findings and raised one LOW (the notes+inbox read merge appears three times); noted, not fixed.
+- Pat's first render was 55.9K (over the 50K budget) because the undo move showed as delete plus add; the dispatched prompt used a move-aware diff (40K).

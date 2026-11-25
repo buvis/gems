@@ -1,6 +1,8 @@
 # bim ids: read a naive `date` in a configured zone (Prague rule)
 
-Status: new. Recorded 2026-11-23. Owner decision, relayed by the session
+Status: processed, specced as PRD 00165. Recorded 2026-11-23.
+
+Owner decision, relayed by the session
 `feature-bim-utc-ids-ef` (which ran the 2026-11-17 backlog review that removed
 this rule from PRD 00161). Owner's words: "lets add Prague rule through that
 session currently building 00161".
