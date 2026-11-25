@@ -57,3 +57,18 @@ Ivan:
 - `--apply` prints only the backup line before it applies, not the dry-run table.
 - The zone check sits in the CLI layer, so `plan_migration` with a bad zone still raises ZoneInfoNotFoundError.
 - The file was compacted to exactly 800 lines: the blank lines after section headers were removed and a few helpers reflowed (20 hunks). Pat's LOW on this churn is accepted.
+
+## 4: [D1] Fix the eight high review findings (review cycle 1 rework)
+
+Tess:
+- Leftover-scan refusal messages name the linking file; a refusal before the map leaves `MigrationError.map_file` None.
+- `UndoReport.unchanged` lists a mapped entry whose old path already holds its before bytes (from the rerun case in test_migrate_ids_apply.py).
+- A stray `.migrating` file from another run id is left untouched by apply.
+- `type: !tag` with no value, `type: &x note` and `type: !!str document` are REASON_TYPE_UNKNOWN skips.
+- A `~~~` fence nested in a blockquote is not tested.
+
+Ivan:
+- Finding 2 ("another entry moves onto this old path") counts only entries with `old != new`. A second run of a finished undo on a rename chain would report the shadowed link as skipped (no write); no test covers it.
+- Finding 3 scans what `_read_notes` returns, so symlinked `.md` files are not scanned.
+- migrate_ids_text.py is loaded fresh on every import of migrate_ids, never reused from `sys.modules`.
+- The text helpers moved to the sibling module migrate_ids_text.py to stay under 800 lines (migrate_ids.py 758 lines); reflow tripwire flagged 20 hunks in migrate_ids.py from the move.

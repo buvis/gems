@@ -1041,3 +1041,15 @@
 {"id":"607dc6e2","ended_at":1795586990,"elapsed_s":242,"outcome":"ok","detail":null}
 {"id":"d269aa53","ended_at":1795587098,"elapsed_s":350,"outcome":"ok","detail":null}
 {"id":"607dc6e2","ended_at":1795587098,"elapsed_s":350,"outcome":"ok","detail":null}
+{"id":"1087f123","kind":"tess","task":"4","queued_at":1795587188,"prompt_bytes":38407}
+{"id":"1087f123","ended_at":1795587449,"elapsed_s":261,"outcome":"ok","detail":null}
+{"id":"f2d71564","kind":"devon","task":"4","queued_at":1795587478,"prompt_bytes":3895}
+{"id":"f2d71564","ended_at":1795587609,"elapsed_s":131,"outcome":"ok","detail":null}
+{"id":"d03c057e","kind":"tess","task":"4","queued_at":1795587627,"prompt_bytes":12040}
+{"id":"d03c057e","ended_at":1795587840,"elapsed_s":213,"outcome":"ok","detail":null}
+{"id":"3b76fe9a","kind":"ivan","task":"4","queued_at":1795587883,"prompt_bytes":25327}
+{"id":"3b76fe9a","ended_at":1795588130,"elapsed_s":247,"outcome":"ok","detail":null}
+{"id":"aa91e77e","kind":"deslop","task":"4","queued_at":1795588160,"prompt_bytes":14241}
+{"id":"aa91e77e","ended_at":1795588245,"elapsed_s":85,"outcome":"ok","detail":null}
+{"id":"35bc6ee2","kind":"pat","task":"4","queued_at":1795588268,"prompt_bytes":45936}
+{"id":"35bc6ee2","ended_at":1795588307,"elapsed_s":39,"outcome":"ok","detail":"native autopilot:pat agent (sonnet-run OAuth expired)"}
