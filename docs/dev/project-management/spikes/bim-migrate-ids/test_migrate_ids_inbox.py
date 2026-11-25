@@ -38,6 +38,9 @@ ZONES = [
     ("Asia/Tokyo", {A: "20240715010000", B: "20240716010000"}),
 ]
 _FRESH = itertools.count()
+# every link form the rewrite covers; {o} sits in protected spans (fenced and inline code) and never changes
+FORMS = "[[{a}|al]] [[{a}\\|al]] [[{a}#h]] [[notes/{a}]] [[{a}.md]] ![[{b}]]\n```\n[[{o}]]\n```\nx `[[{o}]]` y\n"
+NO_NOTE = "20240720100000"  # a 14-digit stem no note has: nothing migrates it
 
 
 def _fresh() -> object:
@@ -144,17 +147,20 @@ def test_apply_rewrites_inbox_links_and_maps_the_inbox_files(
         "inbox/near.md": "[[{a}-meeting]] [[x|{a}]]\n",
         "inbox/plain.md": "no links\n",
         "inbox/keep.txt": "[[{a}]]\n",
+        "inbox/forms.md": FORMS,
+        "inbox/code.md": "```\n[[{a}]]\n```\nx `[[{b}]]` y\n",
+        "inbox/a/b/c/d.md": "[[{a}]]\n",
     }
-    before = {rel: _put(vault, rel, tpl.format(a=A, b=B).encode()).read_bytes() for rel, tpl in texts.items()}
+    before = {rel: _put(vault, rel, tpl.format(a=A, b=B, o=A).encode()).read_bytes() for rel, tpl in texts.items()}
     state = tmp_path / "state"
 
     result = _mod.apply_migration(plan_migration(vault, zone), state, now=now)
 
     assert result.map_file.resolve() == (state / f"{run}.json").resolve()
-    rewritten = {"inbox/one.md", "inbox/sub/two.md", "inbox/draft.md"}
+    rewritten = {"inbox/one.md", "inbox/sub/two.md", "inbox/draft.md", "inbox/forms.md", "inbox/a/b/c/d.md"}
     for rel, tpl in texts.items():
         stems = new if rel in rewritten else {A: A, B: B}
-        assert (vault / rel).read_bytes() == tpl.format(a=stems[A], b=stems[B]).encode(), rel
+        assert (vault / rel).read_bytes() == tpl.format(a=stems[A], b=stems[B], o=A).encode(), rel
     assert _files(vault) == set(texts) | {f"notes/{new[A]}.md", f"notes/{new[B]}.md"}
     doc = json.loads(result.map_file.read_text("utf-8"))
     inbox = [e for e in doc["files"] if e["old_path"].startswith("inbox/") or e["new_path"].startswith("inbox/")]
@@ -163,19 +169,19 @@ def test_apply_rewrites_inbox_links_and_maps_the_inbox_files(
     assert list(result.outside_references) == []
 
 
-@pytest.mark.parametrize("linker", ["inbox/stray.md", "inbox/sub/deep/odd.md"])
-@pytest.mark.parametrize("form", ["[[{a} ]]", "[[ {a}]]", "[[{a}.md ]]"])
+@pytest.mark.parametrize("linker", ["inbox/stray.md", "inbox/sub/deep/odd.md", "inbox/a/b/c/d.md"])
+@pytest.mark.parametrize("form", ["[[{a} ]]", "[[ {a}]]", "[[{a}.md ]]", "[[sub/{a} extra]]", "[[prefix {a}]]"])
 def test_inbox_leftover_fails_apply_before_any_write(tmp_path: Path, form: str, linker: str) -> None:
     vault = _vault(tmp_path)
     _note(vault, A)
     _note(vault, B)
-    ok = _put(vault, "inbox/ok.md", f"[[{A}]] [[{B}]]\n".encode())
+    ok = _put(vault, "inbox/ok.md", f"[[{A}]] [[{B}]] [[{A}|x]]\n".encode())
     # the linker links A only in a form the rewrite leaves, so the rewrite never touches it
     bad = _put(vault, linker, (form.format(a=A) + "\n").encode())
     state = tmp_path / "state"
     before = _snapshot(vault)
 
-    with pytest.raises(MigrationError, match=re.escape(bad.name)) as err:
+    with pytest.raises(MigrationError, match=re.escape(linker)) as err:
         _mod.apply_migration(plan_migration(vault), state, now=NOW)
 
     assert err.value.map_file is None
@@ -189,7 +195,7 @@ def test_inbox_leftover_fails_apply_before_any_write(tmp_path: Path, form: str, 
 
     assert result.map_file.resolve() == (state / f"{RUN}.json").resolve()
     assert bad.read_bytes() == near
-    assert ok.read_bytes() == f"[[{A2}]] [[{B2}]]\n".encode()
+    assert ok.read_bytes() == f"[[{A2}]] [[{B2}]] [[{A2}|x]]\n".encode()
     assert _files(vault) == {f"notes/{A2}.md", f"notes/{B2}.md", "inbox/ok.md", linker}
 
 
@@ -197,13 +203,25 @@ def test_inbox_leftover_fails_apply_before_any_write(tmp_path: Path, form: str, 
     ("rel", "data"),
     [
         ("inbox/one.md", f"see [[{A}]] edited\n"),
+        # the same byte length as before: only the content changed
+        ("inbox/one.md", f"see [[{B}]]\n"),
         ("inbox/plain.md", "edited\n"),
         ("inbox/new.md", "new\n"),
         ("inbox/sub/added.md", f"[[{B}]]\n"),
+        ("inbox/a/b/c/d.md", f"[[{B}]]\n"),
         ("inbox/one.md", None),
         ("inbox/sub/two.md", None),
     ],
-    ids=["edited-linking", "edited-plain", "added", "added-deep-linking", "removed", "removed-deep"],
+    ids=[
+        "edited-linking",
+        "edited-same-size",
+        "edited-plain",
+        "added",
+        "added-deep-linking",
+        "added-4-deep",
+        "removed",
+        "removed-deep",
+    ],
 )
 def test_inbox_drift_after_plan_fails_apply_before_any_write(tmp_path: Path, rel: str, data: str | None) -> None:
     vault = _vault(tmp_path)
@@ -235,8 +253,17 @@ def test_inbox_drift_after_plan_fails_apply_before_any_write(tmp_path: Path, rel
     assert {f"notes/{A2}.md", f"notes/{B2}.md"} <= _files(vault)
 
 
-@pytest.mark.parametrize("links", [f"[[{A}]]\n", f"[[{A}]] [[{B}]]\n[[{A}]]\n"], ids=["one-link", "three-links"])
-def test_plan_counts_inbox_references_like_note_references(tmp_path: Path, links: str) -> None:
+@pytest.mark.parametrize(
+    ("links", "expected"),
+    [
+        (f"[[{A}]] [[{NO_NOTE}]]\n", 2),
+        (f"[[{A}]] [[{B}]]\n[[{A}]] [[{NO_NOTE}]]\n", 4),
+        # six forms count; the two protected links and the link to a stem no note has do not
+        (FORMS.format(a=A, b=B, o=A) + f"[[{NO_NOTE}]]\n", 7),
+    ],
+    ids=["one-link", "three-links", "all-forms"],
+)
+def test_plan_counts_inbox_references_like_note_references(tmp_path: Path, links: str, expected: int) -> None:
     def count(root: Path, home: str | None) -> int:
         vault = _vault(root)
         _note(vault, A)
@@ -245,7 +272,7 @@ def test_plan_counts_inbox_references_like_note_references(tmp_path: Path, links
         # outside notes/ and inbox/, near misses and non-.md files: no reference to rewrite
         _put(vault, "daily/x.md", f"[[{A}]] [[{B}]]\n".encode())
         _put(vault, "inboxes/y.md", f"[[{A}]]\n".encode())
-        _put(vault, "inbox/near.md", f"[[{A}-meeting]] [[x|{A}]]\n".encode())
+        _put(vault, "inbox/near.md", f"[[{A}-meeting]] [[x|{A}]] [[{NO_NOTE}]]\n".encode())
         _put(vault, "inbox/keep.txt", f"[[{A}]]\n".encode())
         if home is not None:
             _put(vault, f"{home}/linker.md", links.encode())
@@ -253,11 +280,11 @@ def test_plan_counts_inbox_references_like_note_references(tmp_path: Path, links
 
     base = count(tmp_path / "base", None)
     in_inbox = count(tmp_path / "in-inbox", "inbox/sub")
+    in_deep = count(tmp_path / "in-deep", "inbox/a/b/c")
     in_notes = count(tmp_path / "in-notes", "notes/sub")
 
     assert base == 1
-    assert in_inbox == in_notes
-    assert in_inbox > base
+    assert (in_inbox, in_deep, in_notes) == (expected, expected, expected)
 
 
 @pytest.mark.parametrize(("zone", "new"), ZONES, ids=["prague", "tokyo"])
@@ -294,16 +321,47 @@ def test_undo_restores_every_inbox_file_byte_for_byte(tmp_path: Path, zone: str,
     assert _temps(vault) == []
 
 
+@pytest.mark.parametrize("linker", ["inbox/both.md", "inbox/a/b/c/d.md"])
+def test_inbox_file_already_linking_a_new_id_is_refused_or_restored_byte_for_byte(tmp_path: Path, linker: str) -> None:
+    vault = _vault(tmp_path)
+    _note(vault, A)
+    _note(vault, B)
+    # A2 is the id A takes when nothing else links it
+    both = _put(vault, linker, f"[[{A}]] [[{A2}]]\n".encode())
+    state = tmp_path / "state"
+    original = _snapshot(vault)
+    plan = plan_migration(vault)
+    try:
+        result = _mod.apply_migration(plan, state, now=NOW)
+    except MigrationError as err:
+        assert linker in str(err)
+        assert err.map_file is None
+        assert _maps(state) == []
+        assert _snapshot(vault) == original
+        return
+    new_a = {c.path.stem: c.new_path.stem for c in plan.changes}[A]
+    assert both.read_bytes() == f"[[{new_a}]] [[{A2}]]\n".encode()
+
+    _fresh().undo_migration(vault, result.map_file)
+
+    assert _snapshot(vault) == original
+    assert _temps(vault) == []
+
+
 @pytest.mark.parametrize(
     ("linker", "text", "kept", "existed"),
     [
         ("inbox/new.md", f"see [[{A2}]]\n", True, False),
         ("inbox/deep/x.md", f"see [[{A2}]]\n", True, False),
+        ("inbox/a/b/c/d.md", f"see [[{A2}]]\n", True, False),
+        ("inbox/alias.md", f"see [[{A2}|x]]\n", True, False),
+        ("inbox/heading.md", f"see [[{A2}#h]]\n", True, False),
+        ("inbox/folder.md", f"see [[notes/{A2}]]\n", True, False),
         ("inbox/plain.md", f"text [[{A2}]]\n", True, True),
         ("inbox/q/s/edited.md", f"text [[{A2}]]\n", True, True),
         ("inbox/zz/near.md", f"[[{A2}-meeting]] [[x|{A2}]] [[{A2}1]]\n", False, False),
     ],
-    ids=["added", "added-deep", "edited", "edited-deep", "near-miss"],
+    ids=["added", "added-deep", "added-4-deep", "alias", "heading", "folder", "edited", "edited-deep", "near-miss"],
 )
 def test_undo_keeps_target_linked_by_unmapped_inbox_file(
     tmp_path: Path, linker: str, text: str, kept: bool, existed: bool
@@ -347,6 +405,10 @@ def test_outside_references_lists_only_md_files_outside_notes_and_inbox(tmp_path
         "inboxes/y.md": f"[[{B}]]\n",
         "archive/inbox/z.md": f"see [[{A}]]\n",
         "top.md": f"[[{B}]] [[{A}]]\n",
+        "daily/alias.md": f"[[{A}|x]]\n",
+        "daily/heading.md": f"[[{A}#h]]\n",
+        "daily/folder.md": f"[[notes/{B}]]\n",
+        "daily/ext.md": f"[[{A}.md]]\n",
     }
     quiet = {
         "daily/plain.md": "text\n",
