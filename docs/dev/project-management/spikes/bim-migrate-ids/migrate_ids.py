@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -36,22 +37,32 @@ REASON_SYMLINK = "file is a symlink"
 REASON_STEM_SHARED = "old stem shared with another file"
 REASON_TYPE_UNKNOWN = "type is a block scalar or empty"
 
-# Frontmatter is edited as bytes, never as YAML.
-_EOL = rb"[ \t]*(?:[ \t]#[^\r\n]*)?\r?$"  # trailing blanks, optional YAML comment, CR
-FRONTMATTER = re.compile(rb"\A---\r?\n(.*?\r?\n)?---[ \t]*(?:\r?\n|\Z)", re.S)
-ID_LINE = re.compile(rb"^id:[ \t]*([\"']?)(\d{14}|\d{12})\1" + _EOL, re.M)
-TYPE_DOCUMENT = re.compile(rb"^type:[ \t]*([\"']?)document\1" + _EOL, re.M)
-DATE_LINE = re.compile(rb"^date:[ \t]*([\"']?)(.*?)\1" + _EOL, re.M)
-_CONTAINER = rb"[ \t]*(?:>[ \t]?)*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?"  # blockquote and list-item prefixes
-_CLOSER = rb"[ \t]*(?:>[ \t]?)*"
-FENCE = re.compile(
-    rb"^" + _CONTAINER + rb"(`{3,})[^\n]*\n.*?(?:^" + _CLOSER + rb"\1`*[ \t]*\r?$|\Z)"
-    rb"|^" + _CONTAINER + rb"(~{3,})[^\n]*\n.*?(?:^" + _CLOSER + rb"\2~*[ \t]*\r?$|\Z)",
-    re.S | re.M,
+# the pure text helpers live in migrate_ids_text.py; load it by path and re-export every name
+_text_spec = importlib.util.spec_from_file_location("migrate_ids_text", Path(__file__).with_name("migrate_ids_text.py"))
+_text = importlib.util.module_from_spec(_text_spec)
+sys.modules["migrate_ids_text"] = _text
+_text_spec.loader.exec_module(_text)
+from migrate_ids_text import (  # the text module is registered above
+    _CLOSER,
+    _CONTAINER,
+    _EOL,
+    _WIKILINK_TARGET,
+    DATE_LINE,
+    FENCE,
+    FRONTMATTER,
+    ID_LINE,
+    INLINE_CODE,
+    TYPE_BLOCK,
+    TYPE_DOCUMENT,
+    _hits,
+    _link_targets,
+    _unprotected,
+    leftover_pattern,
+    protected_spans,
+    rewrite_references,
+    stem_pattern,
 )
-TYPE_BLOCK = re.compile(rb"^type:[ \t]*(?:[|>][^\r\n]*)?\r?$", re.M)  # type with no value on its line
-INLINE_CODE = re.compile(rb"(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\r?\n).)*?(?<!`)\1(?!`)", re.S)
-_WIKILINK_TARGET = re.compile(rb"\[\[([^\[\]|#\n]*)")
+
 _EXCLUDED_DIRS = {".obsidian", ".trash"}
 
 
@@ -126,59 +137,6 @@ class _Note:
         """Stem tail after the old id when the stem starts with the id as a token, else None."""
         rest = self.path.stem.removeprefix(self.old_id)
         return rest if self.path.stem.startswith(self.old_id) and not rest[:1].isdigit() else None
-
-
-# --- protected spans and references -------------------------------------------
-def protected_spans(data: bytes) -> list[tuple[int, int]]:
-    """Fence spans first (a closer may outrun the opener; a fence may sit in a blockquote; an unclosed
-    fence runs to EOF), then INLINE_CODE spans only between fences, so a backtick never pairs across one."""
-    spans: list[tuple[int, int]] = []
-    start = 0
-    for fence in [*FENCE.finditer(data), None]:
-        end = fence.start() if fence else len(data)
-        spans.extend(m.span() for m in INLINE_CODE.finditer(data, start, end))
-        if fence:
-            spans.append(fence.span())
-            start = fence.end()
-    return spans
-
-
-def _unprotected(data: bytes) -> list[tuple[int, int]]:
-    gaps, pos = [], 0
-    for start, end in protected_spans(data):
-        gaps.append((pos, start))
-        pos = end
-    gaps.append((pos, len(data)))
-    return gaps
-
-
-def stem_pattern(stems: Iterable[str]) -> re.Pattern[bytes]:
-    """[[ + optional folder path ending in / + one stem + optional .md, then | or # or ]]."""
-    alts = b"|".join(re.escape(stem.encode()) for stem in sorted(stems, key=len, reverse=True))
-    return re.compile(rb"(\[\[(?:[^\[\]|#\n]*/)?)(" + alts + rb")(?=(?:\.md)?(?:\\?\||#|\]\]))")
-
-
-def rewrite_references(data: bytes, pattern: re.Pattern[bytes], stem_map: Mapping[str, str]) -> tuple[bytes, int]:
-    """One pass over the unprotected spans; returns new bytes and the count of rewritten references."""
-    parts: list[bytes] = []
-    count = pos = 0
-    for start, end in _unprotected(data):
-        new, n = pattern.subn(lambda m: m.group(1) + stem_map[m.group(2).decode()].encode(), data[start:end])
-        parts += [data[pos:start], new]
-        count += n
-        pos = end
-    return b"".join(parts), count
-
-
-def _link_targets(blobs: Iterable[bytes]) -> set[str]:
-    """Casefolded last path component of every wikilink target in unprotected spans."""
-    targets = set()
-    for data in blobs:
-        for start, end in _unprotected(data):
-            for m in _WIKILINK_TARGET.finditer(data, start, end):
-                target = m.group(1).removesuffix(b"\\").removesuffix(b".md").rsplit(b"/", 1)[-1]
-                targets.add(target.decode(errors="replace").casefold())
-    return targets
 
 
 # --- time zone resolution ------------------------------------------------------
@@ -388,22 +346,8 @@ def plan_migration(vault: Path, naive_timezone: str = DEFAULT_ZONE) -> Plan:
 
 
 # --- shared by apply and undo ----------------------------------------------------
-def leftover_pattern(stems: Iterable[str]) -> re.Pattern[bytes]:
-    """Looser than stem_pattern: an old stem as a token in a link target, not an attachment."""
-    alts = b"|".join(re.escape(stem.encode()) for stem in sorted(stems, key=len, reverse=True))
-    return re.compile(
-        rb"\[\[[^\]|#\n\\]*?(?<![0-9A-Za-z_-])(" + alts + rb")"
-        rb"(?![0-9A-Za-z_-])(?!\.(?!md(?![0-9A-Za-z]))[0-9A-Za-z])[^\]|#\n\\]*(?:\\?\||#|\]\])"
-    )
-
-
 def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
-
-
-def _hits(files: Mapping[Path, bytes], pattern: re.Pattern[bytes]) -> list[Path]:
-    """Files with a pattern match in an unprotected span."""
-    return [p for p, data in files.items() if any(pattern.search(data, a, b) for a, b in _unprotected(data))]
 
 
 def _rewriter(stem_map: Mapping[str, str]) -> Callable[[bytes], bytes]:
@@ -486,21 +430,27 @@ class _Kept:
 
 
 def _prepare(plan: Plan, stem_map: Mapping[str, str]) -> list[_Kept]:
-    """After bytes of every changed file; refuses drift since the plan."""
-    files, _ = _read_notes(plan.vault / "notes")
+    """After bytes of every changed file; refuses a linked notes root, drift since the plan, and an old
+    stem left in the after bytes of any note."""
+    notes = plan.vault / "notes"
+    if notes.is_symlink() or not notes.is_dir():
+        raise MigrationError(f"{notes} is not a directory")
+    files, _ = _read_notes(notes)
     hashes = {path: _sha(data) for path, data in files.items()}
     drift = sorted(p for p in hashes.keys() | plan.hashes.keys() if hashes.get(p) != plan.hashes.get(p))
     if drift:
         raise MigrationError("changed since the plan: " + ", ".join(str(p) for p in drift))
     changes = {c.path: c for c in plan.changes}
     rewrite = _rewriter(stem_map)
-    kept = []
+    kept, afters = [], {}
     for path, before in files.items():
         c = changes.get(path)
         after = rewrite(_edit_note(before, c.new_id, c.old_date_line, c.new_date_line) if c else before)
+        afters[path] = after
         new_path = c.new_path if c else path
         if after != before or new_path != path:
             kept.append(_Kept(path, new_path, c, before, after))
+    _refuse_leftovers(afters, set(stem_map) - set(stem_map.values()), None)
     return kept
 
 
@@ -561,12 +511,14 @@ def apply_migration(plan: Plan, map_dir: Path, *, now: datetime | None = None) -
     map_file = None
     try:
         kept = _prepare(plan, stem_map)
-        _refuse_leftovers({k.path: k.after for k in kept}, leftover, None)
         _check_reversible(kept, stem_map)
         outside = _outside_references(plan.vault, list(stem_map))
         for path in outside:
             print(f"warning: {path} links an old id; it is not rewritten", file=sys.stderr)
         run_id = (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%SZ")
+        for k in kept:
+            if k.path != k.new_path and _apply_temp(k.path, run_id).exists():
+                raise MigrationError(f"{_apply_temp(k.path, run_id)}: temp file exists")
         map_file = _write_map(plan, map_dir / f"{run_id}.json", kept)
         ops = []
         for k in kept:
@@ -618,6 +570,8 @@ def _load_map(vault: Path, map_file: Path) -> dict:
         raise MigrationError(f"{notes} is a symlink")
     for rec in data["files"]:
         _check_record(rec, notes, map_file)
+        if rec["temp_path"] not in (None, f"{rec['old_path']}.{data['run_id']}{TEMP_SUFFIX}"):
+            raise MigrationError(f"{map_file}: {rec['temp_path']} is not the apply temp of {rec['old_path']}")
     for key in ("old_path", "new_path"):
         if len({rec[key] for rec in data["files"]}) != len(data["files"]):
             raise MigrationError(f"{map_file}: two records share a {key}")
@@ -656,11 +610,12 @@ def _read(path: Path | None) -> bytes | None:
     return path.read_bytes() if path is not None and path.is_file() else None
 
 
-def _classify(e: _Entry, owner_before: str | None) -> _State:
-    """The first rule that holds, from the bytes on disk."""
+def _classify(e: _Entry, owner_before: str | None, moved_onto: bool) -> _State:
+    """The first rule that holds, from the bytes on disk; moved_onto: another entry moves bytes equal to
+    e.before onto e.old, so those bytes are that entry's and never prove e unchanged."""
     old, new, undo, temp = _read(e.old), _read(e.new), _read(e.undo_temp), _read(e.temp)
     temp_done = (e.temp,) if temp is not None and _sha(temp) == e.before else ()
-    if old is not None and _sha(old) == e.before:
+    if old is not None and _sha(old) == e.before and not moved_onto:
         undo_done = (e.undo_temp,) if undo is not None and _sha(undo) == e.after else ()
         return _State("unchanged", None, old, temp_done + undo_done)
     if new is not None and _sha(new) == e.after:
@@ -688,8 +643,8 @@ def _linked(targets: Mapping[str, int], blobs: Iterable[bytes | None]) -> set[in
     }
 
 
-def _settle(entries: list[_Entry], states: list[_State]) -> tuple[list[int], dict[int, bytes]]:
-    """Skip fixpoint; returns the entries to restore and their old bytes."""
+def _settle(entries: list[_Entry], states: list[_State], unmapped: list[bytes]) -> tuple[list[int], dict[int, bytes]]:
+    """Skip fixpoint; returns the entries to restore and their old bytes. unmapped: the notes no entry names."""
     skipped = {i for i, s in enumerate(states) if s.kind == "skip"}
     while True:
         live = [i for i, e in enumerate(entries) if i not in skipped and e.old != e.new]
@@ -701,8 +656,8 @@ def _settle(entries: list[_Entry], states: list[_State]) -> tuple[list[int], dic
         }
         add = {i for i in restoring if _sha(out[i]) != entries[i].before}
         targets = {entries[i].new.stem: i for i in restoring if i in live}
-        # only skipped files keep their after-state links; unchanged files still link old stems
-        blobs = [s.data for i, s in enumerate(states) if i in skipped]
+        # only skipped and unmapped files keep their after-state links; unchanged files still link old stems
+        blobs = [s.data for i, s in enumerate(states) if i in skipped] + unmapped
         add |= _linked(targets, blobs)
         staged = {entries[i].new for i in targets.values() if states[i].source == entries[i].new}
         add |= {i for i in targets.values() if entries[i].old.exists() and entries[i].old not in staged}
@@ -722,11 +677,14 @@ def undo_migration(vault: Path, map_file: Path) -> UndoReport:
     data = _load_map(vault, map_file)
     entries = [_entry(vault, data["run_id"], rec) for rec in data["files"]]
     owners = {e.old: e.before for e in entries}
+    moved_in = {(e.new, e.after) for e in entries if e.old != e.new}
+    mapped = {p for e in entries for p in (e.old, e.new)}
     try:
-        states = [_classify(e, owners.get(e.new)) for e in entries]
+        states = [_classify(e, owners.get(e.new), (e.old, e.before) in moved_in) for e in entries]
+        unmapped = [d for p, d in _read_notes(vault / "notes")[0].items() if p not in mapped]
     except OSError as exc:
         raise MigrationError(f"{exc.filename}: {exc}") from exc
-    restoring, out = _settle(entries, states)
+    restoring, out = _settle(entries, states, unmapped)
     unchanged = [i for i, s in enumerate(states) if s.kind == "unchanged"]
     ops = [_undo_op(entries[i], states[i], out[i]) for i in restoring]
     _execute(ops, map_file, [p for i in unchanged for p in states[i].cleanup])
