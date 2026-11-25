@@ -196,7 +196,13 @@ combine-as-imports = true
 # PLR0913, PLR0917); branch shapes stay byte-for-byte (PLR0911/0912/0915); pack.py's unused id_ is a
 # positional parameter of the private _task_prose_entries that tests call positionally (ARG001);
 # client.py opens the configured embedding URL (S310).
+"src/tools/engram/chunker.py" = ["PLR0913", "PLR0917"]
 "src/tools/engram/client.py" = ["PLR0913", "PLR0917", "S310"]
 "src/tools/engram/corpora.py" = ["S324"]
+"src/tools/engram/diffmap.py" = ["PLR0913", "PLR0917"]
+"src/tools/engram/findings.py" = ["PLR0913", "PLR0917", "S324"]
+"src/tools/engram/harvest.py" = ["PLR0911"]
+"src/tools/engram/indexer.py" = ["PLR0912", "PLR0915"]
 "src/tools/engram/migrate.py" = ["PLR0911"]
+"src/tools/engram/query.py" = ["PLR0913", "PLR0917"]
 "src/tools/engram/store.py" = ["S324", "S608"]
