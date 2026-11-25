@@ -1054,3 +1054,8 @@
 {"id":"35bc6ee2","kind":"pat","task":"4","queued_at":1795588268,"prompt_bytes":45936}
 {"id":"35bc6ee2","ended_at":1795588307,"elapsed_s":39,"outcome":"ok","detail":"native autopilot:pat agent (sonnet-run OAuth expired)"}
 {"kind":"handoff","site":"review","edge":"leave","at":1795588504,"phase":"review","prd":"00162-bim-migrate-ids-to-utc-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1795591383,"phase":"review","prd":"00162-bim-migrate-ids-to-utc-v1.md"}
+{"id":"eb1ad47a","kind":"bob","task":"review-00162c2","queued_at":1795591584,"prompt_bytes":22820}
+{"id":"ed7749ba","kind":"carl","task":"review-00162c2","queued_at":1795591584,"prompt_bytes":16372}
+{"id":"eb1ad47a","ended_at":1795591856,"elapsed_s":272,"outcome":"ok","detail":null}
+{"id":"ed7749ba","ended_at":1795591857,"elapsed_s":273,"outcome":"ok","detail":null}
