@@ -29,13 +29,16 @@ NOW = datetime(2026, 11, 24, 21, 30, tzinfo=UTC)
 RUN = "20261124T213000Z"
 NOW2 = datetime(2026, 11, 25, 6, 5, 9, tzinfo=UTC)
 RUN2 = "20261125T060509Z"
+# (now, its run id, the run id of another run)
+RUNS = [(NOW, RUN, RUN2), (NOW2, RUN2, RUN)]
 # summer notes in Europe/Prague: the UTC id is two hours earlier
 A, A2 = "20240715100000", "20240715080000"
 B, B2 = "20240716100000", "20240716080000"
-C = "20240717100000"
 D, D2 = "20240718100000", "20240718080000"
 # July naive notes: each new id is the old id of the next note
 CHAIN = ("20240715120000", "20240715100000", "20240715080000", "20240715060000")
+CHAIN2 = ("20240720180000", "20240720160000", "20240720140000")
+CHAIN3 = ("20240722230000", "20240722210000", "20240722190000")
 _FRESH = itertools.count()
 
 
@@ -135,18 +138,19 @@ def _links_resolve(notes: Path) -> None:
             assert (notes / f"{stem.decode()}.md").is_file(), (path, stem)
 
 
+@pytest.mark.parametrize("linker", ["notes/sub/bad.md", "notes/zz/other.md", "notes/top.md"])
 @pytest.mark.parametrize("form", ["[[{a} ]]", "[[ {a}]]", "[[{a}.md ]]"])
-def test_leftover_scan_runs_before_any_write(tmp_path: Path, form: str) -> None:
+def test_leftover_scan_runs_before_any_write(tmp_path: Path, form: str, linker: str) -> None:
     vault = _vault(tmp_path)
     _note(vault, A)
     _note(vault, B)
     ok = _put(vault, "notes/ok.md", f"[[{B}]]\n".encode())
-    # bad.md links A only in a form the rewrite leaves, so the rewrite never touches it
-    bad = _put(vault, "notes/sub/bad.md", (form.format(a=A) + "\n").encode())
+    # the linker links A only in a form the rewrite leaves, so the rewrite never touches it
+    bad = _put(vault, linker, (form.format(a=A) + "\n").encode())
     state = tmp_path / "state"
     before = _snapshot(vault)
 
-    with pytest.raises(MigrationError, match="bad.md") as err:
+    with pytest.raises(MigrationError, match=re.escape(bad.name)) as err:
         _mod.apply_migration(plan_migration(vault), state, now=NOW)
 
     assert err.value.map_file is None
@@ -161,13 +165,14 @@ def test_leftover_scan_runs_before_any_write(tmp_path: Path, form: str) -> None:
     assert result.map_file.resolve() == (state / f"{RUN}.json").resolve()
     assert bad.read_bytes() == near
     assert ok.read_bytes() == f"[[{B2}]]\n".encode()
-    assert _files(vault) == {f"notes/{A2}.md", f"notes/{B2}.md", "notes/ok.md", "notes/sub/bad.md"}
+    assert _files(vault) == {f"notes/{A2}.md", f"notes/{B2}.md", "notes/ok.md", linker}
 
 
 @pytest.mark.parametrize("order", [1, -1], ids=["forward", "reversed"])
-def test_undo_restores_chain_when_bytes_coincide(tmp_path: Path, order: int) -> None:
+@pytest.mark.parametrize("chain", [CHAIN[:3], CHAIN2, CHAIN3], ids=["chain-15", "chain-20", "chain-22"])
+def test_undo_restores_chain_when_bytes_coincide(tmp_path: Path, chain: tuple[str, ...], order: int) -> None:
     vault = _vault(tmp_path)
-    s0, s1, s2 = CHAIN[:3]
+    s0, s1, s2 = chain
     date = f"date: {_date(s0)}"
     a_before = _fm(f"id: {s0}", date)
     # A after apply and B before apply are the same bytes at the same path
@@ -176,16 +181,21 @@ def test_undo_restores_chain_when_bytes_coincide(tmp_path: Path, order: int) -> 
     a = _put(vault, f"notes/{s0}.md", a_before)
     b = _put(vault, f"notes/{s1}.md", shared)
     r = _put(vault, "notes/r.md", r_before)
+    # an undo already put back the old bytes of done.md: its entry is truly unchanged
+    done = _put(vault, "notes/done.md", f"[[{s1}]]\n".encode())
     original = _snapshot(vault)
     # the vault as apply leaves it: A moved into B's old path, B moved on to s2
     a.unlink()
     c = _put(vault, f"notes/{s2}.md", _fm(f"id: {s2}", f"{date}+02:00"))
     r.write_bytes(f"[[{s1}]] [[{s2}]]\n".encode())
+    done.write_bytes(f"[[{s2}]]\n".encode())
     files = [
         _entry(vault, a, b, a_before, (s0, s1, date, f"{date}+02:00")),
         _entry(vault, b, c, shared, (s1, s2, f"{date}+02:00", f"{date}+02:00")),
         _entry(vault, r, r, r_before),
+        _entry(vault, done, done, original[done]),
     ][::order]
+    done.write_bytes(original[done])
     map_file = _write_map(tmp_path / "state" / f"{RUN}.json", vault, files)
 
     report = _fresh().undo_migration(vault, map_file)
@@ -195,25 +205,32 @@ def test_undo_restores_chain_when_bytes_coincide(tmp_path: Path, order: int) -> 
     # b's old path is a's new path, so a report path names a or b only by position
     assert len(report.restored) == 3
     assert {_abs(vault, p) for p in report.restored} <= {a, b, c, r}
-    assert (report.unchanged, report.skipped) == ((), ())
+    assert ([_abs(vault, p) for p in report.unchanged], report.skipped) == ([done], ())
 
 
 @pytest.mark.parametrize(
-    ("linker", "text", "kept"),
+    ("linker", "text", "kept", "existed"),
     [
-        ("notes/new.md", f"see [[{A2}]]\n", True),
-        ("notes/plain.md", f"text [[{A2}]]\n", True),
-        ("notes/new.md", f"[[{A2}-meeting]] [[x|{A2}]] [[{A2}1]]\n", False),
+        ("notes/new.md", f"see [[{A2}]]\n", True, False),
+        ("notes/deep/x.md", f"see [[{A2}]]\n", True, False),
+        ("notes/plain.md", f"text [[{A2}]]\n", True, True),
+        ("notes/q/s/edited.md", f"text [[{A2}]]\n", True, True),
+        ("notes/zz/near.md", f"[[{A2}-meeting]] [[x|{A2}]] [[{A2}1]]\n", False, False),
     ],
-    ids=["added", "edited", "near-miss"],
+    ids=["added", "added-deep", "edited", "edited-deep", "near-miss"],
 )
-def test_undo_keeps_target_linked_by_unmapped_note(tmp_path: Path, linker: str, text: str, kept: bool) -> None:
+def test_undo_keeps_target_linked_by_unmapped_note(
+    tmp_path: Path, linker: str, text: str, kept: bool, existed: bool
+) -> None:
     vault = _vault(tmp_path)
     notes = vault / "notes"
     a, d = _note(vault, A), _note(vault, D)
     r = _put(vault, "notes/r.md", f"[[{A}]]\n".encode())
     only = _put(vault, "notes/only.md", f"[[{D}]]\n".encode())
     _put(vault, "notes/plain.md", b"text\n")
+    if existed:
+        # an unmapped note from before apply, edited after apply
+        _put(vault, linker, b"text\n")
     original = _snapshot(vault)
     result = _mod.apply_migration(plan_migration(vault), tmp_path / "state", now=NOW)
     # the unmapped note links A by its new stem after apply
@@ -235,59 +252,70 @@ def test_undo_keeps_target_linked_by_unmapped_note(tmp_path: Path, linker: str, 
     assert _temps(vault) == []
 
 
+@pytest.mark.parametrize(("now", "run", "other_run"), RUNS, ids=["run-1", "run-2"])
 @pytest.mark.parametrize("stem", [A, B])
-def test_apply_refuses_existing_temp_before_map(tmp_path: Path, stem: str) -> None:
+def test_apply_refuses_existing_temp_before_map(
+    tmp_path: Path, stem: str, now: datetime, run: str, other_run: str
+) -> None:
     vault = _vault(tmp_path)
     _note(vault, A)
     _note(vault, B)
     _put(vault, "notes/r.md", f"[[{A}]] [[{B}]]\n".encode())
     # the temp path of this run: the run id comes from now
-    temp = _put(vault, f"notes/{stem}.md.{RUN2}.migrating", b"keep me\n")
+    temp = _put(vault, f"notes/{stem}.md.{run}.migrating", b"keep me\n")
     state = tmp_path / "state"
     plan = plan_migration(vault)
     before = _snapshot(vault)
 
     with pytest.raises(MigrationError) as err:
-        _mod.apply_migration(plan, state, now=NOW2)
+        _mod.apply_migration(plan, state, now=now)
 
     assert err.value.map_file is None
     assert _maps(state) == []
     assert _snapshot(vault) == before
     assert temp.read_bytes() == b"keep me\n"
 
-    # without the stray file the same vault applies under that run id
+    # a stray temp file of another run does not block this run
     temp.unlink()
-    result = _mod.apply_migration(plan_migration(vault), state, now=NOW2)
+    stray = _put(vault, f"notes/{stem}.md.{other_run}.migrating", b"keep me\n")
+    result = _mod.apply_migration(plan_migration(vault), state, now=now)
 
-    assert result.map_file.resolve() == (state / f"{RUN2}.json").resolve()
-    assert _files(vault) == {f"notes/{A2}.md", f"notes/{B2}.md", "notes/r.md"}
+    assert result.map_file.resolve() == (state / f"{run}.json").resolve()
+    assert stray.read_bytes() == b"keep me\n"
+    stray_rel = stray.relative_to(vault).as_posix()
+    assert _files(vault) == {f"notes/{A2}.md", f"notes/{B2}.md", "notes/r.md", stray_rel}
 
 
 @pytest.mark.parametrize(
     "temp",
     [
         "notes/other.md",
-        f"notes/{A}.md.{RUN2}.migrating",
-        f"notes/{B}.md.{RUN}.migrating",
-        f"notes/{A}.md.{RUN}.migrating.md",
-        f"notes/sub/{A}.md.{RUN}.migrating",
-        f"{A}.md.{RUN}.migrating",
+        "notes/{s}.md.{other_run}.migrating",
+        "notes/{o}.md.{run}.migrating",
+        "notes/{s}.md.{run}.migrating.md",
+        "notes/sub/{s}.md.{run}.migrating",
+        "{s}.md.{run}.migrating",
     ],
     ids=["ordinary-note", "other-run", "other-record", "extra-suffix", "other-dir", "vault-root"],
 )
-def test_undo_rejects_foreign_temp_path(tmp_path: Path, temp: str) -> None:
+@pytest.mark.parametrize("runs", RUNS, ids=["run-1", "run-2"])
+@pytest.mark.parametrize("record_stems", [(A, B), (B, A)], ids=["record-a", "record-b"])
+def test_undo_rejects_foreign_temp_path(
+    tmp_path: Path, record_stems: tuple[str, str], runs: tuple[datetime, str, str], temp: str
+) -> None:
+    (stem, other_stem), (now, run, other_run) = record_stems, runs
     vault = _vault(tmp_path)
     _note(vault, A)
     _note(vault, B)
     _put(vault, "notes/r.md", f"[[{A}]] [[{B}]]\n".encode())
     other = _put(vault, "notes/other.md", b"plain note\n")
     original = _snapshot(vault)
-    result = _mod.apply_migration(plan_migration(vault), tmp_path / "state", now=NOW)
+    result = _mod.apply_migration(plan_migration(vault), tmp_path / "state", now=now)
     doc = json.loads(result.map_file.read_text("utf-8"))
-    record = next(e for e in doc["files"] if e["old_path"] == f"notes/{A}.md")
-    assert record["temp_path"] == f"notes/{A}.md.{RUN}.migrating"
-    record["temp_path"] = temp
-    forged = _put(tmp_path, f"forged/{RUN}.json", json.dumps(doc, indent=2, sort_keys=True).encode())
+    record = next(e for e in doc["files"] if e["old_path"] == f"notes/{stem}.md")
+    assert record["temp_path"] == f"notes/{stem}.md.{run}.migrating"
+    record["temp_path"] = temp.format(s=stem, o=other_stem, run=run, other_run=other_run)
+    forged = _put(tmp_path, f"forged/{run}.json", json.dumps(doc, indent=2, sort_keys=True).encode())
     fresh = _fresh()
     before = _snapshot(tmp_path)
 
@@ -304,13 +332,14 @@ def test_undo_rejects_foreign_temp_path(tmp_path: Path, temp: str) -> None:
     assert _snapshot(vault) == original
 
 
-def test_apply_refuses_symlinked_notes_root(tmp_path: Path) -> None:
+@pytest.mark.parametrize("target", ["elsewhere/notes", "backup/copy", "vault/store/notes"])
+def test_apply_refuses_symlinked_notes_root(tmp_path: Path, target: str) -> None:
     vault = _vault(tmp_path)
     _note(vault, A)
     _note(vault, B)
     _put(vault, "notes/r.md", f"[[{A}]] [[{B}]]\n".encode())
     plan = plan_migration(vault)
-    copy = shutil.copytree(vault / "notes", tmp_path / "elsewhere" / "notes")
+    copy = shutil.copytree(vault / "notes", tmp_path / target)
     shutil.rmtree(vault / "notes")
     (vault / "notes").symlink_to(copy, target_is_directory=True)
     state = tmp_path / "state"
@@ -342,9 +371,21 @@ def test_fence_not_closed_by_blockquote_line(tmp_path: Path) -> None:
     nested_crlf = "```\r\n> ```\r\n[[{a}]]\r\n```\r\n[[{x}]]\r\n"
     longer = "````\n> ````\n[[{a}]]\n````\n[[{x}]]\n"
     quoted = "> ```\n> [[{a}]]\n> ```\n[[{x}]]\n"
+    intro_nested = "intro\n```\n> ```\n[[{a}]]\n```\n[[{x}]]\n"
+    intro_quoted = "intro\n> ```\n> [[{a}]]\n> ```\n[[{x}]]\n"
+    plain_then_quoted = "```\n[[{a}]]\n```\n> ```\n> [[{a}]]\n> ```\n[[{x}]]\n"
+    templates = {
+        "nested": nested,
+        "crlf": nested_crlf,
+        "longer": longer,
+        "quoted": quoted,
+        "intro-nested": intro_nested,
+        "intro-quoted": intro_quoted,
+        "plain-then-quoted": plain_then_quoted,
+    }
     refs = {
         _put(vault, f"notes/{name}.md", tpl.format(a=A, x=A).encode()): tpl.format(a=A, x=A2).encode()
-        for name, tpl in (("nested", nested), ("crlf", nested_crlf), ("longer", longer), ("quoted", quoted))
+        for name, tpl in templates.items()
     }
 
     _mod.apply_migration(plan_migration(vault), tmp_path / "state", now=NOW)
@@ -353,11 +394,22 @@ def test_fence_not_closed_by_blockquote_line(tmp_path: Path) -> None:
     assert (vault / "notes" / f"{A2}.md").read_bytes() == _migrated(A, A2)
 
 
-def test_yaml_tagged_type_is_skipped(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "line",
+    [
+        "type: &kind document",
+        "type: !tag document",
+        "type: *alias",
+        "type: &x note",
+        "type: !!str document",
+        "type: *y",
+        "type: !tag",
+    ],
+)
+def test_yaml_tagged_type_is_skipped(tmp_path: Path, line: str) -> None:
     vault = _vault(tmp_path)
     notes = vault / "notes"
-    lines = {A: "type: &kind document", B: "type: !tag document", C: "type: *alias"}
-    tagged = {_put(vault, f"notes/{s}.md", _fm(f"id: {s}", line, f"date: {_date(s)}")) for s, line in lines.items()}
+    tagged = {_put(vault, f"notes/{A}.md", _fm(f"id: {A}", line, f"date: {_date(A)}"))}
     plain = _put(vault, f"notes/{D}.md", _fm(f"id: {D}", "type: note", f"date: {_date(D)}"))
 
     plan = plan_migration(vault)
