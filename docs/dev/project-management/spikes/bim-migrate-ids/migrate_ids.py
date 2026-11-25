@@ -37,28 +37,21 @@ REASON_SYMLINK = "file is a symlink"
 REASON_STEM_SHARED = "old stem shared with another file"
 REASON_TYPE_UNKNOWN = "type is a block scalar or empty"
 
-# the pure text helpers live in migrate_ids_text.py; load it by path and re-export every name
+# the pure text helpers live in migrate_ids_text.py; load it by path
 _text_spec = importlib.util.spec_from_file_location("migrate_ids_text", Path(__file__).with_name("migrate_ids_text.py"))
 _text = importlib.util.module_from_spec(_text_spec)
 sys.modules["migrate_ids_text"] = _text
 _text_spec.loader.exec_module(_text)
 from migrate_ids_text import (  # the text module is registered above
-    _CLOSER,
-    _CONTAINER,
-    _EOL,
-    _WIKILINK_TARGET,
     DATE_LINE,
-    FENCE,
     FRONTMATTER,
     ID_LINE,
-    INLINE_CODE,
     TYPE_BLOCK,
     TYPE_DOCUMENT,
     _hits,
     _link_targets,
     _unprotected,
     leftover_pattern,
-    protected_spans,
     rewrite_references,
     stem_pattern,
 )

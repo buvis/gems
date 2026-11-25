@@ -1,4 +1,4 @@
-"""Byte regexes and link helpers of migrate_ids.py (spike, PRD 00162); migrate_ids re-exports every name.
+"""Byte regexes and link helpers of migrate_ids.py (spike, PRD 00162).
 
 Design: docs/dev/project-management/designs/00162-bim-migrate-ids-to-utc-v1-design.md
 """
