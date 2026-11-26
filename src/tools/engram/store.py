@@ -1,10 +1,11 @@
 """Chunk store: SQLite-backed FTS5 + sqlite-vec index over corpus chunks."""
 
-import fcntl
 import hashlib
+import importlib
 import os
 import sqlite3
 import struct
+import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -15,6 +16,9 @@ from typing import Any, Literal, cast
 import sqlite_vec
 
 from engram.client import Vector, load_corpus_settings
+
+if sys.platform != "win32":
+    import fcntl
 
 DEFAULT_DB_PATH = Path.home() / ".local" / "share" / "engram" / "engram.db"
 # Reserved doc type for source text outside emitted symbol spans. Not a
@@ -96,17 +100,34 @@ class StoreBusyError(RuntimeError):
     pass
 
 
+def _lock_nonblocking_windows(fd: int, lock_path: Path) -> None:
+    """Take a non-blocking exclusive lock on the first byte of fd; raise StoreBusyError if held."""
+    msvcrt = importlib.import_module("msvcrt")
+    try:
+        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+    except OSError:
+        raise StoreBusyError(f"engram store busy: {lock_path} is held by another harvest or rebuild") from None
+
+
 @contextmanager
 def write_lock(lock_path: Path) -> Iterator[None]:
     """Hold an exclusive non-blocking flock on lock_path; raise if already held."""
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(lock_path, os.O_RDWR | os.O_CREAT)
     try:
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise StoreBusyError(f"engram store busy: {lock_path} is held by another harvest or rebuild") from None
-        yield
+        if sys.platform == "win32":
+            _lock_nonblocking_windows(fd, lock_path)
+            msvcrt = importlib.import_module("msvcrt")
+            try:
+                yield
+            finally:
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        else:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise StoreBusyError(f"engram store busy: {lock_path} is held by another harvest or rebuild") from None
+            yield
     finally:
         os.close(fd)
 
