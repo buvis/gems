@@ -937,3 +937,42 @@
 {"id":"653411a0","ended_at":1794229942,"elapsed_s":342,"outcome":"ok","detail":null}
 {"id":"6b831412","ended_at":1794230169,"elapsed_s":577,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"resume","at":1795588001,"phase":"build","prd":"00174-engram-port-core-library-v1.md"}
+{"id":"d5a9fafd","kind":"tess","task":"1","queued_at":1795590060,"prompt_bytes":13704}
+{"id":"d5a9fafd","ended_at":1795590128,"elapsed_s":68,"outcome":"ok","detail":null}
+{"id":"bdd87dca","kind":"devon","task":"1","queued_at":1795590158,"prompt_bytes":3181}
+{"id":"bdd87dca","ended_at":1795590329,"elapsed_s":171,"outcome":"ok","detail":"8 weak points"}
+{"id":"24fda380","kind":"ivan","task":"1","queued_at":1795590389,"prompt_bytes":39995}
+{"id":"24fda380","ended_at":1795590416,"elapsed_s":27,"outcome":"ok","detail":null}
+{"id":"7b450cb5","kind":"pat","task":"1","queued_at":1795590447,"prompt_bytes":12764}
+{"id":"7b450cb5","ended_at":1795590469,"elapsed_s":22,"outcome":"ok","detail":"sonnet-run OAuth failure; native autopilot:pat fallback; LOW only"}
+{"id":"33788b82","kind":"ivan","task":"2","queued_at":1795590511,"prompt_bytes":21548}
+{"id":"33788b82","ended_at":1795590591,"elapsed_s":80,"outcome":"ok","detail":null}
+{"id":"114c5159","kind":"ivan","task":"3","queued_at":1795590622,"prompt_bytes":39187}
+{"id":"114c5159","ended_at":1795590827,"elapsed_s":205,"outcome":"ok","detail":null}
+{"id":"975d1bbf","kind":"pat","task":"3","queued_at":1795590880,"prompt_bytes":23370}
+{"id":"975d1bbf","ended_at":1795590900,"elapsed_s":20,"outcome":"ok","detail":"LOW only"}
+{"id":"f893412a","kind":"ivan","task":"4","queued_at":1795590931,"prompt_bytes":39495}
+{"id":"f893412a","ended_at":1795591123,"elapsed_s":192,"outcome":"ok","detail":null}
+{"id":"d903b398","kind":"pat","task":"4","queued_at":1795591172,"prompt_bytes":18690}
+{"id":"d903b398","ended_at":1795591184,"elapsed_s":12,"outcome":"ok","detail":"NO FINDINGS"}
+{"id":"a8b32f2f","kind":"ivan","task":"5","queued_at":1795591216,"prompt_bytes":39470}
+{"id":"a8b32f2f","ended_at":1795591384,"elapsed_s":168,"outcome":"ok","detail":null}
+{"id":"8bea180d","kind":"pat","task":"5","queued_at":1795696172,"prompt_bytes":21184}
+{"id":"8bea180d","ended_at":1795696209,"elapsed_s":37,"outcome":"ok","detail":"LOW only"}
+{"id":"37451e44","kind":"tess","task":"6","queued_at":1795696250,"prompt_bytes":28536}
+{"id":"37451e44","ended_at":1795696374,"elapsed_s":124,"outcome":"ok","detail":null}
+{"id":"d5bcf1a2","kind":"devon","task":"6","queued_at":1795696392,"prompt_bytes":3076}
+{"id":"d5bcf1a2","ended_at":1795696595,"elapsed_s":203,"outcome":"ok","detail":"8 weak points"}
+{"id":"a87a687c","kind":"ivan","task":"6","queued_at":1795696689,"prompt_bytes":19997}
+{"id":"a87a687c","ended_at":1795696728,"elapsed_s":39,"outcome":"ok","detail":null}
+{"id":"da49da6f","kind":"pat","task":"6","queued_at":1795696759,"prompt_bytes":23710}
+{"id":"da49da6f","ended_at":1795696778,"elapsed_s":19,"outcome":"ok","detail":"LOW only"}
+{"id":"74948b5f","kind":"ivan","task":"7","queued_at":1795696805,"prompt_bytes":39695}
+{"id":"74948b5f","ended_at":1795696977,"elapsed_s":172,"outcome":"ok","detail":"blocked on sibling test import"}
+{"id":"5e6e45d1","kind":"ivan","task":"8","queued_at":1795697056,"prompt_bytes":39098}
+{"id":"5e6e45d1","ended_at":1795697175,"elapsed_s":119,"outcome":"ok","detail":null}
+{"id":"009a18c8","kind":"ivan","task":"9","queued_at":1795697228,"prompt_bytes":39872}
+{"id":"009a18c8","ended_at":1795697451,"elapsed_s":223,"outcome":"ok","detail":null}
+{"id":"356005f2","kind":"ivan","task":"10","queued_at":1795697524,"prompt_bytes":36199}
+{"id":"356005f2","ended_at":1795697565,"elapsed_s":41,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1795698490,"phase":"review","prd":"00174-engram-port-core-library-v1.md"}
