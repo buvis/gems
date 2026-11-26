@@ -212,3 +212,5 @@ combine-as-imports = true
 "tests/tools/engram/test_backfill.py" = ["RUF005"]
 "tests/tools/engram/test_backfill_empty_transition.py" = ["RUF005"]
 "tests/tools/engram/test_cli_pack_diff.py" = ["S324"]
+"tests/tools/engram/test_diffmap.py" = ["E501"]
+"tests/tools/engram/test_findings_store.py" = ["S324"]
