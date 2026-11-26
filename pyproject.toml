@@ -208,3 +208,7 @@ combine-as-imports = true
 "src/tools/engram/pack.py" = ["ARG001", "PLR0913", "PLR0917"]
 "src/tools/engram/query.py" = ["PLR0913", "PLR0917"]
 "src/tools/engram/store.py" = ["S324", "S608"]
+# Ported engram tests: no edits beyond helper imports and safe ruff --fix (PRD 00174).
+"tests/tools/engram/test_backfill.py" = ["RUF005"]
+"tests/tools/engram/test_backfill_empty_transition.py" = ["RUF005"]
+"tests/tools/engram/test_cli_pack_diff.py" = ["S324"]
