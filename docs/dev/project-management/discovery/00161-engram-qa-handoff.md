@@ -30,14 +30,13 @@ Steps 2-5 updated 2026-11-24 against Gems cbf87c4b.
 | 3. Pin source and refresh inventory | Done 2026-11-24: source pinned to `e413696`; the plan freshness line, inventory rows and Phase 1 text are refreshed. |
 | 4. Reinstall standalone; optional backfill | Checked read-only 2026-11-24, no reinstall needed: the installed tool's source files are identical to `src/engram/` at `e413696`. `uv tool list` could not run in the sandbox (read-only tools directory). No reinstall, backfill, rebuild or model repin was performed. Backfill stays optional and still requires the stated backup and explicit authorization. |
 | 5. Create port Phase 1 PRD | Done 2026-11-24: [00174](../prds/done/00174-engram-port-core-library-v1.md). Implemented 2026-11-28 on `feature/engram-port` (PR #302). QA PRDs 00185-00195 stay in hold; Phase 1 releases none of them. |
-| Later phases | Not started by this session. Create each phase after the preceding phase lands, as the original handoff requires. Phase 5 also waits for 00122, still in the executable backlog at this check. |
+| Later phases | Gems PRDs 00196–00199 and standalone Engram PRD 00028 are queued in dependency order. Each phase checks readiness before selection. Phase 5 also depends on Gems PRD 00122, which is done. See the [phase list](00161-engram-port-plan.md#phases-dependency-order). |
 
 The older instruction to ask approval for every phase PRD is superseded by the
 user's current standing authorization for routine work. Explicit production
 data, install-tool permissions, release and retirement restrictions still apply.
 
-No port job was launched by this status check. The next port session implements
-PRD 00174; it does not drain the QA follow-ups before the port exists.
+The next port session starts PRD 00196 after the Phase 1 Test workflow passes on master. The QA release checkpoints control when held PRDs enter the backlog.
 
 Authority: user decision of 2026-11-16 in
 [the port plan](00161-engram-port-plan.md), reaffirmed on 2026-11-23.
