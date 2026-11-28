@@ -976,3 +976,14 @@
 {"id":"356005f2","kind":"ivan","task":"10","queued_at":1795697524,"prompt_bytes":36199}
 {"id":"356005f2","ended_at":1795697565,"elapsed_s":41,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1795698490,"phase":"review","prd":"00174-engram-port-core-library-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1795883591,"phase":"review","prd":"00174-engram-port-core-library-v1.md"}
+{"id":"89589dec","kind":"bob","task":"review-00174-c1","queued_at":1795883852,"prompt_bytes":13420}
+{"id":"b9747511","kind":"carl","task":"review-00174-c1","queued_at":1795883852,"prompt_bytes":6591}
+{"id":"a38fb9ba","kind":"bob","task":"review-00174-c1","queued_at":1795883931,"detail":"retry of 89589dec"}
+{"id":"89589dec","ended_at":1795883936,"elapsed_s":84,"outcome":"error","detail":"exit 1: input_too_large (1231897 > 1048576 chars)"}
+{"id":"89589dec","ended_at":1795883938,"elapsed_s":86,"outcome":"error","detail":"exit 1: input_too_large"}
+{"id":"a38fb9ba","ended_at":1795883990,"elapsed_s":59,"outcome":"ok","detail":"retry"}
+{"id":"b9747511","ended_at":1795884087,"elapsed_s":235,"outcome":"ok","detail":null}
+{"id":"a38fb9ba","ended_at":1795884191,"elapsed_s":260,"outcome":"ok","detail":null}
+{"id":"b9747511","ended_at":1795884191,"elapsed_s":339,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1795884249,"phase":"done","prd":"00174-engram-port-core-library-v1.md"}
