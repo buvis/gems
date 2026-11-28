@@ -41,6 +41,32 @@ def instruction_link(config: Settings, host: str) -> Path:
     return config.agents_root.parent / HOST_INSTRUCTION_PATHS[host]
 
 
+def test_sync_records_rule_removals_before_refusing_a_changed_union_view(tmp_path: Path) -> None:
+    source = tmp_path / "personal"
+    first = make_rule(source, "first")
+    second = make_rule(source, "second")
+    config = settings(tmp_path, source)
+    run(config)
+    previous = read_state(config)
+    shutil.rmtree(first)
+    shutil.rmtree(second)
+    changed = config.agents_root / "rules" / "second"
+    changed.unlink()
+    changed.mkdir()
+
+    with pytest.raises(BraidError, match="refusing to clean changed managed path") as exc:
+        run(config)
+
+    assert str(changed) in str(exc.value)
+    assert changed.is_dir()
+    assert not os.path.lexists(config.agents_root / "rules" / "first")
+    assert not os.path.lexists(config.claude_root / "rules" / "first.md")
+    assert not os.path.lexists(config.claude_root / "rules" / "second.md")
+    del previous["rules"]["union"]["first"]
+    previous["rules"]["projected"]["claude"] = {}
+    assert read_state(config) == previous
+
+
 # --- exit criteria -------------------------------------------------------------------------
 
 
