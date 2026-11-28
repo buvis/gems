@@ -1,0 +1,36 @@
+{
+  "batch_id": "202611250726",
+  "items": [
+    {
+      "type": "deferred_decision",
+      "status": "deferred",
+      "prd": "00174-engram-port-core-library-v1.md",
+      "cycle": 0,
+      "severity": "low",
+      "issue": "tests/tools/engram/test_write_lock_windows.py imports fcntl at module level; on a real win32 host collection fails before the class skipif applies",
+      "action": "guard the import with sys.platform or import lazily in _probe_is_locked when a Windows CI cell is added (port Phase 4 or later)",
+      "reason": "no Windows CI cell runs gems tests today; Pat task-6 LOW"
+    },
+    {
+      "type": "deferred_decision",
+      "status": "deferred",
+      "prd": "00174-engram-port-core-library-v1.md",
+      "cycle": 0,
+      "severity": "medium",
+      "issue": "pre-existing: lib tests that invoke @buvis_options commands (e.g. tests/lib/pybase/configuration/test_click_integration.py) run the real auto-updater; when the checkout's version is behind PyPI (this branch 0.20.0 vs 0.21.0) it upgrades the worktree .venv from PyPI and execvp-replaces the pytest process, silently ending the run with exit 0/1 and no summary",
+      "action": "gate ran with BUVIS_DEV_MODE=1 (the updater documented guard); fix belongs in tests/conftest.py (autouse BUVIS_DEV_MODE=1 or auto_update=False) in its own PRD; merging origin/master (0.21.0) before the PR also hides it",
+      "reason": "outside PRD 00174 scope (library test isolation); not caused by the engram port"
+    },
+    {
+      "type": "deferred_decision",
+      "status": "deferred",
+      "prd": "00174-engram-port-core-library-v1.md",
+      "cycle": 1,
+      "severity": "\ud83d\udfe0",
+      "file": "tests/tools/engram/test_cli_index_rebuild.py:278",
+      "issue": "The rebuild failure test leaves `DEFAULT_DB_PATH` pointed at the live user store. It can delete the user's `.rebuild-tmp` file before the fake index raises. Redirect the database path to `tmp_path` in this test and the harvest tests that acquire the default lock.",
+      "action": "deferred",
+      "reason": "High refuted: the write lock blocks deletion during a real rebuild; only a stale .rebuild-tmp and the .lock under ~/.local/share/engram are touched, never the live DB. Real test-isolation gap in byte-copied source tests that PRD 00174 forbids editing: redirect DEFAULT_DB_PATH to tmp_path in test_index_rebuild_failure_leaves_live_db_untouched and the harvest tests during the cutover PRD."
+    }
+  ]
+}

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **engram**: engram extra with the ported Engram library; the engram command arrives with the cutover release
+
 ### Fixed
 
 - **dot**: print `dot run` output with bracketed paths and emoji codes intact, without a Rich markup crash.
