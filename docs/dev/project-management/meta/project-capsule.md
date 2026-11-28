@@ -28,7 +28,8 @@ Generated: 2026-11-25 (catchup: feature/engram-port, autopilot batch 20261125072
 ## Active Work
 
 ### feature/engram-port (worktree `~/git/src/worktrees/gems/engram-port`), batch 202611250726
-- wip: 00174-engram-port-core-library-v1 (port Phase 1: copy buvis/engram e413696 `src/engram` -> `src/tools/engram`, tests -> `tests/tools/engram`, `engram` extra with exact pins, deferred console script in `check_tool_wiring.py`). Behavior parity is the contract: no string/SQL/cache-key/default-path change; tree-sitter pinned 0.26.1 because chunk output keys the production cache.
+- [x] 00174-engram-port-core-library-v1 (1 cycle; 10 tasks; 1356 ported tests + Windows lock tests, coverage 96.65%). 3 deferred items in `autopilot/deferred/202611250726-deferred.json`; hold stub 00175 (rebuild test touches the live user store dir). Full suite needs `BUVIS_DEV_MODE=1` while this branch's version trails PyPI (auto-updater execvp's pytest).
+- Was: 00174 (port Phase 1: copy buvis/engram e413696 `src/engram` -> `src/tools/engram`, tests -> `tests/tools/engram`, `engram` extra with exact pins, deferred console script in `check_tool_wiring.py`). Behavior parity is the contract: no string/SQL/cache-key/default-path change; tree-sitter pinned 0.26.1 because chunk output keys the production cache.
 - Held QA PRDs 00163-00173 change behavior on purpose and must NOT leak into this port.
 - Premise re-checked 2026-11-25: `git -C ~/git/src/github.com/buvis/engram diff --quiet e413696 HEAD -- src tests` exits 0.
 - Branch so far is docs-only (port plan, QA handoff, PRDs). origin/master moved one commit past the fork point (c570e042, machine-local config layer #275); expect a `pyproject.toml`/`uv.lock` merge when this branch rejoins master.
