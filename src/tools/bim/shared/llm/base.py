@@ -179,10 +179,15 @@ def validate_payload(schema: type[SchemaT], data: Any, *, backend: str) -> Schem
 
 
 def _kill_group(pid: int) -> None:
-    """Kill the CLI's whole process group; a group that is already gone is fine."""
+    """Kill the CLI's whole process group; a group that is already gone is fine.
+
+    macOS answers EPERM, not ESRCH, while the group holds only exiting or zombie members,
+    so EPERM counts as gone too.
+    """
+    # ponytail: EPERM is also what a setuid member would answer; that member keeps running.
     try:
         os.killpg(pid, signal.SIGKILL)
-    except ProcessLookupError:
+    except (ProcessLookupError, PermissionError):
         pass
 
 

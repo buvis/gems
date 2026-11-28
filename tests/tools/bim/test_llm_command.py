@@ -183,6 +183,15 @@ class TestCommandRunCli:
         finally:
             _kill_leftovers(pid_file)
 
+    def test_command_run_cli_treats_eperm_from_a_dying_group_as_gone(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        # macOS answers killpg with EPERM when the group holds only exiting or zombie members.
+        def eperm(pid: int, sig: int) -> None:
+            raise PermissionError(1, "Operation not permitted")
+
+        monkeypatch.setattr(os, "killpg", eperm)
+
+        assert run_cli(_py(_ECHO_STDIN), "hi", timeout=5.0, backend="cli") == "got:hi"
+
     def test_command_run_cli_keyboard_interrupt_kills_the_process_group_and_reraises(self, tmp_path: Path) -> None:
         pid_file = tmp_path / "pids"
         stop = threading.Event()
