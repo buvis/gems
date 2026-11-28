@@ -20,7 +20,13 @@
       "file": "src/tools/bim/commands/doc/shared/llm.py:94",
       "issue": "A named ollama or openai entry without model loads and passes health, then fails every doc call with a raw LLMConfigError. Rejecting it in resolve_doc_route at config load would be cheaper for the user. Not a PRD requirement; the approved design checks the effective model at invocation.",
       "reason": "deferred by review-close",
-      "prd": "00151-bim-tiromex-backends-v1.md"
+      "prd": "00151-bim-tiromex-backends-v1.md",
+      "resolved": {
+        "commit": "1d96e300",
+        "date": "2026-11-28",
+        "by": "user request after batch close (fix cycle-1 named-model deferral)",
+        "note": "resolve_doc_route rejects a backend or fallback ollama/openai entry without model, so BimSettings load fails; the four test_rejects_a_named_http_entry_that_needs_a_model_and_has_none cases fail on the old code."
+      }
     },
     {
       "type": "deferred_decision",
