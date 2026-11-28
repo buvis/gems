@@ -175,6 +175,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install dependencies
+        env:
+          UV_PYTHON: ${{ matrix.python-version }}
+          # Engram needs loadable SQLite extensions, which macOS setup-python builds can omit.
+          UV_MANAGED_PYTHON: ${{ matrix.os == 'macos-latest' && contains(matrix.group.tools, 'engram') && 'true' || 'false' }}
         run: uv sync --locked --all-extras --no-default-groups --group test
 
       - name: Run selected tool tests
