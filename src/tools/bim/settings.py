@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 from buvis.pybase.configuration import GlobalSettings
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import SettingsConfigDict
 
 from bim.commands.doc.shared.llm import resolve_doc_route
 from bim.commands.doc.shared.settings_models import DocSettings
 from bim.commands.tx.shared.settings import TxSettings
 from bim.shared.llm import LLMBackendSettings
+from bim.shared.mirrors import DEFAULT_ARTICLES_ROOT, check_root_name, check_root_path
 
 
 class BimSettings(GlobalSettings):
@@ -28,6 +29,22 @@ class BimSettings(GlobalSettings):
     tiromex_folder: str = "tiromex"
     tx: TxSettings = Field(default_factory=TxSettings)
     llm: dict[str, LLMBackendSettings] = Field(default_factory=dict)
+    mirrors: dict[str, str | None] = Field(default_factory=dict)
+    mirror_articles_root: str = DEFAULT_ARTICLES_ROOT
+
+    @field_validator("mirrors")
+    @classmethod
+    def _mirrors_valid(cls, value: dict[str, str | None]) -> dict[str, str | None]:
+        for name, path in value.items():
+            check_root_name(name)
+            check_root_path(name, path)
+        return value
+
+    @field_validator("mirror_articles_root")
+    @classmethod
+    def _articles_root_name_valid(cls, value: str) -> str:
+        # Not checked against mirrors: a host without the mirror still runs bim.
+        return check_root_name(value)
 
     @model_validator(mode="after")
     def _doc_backends_exist(self) -> BimSettings:
