@@ -54,9 +54,10 @@ This was an independent read-only review. The PRD changes listed in the disposit
 | L6 | Low | 00197 | "Both adapters" contradicted the replacement of argparse. | Fixed: the Click adapter is compared alone. |
 | L7 | Low | 00198 | Concurrent catchup writes break the hash check. | Fixed: runbook step 1 pauses writers. |
 
+- bge-m3 pooling (M11): the cached `ggml-org/bge-m3-Q8_0-GGUF` file sets `bert.pooling_type = 2`, which is CLS in llama.cpp's pooling enum. Production passes no pooling flag, so llama-server uses CLS, the same as the eval's `cls` (read from the GGUF header, 2026-11-29).
+
 ## Assumptions not verified
 
-- The llama-server default pooling for the bge-m3 GGUF equals the eval's `cls` (M11).
 - Autopilot numbers new hold stubs as the local maximum plus one (L1 renumbering targets).
 - Which machines other than this one still have a standalone `engram` (H1 risk entry).
 - Whether pack output contains timestamps that make fixtures unstable (M1 capture repeatability will show it).
