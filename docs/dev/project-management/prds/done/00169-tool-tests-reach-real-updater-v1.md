@@ -9,12 +9,12 @@ Source: found 2026-11-24 while implementing PRD 00166 on branch `feature/config-
 
 ## Problem
 
-`tests/tools/backup/` has no conftest. Its tests resolve settings from the developer's real `HOME`, so a local `buvis-backup.yaml` or machine-local layer can change their result or let them read real state. Other tool test directories (for example `tests/tools/sysup/conftest.py`) point `HOME` and the XDG directories at `tmp_path`.
+`tests/tools/backup/` has no conftest. Its tests resolve settings from the developer's real `HOME`, so a local `buvis-backup.yaml` or machine-local layer can change their result or let them read real state. The config loader also searches an inherited `BUVIS_CONFIG_DIR` before the home-based directories. Other tool test directories (for example `tests/tools/sysup/conftest.py`) point `HOME` and the XDG directories at `tmp_path`.
 
 ## Solution
 
-1. Add `tests/tools/backup/conftest.py` with one autouse fixture that points `HOME`, `XDG_CONFIG_HOME` and `XDG_STATE_HOME` at `tmp_path`, as `tests/tools/sysup/conftest.py` does.
-2. Add one regression test in `tests/tools/backup/test_backup_cli.py` that proves the backup tests run under a scratch `HOME`.
+1. Add `tests/tools/backup/conftest.py` with one autouse fixture that points `HOME`, `XDG_CONFIG_HOME` and `XDG_STATE_HOME` at `tmp_path` and clears inherited `BUVIS_CONFIG_DIR`.
+2. Add one regression test in `tests/tools/backup/test_backup_cli.py` that checks these environment defaults.
 
 Exact fixture for the new `tests/tools/backup/conftest.py`:
 
@@ -35,6 +35,7 @@ def isolate_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    monkeypatch.delenv("BUVIS_CONFIG_DIR", raising=False)
 ```
 
 No CHANGELOG entry: test-only change.
@@ -42,7 +43,8 @@ No CHANGELOG entry: test-only change.
 ## Requirements
 
 ### Must have
-- Every test under `tests/tools/backup/` runs with `HOME`, `XDG_CONFIG_HOME` and `XDG_STATE_HOME` under its `tmp_path`.
+- Every test under `tests/tools/backup/` starts with `HOME`, `XDG_CONFIG_HOME` and `XDG_STATE_HOME` under its `tmp_path`. Tests can override these defaults to exercise config discovery.
+- The fixture clears any inherited `BUVIS_CONFIG_DIR` before each backup test. Tests can set their own config directory explicitly.
 - `test_backup_tests_run_under_a_scratch_home` fails when the `isolate_home` fixture is removed and passes with it.
 
 ### Nice to have
@@ -58,17 +60,17 @@ No CHANGELOG entry: test-only change.
 - **Risk**: A backup test that relies on the real `HOME` would change behavior; it would be a test bug, since the suite must not depend on the developer's machine.
 
 ### Dependencies
-- backup test isolation: No dependencies (foundation). Needs PR #297 merged first.
+- PR #297 is merged. There are no remaining dependencies.
 
 ## Test Strategy
 
-Add class `TestHomeIsolation` to `tests/tools/backup/test_backup_cli.py` with `test_backup_tests_run_under_a_scratch_home`: assert `Path.home()` is inside `tmp_path`.
+Add class `TestHomeIsolation` to `tests/tools/backup/test_backup_cli.py` with `test_backup_tests_run_under_a_scratch_home`. Assert `Path.home()` and both XDG paths point to their scratch directories, and `BUVIS_CONFIG_DIR` is absent. Run the backup suite with `BUVIS_CONFIG_DIR` set to a disposable directory outside the test scratch tree.
 
 ## Tasks
 
 ### Phase 0: Fix
-- [ ] Add `TestHomeIsolation` to `tests/tools/backup/test_backup_cli.py`; watch it fail - Acceptance: `uv run pytest tests/tools/backup/test_backup_cli.py -k TestHomeIsolation` fails before the conftest exists.
-- [ ] Add `tests/tools/backup/conftest.py` with the `isolate_home` fixture text from the Solution (depends on: previous task) - Acceptance: `uv run pytest tests/tools/backup -q` passes.
+- [x] Add `TestHomeIsolation` to `tests/tools/backup/test_backup_cli.py`; watch it fail - Acceptance: `uv run pytest tests/tools/backup/test_backup_cli.py -k TestHomeIsolation` fails before the conftest exists.
+- [x] Add `tests/tools/backup/conftest.py` with the `isolate_home` fixture text from the Solution (depends on: previous task) - Acceptance: `uv run pytest tests/tools/backup -q` passes.
 
 ## Success Criteria
 
