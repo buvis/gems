@@ -198,7 +198,9 @@ class TestBimMirrorSettings:
         with pytest.raises(ValidationError, match=_root_name_message(name)):
             BimSettings.model_validate({"mirrors": {"git": "/srv/git", name: "/srv/other"}})
 
-    @pytest.mark.parametrize("name", ["git-", "_git", "git/articles"])
+    @pytest.mark.parametrize(
+        "name", ["", "git-", "-git", "_git", "gi t", "git/a", "git/articles", "git.old", "git\n", "gït"]
+    )
     def test_rejects_a_bad_articles_root_name(self, name: str) -> None:
         with pytest.raises(ValidationError, match=_root_name_message(name)):
             BimSettings.model_validate({"mirror_articles_root": name})

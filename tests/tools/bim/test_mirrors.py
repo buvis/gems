@@ -35,6 +35,9 @@ def _name_message(name: str) -> str:
     )
 
 
+_BAD_ROOT_NAMES = ["", "git-", "-git", "_git", "gi t", "git/a", "git.old", "git\n", "gït"]
+
+
 def _citation_message(value: str) -> str:
     return re.escape(f"{value!r} must be mirror:<root>/<relative path> without '..'")
 
@@ -97,12 +100,15 @@ class TestMirrorContract:
 
 
 class TestCheckRootName:
-    @pytest.mark.parametrize("name", ["git", "scans", "a", "9", "Photos2", "my_root-2", "x_"])
+    @pytest.mark.parametrize(
+        "name",
+        ["git", "scans", "a", "9", "Photos2", "my_root-2", "x_", "documents2", "my-photo-archive_2026", "a" * 40],
+    )
     def test_accepts_a_name_and_returns_it_unchanged(self, name: str) -> None:
         assert check_root_name(name) == name
         assert ROOT_NAME_PATTERN.fullmatch(name)
 
-    @pytest.mark.parametrize("name", ["", "git-", "-git", "_git", "gi t", "git/a", "git.old", "git\n", "gït"])
+    @pytest.mark.parametrize("name", _BAD_ROOT_NAMES)
     def test_rejects_a_name_with_the_pinned_message(self, name: str) -> None:
         with pytest.raises(ValueError, match=_name_message(name)):
             check_root_name(name)
@@ -126,7 +132,9 @@ class TestCheckRootPath:
         with pytest.raises(ValueError, match=r"^mirrors\.git must be "):
             check_root_path("git", "   ")
 
-    @pytest.mark.parametrize(("name", "value"), [("git", "mirror"), ("scans", "./Scans"), ("git", "../srv/mirror")])
+    @pytest.mark.parametrize(
+        ("name", "value"), [("git", "mirror"), ("scans", "./Scans"), ("git", "../srv/mirror"), ("git", "srv/mirror")]
+    )
     def test_rejects_a_relative_path(self, name: str, value: str) -> None:
         message = re.escape(f"mirrors.{name} must be an absolute path or start with ~: {value!r}")
         with pytest.raises(ValueError, match=message):
@@ -167,6 +175,7 @@ class TestParseCitation:
             "mirror:gi t/a.md",
             "mirror:git//etc/passwd",
             "mirror:git/../a.md",
+            "mirror:git/a/../b.md",
             "mirror:git/a/../../b.md",
             "mirror:git/a/..",
             "mirror:git/.",
@@ -174,6 +183,13 @@ class TestParseCitation:
         ],
     )
     def test_rejects_a_bad_citation_with_the_pinned_message(self, value: str) -> None:
+        with pytest.raises(MirrorCitationError, match=_citation_message(value)):
+            parse_citation(value)
+
+    @pytest.mark.parametrize("root", [name for name in _BAD_ROOT_NAMES if "/" not in name])
+    def test_rejects_a_citation_whose_root_is_not_a_valid_root_name(self, root: str) -> None:
+        value = f"mirror:{root}/a.md"
+
         with pytest.raises(MirrorCitationError, match=_citation_message(value)):
             parse_citation(value)
 
@@ -387,14 +403,16 @@ class TestWriteTarget:
         with pytest.raises(MirrorRootError, match=message):
             roots.write_target("git", PurePosixPath(folder) / "2026" / "a.md")
 
-    def test_refuses_a_symlink_into_an_exporter_folder(self, mirror: Path) -> None:
+    @pytest.mark.parametrize("rel", ["inbox/a.md", "articles/rw/a.md", "articles/rw/2026/a.md"])
+    def test_refuses_a_symlink_into_an_exporter_folder(self, mirror: Path, rel: str) -> None:
         (mirror / "readwise").mkdir()
         (mirror / "inbox").symlink_to(mirror / "readwise", target_is_directory=True)
+        (mirror / "articles" / "rw").symlink_to(mirror / "readwise", target_is_directory=True)
         roots = build_mirror_roots({"git": str(mirror)})
-        message = re.escape("inbox/a.md is in exporter-owned folder 'readwise'; bim never writes there")
+        message = re.escape(f"{rel} is in exporter-owned folder 'readwise'; bim never writes there")
 
         with pytest.raises(MirrorRootError, match=message):
-            roots.write_target("git", PurePosixPath("inbox/a.md"))
+            roots.write_target("git", PurePosixPath(rel))
 
     @pytest.mark.parametrize("folder", ["Readwise", "POCKET", "Readwise-Unofficial"])
     def test_refuses_an_exporter_folder_in_another_case(self, mirror: Path, folder: str) -> None:
@@ -405,7 +423,7 @@ class TestWriteTarget:
         with pytest.raises(MirrorRootError, match=message):
             roots.write_target("git", PurePosixPath(folder) / "a.md")
 
-    @pytest.mark.parametrize("rel", ["/etc/a.md", "../a.md", "articles/../../a.md", ".."])
+    @pytest.mark.parametrize("rel", ["/etc/a.md", "../a.md", "articles/../../a.md", "..", "articles/../a.md", "a/.."])
     def test_refuses_an_absolute_or_dotdot_path(self, mirror: Path, rel: str) -> None:
         roots = build_mirror_roots({"git": str(mirror)})
         message = re.escape(f"{PurePosixPath(rel).as_posix()!r} must be a relative path without '..'")
@@ -413,10 +431,11 @@ class TestWriteTarget:
         with pytest.raises(MirrorRootError, match=message):
             roots.write_target("git", PurePosixPath(rel))
 
-    @pytest.mark.parametrize("rel", ["out/a.md", "sib/a.md"])
+    @pytest.mark.parametrize("rel", ["out/a.md", "sib/a.md", "articles/out/a.md", "articles/out/2026/a.md"])
     def test_refuses_a_symlink_that_leaves_the_root(self, tmp_path: Path, mirror: Path, rel: str) -> None:
         (mirror / "out").symlink_to(tmp_path / "outside", target_is_directory=True)
         (mirror / "sib").symlink_to(tmp_path / "mirror-sibling", target_is_directory=True)
+        (mirror / "articles" / "out").symlink_to(tmp_path / "outside", target_is_directory=True)
         roots = build_mirror_roots({"git": str(mirror)})
 
         with pytest.raises(MirrorRootError, match=re.escape(f"{rel} escapes mirror root 'git'")):
