@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 import bim
@@ -162,3 +163,73 @@ class TestBimLLMMap:
         assert dict(route.backends) == {
             "llamacpp": HttpBackendSettings(kind="llamacpp", endpoint="http://localhost:8002/")
         }
+
+
+def _root_name_message(name: str) -> str:
+    return re.escape(
+        f"mirror root name {name!r} must start with a letter or digit, "
+        "hold only letters, digits, '-' or '_', and not end with '-'"
+    )
+
+
+class TestBimMirrorSettings:
+    def test_defaults_have_no_roots_the_git_articles_root_and_the_old_articles_path(self) -> None:
+        settings = BimSettings.model_validate({})
+
+        assert settings.mirrors == {}
+        assert settings.mirror_articles_root == "git"
+        assert settings.path_articles == "~/Documents/reference/40-archives/articles/"
+
+    def test_loads_declared_and_located_roots(self) -> None:
+        mirrors = {"git": None, "scans": "~/Scans", "photos": "/srv/photos"}
+
+        settings = BimSettings.model_validate({"mirrors": mirrors, "mirror_articles_root": "scans"})
+
+        assert settings.mirrors == {"git": None, "scans": "~/Scans", "photos": "/srv/photos"}
+        assert settings.mirror_articles_root == "scans"
+
+    def test_articles_root_is_not_checked_against_the_mirror_map(self) -> None:
+        settings = BimSettings.model_validate({"mirror_articles_root": "elsewhere", "mirrors": {"git": "/srv/git"}})
+
+        assert settings.mirror_articles_root == "elsewhere"
+
+    @pytest.mark.parametrize("name", ["git-", "-git", "gi t", "git.old", ""])
+    def test_rejects_a_bad_mirror_root_name(self, name: str) -> None:
+        with pytest.raises(ValidationError, match=_root_name_message(name)):
+            BimSettings.model_validate({"mirrors": {"git": "/srv/git", name: "/srv/other"}})
+
+    @pytest.mark.parametrize("name", ["git-", "_git", "git/articles"])
+    def test_rejects_a_bad_articles_root_name(self, name: str) -> None:
+        with pytest.raises(ValidationError, match=_root_name_message(name)):
+            BimSettings.model_validate({"mirror_articles_root": name})
+
+    @pytest.mark.parametrize(
+        ("value", "message"),
+        [
+            ("Scans", "mirrors.scans must be an absolute path or start with ~: 'Scans'"),
+            ("./Scans", "mirrors.scans must be an absolute path or start with ~: './Scans'"),
+            ("", "mirrors.scans must be a path or null"),
+        ],
+    )
+    def test_rejects_a_bad_mirror_path_beside_a_good_one(self, value: str, message: str) -> None:
+        with pytest.raises(ValidationError, match=re.escape(message)):
+            BimSettings.model_validate({"mirrors": {"git": "/srv/git", "scans": value}})
+
+    def test_old_config_that_sets_path_articles_still_loads(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        home = tmp_path / "home"
+        work = tmp_path / "work"
+        work.mkdir()
+        for name in [name for name in os.environ if name.upper().startswith("BUVIS_")]:
+            monkeypatch.delenv(name)
+        monkeypatch.setenv("HOME", str(home))
+        monkeypatch.chdir(work)
+        shared = home / ".config" / "buvis" / "buvis-bim.yaml"
+        shared.parent.mkdir(parents=True)
+        shared.write_text("path_articles: ~/old/articles/\n", encoding="utf-8")
+
+        settings = ConfigResolver().resolve(BimSettings)
+
+        assert settings.path_articles == "~/old/articles/"
+        assert (settings.mirrors, settings.mirror_articles_root) == ({}, "git")
