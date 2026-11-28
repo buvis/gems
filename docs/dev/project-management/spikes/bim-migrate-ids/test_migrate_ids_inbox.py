@@ -420,6 +420,23 @@ def test_undo_skips_a_record_whose_path_became_a_symlink_to_the_applied_bytes(tm
     assert _temps(vault) == []
 
 
+def test_undo_through_a_folder_that_became_a_symlink_keeps_the_symlink(tmp_path: Path) -> None:
+    vault = _vault(tmp_path)
+    old = _put(vault, f"notes/sub/{A}.md", _fm(f"id: {A}", f"date: {_date(A)}"))
+    original = old.read_bytes()
+    result = _mod.apply_migration(plan_migration(vault), tmp_path / "state", now=NOW)
+    # after apply, someone moves the folder and leaves a symlink in its place
+    moved = old.parent.rename(vault / "notes" / "archive")
+    old.parent.symlink_to("archive")
+
+    _fresh().undo_migration(vault, result.map_file)
+
+    # the folder symlink survives and the note is undone where it now lives: nothing is lost
+    assert old.parent.is_symlink()
+    assert {p.name: p.read_bytes() for p in moved.iterdir()} == {f"{A}.md": original}
+    assert _temps(vault) == []
+
+
 @pytest.mark.parametrize("gone", [False, True], ids=["restored", "deleted"])
 def test_undo_never_reads_or_removes_an_undo_temp_path_of_an_in_place_record(tmp_path: Path, gone: bool) -> None:
     vault = _vault(tmp_path)
