@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Generator
 from pathlib import Path
 from unittest.mock import patch
@@ -21,6 +22,14 @@ def _cfg(instances: dict[str, dict[str, object]]) -> BackupConfig:
 
 def _steps(*steps: StepResult) -> Generator[StepResult, None, None]:
     yield from steps
+
+
+class TestHomeIsolation:
+    def test_backup_tests_run_under_a_scratch_home(self, tmp_path: Path) -> None:
+        assert Path.home() == tmp_path / "home"
+        assert Path(os.environ["XDG_CONFIG_HOME"]) == tmp_path / "config"
+        assert Path(os.environ["XDG_STATE_HOME"]) == tmp_path / "state"
+        assert os.getenv("BUVIS_CONFIG_DIR") is None
 
 
 class TestBackupCliShape:
