@@ -2,7 +2,7 @@
 design: run
 default_model: opus
 model_tier_rationale: cross-cutting shape change and recoverable writes across vault and mirror repositories
-eligibility: test -f docs/dev/project-management/prds/done/00151-bim-tiromex-backends-v1.md && git merge-base --is-ancestor 86b758d90b0ab92c295c3cc8d606bb659ca25d11 master && git merge-base --is-ancestor 86b758d90b0ab92c295c3cc8d606bb659ca25d11 HEAD
+eligibility: test -f docs/dev/project-management/prds/done/00151-bim-tiromex-backends-v1.md && git merge-base --is-ancestor c570e042398fb228f059a07c24ac2a4d68075376 master && git merge-base --is-ancestor c570e042398fb228f059a07c24ac2a4d68075376 HEAD
 ---
 
 # bim mirror roots and article migration

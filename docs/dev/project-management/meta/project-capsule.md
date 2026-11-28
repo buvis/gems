@@ -1,6 +1,6 @@
 # Project Capsule: buvis-gems
 
-Generated: 2026-11-24 (catchup: feature/merge-klyreon-to-bim, PRD 00151; master merged 2026-11-25, bringing the 2026-11-13 feature/config-local-layer-braid entries)
+Generated: 2026-11-29 (catchup: feature/merge-klyreon-to-bim, PRD 00152); prior 2026-11-24 (PRD 00151; master merged 2026-11-25, bringing the 2026-11-13 feature/config-local-layer-braid entries)
 
 ## Key Invariants
 - Commands return `CommandResult`; only `cli.py`/adapters render via `console`. No print/click.echo/logging.
@@ -26,6 +26,11 @@ Generated: 2026-11-24 (catchup: feature/merge-klyreon-to-bim, PRD 00151; master 
 - sysup step shape normalization (string/list/object -> argv + `label`) is a config-layer concern (`StepSpec`); `runner.py` only sees resolved argv, the child env and the label used for dry-run and the run log. The timeout ceiling above lives in the runner because that is where the spawn seam is.
 
 ## Active Work
+
+### Batch 202611291200 (feature/merge-klyreon-to-bim, Tiromex continued)
+- [ ] 00152-bim-tiromex-mirrors-v1.md (in wip): named mirror roots (`src/tools/bim/shared/mirrors.py`), article originals into the git mirror, `migrate_articles` command. Its `eligibility` line asks for `86b758d9` as an ancestor, which can never hold: PR #275 was squash-merged as `c570e042` (in HEAD and master). The 00122 loader (`configuration/loader.py`, `~/.local/.config/buvis`) is present, so the premise is met in substance.
+- Same check is stale in 00153-00155 if they repeat it; pass the PRD filename explicitly.
+- Backlog also holds master-merged bug PRDs (00150-00169 with other slugs, e.g. `00152-archive-deletes-already-archived-note`); they belong to master, not this branch.
 
 ### Batch 202611160850 (feature/merge-klyreon-to-bim, Tiromex: klyreon into bim as `bim tx`)
 - [x] 00150-bim-tiromex-format-v1.md (2 cycles): tiromex folder, folded note format, `bim tx new/validate/export-claims/status`, skill exception.
@@ -80,6 +85,8 @@ Observations: Batch drained; all four tasks completed, including the cycle-2 Tai
 
 ## Related context
 
+2026-11-29 (topic "merge klyreon to bim mirror roots and article migration"): repo query hit only the klyreon port reference (`src/tools/klyreon/commands/maintain.py:27-44` 0.0164, `ingest.py:31-56` 0.0156), indexed from the master checkout; no hit on mirrors or article archive. Portfolio query and status not run. Note #308: bim source-frontmatter tests fail on master, so a red bim test may be pre-existing.
+
 2026-11-24 (topic "merge klyreon to bim" / "bim shared schema-checked LLM backends"): engram skipped by `autopilot catchup-probe`; no harvest, no query, no hits, no staleness stamp.
 
 2026-11-23 (topic "merge klyreon to bim" / "bim shared schema-checked LLM backends"): engram skipped by `autopilot catchup-probe`; no harvest, no query, no hits, no staleness stamp.
@@ -98,6 +105,7 @@ Observations: Batch drained; all four tasks completed, including the cycle-2 Tai
 Previous (2026-10-29): No topic this session: catchup ran on master with no `prds/wip/` directory, so no engram query was made. Review harvest ran: 13 review files upserted, the rest (audits, task logs, backlog reviews, `docs/dev/tmp` scratch) rejected for missing or incomplete frontmatter, which is expected for those formats. `engram status --scope portfolio` (exit 1, 2026-10-29): memory 192/stale 24/dead 1; prd 11485/dead 3063; discovery 554/dead 50; transcripts 17713/dead 17604; code 62674/stale 69/dead 1466, skipped 5840; findings 49747; decision 29. The dead rows are the staleness stamp any later portfolio hit should be read against.
 
 ## GitHub State
+- 2026-11-29: issues #300 (braid refusal loses removal) and #308 (three bim tests fail: source frontmatter, missing notes dir; pre-existing at `992d60e1`) open. PRs #306 (bim UTC ids) and #309 (backup test isolation) open, no reviews. #275 merged. Latest release `gems-v0.21.0`, 13 unreleased master commits. Last master Test failure 2026-11-25 (`34e2c33f`, tools matrix); no runs on this branch.
 - 2026-11-24: issues #272/#273 open, PR #275 unreviewed. Renovate #292/#293 merged to master (latest master Test green). 28 unreleased master commits since `gems-v0.20.0`; master moved by dependency bumps only, nothing on bim paths.
 - 2026-11-23: issues #272/#273 still open, PR #275 still unreviewed. New Renovate PRs #292/#293 (svelte 5.58.1/5.59.0) both have a failing Test run; not on this branch's path. 26 unreleased master commits since `gems-v0.20.0`. This branch has no CI runs (pushes to non-master branches do not trigger test.yml).
 - 2026-11-16: 2 open issues (#272 braid config, #273 machine-local config layer), both closed by open PR #275 (`feature/config-local-layer-braid`, no reviews yet). Latest release `gems-v0.20.0`, 13 unreleased master commits. Latest master Test run green; no runs for this branch (test.yml runs only on master pushes and PRs to master).
