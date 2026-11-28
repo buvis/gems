@@ -6,7 +6,7 @@ eligibility: "sha=$(git log -1 --first-parent --format=%H origin/master -- docs/
 
 # Engram port Phase 4: release and cutover
 
-Source: [Engram port plan](../../discovery/00161-engram-port-plan.md#phases-dependency-order) (Phase 4), [Phase 3](00197-engram-port-click-cli-v1.md), R7 / hold stub 00175 (fixed and closed by [Phase 2](00196-engram-port-settings-v1.md)) and the [backlog review of 2026-11-29](../../reviews/engram-port-backlog-review-2026-11-29.md).
+Source: [Engram port plan](../../discovery/00161-engram-port-plan.md#phases-dependency-order) (Phase 4), [Phase 3](00197-engram-port-click-cli-v1.md), R7 / hold stub 00175 (fixed and closed by [Phase 2](../wip/00196-engram-port-settings-v1.md)) and the [backlog review of 2026-11-29](../../reviews/engram-port-backlog-review-2026-11-29.md).
 
 ## Overview
 
