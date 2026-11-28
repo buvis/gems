@@ -88,7 +88,7 @@ class _Entry:
     old: Path
     new: Path
     temp: Path | None
-    undo_temp: Path
+    undo_temp: Path | None  # only a renamed file is staged there
     before: str
     after: str
     note: tuple[str, str | None, str] | None  # old_id, old_date_line, new_date_line
@@ -97,7 +97,8 @@ class _Entry:
 def _entry(vault: Path, run_id: str, rec: Mapping) -> _Entry:
     new, temp = vault / rec["new_path"], vault / rec["temp_path"] if rec["temp_path"] else None
     note = (rec["old_id"], rec["old_date_line"], rec["new_date_line"]) if rec["old_id"] is not None else None
-    undo_temp = new.with_name(f"{new.name}.undo-{run_id}{TEMP_SUFFIX}")
+    renamed = rec["old_path"] != rec["new_path"]
+    undo_temp = new.with_name(f"{new.name}.undo-{run_id}{TEMP_SUFFIX}") if renamed else None
     return _Entry(vault / rec["old_path"], new, temp, undo_temp, rec["sha256_before"], rec["sha256_after"], note)
 
 
@@ -116,6 +117,9 @@ def _read(path: Path | None) -> bytes | None:
 def _classify(e: _Entry, owner_before: str | None, moved_onto: bool) -> _State:
     """The first rule that holds, from the bytes on disk; moved_onto: another entry moves bytes equal to
     e.before onto e.old, so those bytes are that entry's and never prove e unchanged."""
+    # apply never maps a symlink, so a symlink on any path of the entry was made after apply: not ours to touch
+    if any(p is not None and p.is_symlink() for p in (e.old, e.new, e.temp, e.undo_temp)):
+        return _State("skip", None, _read(e.new), ())
     old, new, undo, temp = _read(e.old), _read(e.new), _read(e.undo_temp), _read(e.temp)
     temp_done = (e.temp,) if temp is not None and _sha(temp) == e.before else ()
     if old is not None and _sha(old) == e.before and not moved_onto:

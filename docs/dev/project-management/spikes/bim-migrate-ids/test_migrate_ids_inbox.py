@@ -396,6 +396,53 @@ def test_undo_keeps_target_linked_by_unmapped_inbox_file(
     assert _temps(vault) == []
 
 
+@pytest.mark.parametrize("rel", ["inbox/one.md", "notes/r.md", f"notes/{A2}.md"], ids=["inbox", "note", "renamed"])
+def test_undo_skips_a_record_whose_path_became_a_symlink_to_the_applied_bytes(tmp_path: Path, rel: str) -> None:
+    vault = _vault(tmp_path)
+    _note(vault, A)
+    _put(vault, "inbox/one.md", f"[[{A}]]\n".encode())
+    _put(vault, "notes/r.md", f"[[{A}]]\n".encode())
+    result = _mod.apply_migration(plan_migration(vault), tmp_path / "state", now=NOW)
+    # after apply, someone swaps the file for a symlink to a copy of the bytes apply wrote
+    link = vault / rel
+    after = link.read_bytes()
+    target = _put(vault, f"{rel.removesuffix('.md')}.txt", after)
+    link.unlink()
+    link.symlink_to(target.name)
+
+    report = _fresh().undo_migration(vault, result.map_file)
+
+    assert link.is_symlink()
+    assert link.readlink() == Path(target.name)
+    assert target.read_bytes() == after
+    assert link in [_abs(vault, p) for p in report.skipped]
+    _links_resolve(vault)
+    assert _temps(vault) == []
+
+
+@pytest.mark.parametrize("gone", [False, True], ids=["restored", "deleted"])
+def test_undo_never_reads_or_removes_an_undo_temp_path_of_an_in_place_record(tmp_path: Path, gone: bool) -> None:
+    vault = _vault(tmp_path)
+    _note(vault, A)
+    one = _put(vault, "inbox/one.md", f"[[{A}]]\n".encode())
+    r = _put(vault, "notes/r.md", f"[[{A}]]\n".encode())
+    result = _mod.apply_migration(plan_migration(vault), tmp_path / "state", now=NOW)
+    after = {p: p.read_bytes() for p in (one, r)}
+    _fresh().undo_migration(vault, result.map_file)
+    # undo stages only renamed files, so a file at an in-place record's undo temp path is never the tool's
+    planted = {p: p.with_name(f"{p.name}.undo-{RUN}{_mod.TEMP_SUFFIX}") for p in (one, r)}
+    for p, temp in planted.items():
+        temp.write_bytes(after[p])
+        if gone:
+            p.unlink()
+    before = _snapshot(vault)
+
+    _fresh().undo_migration(vault, result.map_file)
+
+    assert _snapshot(vault) == before
+    assert all(temp.read_bytes() == after[p] for p, temp in planted.items())
+
+
 def test_outside_references_lists_only_md_files_outside_notes_and_inbox(tmp_path: Path) -> None:
     vault = _vault(tmp_path)
     _note(vault, A)
