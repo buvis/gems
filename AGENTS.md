@@ -40,7 +40,7 @@ src/
 │       └── integrations/       # jira assemblers
 └── tools/
     ├── bim/                    # BUVIS InfoMesh CLI (zettel integration)
-    ├── braid/                  # agent skill composer (sources.d -> ~/.agents, Claude, Kiro)
+    ├── braid/                  # agent skill composer (sources in buvis-braid.yaml -> ~/.agents, Claude, Kiro)
     ├── dot/                    # dotfiles manager
     ├── engram/                 # agent memory index (port of buvis/engram; CLI deferred to cutover)
     ├── fctracker/              # foreign currency tracker

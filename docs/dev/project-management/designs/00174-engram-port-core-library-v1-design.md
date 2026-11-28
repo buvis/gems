@@ -186,7 +186,7 @@ No runtime data flow changes. Engram still reads `~/.local/share/engram/config.t
 - Per-file ruff ignores with a reason comment (`src/tools/sysup/runlog.py`, `src/tools/braid/domain/rules.py`, `src/tools/bim/commands/serve/_app.py`). This is the repo precedent for a contract that a lint rule would break. Copy the comment style.
 - The `[[tool.mypy.overrides]] ignore_missing_imports` table already exists. Extend it.
 - `tests/dev/test_check_tool_wiring.py`: the `wired_repo` fixture, the `_make_tool` helper and the module load via `spec_from_file_location`. Reuse them for the two new tests.
-- `pybase.filesystem.atomic_write`: not used. Engram writes through SQLite and its own code, and the PRD forbids behavior change. Atomic-persistence alignment is Phase 2+ or the held QA PRD 00169.
+- `pybase.filesystem.atomic_write`: not used. Engram writes through SQLite and its own code, and the PRD forbids behavior change. Atomic-persistence alignment is Phase 2+ or the held QA PRD 00191.
 - Lock helpers in gems: `rg -n "flock|msvcrt|portalocker|filelock" src/` finds `src/tools/klyreon/run/lock.py:64-71` (a non-blocking flock that releases in `finally`) and `src/tools/bim/commands/doc/shared/issuers.py:198,224`. Neither is Windows-capable, and tool isolation forbids importing them. klyreon is the release-in-finally pattern the Windows branch follows. `_lock_nonblocking_windows` is new, as the PRD specifies.
 - Synonym greps tried for a wiring "skip/exempt/defer" mechanism: `rg -n "DEFERRED|EXEMPT|SKIP|allowlist" tools/lib/` → no hits. Nothing to reuse.
 
@@ -210,7 +210,7 @@ For the lock, an alternative is the `filelock`/`portalocker` dependency. Rejecte
 - **`tree-sitter` 0.26.1 has no cp315 wheel.** `uv lock` resolves it fine, and install builds it from the sdist (CI ubuntu/macOS). Record any local 3.15 build failure, and do not loosen the pins. The local `.venv` is 3.12.
 - **Marker auto-application.** `tests/conftest.py:34-38` adds `pytest.mark.<tool dir>` to every test under `tests/tools/<tool>/`. With `strict_markers = true`, an unregistered `engram` marker fails the whole engram collection. The packaging task must land before the test port.
 - **Accepted Phase 1 deviation: MCP `serverInfo.version`** is `"unknown"` in gems vs `"0.1.0"` standalone. This is the only known output difference. It is recorded here so a parity audit does not report it as drift. Fix it in Phase 3/4 (below).
-- **Held QA PRDs 00163-00173 must not leak in.** Any "obvious" fix seen while annotating (for example the `int(None)` path on a corrupted meta row) stays as is.
+- **Held QA PRDs 00185-00195 must not leak in.** Any "obvious" fix seen while annotating (for example the `int(None)` path on a corrupted meta row) stays as is.
 
 ## Test strategy outline
 

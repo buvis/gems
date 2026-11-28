@@ -16,7 +16,7 @@ Engram runs as a standalone `uv tool install .` from its own repo. The user deci
 
 ### Target Users
 
-The user and the agent hosts that call `engram` (autopilot catchup and review stage, the agent-plugins engram plugin, git-ferry catchup). Phase 1 changes nothing they see. The later phases and held QA PRDs 00163-00173 need this code to land first.
+The user and the agent hosts that call `engram` (autopilot catchup and review stage, the agent-plugins engram plugin, git-ferry catchup). Phase 1 changes nothing they see. The later phases and held QA PRDs 00185-00195 need this code to land first.
 
 ### Success Metrics
 
@@ -220,4 +220,4 @@ External prerequisites: none. Source PRDs 00014-00016 are done at e413696. This 
 - **sqlite extension loading on CI interpreters**: `store.open_store` calls `enable_load_extension`. Source CI ran only ubuntu with uv-managed Python. If a Gems CI cell's interpreter lacks loadable-extension support, this PRD fails its exit criterion. Fix it with the CI job's Python provisioning (`uv python install` of the matrix version), not by skipping store tests.
 - **Wheel floors**: tree-sitter-language-pack 1.25.2 publishes only macosx_15_0, manylinux_2_34 and win abi3 wheels. tree-sitter 0.26.1 has no cp315 wheels, so Windows on 3.15 needs a C build toolchain. Record any install failure. Do not loosen the pins in this PRD.
 - **Parity drift during lint fixes**: A mypy or ruff fix that changes behavior breaks parity silently when no test covers it. Prefer annotations and `cast` over logic edits. The chunk and store tests guard the cache keys.
-- **Held QA corrections**: PRDs 00163-00173 change behavior on purpose. Do not apply any of them here. This PRD ports the e413696 behavior only.
+- **Held QA corrections**: PRDs 00185-00195 change behavior on purpose. Do not apply any of them here. This PRD ports the e413696 behavior only.
