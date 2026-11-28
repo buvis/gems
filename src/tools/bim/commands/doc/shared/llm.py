@@ -80,13 +80,19 @@ def resolve_doc_route(
     """Resolve ``doc.classifier`` against the ``llm:`` map.
 
     Raises:
-        LLMConfigError: When the backend or fallback name resolves to nothing.
+        LLMConfigError: When the backend or fallback name resolves to nothing,
+            or names an ollama or openai entry without ``model``.
     """
     backend = classifier.backend
     if backend in llm:
         fallback = classifier.fallback or backend
         if fallback not in llm:
             raise LLMConfigError(f"doc.classifier.fallback {fallback!r} is not an llm entry")
+        for name in (backend, fallback):
+            entry = llm[name]
+            # Named targets call with model=None, so the entry's own model is the effective one.
+            if isinstance(entry, HttpBackendSettings) and entry.kind != "llamacpp" and entry.model is None:
+                raise LLMConfigError(f"llm entry {name!r} has no model; set llm.{name}.model")
         return DocLLMRoute(
             primary=DocLLMTarget(backend=backend, model=None, key=backend),
             fallback=DocLLMTarget(backend=fallback, model=None, key=fallback),

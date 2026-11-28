@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import types
+from typing import Literal
 
 import pytest
 from bim.commands.doc.shared.issuers import IssuerRegistry
@@ -173,7 +174,7 @@ class TestResolveDocRouteNamed:
         _assert_target(route.fallback, "cli", None, "cli")
 
     def test_named_entry_wins_over_the_legacy_word(self) -> None:
-        remote = HttpBackendSettings(kind="openai", endpoint="http://remote:9000/v1")
+        remote = HttpBackendSettings(kind="openai", endpoint="http://remote:9000/v1", model="gpt-x")
 
         route = resolve_doc_route(ClassifierSettings(backend="ollama"), {"ollama": remote})
 
@@ -189,6 +190,30 @@ class TestResolveDocRouteNamed:
             resolve_doc_route(ClassifierSettings(backend="smart", fallback=fallback), _NAMED)
 
         assert str(excinfo.value) == f"doc.classifier.fallback {fallback!r} is not an llm entry"
+
+    @pytest.mark.parametrize("kind", ["ollama", "openai"])
+    @pytest.mark.parametrize("role", ["backend", "fallback"])
+    def test_rejects_a_named_http_entry_that_needs_a_model_and_has_none(
+        self, kind: Literal["ollama", "openai"], role: str
+    ) -> None:
+        bare = HttpBackendSettings(kind=kind, endpoint="http://box:1")
+        classifier = (
+            ClassifierSettings(backend="bare")
+            if role == "backend"
+            else ClassifierSettings(backend="smart", fallback="bare")
+        )
+
+        with pytest.raises(LLMConfigError) as excinfo:
+            resolve_doc_route(classifier, {"bare": bare, "smart": _SMART})
+
+        assert str(excinfo.value) == "llm entry 'bare' has no model; set llm.bare.model"
+
+    def test_accepts_a_named_llamacpp_entry_without_a_model(self) -> None:
+        bare = HttpBackendSettings(kind="llamacpp", endpoint="http://box:1")
+
+        route = resolve_doc_route(ClassifierSettings(backend="bare"), {"bare": bare})
+
+        assert route.primary == DocLLMTarget(backend="bare", model=None, key="bare")
 
     def test_fallback_name_matches_llm_entries_case_sensitively(self) -> None:
         with pytest.raises(LLMConfigError) as excinfo:

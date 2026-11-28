@@ -245,14 +245,17 @@ class TestNamedHttpBackends:
         with pytest.raises(MissingDependency, match="Ollama model 'm-fast' not pulled"):
             check_health(_named(settings, "fast"), {"fast": FAST})
 
-    def test_ollama_entry_without_model_skips_pulled_check(self, settings: DocSettings, mocker: MockerFixture) -> None:
+    def test_ollama_entry_without_model_is_rejected_before_any_probe(
+        self, settings: DocSettings, mocker: MockerFixture
+    ) -> None:
         mocker.patch("bim.commands.doc.shared.health.subprocess.run", return_value=_ok_proc())
         bare = HttpBackendSettings(kind="ollama", endpoint="http://bare:11434")
         fake_requests = _patch_requests(mocker, {"http://bare:11434/api/tags": _MockResponse({"models": []})})
 
-        check_health(_named(settings, "bare"), {"bare": bare})
+        with pytest.raises(LLMConfigError, match="set llm.bare.model"):
+            check_health(_named(settings, "bare"), {"bare": bare})
 
-        assert _urls(fake_requests) == ["http://bare:11434/api/tags"]
+        assert _urls(fake_requests) == []
 
     def test_openai_probes_v1_models(self, settings: DocSettings, mocker: MockerFixture) -> None:
         mocker.patch("bim.commands.doc.shared.health.subprocess.run", return_value=_ok_proc())
@@ -267,7 +270,7 @@ class TestNamedHttpBackends:
         self, settings: DocSettings, mocker: MockerFixture
     ) -> None:
         mocker.patch("bim.commands.doc.shared.health.subprocess.run", return_value=_ok_proc())
-        oa = HttpBackendSettings(kind="openai", endpoint="http://oa:9000")
+        oa = HttpBackendSettings(kind="openai", endpoint="http://oa:9000", model="gpt-x")
         _patch_requests(mocker, {"http://oa:9000/v1/models": ConnectionError("refused")})
 
         with pytest.raises(MissingDependency, match="OpenAI-compatible server") as excinfo:

@@ -1065,7 +1065,8 @@ Rules:
 - In named mode, ``endpoint``, ``primary_model`` and ``fallback_model`` under
   ``doc.classifier`` are ignored. A ``backend`` or ``fallback`` name that is
   not an ``llm:`` entry (and, for ``backend``, not ``ollama`` or
-  ``llamacpp``) stops the config load with an error.
+  ``llamacpp``) stops the config load with an error. So does a ``backend``
+  or ``fallback`` entry of kind ``ollama`` or ``openai`` without ``model``.
 - Endpoints must be the final URL. bim does not follow HTTP redirects.
 - A backend fails with one of four reasons: ``timeout``, ``exit``, ``parse``
   or ``schema``. A timeout shows in a triage reason as

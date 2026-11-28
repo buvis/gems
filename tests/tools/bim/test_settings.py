@@ -116,12 +116,19 @@ class TestBimLLMMap:
 
     def test_doc_backend_loads_once_the_llm_map_names_it(self, doc_paths: dict[str, str]) -> None:
         doc = {"paths": doc_paths, "classifier": {"backend": "vllm"}}
-        llm = {"vllm": {"kind": "openai", "endpoint": "http://localhost:8000/v1"}}
+        llm = {"vllm": {"kind": "openai", "endpoint": "http://localhost:8000/v1", "model": "qwen3"}}
 
         settings = BimSettings.model_validate({"llm": llm, "doc": doc})
 
         assert settings.doc is not None
         assert settings.doc.classifier.backend == "vllm"
+
+    def test_doc_backend_without_a_model_fails_load(self, doc_paths: dict[str, str]) -> None:
+        doc = {"paths": doc_paths, "classifier": {"backend": "vllm"}}
+        llm = {"vllm": {"kind": "openai", "endpoint": "http://localhost:8000/v1"}}
+
+        with pytest.raises(ValidationError, match="llm entry 'vllm' has no model; set llm.vllm.model"):
+            BimSettings.model_validate({"llm": llm, "doc": doc})
 
     def test_unknown_doc_fallback_fails_load(self, doc_paths: dict[str, str]) -> None:
         doc = {"paths": doc_paths, "classifier": {"backend": "smart", "fallback": "remote"}}
