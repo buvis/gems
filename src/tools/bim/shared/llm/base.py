@@ -217,10 +217,11 @@ def _drain(
         errors.append(exc)
 
 
-def _spawn(argv: list[str], cwd: str, backend: str) -> subprocess.Popen[bytes]:
+def _spawn(argv: list[str], executable: str, cwd: str, backend: str) -> subprocess.Popen[bytes]:
     try:
         return subprocess.Popen(
             argv,
+            executable=executable,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -242,9 +243,8 @@ def _wait(proc: subprocess.Popen[bytes], timeout: float) -> bool:
     return False
 
 
-def _run(argv: list[str], data: bytes, cwd: str, *, timeout: float, backend: str) -> tuple[int, bytes, bytes]:
-    """Run the CLI to its end and return ``(returncode, stdout, stderr)``."""
-    proc = _spawn(argv, cwd, backend)
+def _run(proc: subprocess.Popen[bytes], data: bytes, *, timeout: float, backend: str) -> tuple[int, bytes, bytes]:
+    """Run the spawned CLI to its end and return ``(returncode, stdout, stderr)``."""
     out, err, overflow = bytearray(), bytearray(), threading.Event()
     errors: list[OSError] = []
 
@@ -308,14 +308,24 @@ def run_cli(argv: list[str], stdin_text: str, *, timeout: float, backend: str, s
     found = shutil.which(argv[0])
     if found is None:
         raise BackendError(BackendReason.EXIT, f"{argv[0]!r} is not on PATH", backend=backend)
-    # Absolute but not normalized: collapsing ".." before the OS follows a symlink can name another file.
-    argv = [os.path.join(os.getcwd(), found), *argv[1:]]
+    if not os.path.isabs(found):
+        # The child runs in a temp dir, so anchor a relative hit here. Do not normalize: collapsing
+        # ".." before the OS follows a symlink can name another file.
+        try:
+            found = os.path.join(os.getcwd(), found)
+        except OSError as exc:
+            raise BackendError(BackendReason.EXIT, f"cannot resolve {argv[0]!r}: {exc}", backend=backend) from exc
+    if os.sep in argv[0]:
+        # From the temp-dir cwd a relative path argv[0] would point elsewhere; a bare name stays as given.
+        argv = [found, *argv[1:]]
     try:
         data = stdin_text.encode("utf-8")
     except UnicodeEncodeError as exc:
         raise BackendError(BackendReason.EXIT, "prompt is not valid UTF-8", backend=backend) from exc
     with tempfile.TemporaryDirectory(prefix="bim-llm-") as cwd:
-        returncode, out, err = _run(argv, data, cwd, timeout=timeout, backend=backend)
+        # A native binary may pick its behavior from argv[0], so the path to run goes in separately.
+        proc = _spawn(argv, found, cwd, backend)
+        returncode, out, err = _run(proc, data, timeout=timeout, backend=backend)
     if returncode != 0:
         diagnostics = err.decode("utf-8", errors="replace").strip()
         if not diagnostics and stdout_diagnostics:

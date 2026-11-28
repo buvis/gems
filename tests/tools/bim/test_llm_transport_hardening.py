@@ -246,18 +246,43 @@ class TestRelativeExecutable:
     ) -> None:
         # work/link -> real/sub, so the OS reads work/link/../bin/tool as real/bin/tool;
         # normalizing the string first would pick the decoy at work/bin/tool.
-        for where, marker in (("real", "checked"), ("work", "decoy")):
-            tool = tmp_path / where / "bin" / "tool"
-            tool.parent.mkdir(parents=True)
-            tool.write_text(f"#!{sys.executable}\nprint({marker!r})\n")
-            tool.chmod(0o755)
+        # The real tool is a native shell: reading its script from stdin, it prints its own argv[0].
+        real = tmp_path / "real" / "bin" / "tool"
+        real.parent.mkdir(parents=True)
+        real.symlink_to("/bin/sh")
+        decoy = tmp_path / "work" / "bin" / "tool"
+        decoy.parent.mkdir(parents=True)
+        decoy.write_text(f"#!{sys.executable}\nprint('decoy')\n")
+        decoy.chmod(0o755)
         (tmp_path / "real" / "sub").mkdir()
         (tmp_path / "work" / "link").symlink_to(tmp_path / "real" / "sub")
         monkeypatch.chdir(tmp_path / "work")
 
-        out = run_cli(["link/../bin/tool"], "", timeout=30, backend="x")
+        out = run_cli(["link/../bin/tool"], 'echo "checked $0"\n', timeout=30, backend="x")
 
-        assert out.strip() == "checked"
+        assert out.strip() == f"checked {tmp_path / 'work'}/link/../bin/tool"
+
+    def test_bare_name_on_path_reaches_the_child_as_its_argv0(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        (tmp_path / "tool").symlink_to("/bin/sh")
+        monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
+
+        out = run_cli(["tool"], 'echo "$0"\n', timeout=30, backend="x")
+
+        assert out.strip() == "tool"
+
+    def test_absolute_executable_runs_when_the_launch_directory_was_removed(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        gone = tmp_path / "gone"
+        gone.mkdir()
+        monkeypatch.chdir(gone)
+        gone.rmdir()
+
+        out = run_cli([sys.executable, "-c", "print('ran')"], "", timeout=30, backend="x")
+
+        assert out.strip() == "ran"
 
     @pytest.mark.parametrize("name", ["./does-not-exist", "no-such-tool-for-bim-tests"])
     def test_missing_executable_is_an_exit_error_naming_the_path_problem(
