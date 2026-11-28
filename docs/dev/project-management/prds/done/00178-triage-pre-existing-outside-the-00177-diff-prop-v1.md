@@ -15,6 +15,10 @@ Deferred finding with no PRD owner when this stub was minted: batch `20261125093
 
 Detail: Pre-existing, outside the 00177 diff. Proposed fix: autouse BUVIS_DEV_MODE=1 in tests/conftest.py, with the updater guard tests opting out. Found by eve delta review.
 
+## Resolution
+
+Closed 2026-11-28 at triage. PR #297 (`bugfix/tests-real-updater`) fixes the finding: an autouse fixture in the root `tests/conftest.py` sets `BUVIS_DEV_MODE=1` for every test, and `tests/test_suite_guards.py` pins it. Before that fix, 49 of 84 tests in `tests/lib/pybase/configuration/test_click_integration.py` reached the real updater (measured 2026-11-25 with a spy plugin). The same PR cut backlog PRD 00169 down to the backup `HOME` isolation it still needs.
+
 ## Solution
 
 Attended triage. A human promotes this finding into a backlog PRD through normal PRD authoring and review, or closes it. Autopilot never drains `docs/dev/project-management/prds/hold/`, and this stub is never auto-promoted.
