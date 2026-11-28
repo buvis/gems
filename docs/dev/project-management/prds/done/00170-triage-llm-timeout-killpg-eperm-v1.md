@@ -24,11 +24,11 @@ The test passed alone (5 of 5 timeout tests) and the next full run passed (8977 
 
 Cause not confirmed. Candidates: macOS returns EPERM from `killpg` when the group holds only zombies or exiting processes. Another candidate is the Seatbelt profile (the same session showed `child setpgid ... Operation not permitted` from bash).
 
-## Solution (to confirm in triage)
+## Resolution (2026-11-28, commit d58a3701)
 
-Reproduce under load, then pick one:
-1. Treat EPERM from `killpg` like `ProcessLookupError` when `proc.poll()` shows the leader is gone.
-2. Otherwise, fall back to `proc.kill()`, and turn the remaining `OSError` into `BackendError(BackendReason.TIMEOUT, ...)`.
+Cause confirmed. `_run` kills the group, waits for the leader, and then kills the group again in `finally`. By then only the dying grandchild is left. macOS answers EPERM, not ESRCH, for such a group. A scratch repro (kill, reap the leader, kill again) got 30 of 30 ESRCH on an idle machine. Under CPU load it got 18 EPERM out of 200.
+
+Fix: `_kill_group` ignores `PermissionError` as well as `ProcessLookupError`, the same as `src/tools/sysup/runner.py` already does. Regression test: `test_command_run_cli_treats_eperm_from_a_dying_group_as_gone`, which failed on the old code. Full suite: 8978 passed.
 
 ## Requirements
 
@@ -42,4 +42,4 @@ Reproduce under load, then pick one:
 ## Tasks
 
 ### Phase 0: Triage
-- [ ] Reproduce or confirm the EPERM cause, then promote this stub to the backlog with an exact fix - Acceptance: the cause is written into this PRD.
+- [x] Reproduce or confirm the EPERM cause, then fix it - Acceptance: the cause is written into this PRD.
