@@ -38,6 +38,15 @@ data, install-tool permissions, release and retirement restrictions still apply.
 
 The next port session starts PRD 00196 after the Phase 1 Test workflow passes on master. The QA release checkpoints control when held PRDs enter the backlog.
 
+Review of 2026-11-29 ([record](../reviews/engram-port-backlog-review-2026-11-29.md)):
+- PRD 00196 now fixes R7 and closes hold stub 00175.
+- The Phase 4 checkpoint that can release 00186 and 00195 runs as the last step of the attended cutover runbook, not in the unattended 00198 build.
+- QA PRDs promoted at Phase 3 get a post-cutover `eligibility:` line unless an exemption is recorded here.
+
+The Phase 1 Test run passed (run 46196836735 on `4ab0e4f8`).
+
+To start 00196: branch from master, then move the PRD to `prds/wip/`. Autopilot picks `wip/` first, and ungated backlog PRDs 00150–00157 sort ahead of it.
+
 Authority: user decision of 2026-11-16 in
 [the port plan](00161-engram-port-plan.md), reaffirmed on 2026-11-23.
 Ship Engram inside buvis-gems after standalone PRDs 00014-00016 finish.

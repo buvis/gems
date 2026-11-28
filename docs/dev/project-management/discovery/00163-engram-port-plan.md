@@ -34,6 +34,11 @@ and Phase 4 PRDs when creating them; a discovery note alone is not a running job
   `docs/dev/project-management/prds/backlog/`, update its status, and repair links.
 - At Phase 4 closeout, repeat the check and include 00186 only after the original
   cutover database checks pass. Do not start its schema change beforehand.
+  Phase 4 closeout is the attended cutover, not the unattended 00198 build: the
+  runbook's last step runs this check after `production_cutover: passed` is on master.
+- Promoted QA PRDs carry an `eligibility:` line that opens only after the production
+  cutover, unless the handoff records why one cannot affect the cutover checks.
+  Without it they sort before 00198 and run first.
 - When a QA prerequisite PRD completes, recheck the QA PRDs that depend on it.
   Add this release check to each relevant implementation handoff. Merely creating
   the port directory or moving another PRD does not establish readiness.
@@ -146,7 +151,7 @@ Those are additive and allowed.
 | Empty-code cache version migration (`_invalidate_legacy_empty_code`) | port | Runs on store open; must stay a no-op on the current DB. | yes |
 | Embedding server lifecycle (spawn/stop llama-server, loopback endpoint check, leases, model identity) | port | Engram owns its llama-server instances. | no |
 | Store at `~/.local/share/engram/engram.db`, model/dimension fail-loud | port | Same path and schema; no rebuild, pinned bge-m3 untouched. | no |
-| Config file `~/.local/share/engram/config.toml` | redesign | Becomes gems `EngramSettings(GlobalSettings)` read from `~/.config/buvis/buvis-engram.yaml` (env prefix `BUVIS_ENGRAM_`): `embedding` list, `pinned_id`, `code.exclude_globs`, `transcripts.in_flight_seconds`, `data_dir` (default `~/.local/share/engram`). Endpoints and model ids go in the machine-local layer once gems PRD 00122 lands. | no |
+| Config file `~/.local/share/engram/config.toml` | redesign | Becomes gems `EngramSettings(GlobalSettings)` read from `~/.config/buvis/buvis-engram.yaml` (env prefix `BUVIS_ENGRAM_`): `embedding` list, `pinned_id`, `code.exclude_globs`, `transcripts.in_flight_seconds`, `transcripts.error_patterns` (set in the production `config.toml`, read by `transcripts.py`), `data_dir` (default `~/.local/share/engram`). Endpoints and model ids go in the machine-local layer once gems PRD 00122 lands. | no |
 | `[pack]` budget config (hard and per-section token caps) | redesign | Undocumented TOML section; moves into `EngramSettings.pack` with the same validation. | yes |
 | Existing `config.toml` values | redesign | One-time: `engram` reads the old TOML only to print the equivalent YAML and exit 1 when `buvis-engram.yaml` is absent and `config.toml` exists. No silent dual config. | no |
 | CLI layer (argparse in `cli.py`) | redesign | Phase 1 ports it as an internal module with no console script, so the source tests port unchanged. Phase 3 rewrites it in Click with `buvis_options`, lazy imports, `CommandResult`. Machine-read output must bypass rich formatting so item 3 of the contract stays byte-identical. The `engram` console script lands with the Phase 4 release. | no |
@@ -243,6 +248,12 @@ The contract section keeps every reference valid, so most consumers need no edit
 6. **Retire the standalone repo** ([buvis/engram 00028](https://github.com/buvis/engram/blob/master/docs/dev/project-management/prds/backlog/00028-retire-standalone-engram-v1.md)) - depends on Phase 5 landing and its exit criteria holding. Retirement PRD in buvis/engram (below).
 
 Each phase PRD has a backlog eligibility check. Start a phase after its prerequisite lands and passes its exit checks. Update these links when a PRD moves.
+
+Review of 2026-11-29 ([record](../reviews/engram-port-backlog-review-2026-11-29.md)) changed these points:
+- Phases 3 and 4 gate on the CI run of the commit that moved the previous phase to `done/`.
+- Phase 5, Engram 00028 and the promoted QA PRDs gate on marker lines that only attended steps write: `production_cutover: passed` in `meta/engram-cutover-verification.md`, and `real_machine_bench: passed` in `meta/engram-benchmark-verification.md`.
+- Phase 4 keeps the console script on an unmerged branch until the attended window, because uv relinks a foreign executable without warning and the Gems auto-updater would make any release an install swap.
+- Phase 2 owns the R7 fix (hold stub 00175).
 
 ## Retirement
 
