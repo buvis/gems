@@ -30,7 +30,13 @@
       "file": "src/tools/bim/shared/llm/base.py:313",
       "issue": "Task 12 fixes executable selection across symlink/.., but still replaces argv[0] with the lookup result. A native executable can use argv[0] to select its behavior. Pass the selected path as Popen(executable=...) and preserve the original argv; extend the regression test to check both values.",
       "reason": "deferred by review-close",
-      "prd": "00151-bim-tiromex-backends-v1.md"
+      "prd": "00151-bim-tiromex-backends-v1.md",
+      "resolved": {
+        "commit": "4a3f6c1b",
+        "date": "2026-11-28",
+        "by": "user request after batch close (fix cycle-3 R2)",
+        "note": "run_cli passes the resolved path as Popen(executable=...) and keeps a bare-name argv[0]; test_bare_name_on_path_reaches_the_child_as_its_argv0 fails on the old code."
+      }
     },
     {
       "type": "deferred_decision",
@@ -40,7 +46,13 @@
       "file": "src/tools/bim/shared/llm/base.py:313",
       "issue": "The replacement calls os.getcwd() even when shutil.which returns an absolute path. If the launch directory was removed, a valid absolute executable now fails with a raw FileNotFoundError. Call getcwd() only for relative lookup results and test that an absolute executable still runs when getcwd() fails.",
       "reason": "deferred by review-close",
-      "prd": "00151-bim-tiromex-backends-v1.md"
+      "prd": "00151-bim-tiromex-backends-v1.md",
+      "resolved": {
+        "commit": "4a3f6c1b",
+        "date": "2026-11-28",
+        "by": "user request after batch close (fix cycle-3 R3)",
+        "note": "os.getcwd() runs only for a relative which() hit and its OSError becomes BackendError; test_absolute_executable_runs_when_the_launch_directory_was_removed fails on the old code."
+      }
     }
   ]
 }
