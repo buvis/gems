@@ -9,13 +9,14 @@ from __future__ import annotations
 import json
 import os
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from braid.domain import engine
 from braid.domain.engine import BraidError, Mode, Result, Settings, run
 
-from tests.tools.braid.helpers import enroll, kiro_root, make_skill, settings
+from tests.tools.braid.helpers import enroll, kiro_root, make_skill, read_state, settings
 
 
 def test_check_reports_a_managed_link_the_state_file_no_longer_records(tmp_path: Path) -> None:
@@ -185,6 +186,79 @@ def test_sync_refuses_to_remove_a_hand_changed_managed_path(tmp_path: Path) -> N
         run(config)
 
     assert stale.is_dir()
+
+
+@pytest.mark.parametrize("changed_host", ["union", "claude"])
+def test_sync_records_a_removal_before_refusing_a_later_changed_path(tmp_path: Path, changed_host: str) -> None:
+    source = tmp_path / "personal"
+    first = make_skill(source, "first")
+    second = make_skill(source, "second")
+    make_skill(source, "kept")
+    config = enroll(settings(tmp_path, source))
+    run(config)
+    previous = read_state(config)
+    shutil.rmtree(first)
+    shutil.rmtree(second)
+    changed_root = config.claude_root if changed_host == "claude" else config.agents_root
+    changed = changed_root / "skills" / "second"
+    changed.unlink()
+    changed.mkdir()
+    (changed / "keep").write_text("user data")
+
+    with pytest.raises(BraidError, match="refusing to clean changed managed path") as exc:
+        run(config)
+
+    assert str(changed) in str(exc.value)
+    assert (changed / "keep").read_text() == "user data"
+    assert not os.path.lexists(config.agents_root / "skills" / "first")
+    if changed_host == "claude":
+        assert not os.path.lexists(config.agents_root / "skills" / "second")
+        assert not os.path.lexists(config.claude_root / "skills" / "first")
+        del previous["union"]["second"]
+        del previous["hosts"]["claude"]["first"]
+    del previous["union"]["first"]
+    assert read_state(config) == previous
+
+
+def test_unchanged_sync_does_not_attempt_to_write_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    source = tmp_path / "personal"
+    make_skill(source, "portable")
+    config = enroll(settings(tmp_path, source))
+    run(config)
+    state_path = config.agents_root / ".braid-state.json"
+    previous = state_path.read_bytes()
+
+    def refuse_write(path: Path, _contents: str) -> None:
+        raise PermissionError(f"read-only: {path}")
+
+    monkeypatch.setattr(engine, "atomic_write_text", refuse_write)
+
+    assert run(config).drift == 0
+    assert state_path.read_bytes() == previous
+
+
+def test_first_sync_initializes_empty_state(tmp_path: Path) -> None:
+    source = tmp_path / "personal"
+    (source / "skills").mkdir(parents=True)
+    config = replace(settings(tmp_path, source), project_claude=False)
+
+    run(config)
+
+    assert read_state(config) == {"version": engine.STATE_VERSION, "union": {}, "hosts": {}}
+
+
+def test_sync_writes_host_and_kiro_metadata_without_link_changes(tmp_path: Path) -> None:
+    source = tmp_path / "personal"
+    (source / "skills").mkdir(parents=True)
+    config = settings(tmp_path, source)
+    run(replace(config, project_claude=False))
+    config = enroll(config)
+
+    result = run(config)
+
+    assert result.linked == result.removed == 0
+    assert read_state(config)["hosts"] == {"claude": {}, "kiro": {}}
+    assert read_state(config)["kiro"] == {"root": str(kiro_root(config)), "agents": []}
 
 
 def test_a_failed_state_write_reports_a_braid_error_and_leaves_no_temp_file(

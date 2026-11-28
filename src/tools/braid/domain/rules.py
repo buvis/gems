@@ -371,6 +371,7 @@ def _sync_union_views(
         backup_root=backups,
         backup_category="rules",
         preserve_real_sources=True,
+        state_key=("rules", "union"),
     )
     host_views = {
         host: projection_type(
@@ -380,6 +381,7 @@ def _sync_union_views(
             backup_root=backups,
             backup_category=f"hosts/{host}/rules",
             preserve_real_sources=True,
+            state_key=("rules", "hosts", host),
         )
         for host in sorted(set(inventory.hosts) | set(previous.hosts))
     }
@@ -413,6 +415,7 @@ def _sync_directory_hosts(
             preserve_real_sources=False,
             entry_suffix=".md",
             file_links=True,
+            state_key=("rules", "projected", host),
         )
         projected[host] = sync_links(projection, run_pass)
     return projected
@@ -425,6 +428,8 @@ def sync_rules(
     previous: RuleState | None,
     result: Result,
     emit: Callable[[str], None],
+    *,
+    record_removal: Callable[[tuple[str, ...], str], None] | None = None,
 ) -> RuleState | None:
     # engine imports this module at load time for run(); a module-level import back is a cycle.
     from braid.domain.engine import (
@@ -443,7 +448,7 @@ def sync_rules(
         return None
     previous = previous or RuleState.empty()
     suffix = _backup_suffix()
-    run_pass = _Pass(mode=settings.mode, platform=settings.platform, result=result, emit=emit)
+    run_pass = _Pass(settings.mode, settings.platform, result, emit, record_removal=record_removal)
     backups = settings.agents_root / "backups" / suffix
 
     engine_sync = (_Projection, _sync_links)
