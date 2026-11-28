@@ -1,6 +1,6 @@
 # Project Capsule: buvis-gems
 
-Generated: 2026-11-24 (catchup: feature/bim-utc-ids, batch 202611242230)
+Generated: 2026-11-25 (catchup: feature/engram-port, autopilot batch 202611250726)
 
 ## Key Invariants
 - Commands return `CommandResult`; only `cli.py`/adapters render via `console`. No print/click.echo/logging.
@@ -34,6 +34,32 @@ Generated: 2026-11-24 (catchup: feature/bim-utc-ids, batch 202611242230)
 - [ ] 00122, 00123, 00156-00160 in backlog (other features).
 
 Observations: the dot two-host pull tests error in the agent sandbox (fixture git commit exits 128); deferred in `deferred/202611231043-deferred.json`. Rebuild and sign the `_core` `.so` before parity tests.
+### feature/engram-port (worktree `~/git/src/worktrees/gems/engram-port`), batch 202611250726
+- [x] 00174-engram-port-core-library-v1 (1 cycle; 10 tasks; 1356 ported tests + Windows lock tests, coverage 96.65%). 3 deferred items in `autopilot/deferred/202611250726-deferred.json`; hold stub 00175 (rebuild test touches the live user store dir). Full suite needs `BUVIS_DEV_MODE=1` while this branch's version trails PyPI (auto-updater execvp's pytest).
+- Was: 00174 (port Phase 1: copy buvis/engram e413696 `src/engram` -> `src/tools/engram`, tests -> `tests/tools/engram`, `engram` extra with exact pins, deferred console script in `check_tool_wiring.py`). Behavior parity is the contract: no string/SQL/cache-key/default-path change; tree-sitter pinned 0.26.1 because chunk output keys the production cache.
+- Held QA PRDs 00185-00195 (renumbered from 00163-00173 on master, ac1d372e) change behavior on purpose and must NOT leak into this port.
+- Premise re-checked 2026-11-25: `git -C ~/git/src/github.com/buvis/engram diff --quiet e413696 HEAD -- src tests` exits 0.
+- Merged origin/master (0.21.0) into the branch on 2026-11-28 for PR #302.
+- No `engram` console script until Phase 4: a gems release would otherwise take `~/.local/bin/engram` from the standalone install.
+
+### Batch 202611250933 (feature/00177-update-fails-on-stale-uv-index worktree)
+- [x] 00177-update-fails-on-stale-uv-index-v1.md (1 cycle, fast-track lane): the updater runs `uv cache clean --force buvis-gems` before a uv-backed upgrade so a stale cached index no longer blocks the update. 4 findings deferred (1 HIGH pre-existing: 49 tests in `tests/lib/pybase/configuration/test_click_integration.py` reach the real updater, measured 2026-11-25; fixed by PR #297 with a root `tests/conftest.py` guard; stub 00178 closed, and 00169 cut down to backup `HOME` isolation there). PR #296.
+
+Observations: batch scoped to this worktree's one PRD; the deferred JSON records lacked `issue`/`reason` fields, so `render report` exited 12 until they were added.
+
+### Batch 202611131903 (feature/config-local-layer-braid worktree, PR #275 open)
+- [x] 00136-sysup-plan-config-errors-raw-v1.md (1 cycle, lane full): sysup `load_config` now projects the merged layers onto its own plan keys before validation (shared keys like `debug` no longer trip `extra="forbid"`), rejects unknown keys only in `buvis-sysup*.yaml`, and renders validation/merge errors as one `FatalError` line naming the file and field, never a raw traceback or pydantic URL. backup confirmed on the same shared-key cases. Review cycle 1 converged (no CRITICAL/HIGH); tail sweep (tasks 4-5) caught `ConfigurationError` escaping `_merge_layer`'s load handler in both sysup and backup, and fixed sysup's error attribution to track by nested field path instead of last-writer-wins per entry.
+- 00137-yaml-auto-update-ignored-v1.md stalled at the rework cap (`site: cap_regression`, cycle 2 of 2): the cycle-1 rework introduced a regression (R1, `click_integration.py:210` - the global `BUVIS_AUTO_UPDATE` fallback flips the `enabled` decision but the settings object handed to `check_and_update` still carries `auto_update=False`, dead branch in production). Moved to `prds/hold/`; four unresolved findings recorded in the batch deferred JSON; three triage stubs minted (00141, 00142, 00143, also in `hold/`, never auto-selected). Per-PRD reset ran; a human must resolve it.
+- [x] 00138-failed-commands-exit-zero-v1.md (2 cycles, lane full): added opt-in `exit_on_failure` to `console.report_result`, converted `dot`/`postup` and the remaining tool CLIs' terminal `report_result` calls so a failed `CommandResult` now exits non-zero, with `muc tidy`'s per-step loop and `bim doc triage --approve` recorded as deliberate exit-0 exceptions. Cycle 1 rework closed two CRITICALs (postup brief, 16 unconverted dot/postup callers) plus the dot-pull rescue-plan bypass; cycle 2 converged with one tail-sweep fix (real `RescuePlan` error in the pull-failure tests). Five pre-existing untouched-test findings deferred; two triage stubs minted (00144, 00145, in `hold/`, never auto-selected).
+- [x] 00139-shared-config-typos-invisible-v1.md (2 cycles, lane full): replaced the `config.yaml`/`buvis.yaml` full-exemption-by-filename branch with a warn-only check (unknown top-level key warns naming file+key unless it matches the resolving tool's own fields/deferred keys or a registered tool's `buvis.config_settings` entry-point name), added `registry.py`'s `known_tool_names()` entry-point discovery, docs + CHANGELOG. Cycle-1 rework fixed a `GlobalSettings` false-positive, a 60-line/5-deep `_load_yaml`, a leaking `lru_cache` in tests, and a missing real-entry-point integration test. Cycle 2 capped with no CRITICAL: 2 cap-overflow deferrals (R1 high - the GlobalSettings fix is unpinned by tests; R2 medium - `self._own_fields` instance state instead of the specified `_load_yaml` keyword arg), 6 other findings discarded/settled; 3 triage stubs minted (00146-00148, in `hold/`, never auto-selected).
+- [x] 00140-library-warnings-lack-marker-v1.md (1 cycle, lane full): library config warnings print as bare log lines without the console's ` ⚠ ` marker; bridged `logging` records from the configuration loggers to `console.warning` in the CLI wrapper, deduped per process. Review cycle 1 converged (no CRITICAL/HIGH); tail sweep (task 3) added via micro lane after Pat's per-task review failed twice on runner errors (`oauth_token_revoked`, then a session-id collision) — recorded fail-loud, no CRITICAL/HIGH outstanding since the PRD-level lenses had already converged. Full suite green: 7708 passed, 16 skipped, 1 xfailed, 10 pre-existing unrelated env errors (`tests/tools/dot/test_pull_divergence_two_hosts.py`). 00141-00148 are triage stubs in `hold/`, never selected.
+- Pre-existing CI gap on this branch: the `tools` matrix job (`Test` workflow, run 43489852990, 2026-11-13) fails with `TOOLS_RESULT: failure` even though the shown zseq sub-job passed 25/25; root tool among the many changed (backup, bim, braid, dot, fctracker, fren, klyreon, morph, muc, netscan, outlookctl, pinger, postup, puc, readerctl, sysup, vuc, zseq) is not yet isolated. Pre-existing, not caused by 00136-00140 - investigate only if it blocks a future PRD's own tool tests.
+
+### Batch 202611101200 (feat/config-local-layer-braid worktree, `~/git/src/worktrees/gems/feat-config-local-layer-braid`)
+- [x] 00122-config-machine-local-layer-v1.md (1 cycle, fast-track lane): dropped `local.yaml` sibling twins for a `~/.local/.config/buvis` machine-local config layer, per `~/.claude/AGENTS.md`'s "machine-local config never sits loose beside tracked config" rule.
+- [x] 00123-braid-config-in-buvis-yaml-v1.md (1 cycle, lane: full): braid drops `~/.config/braid/sources.d` and `--config-root`/`BUVIS_BRAID_CONFIG_ROOT` for `sources`/`policies` lists in `buvis-braid.yaml`, read through the shared loader so 00122's machine-local layer composes them via `sources+:`. Depends on 00122 (done). Source: gems#272; sibling issue #273 (config loader machine-local read path) is a separate PRD, not in scope here. Review cycle 1 converged: 12 autonomous-decision findings all single-voice [1/4], discarded to the audit ledger, no CRITICAL/HIGH.
+
+Observations: batch 202611131903 drained (4 PRDs done: 00136, 00138, 00139, 00140; 00137 stalled to `hold/` at the rework cap, a human must resolve it); batch 202611101200 drained earlier (both PRDs done); `docs/dev/project-management/prds/backlog/` was missing in this worktree (recreated via mkdir -p — the Phase 0 lifecycle-dir step should have created it).
 
 ### feature/muc-tidy-reporting
 - Implemented intake `00121-muc-tidy-report-through-console/idea.md`: all five helpers return actions and recoverable warnings through `CommandResult`, aggregated by `DirTree` and `CommandTidy`. No logging remains in muc.
@@ -66,6 +92,14 @@ Observations: Batch drained; all four tasks completed, including the cycle-2 Tai
 2026-11-24: topic `bim migrate ids to utc one-off script`. Portfolio hits are the PRD itself (`prds/backlog/00162-bim-migrate-ids-to-utc-v1.md:6-21`, ~0.016) and the 00161 PRD (`:121-129`); no prior migration code exists. Repo index not run (worktree unregistered). GitHub: 2 open issues (#272, #273), PR #275 (config layer) open; master CI green 2026-11-24.
 
 2026-11-23: topic `bim utc ids note id collision suffix`. Portfolio hits are the PRD itself (`prds/backlog/00161-bim-utc-ids-v1.md:6`, `:38`, ~0.016) and transcripts of the feature/improve-bim-from-skill-experience sessions (PRD 00118, the local-time rule this PRD reverses). Repo-scope index and status were not run (worktree unregistered, as before).
+2026-11-25: topic `engram port core library`, portfolio query (repo scope not indexed for this worktree):
+- `gems/docs/dev/project-management/discovery/00161-engram-port-plan.md:179-189` — 0.0164, phase ordering of the port.
+- `engram/src/engram/cli.py:1-42` — 0.0164, the source CLI module context being ported.
+- `gems/docs/dev/project-management/prds/hold/00166-engram-bound-indexing-to-repositories-v1.md:74-80` (now 00188) — 0.0161, a held QA correction (do not apply here).
+- Two cellar transcript hits, unrelated.
+Staleness (`engram status --scope portfolio`, exit 1): memory stale=5; transcripts dead=9088; prd dead=56; code stale=23, skipped=2463, excluded=6459. Review harvest skipped (no new review files on this branch).
+
+2026-11-13: topic "config local layer braid / sysup crashes or dumps raw pydantic errors on valid-looking config". engram skipped per `autopilot catchup-probe` (skip list: engram); no query, no hits, no staleness stamp. Source evidence: `audit-results/agoge-2026-11-10-2.md` finding 8 and `agoge-2026-11-12.md`. Task restore: `no_tasks_dir`.
 
 2026-11-10: topic `muc tidy reporting`. Repo indexing/query and review harvest could not resolve this unregistered worktree. Portfolio hit: `gems/src/tools/muc/cli.py:60-86` — 0.0164, the existing tidy renderer. Other returned hits were unrelated. Portfolio status reported stale/dead rows (exit 1), including code stale=34/dead=133; results are not a fresh repo index. Task restore returned `no_project_data`.
 
@@ -79,6 +113,8 @@ Previous (2026-10-29): No topic this session: catchup ran on master with no `prd
 
 ## GitHub State
 - 2026-11-23: 2 open issues (#272 braid config in buvis yaml, #273 config reads `~/.local/.config/buvis`), both covered by open PR #275 (`feature/config-local-layer-braid`, PRDs 00122-00135). Latest release `gems-v0.20.0` (2026-11-10), 26 unreleased master commits. Latest master Test run green; no failures on this branch. PR #275 brings parity test `test_id_cut_from_the_file_creation_time_is_local_wall_clock`, which 00161 must flip to UTC if it lands first.
+- 2026-11-25: 2 open issues (#272 braid config in buvis yaml, #273 loader reads `~/.local/.config/buvis`); 0 open PRs. Latest release `gems-v0.20.0` (2026-11-10), 29 unreleased master commits. Latest Test on master green. No runs on feature/engram-port.
+- 2026-11-13: 2 open issues (#272 braid config, #273 loader machine-local read path, both addressed on this branch). Open PR #275 (this branch -> master), no reviews; its Test run was queued at catchup. Latest release `gems-v0.20.0` (2026-11-10); 8 master commits since (Renovate frontend bumps #276-#278, muc #274). Master Test green. Remote branches: renovate/patch-all-non-major-dependencies, renovate/lock-file-maintenance, claude/python-3.15-wheels.
 - 2026-11-09: 0 open issues; 1 open PR, #267 (`renovate/jsdom-31.x`, jsdom 30.1.3 -> 31.0.0). All listed checks pass. It touches only postup frontend package manifests/lock, with no bim overlap.
 - Latest GitHub release: `gems-v0.19.2` (2026-11-08); two master commits follow it.
 - Current master `a087e05e`: latest Test and documentation deployment completed successfully (2026-11-09 catchup). Latest completed Test, 42519713815 at `4876cad1`, succeeded, as did `f64f21a4`.

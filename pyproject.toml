@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "buvis-gems"
-version = "0.20.0"
+version = "0.21.0"
 description = "BUVIS Python toolkit and CLI tools"
 authors = [{ name = "Tomas Bouska", email = "tomas@buvis.net" }]
 license = "MIT"
@@ -34,10 +34,11 @@ morph = ["markdownify>=0.14,<2", "pillow>=13,<14"]
 bim-web = ["fastapi>=0.115,<1", "uvicorn[standard]>=0.34,<1", "watchfiles>=1.0,<2"]
 doc = ["ocrmypdf>=17,<18", "pdfminer.six>=20240706", "requests>=2.33.0,<3", "Unidecode>=1.3,<2"]
 dot = ["textual>=3,<9"]
+engram = ["sqlite-vec==0.1.9", "tree-sitter==0.26.1", "tree-sitter-language-pack==1.25.2"]
 sysup-cert = ["cryptography>=42,<51"]
 postup = ["textual>=3,<9"]
 postup-web = ["fastapi>=0.115,<1", "uvicorn[standard]>=0.34,<1", "watchfiles>=1.0,<2"]
-all = ["buvis-gems[backup,bim,bim-web,doc,dot,fren,morph,muc,pinger,postup,postup-web,readerctl,sysup-cert]"]
+all = ["buvis-gems[backup,bim,bim-web,doc,dot,engram,fren,morph,muc,pinger,postup,postup-web,readerctl,sysup-cert]"]
 
 [project.scripts]
 backup = "backup.cli:cli"
@@ -58,6 +59,26 @@ readerctl = "readerctl.cli:cli"
 sysup = "sysup.cli:cli"
 vuc = "vuc.cli:cli"
 zseq = "zseq.cli:cli"
+
+[project.entry-points."buvis.config_settings"]
+backup = "backup.settings:BackupSettings"
+bim = "bim.settings:BimSettings"
+braid = "braid.settings:BraidSettings"
+dot = "dot.settings:DotSettings"
+fctracker = "fctracker.settings:FctrackerSettings"
+fren = "fren.settings:FrenSettings"
+klyreon = "klyreon.settings:KlyreonSettings"
+morph = "morph.settings:MorphSettings"
+muc = "muc.settings:MucSettings"
+netscan = "netscan.settings:NetscanSettings"
+outlookctl = "outlookctl.settings:OutlookctlSettings"
+postup = "postup.settings:PostupSettings"
+puc = "puc.settings:PucSettings"
+pinger = "pinger.settings:PingerSettings"
+readerctl = "readerctl.settings:ReaderctlSettings"
+sysup = "sysup.settings:SysupSettings"
+vuc = "vuc.settings:VucSettings"
+zseq = "zseq.settings:ZseqSettings"
 
 [project.urls]
 Repository = "https://github.com/buvis/gems"
@@ -85,6 +106,7 @@ packages = [
   "src/tools/bim",
   "src/tools/braid",
   "src/tools/dot",
+  "src/tools/engram",
   "src/tools/fctracker",
   "src/tools/fren",
   "src/tools/klyreon",
@@ -113,6 +135,7 @@ markers = [
     "bim: bim tests",
     "braid: braid tests",
     "dot: dot tests",
+    "engram: engram tests",
     "fctracker: fctracker tests",
     "fren: fren tests",
     "klyreon: klyreon tests",
@@ -147,7 +170,7 @@ namespace_packages = true
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["jira.*", "inflection.*", "win32com.*", "ffmpeg.*", "ping3.*", "buvis.pybase.zettel._core", "tomli", "slugify", "markdownify"]
+module = ["jira.*", "inflection.*", "win32com.*", "ffmpeg.*", "ping3.*", "buvis.pybase.zettel._core", "tomli", "slugify", "markdownify", "sqlite_vec", "tree_sitter_language_pack"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
@@ -188,3 +211,27 @@ combine-as-imports = true
 # TUI and serve entry points mirror the CLI flags one to one instead of bundling them.
 "src/tools/bim/commands/serve/_app.py" = ["PLR0913", "PLR0917"]
 "src/tools/bim/tui/create_note.py" = ["PLR0913", "PLR0917"]
+# Engram port (PRD 00174): parity forbids the code changes these rules ask for. sha1 is the git blob
+# hash that keys stored chunks (S324); SQL text and signatures are the standalone contract (S608,
+# PLR0913, PLR0917); branch shapes stay byte-for-byte (PLR0911/0912/0915); pack.py's unused id_ is a
+# positional parameter of the private _task_prose_entries that tests call positionally (ARG001);
+# client.py opens the configured embedding URL (S310).
+"src/tools/engram/chunker.py" = ["PLR0913", "PLR0917"]
+"src/tools/engram/cli.py" = ["PLR0911"]
+"src/tools/engram/client.py" = ["PLR0913", "PLR0917", "S310"]
+"src/tools/engram/corpora.py" = ["S324"]
+"src/tools/engram/diffmap.py" = ["PLR0913", "PLR0917"]
+"src/tools/engram/findings.py" = ["PLR0913", "PLR0917", "S324"]
+"src/tools/engram/harvest.py" = ["PLR0911"]
+"src/tools/engram/indexer.py" = ["PLR0912", "PLR0915"]
+"src/tools/engram/migrate.py" = ["PLR0911"]
+"src/tools/engram/pack.py" = ["ARG001", "PLR0913", "PLR0917"]
+"src/tools/engram/query.py" = ["PLR0913", "PLR0917"]
+"src/tools/engram/store.py" = ["S324", "S608"]
+# Ported engram tests: no edits beyond helper imports and safe ruff --fix (PRD 00174).
+"tests/tools/engram/test_backfill.py" = ["RUF005"]
+"tests/tools/engram/test_backfill_empty_transition.py" = ["RUF005"]
+"tests/tools/engram/test_cli_pack_diff.py" = ["S324"]
+"tests/tools/engram/test_diffmap.py" = ["E501"]
+"tests/tools/engram/test_findings_store.py" = ["S324"]
+"tests/tools/engram/test_transcripts.py" = ["RUF001"]

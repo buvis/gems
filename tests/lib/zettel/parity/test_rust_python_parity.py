@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -166,6 +169,34 @@ class TestParseFileParity:
         assert py_meta["date"] == rust_meta["date"] == expected_date
         expected_id = int(expected_date.strftime("%Y%m%d%H%M%S"))
         assert py_meta["id"] == rust_meta["id"] == expected_id
+
+    def test_id_cut_from_the_file_creation_time_is_utc_digits(self, tmp_path: Path):
+        """A note with no date anywhere takes the file's creation time, and its id is the UTC digits.
+
+        The id does not follow the machine's zone. Runs in a fresh process started
+        in a zone that is never UTC: the Rust
+        side caches the zone, so switching TZ inside this process is not seen.
+        """
+        note = tmp_path / "third.md"
+        note.write_text("# Third\n\nbody\n", encoding="utf-8")
+        script = (
+            "import sys\n"
+            "from buvis.pybase.zettel._core import parse_file\n"
+            "meta = parse_file(sys.argv[1])['metadata']\n"
+            "print(meta['id'], meta['date'].isoformat())\n"
+        )
+
+        proc = subprocess.run(  # fixed argv, no shell, test-only
+            [sys.executable, "-c", script, str(note)],
+            env={**os.environ, "TZ": "Asia/Kolkata"},
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=60,
+        )
+
+        note_id, date_iso = proc.stdout.split()
+        assert int(note_id) == int(datetime.fromisoformat(date_iso).astimezone(timezone.utc).strftime("%Y%m%d%H%M%S"))
 
     def test_migration(self):
         py_data, rust_data = self._parse_both("needs_migration.md")
