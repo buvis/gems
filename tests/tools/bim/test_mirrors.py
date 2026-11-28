@@ -454,6 +454,27 @@ class TestWriteTarget:
         with pytest.raises(MirrorRootError, match=_not_on_host_message(name)):
             roots.write_target(name, PurePosixPath("articles/a.md"))
 
+    @pytest.mark.parametrize("rel", ["", "."])
+    def test_refuses_an_empty_path_that_names_the_root_itself(self, mirror: Path, rel: str) -> None:
+        roots = build_mirror_roots({"git": str(mirror)})
+
+        with pytest.raises(MirrorRootError, match="must be a relative path without '..'"):
+            roots.write_target("git", PurePosixPath(rel))
+
+
+class TestUnknownUserHome:
+    def test_rejects_an_unknown_user_home_as_a_config_error(self) -> None:
+        value = "~nosuchuser-bim-test/mirror"
+
+        with pytest.raises(ValueError, match=re.escape(f"must be an absolute path or start with ~: {value!r}")):
+            check_root_path("git", value)
+
+    def test_reads_an_unknown_user_home_as_not_on_this_host(self, mirror: Path) -> None:
+        roots = build_mirror_roots({"git": str(mirror), "far": "~nosuchuser-bim-test/mirror"})
+
+        assert roots.root_path("far") is None
+        assert roots.root_path("git") == mirror
+
 
 class TestMirrorSettingsLoad:
     def test_machine_file_overrides_one_root_and_keeps_the_others(self, home: Path, tmp_path: Path) -> None:

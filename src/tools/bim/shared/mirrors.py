@@ -86,8 +86,12 @@ def check_root_path(name: str, value: str | None) -> str | None:
     if not value.strip():
         msg = f"mirrors.{name} must be a path or null"
         raise ValueError(msg)
-    if not Path(value).expanduser().is_absolute():
-        msg = f"mirrors.{name} must be an absolute path or start with ~: {value!r}"
+    msg = f"mirrors.{name} must be an absolute path or start with ~: {value!r}"
+    try:
+        expanded = Path(value).expanduser()
+    except RuntimeError as exc:  # unknown user in ~name
+        raise ValueError(msg) from exc
+    if not expanded.is_absolute():
         raise ValueError(msg)
     return value
 
@@ -116,7 +120,13 @@ def parse_citation(value: str) -> MirrorCitation:
 
 def build_mirror_roots(mirrors: Mapping[str, str | None]) -> MirrorRoots:
     """Build roots from the ``mirrors`` setting; expands ``~`` without I/O."""
-    return MirrorRoots({name: None if value is None else Path(value).expanduser() for name, value in mirrors.items()})
+    roots: dict[str, Path | None] = {}
+    for name, value in mirrors.items():
+        try:
+            roots[name] = None if value is None else Path(value).expanduser()
+        except RuntimeError:  # unknown user in ~name: not on this host
+            roots[name] = None
+    return MirrorRoots(roots)
 
 
 class MirrorRoots:
@@ -180,7 +190,7 @@ class MirrorRoots:
                 exporter-owned folder.
         """
         root = self.require_root(name)
-        if rel.is_absolute() or ".." in rel.parts:
+        if not rel.parts or rel.is_absolute() or ".." in rel.parts:
             msg = f"{rel.as_posix()!r} must be a relative path without '..'"
             raise MirrorRootError(msg)
         if rel.parts and rel.parts[0] in EXPORTER_OWNED_FOLDERS:
