@@ -1,5 +1,4 @@
 import errno
-import fcntl
 import os
 import sys
 from types import SimpleNamespace
@@ -7,6 +6,9 @@ from types import SimpleNamespace
 import pytest
 from engram import store
 from engram.store import StoreBusyError
+
+if sys.platform != "win32":
+    import fcntl
 
 # Real msvcrt values, plus a distinct pair that proves the constants are read
 # from the msvcrt module instead of being hardcoded.
