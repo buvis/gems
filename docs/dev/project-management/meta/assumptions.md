@@ -71,3 +71,11 @@
 - Ivan: a missing backend outside dry run fails with "ingest needs an LLM backend; only a dry run works without one".
 - Tess: a recorded source whose mirror file is gone (no matching hash) is neither a failure nor a move.
 - Open LOW notes from Pat on task 7 (not fixed): `_move_still_valid` rescans mirrors per move; `_ask_backend` returns a union; a `RecordPendingError` failure is not committed to the journal; `_with_source` can raise on a note without a source line; `_skip` mutates and returns.
+
+## 8: bim tx ingest CLI, backend resolution and adapter smoke tests
+
+- Ivan: a limit below 1 panics with "--max-sources must be at least 1, got N" (same for --timeout) before any path or backend work.
+- Ivan: result warnings go to stderr; on failure the full per-source output prints before the error; `report_result` gets the result without warnings so nothing prints twice.
+- Tess: `test_ingest.py -k cli` imports helpers from `test_ingest_cli.py` (cross-module test helpers).
+- Tess: the `ollama` kind sends the schema only in the prompt (`format: json`); `openai` also sends it in `response_format`.
+- Open LOW notes from Pat on task 8 (not fixed): `or` fallback for limits reads as if 0 were valid; two assignments on one line; the warnings-clearing workaround around `report_result`.
