@@ -125,6 +125,9 @@ jobs:
       - name: Run development tooling tests
         run: uv run --no-sync pytest tests/dev
 
+      - name: Run Rust unit tests
+        run: cargo test --locked --manifest-path src/rust/Cargo.toml
+
   lib:
     runs-on: ${{ matrix.os }}
     strategy:
