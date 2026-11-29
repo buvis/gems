@@ -188,7 +188,8 @@ def select_sources(
     3. no record and not cited: candidates = records whose sha256 equals the file's,
        whose root is present (mirrors.root_path not None) and whose citation resolves to
        MirrorStatus.MISSING (a MirrorCitationError counts as no candidate). peers = ALL
-       scanned no-record files with that sha256, settling ones included.
+       scanned files with that sha256, settling ones and recorded ones included (so a copy
+       ingested earlier through an explicit PATH keeps the case ambiguous).
        - len(candidates) == 1 and len(peers) == 1 -> Move(old=candidate, new=file)
        - len(candidates) >= 1 otherwise -> ambiguous (every settled peer listed)
        - len(candidates) == 0 -> pending (an identical copy whose old path still
@@ -254,6 +255,7 @@ class ConcurrentChangeError(ApplyError):
 @dataclass(slots=True)
 class WriteSet:
     top: Path                                  # git work-tree top
+    paths: TiromexPaths                        # confinement root for add()
     writes: dict[Path, bytes]                  # absolute target -> new bytes
     originals: dict[Path, bytes | None]        # bytes the PLAN was built from; None = absent
 
@@ -263,8 +265,8 @@ class WriteSet:
         re-read here. Raises ApplyError unless confine_write(paths, path) passes."""
 
 def confine_write(paths: TiromexPaths, path: Path) -> Path:
-    """The one gate for every apply and recovery target: ``path`` must be absolute, lie
-    under paths.folder without resolving, and no component from paths.folder down to it
+    """The one gate for every apply and recovery target: ``path`` must be absolute, hold no
+    ".." part, lie under paths.folder without resolving, and no component from paths.folder down to it
     (the file included, when it exists) may be a symlink. Raises ApplyError."""
 
 @dataclass(frozen=True, slots=True)
@@ -288,6 +290,10 @@ def read_snapshots(paths: TiromexPaths) -> tuple[dict[str, NoteSnapshot], list[s
 def manifest_dir(paths: TiromexPaths) -> Path:
     """tx_state_dir() / "staging" / vault_digest(paths)."""
 
+class RecoveryRequiredError(ApplyError):
+    """Unstage or rollback failed; the manifest is kept. The run stops all further writes
+    and the next run's recover_interrupted must succeed before any source is processed."""
+
 class RecordPendingError(RuntimeError):
     """The commit landed but the source record could not be stored; the manifest is kept
     so recover_interrupted stores it on the next run. Carries ``sha``."""
@@ -300,7 +306,8 @@ def apply_and_commit(write_set: WriteSet, *, subject: str, tx_id: str, identity:
     "%Y%m%d%H%M%S" plus 8 hex chars of uuid4, n counts transactions in the run). The commit
     message is f"{subject}\n\nTx-Id: {tx_id}". ``record`` None = journal-only transaction.
 
-    1. Recheck before any write: dirty_paths(top, existing targets) must be empty and
+    1. Recheck before any write: dirty_paths(top, ALL targets, new ones included, so a
+       staged entry for an absent file counts) must be empty and
        every target's current bytes must equal ``originals`` (absent stays absent); else
        ConcurrentChangeError, nothing written.
     2. head_before = HEAD sha ("" when there is none). Write the manifest (atomic JSON:
@@ -320,8 +327,8 @@ def apply_and_commit(write_set: WriteSet, *, subject: str, tx_id: str, identity:
          run) or return the sha for a GitCommitError raised after the commit.
       c. not landed -> unstage only the targets whose index entry still holds the blob we
          wrote (index_blobs(top, targets)[p] == written blob id), then rollback(...).
-         Unlink the manifest only when both succeed; otherwise leave it for
-         recover_interrupted. Raise ApplyError (GitCommitError) or re-raise.
+         Unlink the manifest only when both succeed; otherwise keep it and raise
+         RecoveryRequiredError. Raise ApplyError (GitCommitError) or re-raise.
     """
 
 def rollback(writes: dict[Path, bytes], originals: dict[Path, bytes | None]) -> list[str]:
@@ -349,8 +356,10 @@ _READS = frozenset({"ls-files", "status", "rev-parse", "log"})
 
 def landed_commit(root: Path, since: str, needle: str) -> str | None:
     """The sha of the newest commit in ``since..HEAD`` (all of HEAD when ``since`` is "")
-    whose message contains the fixed string ``needle`` (``git log --format=%H -F
-    --grep=<needle>``); None when there is none or HEAD is unborn."""
+    with a whole message line equal to ``needle`` (``git log --format=%H -E
+    --grep=^<re.escape(needle)>$``); None when there is none or HEAD is unborn.
+    Callers pass ``needle = f"Tx-Id: {tx_id}"``; ``landed`` also requires that
+    ``git show --name-only --format= <sha>`` lists every planned target."""
 
 def index_blobs(root: Path, paths: Sequence[Path]) -> dict[Path, str]:
     """Index blob id per path (``git ls-files -s -z``), resolved+NFC keys like tracked_paths;
@@ -439,11 +448,14 @@ class RenderedNote:
     def text(self) -> str: ...   # format.serialize(self.data)
 
 class IdAllocator:
-    """Local-time 14-digit ids; +1 s while the id is reserved this run or a file
-    ``<id>.md`` exists anywhere under the tiromex folder (stems read once at init)."""
+    """UTC 14-digit ids (master's PRD 00161 rule: ids are UTC); +1 s while the id is reserved
+    this run or a file ``<id>.md`` exists anywhere under the tiromex folder (stems read once
+    at init)."""
     def __init__(self, paths: TiromexPaths, start: dt.datetime) -> None: ...
     def next(self) -> tuple[str, dt.datetime]:
-        """Return (id, created) with created aware local, microsecond=0, id == created.strftime("%Y%m%d%H%M%S")."""
+        """Return (id, created): created = start converted to UTC (``dt.UTC``), microsecond=0,
+        bumped; id == created.strftime("%Y%m%d%H%M%S"). Notes write ``date`` as
+        created.isoformat() (``+00:00``), so the tx validator's own-offset check agrees."""
 
 def link_for(note_path: str, title: str) -> WikiLink:
     """WikiLink(target=note_path.removesuffix(".md"), title=title)."""
@@ -606,9 +618,15 @@ def load_voice(paths: TiromexPaths) -> tuple[str, str | None]:
     """Read <folder>/voice.md; with front matter use the body minus its H1. Empty text or
     text containing STARTER_MARKER -> (DEFAULT_VOICE, warning)."""
 
+MAX_PROMPT_BYTES = 2_000_000
+
+class PromptTooLargeError(ValueError): ...
+
 def assemble_prompt(*, source_text: str, citation: str, claim_set: str, own_notes: str,
                     voice: str, max_body_lines: int) -> str:
-    """Fill ingest.md with str.format; response_schema = json.dumps(wire_schema(IngestPayload))."""
+    """Fill ingest.md with str.format; response_schema = json.dumps(wire_schema(IngestPayload)).
+    Raises PromptTooLargeError when the UTF-8 prompt exceeds MAX_PROMPT_BYTES; the pipeline
+    fails that source ("prompt too large: <n> bytes") without a backend call."""
 ```
 
 Template placeholders exactly: `{voice}`, `{max_body_lines}`, `{claim_set}`, `{own_notes}`,
@@ -623,8 +641,11 @@ and the never-emit tags `person`/`book`/colon tags.
 provenance)` with `zettel` replaced by `"note": note_handle(paths, zettel)`; `own_notes` is a
 JSON list of `{"note", "title", "concept-type", "claims", "body"}` (handle, not path) for
 provenance notes. The citation is `mirror:<root>/<rel>` (a mirror name, not a host path).
-`citation` and `source_text` are the only source inputs; no absolute or vault-relative path
-appears in the prompt (tested).
+`citation` and `source_text` are the only source inputs. No structured field of the prompt
+(handles, citation) carries an absolute or vault-relative path (tested with a sentinel
+vault path). Free text (source text, voice, tiromex bodies and claims) is content the PRD
+allows and is sent as is; the private-note sentinel test proves no note outside tiromex
+is read.
 
 ### ingest.py
 
@@ -678,7 +699,8 @@ class IngestRun:
 
 def run_ingest(ctx: IngestContext, *, only: MirrorFile | None) -> IngestRun:
     """Caller holds tx_lock. Order: require_strict_schema(IngestPayload) ->
-    recover_interrupted -> load_records -> scan + selection -> moves -> pending sources in
+    recover_interrupted (a RecoveryRequiredError stops here, no source runs) -> load_records
+    -> scan + selection -> moves -> pending sources in
     order -> a journal-only transaction when the journal changed after the last commit.
     ``only`` (explicit PATH): bypasses the settle window and the cap; an unchanged hash ->
     warning "unchanged, nothing to ingest: <citation>"; a unique move -> that move only;
@@ -697,28 +719,34 @@ backend call propagating untouched (nothing has been written yet):
    `provenance` = paths of concept notes whose `sources(data)` contains the citation.
 3. `payload = ctx.backend.complete(LLMRequest(prompt), IngestPayload, timeout=limits.timeout_seconds)`.
    `BackendError` fails the source with `backend failed (<reason>): <detail>`.
-4. Plan, in this order: `IdAllocator` (shared across the run); `resolve_mocs` over the
-   union of every draft's `mocs`; `render_draft` per note with its parents from the
-   resolved targets; `apply_links`; `render_edit` per edit (target handle must map into
-   provenance and resolve via `resolve_target`, else `TargetError`); `fill_member_blocks`
-   with the rendered members; `validate_final` on every new and edited note text (MOC
-   writes included). `RenderError`/`TargetError` fail the source.
-5. Target filter, AFTER the backend call: an existing target is dropped from the plan with
-   journal line `skipped changed file: <path> (<why>)` when it is in `dirty_paths(top, ...)`
-   (modified, staged or untracked) or its current bytes differ from `snapshots[path].raw`
-   (another writer committed during the call); existing MOC index notes that fail
-   `confine_write` are dropped the same way. New files always land. A MOC write with
-   `new_text None` is skipped with `skipped malformed members block: <path>`. When a dropped
-   target was a provenance edit, the source record is held: `record=None` for this source,
-   journal line `record held, own-note edit skipped: <path>`; the source stays pending and
-   the next run retries it with its own notes (the new notes committed now are among them).
+4. Target filter, right after the backend call and BEFORE planning: `blocked` = snapshot
+   paths in `dirty_paths(top, all snapshot paths)` (modified, staged or untracked) or whose
+   current bytes differ from `snapshots[path].raw` (another writer changed them during the
+   call), plus existing index notes that fail `confine_write`. Planning never builds an
+   existing-file write for a blocked path: the edit, conflict-side edit or MOC write is
+   dropped with journal line `skipped changed file: <path> (<why>)` (links and doubts on
+   the new notes still land). New files always land. When a dropped target was a provenance
+   edit, the source record is held: `record=None`, journal line
+   `record held, own-note edit skipped: <path>`; the source stays pending and the next run
+   retries it with its own notes (the new notes committed now are among them).
+5. Plan the survivors, in this order: `IdAllocator` (shared across the run); `resolve_mocs`
+   over the union of every draft's `mocs`; `render_draft` per note with its parents from the
+   resolved targets; `apply_links`; `render_edit` per surviving edit (target handle must map
+   into provenance and resolve via `resolve_target`, else `TargetError`;
+   `referenced_claims` = ids named by doubt targets in the snapshots PLUS by this payload's
+   draft doubts and conflict `target.claim`s, so a same-transaction reference cannot lose
+   its claim); `fill_member_blocks` with the rendered members; `validate_final` on every
+   new and edited note text (MOC writes included). A MOC write with `new_text None` is
+   skipped with `skipped malformed members block: <path>`. `RenderError`/`TargetError` fail
+   the source.
 6. Build the `WriteSet`: each existing target with `original = snapshots[path].raw`, each
    new file with `original=None`; add the journal (`journal.text()`, with this source listed
    as committed; its own original is the bytes this run last committed, or None).
    `apply_and_commit(subject=f"tx ingest: {citation}", tx_id=..., record=RecordUpdate(citation,
-   sha256) or None)`. A `ConcurrentChangeError` (the milliseconds between step 5 and the
+   sha256) or None)`. A `ConcurrentChangeError` (the milliseconds between step 4 and the
    write) or other `ApplyError` fails the source; its committed entry is replaced by a
-   failed one.
+   failed one. `RecoveryRequiredError` and `RecordPendingError` stop the run at once: no
+   further transaction (journal included), result failure naming the kept manifest.
 7. After any failed source: a journal-only transaction (`record=None`, subject
    `tx ingest: run journal <note_id>`) commits the journal at once, so a later interrupt
    cannot lose the failure.
@@ -782,12 +810,14 @@ a fresh temp vault (`git init` under `tempfile.mkdtemp()`, never inside the chec
 the fixture module loaded with `importlib.util.spec_from_file_location` from
 `<repo>/tests/tools/bim/tx/fixtures/ingest.py` (that module imports no pytest), with an isolated
 `XDG_STATE_HOME`, ingesting every fixture source with `CommandTxIngest`. Backends are built from
-explicit settings, never the user's config: `ClaudeBackendSettings(kind="claude")` and
+explicit settings, never the user's config: `ClaudeBackendSettings(kind="claude",
+model=QUAL_CLAUDE_MODEL)` (module constant, default `"sonnet"`, recorded) and
 `HttpBackendSettings(kind="llamacpp", endpoint="http://127.0.0.1:8080", model=<id>)`, where
 `<id>` is `data[0].id` from `GET http://127.0.0.1:8080/v1/models`; an unreachable endpoint or an
 empty model list fails the provider. A run passes when `validate_tiromex` returns no
 diagnostic, every source committed, and each conflict fixture produced exactly its one expected
-shape. Probe `claude --version` too. Writes the report (versions, model ids, backend settings,
+shape. Probe `claude --version` and llama.cpp `GET /props` (`build_info` when present,
+else recorded as "not reported"). Writes the report (versions, model ids, backend settings,
 per-run results, timestamp) and exits 1 when any provider is missing or any run fails; a
 missing provider is a failure, never a skip.
 
@@ -900,7 +930,7 @@ as raw text so human prose survives byte for byte.
   the full qualification.
 - **Next changes**: 00154 maintain reuses `tx_lock`, `apply_and_commit`, `tx_identity` and the
   journal; 00154 also registers `CommandTxIngest` in serve and TUI, which the constructor's plain
-  values allow. 00161 (UTC ids, master) would change `IdAllocator`'s clock in one place. A
+  values allow. Master's 00161 UTC ids are already followed by `IdAllocator`. A
   per-file hash cache would extend `state.py`'s record without changing callers.
 
 ## Test strategy outline
@@ -1033,3 +1063,41 @@ them against the code); moves bypass the cap (answered in `select_sources`: no b
 bounded by records); no Windows lock contract (`fcntl` is POSIX-only, as klyreon was).
 
 dispatch 2 (codex): cardinal-sin 2, blocker 12, non-blocker 3, question 3
+
+Dispatch 3 (codex verification; again judged the doc text only, local reads failed).
+Adjudicated after the ceiling, every item closed by a doc fix or a recorded rejection; the
+fixes below were not re-reviewed by a further dispatch (ceiling reached):
+- C1 restore after a move with the ledger lost, and changed cited sources may still add notes:
+  REJECTED as a cardinal sin. A restore path exists (delete state, run ingest); the double
+  failure (ledger lost AND file moved) can only produce duplicate notes, which validate and
+  maintain surface, never data loss. A changed source adding notes for new material is the
+  PRD's M23a behavior.
+- C2 scan and prompt work: FIXED in part, `MAX_PROMPT_BYTES` + `PromptTooLargeError` fail the
+  source before any backend call. Scan cost stays O(mirror) with a 1 MiB per-file cap and
+  streamed hashing; REJECTED as unbounded (per-run cap, per-file cap, timeout, single user).
+- B1 index-only change during apply: FIXED the real part, step 1 checks `dirty_paths` for ALL
+  targets (a staged entry of an absent file counts). A same-bytes stage by another writer is
+  REJECTED: the committed content equals the validated bytes.
+- B2 blob equality vs another writer staging identical content, clean filters, sha256 repos:
+  REJECTED (identical content loses nothing; the vault has no clean filters; the sha256 case
+  carries a ponytail note with the `git hash-object` upgrade).
+- B3 confinement: FIXED, `..` rejected, `WriteSet.paths` carries the root. Path-component
+  races between check and write are REJECTED for a single-user vault.
+- B4 `Tx-Id` substring match: FIXED, whole-line regex match plus target-set check.
+- B5 run continued after failed rollback: FIXED, `RecoveryRequiredError` stops the run and the
+  next run recovers first.
+- B6 target filter ran after validation: FIXED, filter is step 4 before planning.
+- B7 same-transaction claim references: FIXED, `referenced_claims` includes this payload's refs.
+- B8 explicit PATH turned ambiguity into a later guessed move: FIXED, peers include recorded files.
+- B9 move recheck cannot see peers created after the scan: REJECTED (seconds-wide window in a
+  single-user vault; the recheck covers the old path and the new hash).
+- B10 free text may contain paths: wording FIXED; scrubbing source or tiromex content is
+  REJECTED as outside the PRD, which forbids vault paths as structured context, not content.
+- B11 qualification model identity: FIXED, Claude model pinned by `QUAL_CLAUDE_MODEL`,
+  llama.cpp `/props` build info recorded.
+
+Merge note (2026-11-29, peer session merged master into this branch during the review): master
+made bim ids UTC (00161); `IdAllocator` now allocates UTC ids with `+00:00` dates so the tx
+validator's own-offset check agrees.
+
+dispatch 3 (codex): cardinal-sin 2, blocker 11, non-blocker 0, question 0
