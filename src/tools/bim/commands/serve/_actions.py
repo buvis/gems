@@ -127,6 +127,8 @@ async def handle_migrate_articles(file_path: str, args: dict[str, Any], app_stat
 
 
 async def handle_archive(file_path: str, args: dict[str, Any], app_state: AppState) -> dict[str, Any]:
+    if not app_state.archive_directory:
+        return CommandResult(success=False, error="path_archive is not configured").to_dict()
     fp = confine_path(file_path, app_state)
     from bim.commands.archive_note.archive_note import CommandArchiveNote
     from bim.params.archive_note import ArchiveNoteParams

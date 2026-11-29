@@ -241,12 +241,13 @@ def _check_premises(services: MigrateArticlesServices) -> Path:
     return root
 
 
-def _entry_skip(path: Path, legacy: Path) -> str | None:
+def _entry_skip(path: Path) -> str | None:
     """Skip reason for a legacy entry; "" for a directory to traverse; None for a regular file."""
-    rel = path.relative_to(legacy)
     if path.is_symlink():
         return "symbolic link; not moved"
-    if any(part.startswith(".") for part in rel.parts[:-1]) or JUNK_NAME.fullmatch(path.name):
+    if path.is_dir() and path.name.startswith("."):
+        return "hidden directory; not moved"
+    if JUNK_NAME.fullmatch(path.name):
         return "hidden file; not moved"
     if path.is_dir():
         return ""
@@ -264,7 +265,9 @@ def _candidates(services: MigrateArticlesServices) -> tuple[list[_Candidate], li
     found: list[_Candidate] = []
     skips: list[Skip] = []
     for path in sorted(legacy.rglob("*")):
-        reason = _entry_skip(path, legacy)
+        if any(part.startswith(".") for part in path.relative_to(legacy).parts[:-1]):
+            continue  # inside a hidden directory, which is skipped as one entry
+        reason = _entry_skip(path)
         if reason is not None:
             if reason:
                 skips.append(Skip(path, reason))

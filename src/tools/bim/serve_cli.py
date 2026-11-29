@@ -36,7 +36,7 @@ def serve(
     )
     params = ServeParams(
         default_directory=str(Path(settings.path_zettelkasten).expanduser().resolve()),
-        archive_directory=str(Path(settings.path_archive).expanduser().resolve()),
+        archive_directory=str(Path(settings.path_archive).expanduser().resolve()) if settings.path_archive else None,
         host=host,
         port=port,
         no_browser=no_browser,
@@ -44,7 +44,7 @@ def serve(
         doc_settings=doc_settings,
         path_projects=str(Path(settings.path_projects).expanduser()),
         path_daily=str(Path(settings.path_daily).expanduser()),
-        path_articles=str(Path(settings.path_articles).expanduser()),
+        path_articles=str(Path(settings.path_articles).expanduser()) if settings.path_articles else None,
         jira_config=settings.adapters.get("jira", {}),
         mirrors=dict(settings.mirrors),
         mirror_articles_root=settings.mirror_articles_root,
