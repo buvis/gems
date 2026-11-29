@@ -77,66 +77,80 @@ impl YamlValue {
             _ => None,
         }
     }
+
+    /// Same as `From<serde_yml::Value>` except the three naive string forms
+    /// ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", and "%Y-%m-%d" after trimming trailing 'T')
+    /// are resolved with `localize_naive(.., tz)`, recursively through Sequence,
+    /// Mapping and Tagged. Aware forms (rfc3339, "%Y-%m-%d %H:%M:%S %z",
+    /// "%Y-%m-%d %H:%M:%S%z") keep their offset unchanged.
+    pub fn from_front_matter(v: serde_yml::Value, tz: Tz) -> YamlValue {
+        yaml_value_from(v, Some(tz))
+    }
 }
 
 /// Convert serde_yml::Value into our YamlValue
 impl From<serde_yml::Value> for YamlValue {
     fn from(v: serde_yml::Value) -> Self {
-        match v {
-            serde_yml::Value::Null => YamlValue::Null,
-            serde_yml::Value::Bool(b) => YamlValue::Bool(b),
-            serde_yml::Value::Number(n) => {
-                if let Some(i) = n.as_i64() {
-                    YamlValue::Int(i)
-                } else {
-                    YamlValue::Float(n.as_f64())
-                }
+        yaml_value_from(v, None)
+    }
+}
+
+/// Shared conversion: naive date strings are read in `tz`, or as UTC when `None`.
+fn yaml_value_from(v: serde_yml::Value, tz: Option<Tz>) -> YamlValue {
+    let resolve = |naive: chrono::NaiveDateTime| match tz {
+        Some(tz) => localize_naive(naive, tz),
+        None => chrono::TimeZone::from_utc_datetime(&chrono::Utc, &naive).fixed_offset(),
+    };
+    match v {
+        serde_yml::Value::Null => YamlValue::Null,
+        serde_yml::Value::Bool(b) => YamlValue::Bool(b),
+        serde_yml::Value::Number(n) => {
+            if let Some(i) = n.as_i64() {
+                YamlValue::Int(i)
+            } else {
+                YamlValue::Float(n.as_f64())
             }
-            serde_yml::Value::String(s) => {
-                // Try parsing as datetime (serde_yml returns dates as strings)
-                if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(&s) {
-                    YamlValue::DateTime(dt)
-                } else if let Ok(dt) = chrono::DateTime::parse_from_str(&s, "%Y-%m-%d %H:%M:%S %z")
-                {
-                    YamlValue::DateTime(dt)
-                } else if let Ok(dt) = chrono::DateTime::parse_from_str(&s, "%Y-%m-%d %H:%M:%S%z") {
-                    YamlValue::DateTime(dt)
-                } else if let Ok(dt) =
-                    chrono::NaiveDateTime::parse_from_str(&s, "%Y-%m-%d %H:%M:%S")
-                {
-                    let fixed = chrono::TimeZone::from_utc_datetime(&chrono::Utc, &dt);
-                    YamlValue::DateTime(fixed.fixed_offset())
-                } else if let Ok(dt) = chrono::NaiveDate::parse_from_str(&s, "%Y-%m-%d") {
-                    let fixed = chrono::TimeZone::from_utc_datetime(
-                        &chrono::Utc,
-                        &dt.and_hms_opt(0, 0, 0).unwrap(),
-                    );
-                    YamlValue::DateTime(fixed.fixed_offset())
-                } else if let Ok(dt) =
-                    chrono::NaiveDate::parse_from_str(s.trim_end_matches('T'), "%Y-%m-%d")
-                {
-                    // Handle truncated ISO format: "2025-01-30T"
-                    let fixed = chrono::TimeZone::from_utc_datetime(
-                        &chrono::Utc,
-                        &dt.and_hms_opt(0, 0, 0).unwrap(),
-                    );
-                    YamlValue::DateTime(fixed.fixed_offset())
-                } else {
-                    YamlValue::String(s)
-                }
-            }
-            serde_yml::Value::Sequence(seq) => {
-                YamlValue::List(seq.into_iter().map(YamlValue::from).collect())
-            }
-            serde_yml::Value::Mapping(m) => {
-                let map: IndexMap<String, YamlValue> = m
-                    .into_iter()
-                    .map(|(k, v)| (k, YamlValue::from(v)))
-                    .collect();
-                YamlValue::Dict(map)
-            }
-            serde_yml::Value::Tagged(tagged) => YamlValue::from(tagged.value().clone()),
         }
+        serde_yml::Value::String(s) => {
+            // Handle truncated ISO format: "2025-01-30T". Front matter accepts
+            // exactly one trailing 'T'; back matter keeps trimming them all.
+            let truncated = match tz {
+                Some(_) => s.strip_suffix('T'),
+                None => Some(s.trim_end_matches('T')),
+            };
+            // Try parsing as datetime (serde_yml returns dates as strings)
+            if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(&s) {
+                YamlValue::DateTime(dt)
+            } else if let Ok(dt) = chrono::DateTime::parse_from_str(&s, "%Y-%m-%d %H:%M:%S %z") {
+                YamlValue::DateTime(dt)
+            } else if let Ok(dt) = chrono::DateTime::parse_from_str(&s, "%Y-%m-%d %H:%M:%S%z") {
+                YamlValue::DateTime(dt)
+            } else if let Ok(dt) = chrono::NaiveDateTime::parse_from_str(&s, "%Y-%m-%d %H:%M:%S")
+            {
+                YamlValue::DateTime(resolve(dt))
+            } else if let Ok(dt) = chrono::NaiveDate::parse_from_str(&s, "%Y-%m-%d") {
+                YamlValue::DateTime(resolve(dt.and_hms_opt(0, 0, 0).unwrap()))
+            } else if let Some(dt) =
+                truncated.and_then(|t| chrono::NaiveDate::parse_from_str(t, "%Y-%m-%d").ok())
+            {
+                YamlValue::DateTime(resolve(dt.and_hms_opt(0, 0, 0).unwrap()))
+            } else {
+                YamlValue::String(s)
+            }
+        }
+        serde_yml::Value::Sequence(seq) => YamlValue::List(
+            seq.into_iter()
+                .map(|item| yaml_value_from(item, tz))
+                .collect(),
+        ),
+        serde_yml::Value::Mapping(m) => {
+            let map: IndexMap<String, YamlValue> = m
+                .into_iter()
+                .map(|(k, v)| (k, yaml_value_from(v, tz)))
+                .collect();
+            YamlValue::Dict(map)
+        }
+        serde_yml::Value::Tagged(tagged) => yaml_value_from(tagged.value().clone(), tz),
     }
 }
 

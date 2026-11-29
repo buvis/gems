@@ -9,7 +9,7 @@ use crate::migration;
 use crate::parser;
 use crate::scanner;
 use crate::scanner::MetaFilterValue;
-use crate::types::{YamlValue, ZettelData};
+use crate::types::{naive_timezone, YamlValue, ZettelData};
 
 /// Convert YamlValue to a Python object.
 fn yaml_value_to_py(py: Python<'_>, val: &YamlValue) -> PyResult<Py<PyAny>> {
@@ -101,7 +101,7 @@ fn zettel_data_to_pydict(py: Python<'_>, data: &ZettelData) -> PyResult<Py<PyAny
 #[pyfunction]
 pub fn parse_file(py: Python<'_>, path: &str) -> PyResult<Py<PyAny>> {
     let file_path = Path::new(path);
-    let mut data = parser::parse_file_with_fallback(file_path)
+    let mut data = parser::parse_file_with_fallback(file_path, naive_timezone())
         .map_err(pyo3::exceptions::PyIOError::new_err)?;
 
     apply_pipeline(&mut data);

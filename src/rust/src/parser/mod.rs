@@ -6,14 +6,16 @@ pub mod sections;
 
 use std::path::Path;
 
+use chrono_tz::Tz;
+
 use crate::types::{YamlValue, ZettelData};
 
 /// Parse markdown file content into ZettelData.
 /// Mirrors MarkdownZettelFileParser.parse() + ZettelFileParser.from_file().
-pub fn parse_content(content: &str) -> ZettelData {
+pub fn parse_content(content: &str, tz: Tz) -> ZettelData {
     let mut data = ZettelData::new();
 
-    let (metadata, remaining) = front_matter::extract_metadata(content);
+    let (metadata, remaining) = front_matter::extract_metadata(content, tz);
     data.metadata = metadata
         .map(key_normalizer::normalize_keys)
         .unwrap_or_default();
@@ -29,11 +31,11 @@ pub fn parse_content(content: &str) -> ZettelData {
 }
 
 /// Parse a file from disk into ZettelData with filename enrichment.
-pub fn parse_file(path: &Path) -> Result<ZettelData, String> {
+pub fn parse_file(path: &Path, tz: Tz) -> Result<ZettelData, String> {
     let content = std::fs::read_to_string(path)
         .map_err(|e| format!("Failed to read {}: {}", path.display(), e))?;
 
-    let mut data = parse_content(&content);
+    let mut data = parse_content(&content, tz);
     data.file_path = Some(path.to_string_lossy().to_string());
 
     // Enrich from filename (date, title) — only set defaults, don't override
@@ -57,8 +59,8 @@ pub fn parse_file(path: &Path) -> Result<ZettelData, String> {
 
 /// Parse a file with full fallback date resolution (fs creation date).
 /// Used for single-file parse_file() Python API.
-pub fn parse_file_with_fallback(path: &Path) -> Result<ZettelData, String> {
-    let mut data = parse_file(path)?;
+pub fn parse_file_with_fallback(path: &Path, tz: Tz) -> Result<ZettelData, String> {
+    let mut data = parse_file(path, tz)?;
 
     // Fallback: if no date from filename, try filesystem creation date
     if !data.metadata.contains_key("date") {

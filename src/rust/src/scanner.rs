@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
+use chrono_tz::Tz;
 use indexmap::IndexMap;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -10,7 +11,7 @@ use walkdir::WalkDir;
 use crate::consistency;
 use crate::migration;
 use crate::parser;
-use crate::types::{YamlValue, ZettelData};
+use crate::types::{naive_timezone, YamlValue, ZettelData};
 
 /// Parsed notes plus `(path, error)` for each file that failed to parse.
 type ScanResult = Result<(Vec<ZettelData>, Vec<(String, String)>), String>;
@@ -47,13 +48,14 @@ fn metadata_matches(
 /// Scan a directory for markdown files, parse all in parallel with migration + consistency.
 /// Returns (results, errors) where errors are (path, message) pairs.
 pub fn load_all(directory: &str, extensions: &[String]) -> ScanResult {
+    let tz = naive_timezone();
     let files = collect_files(directory, extensions)?;
 
     let results: Vec<Result<ZettelData, (String, String)>> = files
         .par_iter()
         .map(|path| {
-            let mut data =
-                parser::parse_file(path).map_err(|e| (path.to_string_lossy().to_string(), e))?;
+            let mut data = parser::parse_file(path, tz)
+                .map_err(|e| (path.to_string_lossy().to_string(), e))?;
             process_zettel(&mut data);
             Ok(data)
         })
@@ -78,13 +80,14 @@ pub fn load_filtered(
     extensions: &[String],
     conditions: &[(String, MetaFilterValue)],
 ) -> ScanResult {
+    let tz = naive_timezone();
     let files = collect_files(directory, extensions)?;
 
     let results: Vec<Result<Option<ZettelData>, (String, String)>> = files
         .par_iter()
         .map(|path| {
-            let mut data =
-                parser::parse_file(path).map_err(|e| (path.to_string_lossy().to_string(), e))?;
+            let mut data = parser::parse_file(path, tz)
+                .map_err(|e| (path.to_string_lossy().to_string(), e))?;
             process_zettel(&mut data);
             if metadata_matches(&data.metadata, conditions) {
                 Ok(Some(data))
@@ -161,11 +164,12 @@ pub fn load_cached(
     conditions: &[(String, MetaFilterValue)],
     cache_path: &str,
 ) -> ScanResult {
+    let tz = naive_timezone();
     let cp = Path::new(cache_path);
     let cache = load_cache(cp);
 
     if cache.is_empty() {
-        return load_cached_cold(directory, extensions, conditions, cp);
+        return load_cached_cold(directory, extensions, conditions, cp, tz);
     }
 
     // Warm path: filter on cached metadata, no stat calls
@@ -179,8 +183,8 @@ pub fn load_cached(
     let results: Vec<Result<ZettelData, (String, String)>> = match_paths
         .par_iter()
         .map(|path| {
-            let mut data =
-                parser::parse_file(path).map_err(|e| (path.to_string_lossy().to_string(), e))?;
+            let mut data = parser::parse_file(path, tz)
+                .map_err(|e| (path.to_string_lossy().to_string(), e))?;
             process_zettel(&mut data);
             Ok(data)
         })
@@ -205,14 +209,15 @@ fn load_cached_cold(
     extensions: &[String],
     conditions: &[(String, MetaFilterValue)],
     cache_path: &Path,
+    tz: Tz,
 ) -> ScanResult {
     let files = collect_files_opt(directory, extensions, false)?;
 
     let parsed: Vec<ParsedEntry> = files
         .par_iter()
         .map(|path| {
-            let mut data =
-                parser::parse_file(path).map_err(|e| (path.to_string_lossy().to_string(), e))?;
+            let mut data = parser::parse_file(path, tz)
+                .map_err(|e| (path.to_string_lossy().to_string(), e))?;
             process_zettel(&mut data);
             let key = path.to_string_lossy().to_string();
             let (secs, nanos) = get_mtime(path).unwrap_or((0, 0));
@@ -257,6 +262,7 @@ pub fn refresh_cache(
     extensions: &[String],
     cache_path: &str,
 ) -> Result<String, String> {
+    let tz = naive_timezone();
     let cp = Path::new(cache_path);
     let old_cache = load_cache(cp);
     let files = collect_files(directory, extensions)?;
@@ -302,8 +308,8 @@ pub fn refresh_cache(
     let new_entries: Vec<Result<(String, CacheEntry), (String, String)>> = stale_or_new
         .par_iter()
         .map(|path| {
-            let mut data =
-                parser::parse_file(path).map_err(|e| (path.to_string_lossy().to_string(), e))?;
+            let mut data = parser::parse_file(path, tz)
+                .map_err(|e| (path.to_string_lossy().to_string(), e))?;
             process_zettel(&mut data);
             let key = path.to_string_lossy().to_string();
             let (secs, nanos) = get_mtime(path).unwrap_or((0, 0));
@@ -422,14 +428,15 @@ fn matches_query(data: &ZettelData, query_lower: &str) -> bool {
 /// Full-text search: scan directory, parse in parallel, return matches.
 /// Searches raw content first, only runs migration+consistency on matches.
 pub fn search(directory: &str, query: &str, extensions: &[String]) -> ScanResult {
+    let tz = naive_timezone();
     let files = collect_files(directory, extensions)?;
     let query_lower = query.to_lowercase();
 
     let results: Vec<Result<Option<ZettelData>, (String, String)>> = files
         .par_iter()
         .map(|path| {
-            let mut data =
-                parser::parse_file(path).map_err(|e| (path.to_string_lossy().to_string(), e))?;
+            let mut data = parser::parse_file(path, tz)
+                .map_err(|e| (path.to_string_lossy().to_string(), e))?;
 
             // Search on raw parsed data (before expensive pipeline)
             if !matches_query(&data, &query_lower) {
