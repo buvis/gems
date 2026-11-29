@@ -90,3 +90,16 @@ class TestBimIdNaiveTimezone:
             with pytest.raises(ValidationError) as exc_info:
                 BimSettings(id_naive_timezone=bad)
             assert f"unknown timezone: {bad}" in str(exc_info.value)
+
+
+class TestIdNaiveTimezoneDocs:
+    def test_docs_describe_id_naive_timezone(self) -> None:
+        root = Path(__file__).parents[3]
+        rst = (root / "docs" / "source" / "tools" / "bim.rst").read_text(encoding="utf-8")
+        for needle in ("id_naive_timezone", "Europe/Prague", "BUVIS_BIM_ID_NAIVE_TIMEZONE", "UTC digits", "midnight"):
+            assert needle in rst, needle
+
+        changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+        unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+        for needle in ("configurable zone", "Europe/Prague", "generated ids", "saved dates", "query output"):
+            assert needle in unreleased, needle

@@ -33,9 +33,30 @@ Configuration
    * - ``path_articles``
      - ``~/Documents/reference/40-archives/articles/``
      - Archive of article originals (``<YYYY>/<YYYYMM>00/<title>.md``)
+   * - ``id_naive_timezone``
+     - ``Europe/Prague``
+     - IANA zone for offset-free note dates (see "Dates and ids")
 
 Env vars: ``BUVIS_BIM_PATH_ZETTELKASTEN``, ``BUVIS_BIM_PATH_ARCHIVE``,
-``BUVIS_BIM_PATH_PROJECTS``, ``BUVIS_BIM_PATH_DAILY``, ``BUVIS_BIM_PATH_ARTICLES``.
+``BUVIS_BIM_PATH_PROJECTS``, ``BUVIS_BIM_PATH_DAILY``, ``BUVIS_BIM_PATH_ARTICLES``,
+``BUVIS_BIM_ID_NAIVE_TIMEZONE``.
+
+Dates and ids
+~~~~~~~~~~~~~
+
+A front-matter date without an offset (``2026-11-17 08:37:39``) is read in
+``id_naive_timezone``. A date-only value (``2026-12-01``) means local midnight
+in that zone. A note without an ``id`` gets the UTC digits of that instant as
+its default id, so ``2026-11-17 08:37:39`` in Prague gives ``20261117073739``.
+
+When bim saves a note, it writes a datetime with an explicit offset. A
+date-only value (local midnight) stays date-only. ``bim query`` output and
+``bim serve`` responses show dates in this zone. An unknown zone name stops
+bim at startup with an error that names it.
+
+Before you downgrade to a bim release without this setting, remove
+``id_naive_timezone`` from ``buvis-bim.yaml`` (older releases reject unknown
+keys), or set it through the env var.
 
 Agent skill
 -----------
