@@ -28,8 +28,8 @@ from engram.memory import MEMORY_SUBDIR, check_directory, memory_dir, redact
 from engram.migrate import OK_ACTIONS, MigrationError, apply_migration, plan_migration
 from engram.pack import build
 from engram.query import query
+from engram.settings import load_settings
 from engram.store import (
-    DEFAULT_DB_PATH,
     Chunk,
     ChunkWithVector,
     Scope,
@@ -250,11 +250,16 @@ def _run_query(args: argparse.Namespace) -> int:
     return 0
 
 
+def _db_path() -> Path:
+    return load_settings().db_path
+
+
 def _run_harvest(args: argparse.Namespace) -> int:
+    db = _db_path()
     try:
-        with write_lock(Path(str(DEFAULT_DB_PATH) + ".lock")):
+        with write_lock(Path(str(db) + ".lock")):
             config = load_config()
-            store = open_store()
+            store = open_store(db)
             report = harvest(store, config, args.paths)
     except StoreBusyError as e:
         print(str(e), file=sys.stderr)
@@ -281,10 +286,10 @@ def _print_failed(failed: list[str]) -> None:
         print(f"failed (existing rows kept): {path}", file=sys.stderr)
 
 
-def _preserve_findings(tmp_store: Store, config: EngramConfig) -> None:
+def _preserve_findings(tmp_store: Store, config: EngramConfig, db: Path) -> None:
     findings_chunks: list[Chunk] = []
-    if DEFAULT_DB_PATH.exists():
-        live_store = open_store(DEFAULT_DB_PATH)
+    if db.exists():
+        live_store = open_store(db)
         try:
             findings_chunks = live_store.chunks_for_corpus(FINDINGS_CORPUS)
         finally:
@@ -303,19 +308,20 @@ def _preserve_findings(tmp_store: Store, config: EngramConfig) -> None:
 
 
 def _run_rebuild() -> int:
-    tmp_path = Path(str(DEFAULT_DB_PATH) + ".rebuild-tmp")
+    db = _db_path()
+    tmp_path = Path(str(db) + ".rebuild-tmp")
     try:
-        with write_lock(Path(str(DEFAULT_DB_PATH) + ".lock")):
+        with write_lock(Path(str(db) + ".lock")):
             tmp_path.unlink(missing_ok=True)
             config = load_config()
             try:
                 tmp_store = open_store(tmp_path)
                 try:
                     report = index(tmp_store, config, Scope("portfolio", None))
-                    _preserve_findings(tmp_store, config)
+                    _preserve_findings(tmp_store, config, db)
                 finally:
                     tmp_store.conn.close()
-                os.replace(tmp_path, DEFAULT_DB_PATH)
+                os.replace(tmp_path, db)
             except Exception as e:
                 tmp_path.unlink(missing_ok=True)
                 print(f"rebuild failed: {e}", file=sys.stderr)
