@@ -32,7 +32,7 @@ Generated: 2026-11-29 (catchup: feature/bim-naive-timezone, autopilot batch 2026
 - [x] 00222-rust-unit-tests-in-ci-v1.md (1 cycle, fast-track lane): CI lint job now runs `cargo test` for the `_core` crate; follow-up 00238 (CI rust step hardening) in backlog.
 - [x] 00223-bim-frontend-tests-in-ci-v1.md (1 cycle, fast-track lane): BIM frontend tests run in the CI frontend job; follow-up 00239 (frontend test pin hardening) in backlog.
 - [x] 00224-bim-doc-writer-exact-asserts-v1.md (1 cycle): bim doc writer tests assert one exact outcome each; test-only.
-- [ ] 00225-zettel-extract-reference-split-v1.md (wip, full lane via `_AUTOPILOT_LANES=off`, design: skip): split `extract_reference` under 50 lines into `_merge_reference_items`; pin two untested error paths first.
+- [x] 00225-zettel-extract-reference-split-v1.md (1 cycle, full lane via `_AUTOPILOT_LANES=off`, design: skip; follow-up 00240 in backlog): split `extract_reference` under 50 lines into `_merge_reference_items`; pin two untested error paths first.
 - [ ] Ship gate: follow-up PRDs 00225-00235, then 00238, then 00239, then 00240 (non-string back-matter key, from the 00225 review), then any newly generated follow-ups, all run on this branch (00223 done) (decided 2026-11-29; a move of 00224-00226 to master was reverted, master 0fef7af5). Also gating: agent-plugins 00104. Gated PRDs carry `eligibility: test -f src/lib/buvis/pybase/zettel/naive_timezone.py` (00238 has none). Merge origin/master, then run each by explicit filename.
 - Backlog holds a second `00165-` file (square-brackets crash), unrelated; this worktree handles only the timezone PRD and its follow-ups.
 

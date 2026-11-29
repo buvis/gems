@@ -1590,3 +1590,5 @@
 {"id":"54fa3fbf","ended_at":1795987364,"elapsed_s":286,"outcome":"ok","detail":null}
 {"id":"92d6d66f","ended_at":1795987364,"elapsed_s":286,"outcome":"error","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1795987405,"phase":"done","prd":"00225-zettel-extract-reference-split-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1795987432,"phase":"done","prd":"00225-zettel-extract-reference-split-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1795987450,"phase":"build","prd":"00225-zettel-extract-reference-split-v1.md"}
