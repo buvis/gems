@@ -327,6 +327,30 @@ class TestIdCreated:
 
         assert _rules(text, "20260411125300") == []
 
+    @pytest.mark.parametrize("zone", ["Asia/Tokyo", "America/New_York"])
+    def test_id_matching_the_utc_digits_of_an_offset_date_passes(
+        self, tx_notes: TxNoteBuilder, set_zone: Callable[[str], None], zone: str
+    ) -> None:
+        set_zone(zone)
+        text = _with_date(tx_notes.concept("20260411125300"), "2026-04-11T14:53:00+02:00")
+
+        assert _rules(text, "20260411125300") == []
+
+    @pytest.mark.parametrize("note_id", ["20260411125360", "20260411125399"])
+    def test_collision_suffix_in_the_utc_minute_passes(self, tx_notes: TxNoteBuilder, note_id: str) -> None:
+        text = _with_date(tx_notes.concept(note_id), "2026-04-11T14:53:07+02:00")
+
+        assert _rules(text, note_id) == []
+
+    @pytest.mark.parametrize("note_id", ["20260411125460", "20260411145360", "20260411125359"])
+    def test_suffix_outside_the_utc_minute_or_range_fails(
+        self, tx_notes: TxNoteBuilder, set_zone: Callable[[str], None], note_id: str
+    ) -> None:
+        set_zone("Asia/Tokyo")
+        text = _with_date(tx_notes.concept(note_id), "2026-04-11T14:53:07+02:00")
+
+        assert _rules(text, note_id) == ["id-created-mismatch"]
+
     @pytest.mark.parametrize("value", ["someday", "2026-04-11 at noon", "[2026]"])
     def test_unreadable_date_skips_the_date_rules(self, tx_notes: TxNoteBuilder, value: str) -> None:
         assert _rules(_with_date(tx_notes.concept(), value)) == []

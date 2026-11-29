@@ -1,6 +1,8 @@
 # bim tx: accept UTC note ids and the collision suffix
 
-Status: new. Recorded 2026-11-23.
+Status: done 2026-11-29, in the merge of master into `feature/merge-klyreon-to-bim`
+(items 1 to 3; old own-offset and local-time ids stay accepted). Item 4 (klyreon)
+was left for PRD 00155, which retires klyreon. Recorded 2026-11-23.
 
 Source: backlog review of 2026-11-17 on branch `feature/bim-utc-ids`
 (`docs/dev/project-management/audit-results/backlog-review-2026-11-17.md`

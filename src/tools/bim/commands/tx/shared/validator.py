@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import timezone
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
@@ -129,8 +130,12 @@ def _check_id(note: TxNote) -> list[Diagnostic]:
         found.append(Diagnostic(note.path, "id-filename-mismatch", f"id {note_id!r} must equal the file stem {stem!r}"))
     created = as_datetime(meta.get("date"))
     if well_formed and created is not None:
-        accepted = {created.strftime(_TIMESTAMP), created.astimezone().strftime(_TIMESTAMP)}
-        if note_id not in accepted:
+        utc = created.astimezone(timezone.utc).strftime(_TIMESTAMP)
+        # Ids are the UTC digits of the date; a same-second collision takes seconds 60-99 (PRD 00161).
+        # The date's own offset and local time stay accepted for notes made before that rule.
+        accepted = {utc, created.strftime(_TIMESTAMP), created.astimezone().strftime(_TIMESTAMP)}
+        suffixed = note_id[:12] == utc[:12] and "60" <= note_id[12:] <= "99"
+        if note_id not in accepted and not suffixed:
             message = f"date {created.isoformat()} does not agree with id {note_id!r} to the second"
             found.append(Diagnostic(note.path, "id-created-mismatch", message))
     return found

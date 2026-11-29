@@ -15,7 +15,6 @@ from bim.commands.tx.shared.format import NoteKind, as_datetime, body_lines, h1_
 from bim.commands.tx.shared.paths import TiromexPaths, iter_note_files, resolve_tiromex
 from bim.commands.tx.status import CommandTxStatus, _corroboration, staleness, staleness_line
 from bim.dependencies import get_repo
-from buvis.pybase.zettel.application.use_cases import create_zettel_use_case
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -166,9 +165,9 @@ class TestNewDefaults:
         self, paths: TiromexPaths, tx_vault: TxVault, title: str
     ) -> None:
         repo = SpyRepo()
-        before = datetime.now().astimezone().strftime(TIMESTAMP)
+        before = datetime.now(UTC).strftime(TIMESTAMP)
         result = CommandTxNew(paths, repo, title=title).execute()
-        after = datetime.now().astimezone().strftime(TIMESTAMP)
+        after = datetime.now(UTC).strftime(TIMESTAMP)
 
         assert result.success is True
         assert repo.saved == [result.output]
@@ -182,7 +181,7 @@ class TestNewDefaults:
         _, note = _created(tx_vault, rel)
         meta = note.data.metadata
         assert str(meta["id"]) == note_id
-        assert as_datetime(meta["date"]).astimezone().strftime(TIMESTAMP) == note_id
+        assert as_datetime(meta["date"]).astimezone(UTC).strftime(TIMESTAMP) == note_id
         assert meta["title"] == title
         assert meta["type"] == "note"
         assert meta["tags"] == []
@@ -324,21 +323,11 @@ class TestNewRefusals:
 
 
 class TestNewCollision:
-    def test_two_notes_in_one_second_get_different_ids(
-        self, paths: TiromexPaths, tx_vault: TxVault, monkeypatch: pytest.MonkeyPatch
+    def test_second_note_in_one_second_takes_the_60_suffix_without_waiting(
+        self, paths: TiromexPaths, tx_vault: TxVault
     ) -> None:
-        real_sleep = time.sleep
-        waits: list[float] = []
-
-        def wait_for_next_second(seconds: float) -> None:
-            waits.append(seconds)
-            start = datetime.now().replace(microsecond=0)
-            while datetime.now().replace(microsecond=0) == start:
-                real_sleep(0.005)
-
         while datetime.now().microsecond > 600_000:
-            real_sleep(0.005)
-        monkeypatch.setattr(create_zettel_use_case.time, "sleep", wait_for_next_second)
+            time.sleep(0.005)
         repo = SpyRepo()
 
         first = CommandTxNew(paths, repo, title="First in the second").execute()
@@ -347,10 +336,8 @@ class TestNewCollision:
         assert first.success is True
         assert second.success is True
         assert repo.saved == [first.output, second.output]
-        assert first.metadata["id"] < second.metadata["id"]
+        assert second.metadata["id"] == first.metadata["id"][:12] + "60"
         assert first.metadata["path"] != second.metadata["path"]
-        assert waits
-        assert all(seconds == 1 for seconds in waits)
         assert _created(tx_vault, first.metadata["path"])[1].data.metadata["title"] == "First in the second"
         assert _created(tx_vault, second.metadata["path"])[1].data.metadata["title"] == "Second in the second"
         assert len(iter_note_files(paths)) == 2
