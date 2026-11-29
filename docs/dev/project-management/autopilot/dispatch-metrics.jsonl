@@ -1560,3 +1560,4 @@
 {"id":"def518ea","ended_at":1795984909,"elapsed_s":111,"outcome":"ok","detail":null}
 {"id":"c0c6c06b","ended_at":1795985047,"elapsed_s":252,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1795985130,"phase":"done","prd":"00223-bim-frontend-tests-in-ci-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1795985555,"phase":"done","prd":"00223-bim-frontend-tests-in-ci-v1.md"}
