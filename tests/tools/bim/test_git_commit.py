@@ -320,6 +320,21 @@ class TestCommitPaths:
         assert "GIT_COMMITTER_EMAIL=tx@example.org" in hook_env
         assert not any(line.startswith(("GIT_LITERAL_PATHSPECS=", "GIT_OPTIONAL_LOCKS=")) for line in hook_env)
 
+    def test_hooks_do_not_inherit_a_caller_optional_locks_override(
+        self, tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _seed(repo, "a.md")
+        dump = tmp_path / "hook-env.txt"
+        _hook(repo, "pre-commit", f"env > '{dump}'")
+        _write(repo / "t.md")
+        monkeypatch.setenv("GIT_OPTIONAL_LOCKS", "0")
+
+        commit_paths(repo, [repo / "t.md"], "feat: env", TIROMEX)
+
+        hook_env = dump.read_text(encoding="utf-8", errors="replace").splitlines()
+        assert "GIT_AUTHOR_NAME=tiromex" in hook_env
+        assert not any(line.startswith("GIT_OPTIONAL_LOCKS=") for line in hook_env)
+
     def test_caller_repository_redirect_variables_are_ignored(
         self, tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch, mocker: Any
     ) -> None:

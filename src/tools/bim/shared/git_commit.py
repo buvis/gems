@@ -63,7 +63,8 @@ def _run(
     while args[index] == "-c":
         index += 2
     sub = args[index]
-    excluded = _REDIRECT_VARS | GIT_PATHSPEC_ENV
+    # GIT_OPTIONAL_LOCKS is set below for reads only; a caller's value must not reach writes or hooks.
+    excluded = _REDIRECT_VARS | GIT_PATHSPEC_ENV | {"GIT_OPTIONAL_LOCKS"}
     env = {key: value for key, value in os.environ.items() if key not in excluded}
     env["GIT_TERMINAL_PROMPT"] = "0"
     if sub in _READS:
