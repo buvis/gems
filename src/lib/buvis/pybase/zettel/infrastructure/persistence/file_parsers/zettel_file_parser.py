@@ -19,7 +19,7 @@ from buvis.pybase.zettel.infrastructure.persistence.file_parsers.parsers.markdow
     MarkdownZettelFileParser,
 )
 
-DATETIME_PATTERN = re.compile(r"^\d{14}|\d{12}")
+DATETIME_PATTERN = re.compile(r"^(?:\d{14}|\d{12})")
 
 
 class ZettelFileParser:
