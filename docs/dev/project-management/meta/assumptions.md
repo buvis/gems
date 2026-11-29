@@ -1,36 +1,74 @@
-# Assumptions ledger: 00151-bim-tiromex-backends-v1
+# Assumption ledger: 00152-bim-tiromex-mirrors-v1
 
-## 1: llm layer foundation: base types, per-kind settings, registry
+## 1: Add bim mirror resolver and mirrors settings
 
-- Tess: the `require_strict_schema` JSON pointer goes through the pydantic `$defs` key, so the message names the child class; pointer syntax not asserted.
-- Tess: a dict or list passed to `parse_json_text` is "not a str" and maps to PARSE (later extended to bytes after Pat's LOW).
-- Tess: `build_registry` looks up `build_backend` as a module global at call time, so a monkeypatch takes effect.
-- Ivan: `wire_schema` included in base.py although no task-1 test covers it (design lists it).
-- Ivan: JSON pointer is a URI fragment (`#`, `#/$defs/_LooseLine`) with RFC 6901 escaping; the walk reports the first open object in the order $defs, properties, items, additionalProperties, anyOf, oneOf, allOf, prefixItems.
-## 2-4: HTTP, command and Claude adapters
+- Tess: `check_root_path` returns the value unchanged (not expanded); `build_mirror_roots` does the expansion.
+- Tess: a whitespace-only value counts as blank; the test pins only the `mirrors.git must be ` prefix.
+- Tess: for a case variant (`Readwise/a.md`) the NB11 message may name the folder as written or casefolded.
+- Tess: `MirrorRoots(...)` built from `Path` values behaves like `build_mirror_roots`.
+- Tess: `root_path` returns `None` when the parent directory has no permissions (EACCES).
+- Tess: an absolute `rel` passed straight to `MirrorCitation` counts as an escape in `resolve`.
+- Tess (strengthen): a nested link out of the root expects the escape message, not the exporter-folder message; a nested link into readwise names the resolved first part ('readwise').
+- Ivan: the NB11 refusal names the exporter folder as written on disk, not casefolded.
+- Ivan: in `resolve()`, a `root.resolve()` failure also counts as an escape.
+- Orchestrator: `build_mirror_roots` maps an unknown-user `~name/...` path to `None` (not on this host) instead of raising (review fix 050f0683).
 
-- Orchestrator: command and Claude adapter tests live in tests/tools/bim/test_llm_command.py and test_llm_claude.py (the PRD acceptance commands name test_llm_backends.py, which is near the 800-line limit); `-k command` / `-k claude` selection unchanged.
-- Ivan (HTTP): `build_chat_request` omits `model` when None for every kind; detail texts carry suffixes after the pinned prefixes; the worker catches Exception, so a BaseException inside it surfaces as a deadline timeout.
-- Ivan (runner): unpinned detail wording ("no reply within {timeout} seconds", "exited with code {rc}: ...", "pipe error: ..."); error precedence timeout > pipe still open > overflow > pipe error > non-zero exit > UTF-8 decode.
-- Ivan (Claude): `is_error` without a string result reads "claude reported an error without a message"; an empty-string model sends no `--model`.
-- Orchestrator: the live Claude probe could not authenticate in the sandbox, so the success-envelope key (`structured_output` vs `result`) is unverified; both are read. Re-run with a working login before 00153 qualifies Claude live.
-- Orchestrator: run_cli falls back to a stdout excerpt when a non-zero exit has empty stderr (the claude CLI reports failures only on stdout).
+## 2: Report mirror source availability in bim tx validate
 
-## 1 (continued)
+- Tess: in `source-missing`, `{root!r}` is the root name, not its path; `{value}` is the raw `source::` value.
+- Tess: in JSON mode `result.info` and `result.warnings` stay empty (Q5 applied to the CommandResult fields too).
+- Tess: notice and escape rows carry `line: None`, like today's `source-shape` rows.
+- Tess: `bim tx validate` reads `mirrors:` from `buvis-bim.yaml` in `BUVIS_CONFIG_DIR`.
+- Ivan: "concept notes" means `note.kind is NoteKind.CONCEPT`; index, run and plain notes are skipped.
+- Ivan: with mirrors given, JSON always has `notices` (empty list when none); with `mirrors=None` the key is absent.
+- Pat LOW (not fixed): `validate.py` filters notices by the rule-name literals duplicated from `validator.py`.
 
-- Orchestrator (task 1 review): `parse_json_text` rejects bytes/bytearray as PARSE (Pat LOW, fixed in fe9fa1be).
-- Orchestrator: `build_backend` uses an importlib table (see also task 3) instead of per-branch imports so mypy passes before the adapter modules exist; PLR0913 per-file-ignore added for registry.py because the design pins `invoke`'s signature.
+## 3: Add exact-path git commit helper and crash-safe article archive writes
 
-## 8: [D1] llm transport hardening (review cycle 1 rework)
+- Tess: `tracked_paths`/`dirty_paths` with empty `paths` return `frozenset()` and run no git; `unstage_paths([])` is a no-op.
+- Tess: `work_tree_top` returns None for a path inside `.git`, a missing path, or when git is missing.
+- Tess: `archive_rel_path` uses the date fields of `now` as given (no timezone conversion); month-boundary case pinned.
+- Ivan: input paths are NFC-normalized too, so NFD and NFC names match.
+- Ivan: `GIT_OPTIONAL_LOCKS=0` also applies to `rev-parse` reads.
+- Ivan: `write_exclusive` does not fsync the parent directory after `os.link`.
+- Ivan: `create_note.py` keeps the old parent-directory check at the call site until the mirror cutover.
+- Ivan (open, for review): a caller env with `GIT_LITERAL_PATHSPECS=1` makes git read the `:(literal)` prefix as part of the name; the helper does not strip it.
+- Ivan: `commit_paths` does not undo its own `add` on a failed commit; callers use `unstage_paths`.
 
-- Tess: `run_cli` starts exactly three threads (one stdin writer, two readers); the thread-start test fails call 1, 2 and 3.
-- Tess: "the redirect body was not downloaded" is asserted as server bytes sent < 16 MiB, not as < `MAX_REPLY_BYTES` (the kernel buffers some unread bytes).
-- Tess: a child cwd different from `tmp_path` counts as "runs in a fresh temp dir"; emptiness and removal are not checked.
-- Orchestrator (follow-up, replaces Ivan's `Session` fallback): the redirect guard is a `requests` response hook that removes `Location`; the hook runs before `Session.send` prepares `Response.next`, so plain `requests.post` stays the one call shape and the test fakes need no `Session`.
-- Orchestrator (follow-up): `run_cli` quotes stdout in a non-zero-exit error only with `stdout_diagnostics=True`; the Claude adapter sets it, a `command` backend does not (it may echo its prompt).
-- Ivan: after a thread-start failure the child's pipes are not closed by hand; the process-group kill closes them.
-- Orchestrator: the fix commit is typed `fix` with no CHANGELOG entry, because the feature is unreleased and its entry already exists.
+## 4: Cut article creation over to the git mirror in every caller
 
-## 10: [D1] doc CLI passes the llm map (review cycle 1 rework)
+- Tess: the collision error text is not pinned; tests assert failure, kept bytes, no note and no commit.
+- Tess: `CreateNoteApp` passes its `mirrors` object through unchanged; the CLI builds roots from `settings.mirrors` by any means.
+- Tess: `GIT_CEILING_DIRECTORIES=tmp_path` keeps git from finding a parent repo in the not-a-work-tree test.
+- Tess: on a commit failure the daily log and `--source` trash must not run (they run after the commit).
+- Ivan: gate order is `require_root`, `work_tree_top`, then `write_target`; `_create` calls `require_root` again before writing.
+- Ivan: `_create_note_interactive` takes `mirrors`, `mirror_articles_root` and `params` keyword-only (ruff PLR0917).
+- Ivan: cleanup after a commit failure runs unstage, unlink original, unlink note each in its own try; failures join the `; cleanup failed:` suffix in that order (review fix 6b4bfeb0).
+- Pat LOW (not fixed): `_mount_frontend` extraction in `_app.py` was a style-limit split, not mirror work; the triple `is not None` guard in `_create` is redundant at runtime (kept for mypy).
+- Pre-existing (not this PRD): `tests/tools/bim/tui/test_create_note.py::test_cancel_exits` has no assertion.
 
-- Ivan: a non-empty named `llm` map needs `doc.classifier.backend` set to the entry name, or `BimSettings` validation rejects it.
+## 5: Add the article migration command (plan and execution)
+
+- Tess: junk `.DS_Store` / `._*` skip with "hidden file; not moved"; a file in `.trash/` is not moved (no reason pinned).
+- Tess: an untracked, non-ignored note may report "note is not tracked" or "note has uncommitted changes"; a gitignored note is pinned to "note is not tracked".
+- Tess: output `m` counts COPY; `a` counts PRESENT plus ADOPT; the mirror commit message counts COPY plus ADOPT.
+- Tess: `rewrite_lines` keeps CRLF and raises `ValueError` when `edit.old` does not match the named line.
+- Tess: mirror-side confinement accepts a PremiseError or a per-source skip; no message is pinned.
+- Ivan: the repointed line is `- article:: mirror:<root>/<rel>` with no Markdown label.
+- Ivan: invented reason `f"destination changed since the plan: {destination}"` for NB2 in phase 3.
+- Ivan: NB10 keeps a source when an unmatched link's decoded path ends with `/<path relative to legacy_root>`.
+- Ivan: a failed copy (ENOSPC) leaves empty folders it created; only full rollbacks remove created folders.
+- Ivan: an unstage error during rollback is suppressed and the commit error is reported.
+- Ivan: an unreadable note or file under the archive fails the whole run (a link from it cannot be ruled out).
+- Ivan: `__init__.py` has an empty `__all__`, not the design's `["CommandMigrateArticles", "MigrateArticlesServices"]`.
+- Pat LOW (not fixed): unguarded note restores in the vault rollback; empty folders left after a per-file copy failure; unguarded `destination.read_bytes()` and note reads in `build_plan` abort the run instead of skipping; duplicated `article_lines` resolution in `_linked_sources` and `_note_edits`; `_skip_note` needs no `self`; `_unmatched_kept` is O(links x sources).
+- Split hygiene: 3 UNUSED lines in `migrate_articles_helpers.py` are false positives (constants imported by sibling test files).
+
+## 6: Wire bim migrate-articles through the CLI and the serve action registry
+
+- Orchestrator: serve handlers return `CommandResult.to_dict()`, like every existing handler; Tess's first tests expected a `CommandResult` object and were corrected before implementation.
+- Tess: the serve handler falls back to `"git"` for `mirror_name` and applies `expanduser()` (not `resolve()`) to `path_articles` from the app state.
+- Tess: the event-loop test is behavioral (`asyncio.gather` + `threading.Event`); `asyncio.to_thread` would also pass.
+- Ivan: `_archive_root(path_archive)` helper in `note_write_cli.py`; the serve handler duplicates the 3-line rule (no import between interfaces).
+- Orchestrator review fix (LOW, data safety): an empty `path_articles` without `--from` now refuses with "path_articles is not configured; pass --from" instead of planning the working directory as the legacy archive.
+- Pat LOW (not fixed): the archive rule is duplicated between the CLI helper and the serve handler.
