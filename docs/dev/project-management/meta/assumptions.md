@@ -14,3 +14,12 @@
 - Ivan: state JSON is written with indent=2, sorted keys and a trailing newline.
 - Ivan: a symlink loop in a mirror is reported as an "unreadable" warning.
 - Orchestrator: `bim tx status` in the CLI does not pass mirrors yet; task 8 wires it.
+
+## 2: bim tx: work-tree gate, tx identity, per-vault lock and git read helpers
+
+- Tess: `landed_commit` outside a work tree raises `GitCommitError`; `index_blobs` outside the repo raises `GitCommitError("git ls-files failed: ...")`.
+- Tess: `tx_lock` creates the state dir; the lock file stays on disk after release (same inode), never unlinked.
+- Tess: "landed" means reachable from HEAD; a commit on an unmerged side branch is not landed.
+- Tess: a repo at the zettelkasten level (not the vault root) is refused by the gate (design anchors the gate at `vault_root`; review N3 suggested the folder).
+- Ivan: `tx_state_dir` is imported from `paths`; `landed_commit` checks the work tree first so "outside" raises and "unborn HEAD" gives None.
+- Ivan: the `git show --name-only` target-set check of `landed` is left to the staging caller (task 3).
