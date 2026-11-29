@@ -23,7 +23,6 @@ if TYPE_CHECKING:
     from .render import RenderedNote
 
 __all__ = [
-    "DEFAULT_RATIONALE",
     "LinkPlan",
     "TargetError",
     "apply_links",
