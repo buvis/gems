@@ -178,18 +178,7 @@ def _dispatch_create(
         return
     mirrors = get_mirror_roots(settings)
     mirror_articles_root = settings.mirror_articles_root
-    if any(
-        (
-            as_json,
-            params.dry_run,
-            body_file is not None,
-            params.source is not None,
-            summary_file is not None,
-            not params.daily_log,
-            not params.link_contacts,
-            params.zettel_type and params.title,
-        )
-    ):
+    if _is_scripted_create(params, body_file, summary_file, as_json=as_json):
         _create_note_scripted(
             ctx,
             path_zettelkasten,
@@ -210,6 +199,23 @@ def _dispatch_create(
         mirrors=mirrors,
         mirror_articles_root=mirror_articles_root,
         params=params,
+    )
+
+
+def _is_scripted_create(
+    params: CreateNoteParams, body_file: str | None, summary_file: str | None, *, as_json: bool
+) -> bool:
+    return any(
+        (
+            as_json,
+            params.dry_run,
+            body_file is not None,
+            params.source is not None,
+            summary_file is not None,
+            not params.daily_log,
+            not params.link_contacts,
+            params.zettel_type and params.title,
+        )
     )
 
 

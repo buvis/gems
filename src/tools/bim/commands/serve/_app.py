@@ -55,6 +55,11 @@ def create_app(
     app.include_router(api_router, prefix="/api")
     app.include_router(sse_router, prefix="/api")
 
+    _mount_frontend(app)
+    return app
+
+
+def _mount_frontend(app: FastAPI) -> None:
     if STATIC_DIR.is_dir() and any(STATIC_DIR.iterdir()):
 
         @app.get("/", response_class=HTMLResponse, include_in_schema=False)
@@ -80,5 +85,3 @@ def create_app(
             return PlainTextResponse(
                 "Frontend not built. Run: cd src/tools/bim/commands/serve/frontend && npm ci && npm run build"
             )
-
-    return app
