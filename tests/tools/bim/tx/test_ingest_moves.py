@@ -14,10 +14,18 @@ from typing import TYPE_CHECKING
 import pytest
 from bim.commands.tx.ingest import CommandTxIngest, IngestLimits
 from bim.commands.tx.shared.paths import resolve_tiromex
-from bim.commands.tx.shared.state import load_records
+from bim.commands.tx.shared.staging import (
+    RecordPendingError,
+    RecordUpdate,
+    WriteSet,
+    apply_and_commit,
+    manifest_dir,
+)
+from bim.commands.tx.shared.state import load_records, state_file
 from bim.shared.git_commit import GitIdentity
 
 from tests.tools.bim.tx.fixtures.ingest import (
+    ACCEPTED_ID,
     IngestBed,
     RecordingBackend,
     changed_files,
@@ -27,6 +35,7 @@ from tests.tools.bim.tx.fixtures.ingest import (
     git,
     git_env,
     head,
+    journals,
     make_ingest_bed,
     subjects,
     tiromex_concept,
@@ -46,6 +55,11 @@ IDENTITY_VARS = ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "G
 FOLDER_REL = "notes/tiromex"
 ALPHA_TEXT = "Alpha source: evidence piles up.\n"
 MULTI_ID = "20260302090000"
+ZETA_ID = "20260303090000"
+ZETA = "mirror:git/zeta.md"
+ZETA_SHA = hashlib.sha256(b"zeta source\n").hexdigest()
+LEFTOVER_SUBJECT = f"tx ingest: {ZETA}"
+LEFTOVER_TX_ID = "20270501090000a1b2c3d4-1"
 
 
 @pytest.fixture(autouse=True)
@@ -68,6 +82,43 @@ def _ingest(bed: IngestBed, backend: RecordingBackend, *, now: dt.datetime) -> C
 
 def _sha(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _leave_manifest(bed: IngestBed, *, landed: bool) -> tuple[bytes, bytes]:
+    """Leave an interrupted apply (new zeta note + accepted-note edit) whose manifest a run must recover.
+
+    The record store fails after the commit, so the manifest stays; ``landed=False`` then
+    resets the commit away (our blobs stay staged), as if the process died before it.
+    Return the accepted note's (original, edited) bytes.
+    """
+    accepted = bed.paths.folder / f"{ACCEPTED_ID}.md"
+    original = accepted.read_bytes()
+    edited = original.replace(b"as an earlier source argued.", b"as the interrupted apply restated.")
+    zeta = tiromex_concept(ZETA_ID, "Zeta thesis", assent="accepted", claims=[("c1", "Zeta claim.")], citation=ZETA)
+    write_set = WriteSet(top=bed.top, paths=bed.paths, writes={}, originals={})
+    write_set.add(accepted, edited, original)
+    write_set.add(bed.paths.folder / f"{ZETA_ID}.md", zeta.encode(), None)
+    manifest = manifest_dir(bed.paths) / f"{LEFTOVER_TX_ID}.json"
+    manifest.parent.mkdir(parents=True, exist_ok=True)
+    state = state_file(bed.paths)
+    state.parent.mkdir(parents=True, exist_ok=True)
+    state.write_bytes(b"{broken state")
+    before = head(bed.top)
+    with pytest.raises(RecordPendingError):
+        apply_and_commit(
+            write_set,
+            subject=LEFTOVER_SUBJECT,
+            tx_id=LEFTOVER_TX_ID,
+            identity=IDENTITY,
+            manifest=manifest,
+            paths=bed.paths,
+            record=RecordUpdate(ZETA, ZETA_SHA),
+        )
+    state.unlink()
+    if not landed:
+        git(bed.top, "reset", "-q", "--soft", before)
+    assert manifest.is_file()
+    return original, edited
 
 
 class TestMoves:
@@ -115,3 +166,40 @@ class TestMoves:
         assert alpha in str(moved)
         assert renamed in str(moved)
         assert git(bed.top, "status", "--porcelain").stdout == ""
+
+
+class TestInterruptedApplyRecovery:
+    @pytest.mark.parametrize("landed", [True, False], ids=["commit-landed", "commit-lost"])
+    def test_next_run_recovers_a_leftover_manifest_before_any_source(self, bed: IngestBed, landed: bool) -> None:
+        original, edited = _leave_manifest(bed, landed=landed)
+        tip = head(bed.top)
+        manifests = manifest_dir(bed.paths)
+        accepted = bed.paths.folder / f"{ACCEPTED_ID}.md"
+        zeta = bed.paths.folder / f"{ZETA_ID}.md"
+        alpha = "mirror:git/a.md"
+        write_source(bed.mirror, "a.md", ALPHA_TEXT, (NOW - dt.timedelta(hours=1)).timestamp())
+        seen: list[tuple[list[Path], bytes, bool, bool]] = []
+
+        def reply(request: object) -> dict[str, object]:
+            state = (sorted(manifests.glob("*")), accepted.read_bytes(), zeta.exists(), ZETA in load_records(bed.paths))
+            seen.append(state)
+            return {"notes": [draft("Alpha thesis", "Alpha claim.")]}
+
+        result = _ingest(bed, RecordingBackend(reply), now=NOW)
+
+        assert result.success, result.error
+        assert seen == [([], edited if landed else original, landed, landed)]
+        assert list(manifests.glob("*")) == []
+        assert accepted.read_bytes() == (edited if landed else original)
+        records = load_records(bed.paths)
+        assert set(records) == ({ZETA, alpha} if landed else {alpha})
+        history = git(bed.top, "log", "--format=%s", "HEAD").stdout.splitlines()
+        assert history.count(LEFTOVER_SUBJECT) == (1 if landed else 0)
+        assert LEFTOVER_SUBJECT not in subjects(bed.top, tip)  # recovery never commits it again
+        if landed:
+            assert records[ZETA].sha256 == ZETA_SHA
+        else:
+            assert git(bed.top, "ls-files", "--", f"{FOLDER_REL}/{ZETA_ID}.md").stdout == ""
+        (journal,) = journals(bed.paths)
+        assert f"recovered interrupted apply: {LEFTOVER_SUBJECT}" in journal.read_text(encoding="utf-8")
+        assert git(bed.top, "status", "--porcelain", "--", FOLDER_REL).stdout == ""

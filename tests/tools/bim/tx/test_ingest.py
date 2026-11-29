@@ -38,6 +38,7 @@ from tests.tools.bim.tx.fixtures.ingest import (
     journals,
     make_ingest_bed,
     subjects,
+    tiromex_concept,
     write_source,
 )
 
@@ -54,6 +55,7 @@ IDENTITY_VARS = ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "G
 FOLDER_REL = "notes/tiromex"
 METADATA_KEYS = {"committed", "failed", "moved", "deferred", "settling", "ambiguous", "journal", "commits"}
 ACCEPTED_STATEMENT = "Enough converging evidence makes a claim certain rather than merely probable."
+DOUBTER_ID = "20260302100000"
 
 
 @pytest.fixture(autouse=True)
@@ -126,6 +128,26 @@ def _seed_two(bed: IngestBed) -> tuple[str, str, str, str]:
 
 def _conflict(target: str, claim: str, *, new_claim: str = "c1", shape: str = "supersede") -> dict[str, object]:
     return {"new-note": 0, "new-claim": new_claim, "target": {"to": target, "claim": claim}, "shape": shape}
+
+
+def _own_notes(prompt: str) -> str:
+    """The prompt text between the own-notes heading and the source-document heading."""
+    lines = prompt.splitlines()
+    start = lines.index("## Your own notes from this source")
+    end = lines.index("## The source document")
+    assert start < end
+    return "\n".join(lines[start + 1 : end])
+
+
+def _doubter(citation: str, target_handle: str) -> str:
+    """A concept note citing ``citation`` whose doubt targets claim ``c1`` of ``target_handle``."""
+    claims = [("c1", "It overstates.")]
+    text = tiromex_concept(DOUBTER_ID, "Alpha overstates it", assent="accepted", claims=claims, citation=citation)
+    block = (
+        'doubts:\n  - mode: disagreement\n    claim: c1\n    rationale: "Converging is not conclusive."\n'
+        f'    target:\n      to: "{FOLDER_REL}/{target_handle}.md"\n      claim: c1\n'
+    )
+    return text.replace("---\n\n# ", block + "---\n\n# ", 1)
 
 
 def _when(value: object) -> dt.datetime:
@@ -290,7 +312,7 @@ class TestNewSources:
 
 class TestChangedSources:
     def test_changed_source_edits_only_its_own_notes(self, bed: IngestBed) -> None:
-        alpha, beta, h_alpha, _ = _seed_two(bed)
+        alpha, beta, h_alpha, h_beta = _seed_two(bed)
         others = {path: data for path, data in _concept_bytes(bed).items() if path.stem != h_alpha}
         base = head(bed.top)
         _source(bed, "a.md", "Alpha v2: the author changed their mind.\n", now=LATER)
@@ -301,7 +323,13 @@ class TestChangedSources:
         assert result.success, result.error
         assert len(backend.requests) == 1
         assert "Alpha v2" in backend.prompts[0]
-        assert h_alpha in backend.prompts[0]
+        own = _own_notes(backend.prompts[0])
+        assert h_alpha in own
+        assert "Converging evidence yields certainty." in own
+        assert h_beta in backend.prompts[0]  # beta is visible in the claim set, never as an own note
+        assert h_beta not in own
+        assert "Certainty holds only inside a frame." not in own
+        assert ACCEPTED_ID not in own
         assert list(citing(bed.paths, alpha)) == [h_alpha]
         edited = citing(bed.paths, alpha)[h_alpha].note.data.metadata
         assert edited["title"] == "Alpha thesis revised"
@@ -343,6 +371,34 @@ class TestChangedSources:
         assert records[beta].sha256 == _sha("Beta v2.\n")
         (journal,) = set(journals(bed.paths)) - set(runs)
         assert subjects(bed.top, base) == [f"tx ingest: run journal {journal.stem}", f"tx ingest: {beta}"]
+        assert alpha in journal.read_text(encoding="utf-8")
+
+    @pytest.mark.parametrize("keeps_c1", [False, True], ids=["drops-c1", "keeps-c1"])
+    def test_edit_dropping_a_claim_another_note_doubts_fails_the_source(self, bed: IngestBed, keeps_c1: bool) -> None:
+        alpha, beta, h_alpha, _ = _seed_two(bed)
+        doubter = _doubter(beta, h_alpha)
+        commit_file(bed.top, f"{FOLDER_REL}/{DOUBTER_ID}.md", doubter, "owner: a beta note doubts alpha's c1")
+        alpha_before = (bed.paths.folder / f"{h_alpha}.md").read_bytes()
+        runs, base = journals(bed.paths), head(bed.top)
+        _source(bed, "a.md", "Alpha v2: c1 withdrawn.\n", now=LATER)
+        kept = {"id": "c1", "statement": "Converging evidence yields certainty."}
+        claim = kept if keeps_c1 else {"id": "c2", "statement": "Evidence only nears certainty."}
+        revised = {**edit(h_alpha, "Alpha thesis narrowed", "Evidence only nears certainty."), "claims": [claim]}
+
+        result = _ingest(bed, RecordingBackend([{"edits": [revised]}]), now=LATER)
+
+        assert _text(bed, DOUBTER_ID) == doubter
+        if keeps_c1:  # control: the same edit lands while the doubted claim survives
+            assert result.success, result.error
+            assert _title(bed, alpha, h_alpha) == "Alpha thesis narrowed"
+            return
+        assert not result.success
+        assert result.error == "1 source(s) failed"
+        assert alpha in str(result.metadata["failed"])
+        assert (bed.paths.folder / f"{h_alpha}.md").read_bytes() == alpha_before
+        assert load_records(bed.paths)[alpha].sha256 == _sha("Alpha v1: evidence piles up.\n")
+        (journal,) = set(journals(bed.paths)) - set(runs)
+        assert subjects(bed.top, base) == [f"tx ingest: run journal {journal.stem}"]
         assert alpha in journal.read_text(encoding="utf-8")
 
     def test_deleted_state_file_reingests_cited_sources_as_changed_without_duplicates(self, bed: IngestBed) -> None:
