@@ -62,9 +62,9 @@ def _get_date_from_file(file_path: Path) -> datetime | None:
     """
     m = DATETIME_PATTERN.match(file_path.stem)
     if m:
-        digits = m.group()
+        digits = "".join(str(int(c)) for c in m.group())  # any Unicode decimal digit -> ASCII
         fmt = "%Y%m%d%H%M%S" if len(digits) == 14 else "%Y%m%d%H%M"
-        if len(digits) == 14 and digits[12:] >= "60":
+        if len(digits) == 14 and int(digits[12:]) >= 60:
             digits = digits[:12] + "59"
         try:
             # The digits are the note's id, the UTC digits of its date;
