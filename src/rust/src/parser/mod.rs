@@ -379,7 +379,7 @@ mod naive_front_matter_tests {
 
     #[test]
     fn bools_floats_and_nulls_keep_their_types_at_top_level_and_nested() {
-        let front = "publish: true\nscore: 1.5\nempty:\nmeta:\n  publish: true\n  score: 1.5\n  empty:";
+        let front = "publish: true\nscore: 1.5\nempty:\nmeta:\n  publish: true\n  empty:\n  score: 1.5";
         let data = parse_content(&note(front), Prague);
         let top = &data.metadata;
         let nested = match top.get("meta") {

@@ -96,6 +96,7 @@ impl From<serde_yml::Value> for YamlValue {
 }
 
 /// Shared conversion: naive date strings are read in `tz`, or as UTC when `None`.
+/// `None` means back-matter semantics: UTC and legacy `trim_end_matches('T')` truncation.
 fn yaml_value_from(v: serde_yml::Value, tz: Option<Tz>) -> YamlValue {
     let resolve = |naive: chrono::NaiveDateTime| match tz {
         Some(tz) => localize_naive(naive, tz),

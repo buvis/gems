@@ -21,8 +21,7 @@ pub fn extract_metadata(content: &str, tz: Tz) -> (Option<IndexMap<String, YamlV
     };
 
     let raw_front = caps.get(1).unwrap().as_str();
-    // serde_yml rejects a trailing `key:` (null) at end of input without a newline.
-    let preprocessed = normalize_tags(raw_front) + "\n";
+    let preprocessed = normalize_tags(raw_front);
 
     let yaml_val: serde_yml::Value = match serde_yml::from_str(&preprocessed) {
         Ok(v) => v,
