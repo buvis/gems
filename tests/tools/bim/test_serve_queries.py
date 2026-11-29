@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date, datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -9,7 +12,13 @@ import pytest
 pytest.importorskip("fastapi")
 pytest.importorskip("httpx2")
 
+from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 from starlette.testclient import TestClient
+
+# `date: 2026-12-01` read as Prague midnight, handed over by the Rust bridge in UTC.
+DATE_ONLY_UTC = datetime(2026, 11, 30, 23, 0, tzinfo=timezone.utc)
+# 2026-12-02 00:30 in Prague, still 2026-12-01 in UTC.
+LATE_EVENING_UTC = datetime(2026, 12, 1, 23, 30, tzinfo=timezone.utc)
 
 
 @dataclass
@@ -419,3 +428,64 @@ class TestServeQueriesSecurity:
         body = response.json()
         assert body["count"] == 1
         assert query_spec.source.directory == str(tmp_path / "zettels")
+
+
+def _exec_rows(client: TestClient, query_spec: QuerySpecStub, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    with (
+        patch("bim.commands.serve._routes.resolve_query_file", return_value=Path("/tmp/query.yaml")),
+        patch("bim.commands.serve._routes.parse_query_file", return_value=query_spec),
+        patch("bim.commands.serve._routes.get_repo"),
+        patch("bim.commands.serve._routes.get_evaluator"),
+        patch("bim.commands.serve._routes.QueryZettelsUseCase") as mock_use_case_cls,
+    ):
+        mock_use_case_cls.return_value.execute.return_value = rows
+        response = client.post(
+            "/api/queries/example/exec",
+            headers={"X-Buvis-Token": client.app.state.buvis_token},
+        )
+    assert response.status_code == 200
+    return response.json()["rows"]
+
+
+def _zettel_metadata(client: TestClient, tmp_path: Path, metadata: dict[str, Any]) -> dict[str, Any]:
+    data = SimpleNamespace(metadata=metadata, reference={}, sections=[], file_path="note.md")
+    repo = MagicMock()
+    repo.find_by_location.return_value.get_data.return_value = data
+    with (
+        patch("pathlib.Path.is_file", return_value=True),
+        patch("bim.commands.serve._routes.get_repo", return_value=repo),
+    ):
+        response = client.get(f"/api/zettels/{tmp_path / 'zettels' / 'note.md'}")
+    assert response.status_code == 200
+    return response.json()["metadata"]
+
+
+class TestServeConfiguredZone:
+    def test_serve_serializes_configured_calendar_date(
+        self, client: TestClient, query_spec: QuerySpecStub, tmp_path: Path
+    ) -> None:
+        rows = [
+            {"title": "a-date-only", "date": DATE_ONLY_UTC, "due": date(2026, 12, 1)},
+            {"title": "b-late-evening", "date": LATE_EVENING_UTC, "due": date(2026, 12, 2)},
+        ]
+
+        served = _exec_rows(client, query_spec, rows)
+
+        assert [row["title"] for row in served] == ["a-date-only", "b-late-evening"]
+        assert [row["date"] for row in served] == ["2026-12-01T00:00:00+01:00", "2026-12-02T00:30:00+01:00"]
+        # A pure date stays a plain calendar date, no time or offset added.
+        assert [row["due"] for row in served] == ["2026-12-01", "2026-12-02"]
+        assert _exec_rows(client, query_spec, []) == []
+
+        metadata = _zettel_metadata(
+            client, tmp_path, {"title": "Note", "date": LATE_EVENING_UTC, "due": date(2026, 12, 1)}
+        )
+        assert metadata == {"title": "Note", "date": "2026-12-02T00:30:00+01:00", "due": "2026-12-01"}
+
+        set_naive_timezone("America/Chicago")
+
+        served = _exec_rows(client, query_spec, rows)
+        assert [row["date"] for row in served] == ["2026-11-30T17:00:00-06:00", "2026-12-01T17:30:00-06:00"]
+        assert [row["due"] for row in served] == ["2026-12-01", "2026-12-02"]
+        metadata = _zettel_metadata(client, tmp_path, {"date": DATE_ONLY_UTC})
+        assert metadata == {"date": "2026-11-30T17:00:00-06:00"}
