@@ -1388,3 +1388,105 @@
 {"id":"8a3be74f","ended_at":1795597612,"elapsed_s":816,"outcome":"ok","detail":"prior HIGH resolved"}
 {"kind":"handoff","site":"build","edge":"leave","at":1795597693,"phase":"done","prd":"00177-update-fails-on-stale-uv-index-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1795638384,"phase":"done","prd":"00177-update-fails-on-stale-uv-index-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1795945864,"phase":"build","prd":"00165-bim-naive-timezone-v1.md"}
+{"id":"7341d41f","kind":"tess","task":"1","queued_at":1795947196,"prompt_bytes":17854}
+{"id":"7341d41f","ended_at":1795947377,"elapsed_s":181,"outcome":"ok","detail":null}
+{"id":"81ff2312","kind":"devon","task":"1","queued_at":1795947398,"prompt_bytes":3493}
+{"id":"81ff2312","ended_at":1795947585,"elapsed_s":187,"outcome":"ok","detail":"6 exploits"}
+{"id":"3c529146","kind":"tess","task":"1","queued_at":1795947598,"prompt_bytes":10528}
+{"id":"3c529146","ended_at":1795947655,"elapsed_s":57,"outcome":"ok","detail":null}
+{"id":"14719081","kind":"ivan","task":"1","queued_at":1795947680,"prompt_bytes":20100}
+{"id":"14719081","ended_at":1795947757,"elapsed_s":77,"outcome":"ok","detail":null}
+{"id":"4252d35d","kind":"deslop","task":"1","queued_at":1795947806,"prompt_bytes":7342}
+{"id":"4252d35d","ended_at":1795947838,"elapsed_s":32,"outcome":"ok","detail":null}
+{"id":"02e53463","kind":"pat","task":"1","queued_at":1795947849,"prompt_bytes":24643}
+{"id":"02e53463","ended_at":1795947880,"elapsed_s":31,"outcome":"ok","detail":"3 LOW; first runner failed auth, rerun via agent-skills sonnet-run.sh"}
+{"id":"71d0d7c9","kind":"tess","task":"2","queued_at":1795947913,"prompt_bytes":14536}
+{"id":"71d0d7c9","ended_at":1795947983,"elapsed_s":70,"outcome":"ok","detail":null}
+{"id":"0dfc58aa","kind":"devon","task":"2","queued_at":1795948023,"prompt_bytes":3354}
+{"id":"0dfc58aa","ended_at":1795948197,"elapsed_s":174,"outcome":"ok","detail":"8 exploits"}
+{"id":"ad0fd295","kind":"tess","task":"2","queued_at":1795948212,"prompt_bytes":8993}
+{"id":"ad0fd295","ended_at":1795948271,"elapsed_s":59,"outcome":"ok","detail":null}
+{"id":"906d7fc6","kind":"ivan","task":"2","queued_at":1795948296,"prompt_bytes":15057}
+{"id":"906d7fc6","ended_at":1795948317,"elapsed_s":21,"outcome":"ok","detail":null}
+{"id":"71c9ba76","kind":"pat","task":"2","queued_at":1795948339,"prompt_bytes":13455}
+{"id":"71c9ba76","ended_at":1795948352,"elapsed_s":13,"outcome":"ok","detail":"3 LOW"}
+{"id":"119339cc","kind":"ivan","task":"3","queued_at":1795948386,"prompt_bytes":21726}
+{"id":"119339cc","ended_at":1795948472,"elapsed_s":86,"outcome":"ok","detail":null}
+{"id":"75aaa1a9","kind":"tess","task":"4","queued_at":1795948530,"prompt_bytes":20365}
+{"id":"75aaa1a9","ended_at":1795948678,"elapsed_s":148,"outcome":"ok","detail":null}
+{"id":"64358d28","kind":"devon","task":"4","queued_at":1795948705,"prompt_bytes":3351}
+{"id":"64358d28","ended_at":1795948907,"elapsed_s":202,"outcome":"ok","detail":"6 exploits + fixture ordering"}
+{"id":"e3546626","kind":"tess","task":"4","queued_at":1795948923,"prompt_bytes":13273}
+{"id":"e3546626","ended_at":1795949015,"elapsed_s":92,"outcome":"ok","detail":null}
+{"id":"1fdd75a3","kind":"ivan","task":"4","queued_at":1795949034,"prompt_bytes":19457}
+{"id":"1fdd75a3","ended_at":1795949098,"elapsed_s":64,"outcome":"ok","detail":null}
+{"id":"a50360ab","kind":"deslop","task":"4","queued_at":1795949121,"prompt_bytes":6130}
+{"id":"a50360ab","ended_at":1795949146,"elapsed_s":25,"outcome":"ok","detail":null}
+{"id":"5378ed47","kind":"pat","task":"4","queued_at":1795949158,"prompt_bytes":24342}
+{"id":"5378ed47","ended_at":1795949178,"elapsed_s":20,"outcome":"ok","detail":"3 LOW"}
+{"id":"37889504","kind":"tess","task":"5","queued_at":1795949217,"prompt_bytes":15519}
+{"id":"37889504","ended_at":1795949331,"elapsed_s":114,"outcome":"ok","detail":null}
+{"id":"2b22b34d","kind":"devon","task":"5","queued_at":1795949346,"prompt_bytes":3692}
+{"id":"2b22b34d","ended_at":1795949526,"elapsed_s":180,"outcome":"ok","detail":"8 exploits"}
+{"id":"b7f447f2","kind":"tess","task":"5","queued_at":1795949539,"prompt_bytes":10376}
+{"id":"b7f447f2","ended_at":1795949622,"elapsed_s":83,"outcome":"ok","detail":null}
+{"id":"906115d4","kind":"ivan","task":"5","queued_at":1795949644,"prompt_bytes":23530}
+{"id":"906115d4","ended_at":1795949781,"elapsed_s":137,"outcome":"ok","detail":null}
+{"id":"66dedb22","kind":"pat","task":"5","queued_at":1795949802,"prompt_bytes":41636}
+{"id":"9fe4932e","kind":"ivan","task":"5","queued_at":1795949839,"prompt_bytes":8356}
+{"id":"9fe4932e","ended_at":1795949874,"elapsed_s":35,"outcome":"ok","detail":null}
+{"id":"0b184e8f","kind":"pat","task":"5","queued_at":1795949884,"prompt_bytes":3762}
+{"id":"0b184e8f","ended_at":1795949900,"elapsed_s":16,"outcome":"ok","detail":"medium fixed; correction retry"}
+{"id":"66dedb22","ended_at":1795949901,"elapsed_s":99,"outcome":"ok","detail":"1 MEDIUM 2 LOW"}
+{"id":"6317abe8","kind":"tess","task":"6","queued_at":1795949949,"prompt_bytes":19512}
+{"id":"6317abe8","ended_at":1795950177,"elapsed_s":228,"outcome":"ok","detail":null}
+{"id":"e35e1469","kind":"devon","task":"6","queued_at":1795950199,"prompt_bytes":3590}
+{"id":"e35e1469","ended_at":1795950454,"elapsed_s":255,"outcome":"ok","detail":"8 exploits"}
+{"id":"151807a4","kind":"tess","task":"6","queued_at":1795950466,"prompt_bytes":13413}
+{"id":"151807a4","ended_at":1795950545,"elapsed_s":79,"outcome":"ok","detail":null}
+{"id":"b5e54f32","kind":"ivan","task":"6","queued_at":1795950563,"prompt_bytes":25309}
+{"id":"4af4c067","kind":"ivan","task":"6","queued_at":1795950574,"prompt_bytes":25712}
+{"id":"b5e54f32","ended_at":1795950576,"elapsed_s":13,"outcome":"killed","detail":"re-rendered before dispatch (file list fix)"}
+{"id":"4af4c067","ended_at":1795950671,"elapsed_s":97,"outcome":"ok","detail":null}
+{"id":"7e904f03","kind":"deslop","task":"6","queued_at":1795950691,"prompt_bytes":6565}
+{"id":"7e904f03","ended_at":1795950723,"elapsed_s":32,"outcome":"ok","detail":null}
+{"id":"d4130b74","kind":"pat","task":"6","queued_at":1795950742,"prompt_bytes":15822}
+{"id":"d4130b74","ended_at":1795950760,"elapsed_s":18,"outcome":"ok","detail":"1 LOW"}
+{"id":"57982de6","kind":"ivan","task":"7","queued_at":1795950792,"prompt_bytes":22099}
+{"id":"57982de6","ended_at":1795950892,"elapsed_s":100,"outcome":"ok","detail":null}
+{"id":"ddc5e9ac","kind":"tess","task":"8","queued_at":1795950938,"prompt_bytes":16963}
+{"id":"ddc5e9ac","ended_at":1795951162,"elapsed_s":224,"outcome":"ok","detail":null}
+{"id":"0d3c6151","kind":"devon","task":"8","queued_at":1795951187,"prompt_bytes":3562}
+{"id":"0d3c6151","ended_at":1795951370,"elapsed_s":183,"outcome":"ok","detail":"8 exploits"}
+{"id":"d076f7da","kind":"tess","task":"8","queued_at":1795951381,"prompt_bytes":10642}
+{"id":"d076f7da","ended_at":1795951451,"elapsed_s":70,"outcome":"ok","detail":null}
+{"id":"52ebdffc","kind":"ivan","task":"8","queued_at":1795951466,"prompt_bytes":20976}
+{"id":"52ebdffc","ended_at":1795951528,"elapsed_s":62,"outcome":"ok","detail":null}
+{"id":"856db063","kind":"pat","task":"8","queued_at":1795951545,"prompt_bytes":25741}
+{"id":"856db063","ended_at":1795951558,"elapsed_s":13,"outcome":"ok","detail":"NO FINDINGS"}
+{"id":"a15ac2db","kind":"tess","task":"9","queued_at":1795951597,"prompt_bytes":17801}
+{"id":"a15ac2db","ended_at":1795951761,"elapsed_s":164,"outcome":"ok","detail":null}
+{"id":"a560157a","kind":"devon","task":"9","queued_at":1795951779,"prompt_bytes":3363}
+{"id":"a560157a","ended_at":1795951939,"elapsed_s":160,"outcome":"ok","detail":"7 exploits"}
+{"id":"d7370d92","kind":"tess","task":"9","queued_at":1795951953,"prompt_bytes":11834}
+{"id":"d7370d92","ended_at":1795952180,"elapsed_s":227,"outcome":"ok","detail":null}
+{"id":"0f6aaa1b","kind":"ivan","task":"9","queued_at":1795952198,"prompt_bytes":19043}
+{"id":"0f6aaa1b","ended_at":1795952310,"elapsed_s":112,"outcome":"ok","detail":null}
+{"id":"38c6744c","kind":"pat","task":"9","queued_at":1795952348,"prompt_bytes":23601}
+{"id":"38c6744c","ended_at":1795952367,"elapsed_s":19,"outcome":"ok","detail":"4 LOW"}
+{"id":"3538c0df","kind":"ivan","task":"6","queued_at":1795952400,"prompt_bytes":9994}
+{"id":"3538c0df","ended_at":1795952472,"elapsed_s":72,"outcome":"ok","detail":null}
+{"id":"bb16d1b0","kind":"tess","task":"10","queued_at":1795952513,"prompt_bytes":30074}
+{"id":"bb16d1b0","ended_at":1795952705,"elapsed_s":192,"outcome":"ok","detail":null}
+{"id":"cd8b07d3","kind":"devon","task":"10","queued_at":1795952723,"prompt_bytes":3040}
+{"id":"cd8b07d3","ended_at":1795952849,"elapsed_s":126,"outcome":"ok","detail":"8 defects in one exploit"}
+{"id":"d9e5c062","kind":"tess","task":"10","queued_at":1795952860,"prompt_bytes":10560}
+{"id":"d9e5c062","ended_at":1795952978,"elapsed_s":118,"outcome":"ok","detail":null}
+{"id":"fe8c4b8e","kind":"ivan","task":"10","queued_at":1795952992,"prompt_bytes":21788}
+{"id":"fe8c4b8e","ended_at":1795953030,"elapsed_s":38,"outcome":"ok","detail":null}
+{"id":"148ff6b2","kind":"pat","task":"10","queued_at":1795953046,"prompt_bytes":13948}
+{"id":"148ff6b2","ended_at":1795953059,"elapsed_s":13,"outcome":"ok","detail":"3 LOW"}
+{"id":"1ee2d12b","kind":"ivan","task":"11","queued_at":1795953091,"prompt_bytes":22254}
+{"id":"1ee2d12b","ended_at":1795953132,"elapsed_s":41,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1795953708,"phase":"review","prd":"00165-bim-naive-timezone-v1.md"}

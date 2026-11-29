@@ -1,6 +1,6 @@
 # Project Capsule: buvis-gems
 
-Generated: 2026-11-25 (catchup: feature/engram-port, autopilot batch 202611250726)
+Generated: 2026-11-29 (catchup: feature/bim-naive-timezone, autopilot batch 202611290950)
 
 ## Key Invariants
 - Commands return `CommandResult`; only `cli.py`/adapters render via `console`. No print/click.echo/logging.
@@ -26,6 +26,10 @@ Generated: 2026-11-25 (catchup: feature/engram-port, autopilot batch 20261125072
 - sysup step shape normalization (string/list/object -> argv + `label`) is a config-layer concern (`StepSpec`); `runner.py` only sees resolved argv, the child env and the label used for dry-run and the run log. The timeout ceiling above lives in the runner because that is where the spawn seam is.
 
 ## Active Work
+
+### feature/bim-naive-timezone (this worktree, `~/git/src/worktrees/gems/feature-bim-utc-ids`), batch 202611290950
+- [ ] 00165-bim-naive-timezone-v1.md (in wip): naive front-matter dates read in a configured IANA zone (default Europe/Prague) in both Python and Rust; chrono-tz in Rust, `ZoneInfo` in Python; cache `CACHE_VERSION` 5 -> 6 with zone in header; query/serve show local dates; closes 00161 review R6-R8. Branch starts at master a4724231 (00161 + 00162 merged via #306), no commits yet.
+- Backlog holds a second `00165-` file (square-brackets crash), unrelated; this worktree handles only the timezone PRD.
 
 ### feature/bim-utc-ids (batch 202611231043, then batch 202611242230)
 - [x] 00161-bim-utc-ids-v1.md (1 cycle): ids are UTC digits of `date`; same-second collisions take seconds `60`-`99`, no sleep. Python and Rust changed together; parity tests pin them.
@@ -89,6 +93,8 @@ Observations: Batch drained; all four tasks completed, including the cycle-2 Tai
 
 ## Related context
 
+2026-11-29: topic `bim naive timezone configured zone front matter dates`, portfolio only (repo index not run). Hits: `tests/tools/bim/doc/test_audit_models.py:117-119` (0.0156, existing naive-datetime rejection test in bim doc, separate path) and the 00162/00118 PRDs (0.016, the UTC-id and local-time-id history this PRD builds on). No prior zone-config code exists.
+
 2026-11-24: topic `bim migrate ids to utc one-off script`. Portfolio hits are the PRD itself (`prds/backlog/00162-bim-migrate-ids-to-utc-v1.md:6-21`, ~0.016) and the 00161 PRD (`:121-129`); no prior migration code exists. Repo index not run (worktree unregistered). GitHub: 2 open issues (#272, #273), PR #275 (config layer) open; master CI green 2026-11-24.
 
 2026-11-23: topic `bim utc ids note id collision suffix`. Portfolio hits are the PRD itself (`prds/backlog/00161-bim-utc-ids-v1.md:6`, `:38`, ~0.016) and transcripts of the feature/improve-bim-from-skill-experience sessions (PRD 00118, the local-time rule this PRD reverses). Repo-scope index and status were not run (worktree unregistered, as before).
@@ -112,6 +118,7 @@ Staleness (`engram status --scope portfolio`, exit 1): memory stale=5; transcrip
 Previous (2026-10-29): No topic this session: catchup ran on master with no `prds/wip/` directory, so no engram query was made. Review harvest ran: 13 review files upserted, the rest (audits, task logs, backlog reviews, `docs/dev/tmp` scratch) rejected for missing or incomplete frontmatter, which is expected for those formats. `engram status --scope portfolio` (exit 1, 2026-10-29): memory 192/stale 24/dead 1; prd 11485/dead 3063; discovery 554/dead 50; transcripts 17713/dead 17604; code 62674/stale 69/dead 1466, skipped 5840; findings 49747; decision 29. The dead rows are the staleness stamp any later portfolio hit should be read against.
 
 ## GitHub State
+- 2026-11-29: 1 open issue (#308 bim: three regression tests fail for source frontmatter and a missing notes directory, pre-existing on 992d60e1); 0 open PRs. Latest release `gems-v0.21.0` (2026-11-25), 17 unreleased master commits. Latest Test on master green.
 - 2026-11-23: 2 open issues (#272 braid config in buvis yaml, #273 config reads `~/.local/.config/buvis`), both covered by open PR #275 (`feature/config-local-layer-braid`, PRDs 00122-00135). Latest release `gems-v0.20.0` (2026-11-10), 26 unreleased master commits. Latest master Test run green; no failures on this branch. PR #275 brings parity test `test_id_cut_from_the_file_creation_time_is_local_wall_clock`, which 00161 must flip to UTC if it lands first.
 - 2026-11-25: 2 open issues (#272 braid config in buvis yaml, #273 loader reads `~/.local/.config/buvis`); 0 open PRs. Latest release `gems-v0.20.0` (2026-11-10), 29 unreleased master commits. Latest Test on master green. No runs on feature/engram-port.
 - 2026-11-13: 2 open issues (#272 braid config, #273 loader machine-local read path, both addressed on this branch). Open PR #275 (this branch -> master), no reviews; its Test run was queued at catchup. Latest release `gems-v0.20.0` (2026-11-10); 8 master commits since (Renovate frontend bumps #276-#278, muc #274). Master Test green. Remote branches: renovate/patch-all-non-major-dependencies, renovate/lock-file-maintenance, claude/python-3.15-wheels.

@@ -1,145 +1,57 @@
-# Assumptions ledger: PRD 00162 (bim id migration script)
+# Assumptions ledger (PRD 00165-bim-naive-timezone-v1)
 
-## 1: Write plan_migration in the bim id migration script
+## 1: Rust zone state, fold=0 localizer and PyO3 setter
 
-Tess:
-- Skip.path, already_utc, local_digit_mismatch and kept_attachments hold absolute paths under the resolved vault.
-- Skips and hash values are compared as sets because their order is not specified.
-- A MigrationError for a bad notes/ root has "notes" in its message.
-- reference_count does not count a reference inside inline code.
-- local_digit_mismatch has no fixed order, so the tests compare it sorted.
-- A difference only in the seconds between the old id and the date counts as a mismatch.
-- "Migrating old id" in the kept_attachments rule leaves out the old ids of skipped notes.
-- A note whose frontmatter is not UTF-8 gets REASON_NOT_UTF8 even when its id and date lines are valid ASCII.
+- Tess: in the gap case the returned value's offset was unspecified at first; Devon's round pinned it to the pre-gap offset (+01:00 for Prague), matching Python fold=0.
+- Tess: zone names match exactly; letter case (`europe/prague`) is not tested because the spec is silent.
+- Tess: the default-zone test relies on every other test restoring Prague (in-crate tests share one process).
+- Tess: 2026 US/EU DST change dates (US 03-08 and 11-01, EU 03-29) and Sydney AEDT in January match chrono-tz 0.10 data.
+- Ivan: the gap result is built with `from_naive_utc_and_offset(naive - offset, offset)` instead of `offset.from_local_datetime(..).unwrap()` (same value, no unwrap).
 
-Orchestrator: the `Plan.hashes` keys are the absolute paths of the regular `.md` files under the resolved vault/notes. Symlink leaves have no key.
+## 2: R7: numeric filename seconds suffix with Unicode digits
 
-Ivan:
-- local_digit_mismatch covers every note whose date resolved, before the shared-stem and suffix steps.
-- The shared-stem check applies only to renaming notes. A note already on UTC is never skipped as shared.
-- A note already on UTC whose date line changes goes in both changes (with new_id == old_id) and already_utc.
-- Plan.skips is sorted by path.
-- The skip checks run in this order: type block, type document, non-UTF-8, then date or old id, then shared stem.
-- The link-target scan for occupied_stems uses `\[\[([^\[\]|#\n]*)` without a closing `]]`. It can block a few extra ids, which is safe.
-- In `_from_old_id`, an OverflowError from a year 1 or 9999 old id is not handled.
-- The header imports `argparse`, `json`, `os`, `sys` and `atomic_write_bytes` stay unused until tasks 2 and 3 use them.
+- Tess: an invalid non-ASCII date falls back to the earlier of creation and first-commit date, like the ASCII fallback.
+- Tess: a 12-digit all-fullwidth id reads as second 0; mixed-script digits count as a valid id.
+- Note: Rust `date_from_filename` still ignores non-ASCII digit stems (design Risks: accepted divergence).
 
-## 2: Write apply_migration and undo_migration in the bim id migration script
+## 3: R8: prepare/execute safeguard regression tests
 
-Tess:
-- `outside_references` and the `UndoReport` tuples may hold absolute or vault-relative paths. The tests accept both, and accept the old or the new path of a renamed note.
-- An undo that stops on a write error raises MigrationError.
-- The map text equals `json.dumps(data, indent=2, sort_keys=True)`. The tests sort `files` by `old_path`.
-- A quoted id line keeps its quotes and comment when the id changes.
-- A fresh module loaded under a new name stands in for a fresh process in the undo tests.
+- Ivan: copied an `IdTemplate` double and the `mock_zettel_writer` fixture instead of importing from the sibling test module (the module imports nothing from other test modules).
+- Ivan: patched `ZettelFactory` in the None-id test so the id stays None (the real factory could fill a default id).
+- Ivan finding: the `base is None` term in `_candidate_paths` is redundant today, because `len(str(None)) != 14` already returns early; the test still pins the observable behavior (no suffix computed, FileExistsError). Devon was not run: test-only task, no Tess tests to attack.
 
-Orchestrator:
-- Task 2 tests are in a sibling file, `test_migrate_ids_apply.py`, so that neither test file passes 800 lines.
-- The undo skip fixpoint now checks only skipped files for links to new stems, not unchanged files. This is a design fix, and test commit 32e9db10 covers it.
-- Pat's MEDIUM on `_check_record` was rejected: `rec[key] if ok else None` stops checking at the first bad path. Test commit b9319d01 pins this.
-- sonnet-run.sh could not authenticate (OAuth expired), so the per-task reviews ran on the native autopilot:pat agent (sonnet).
+## 4: Python naive_timezone module, export and restore fixture
 
-Ivan:
-- The undo reverse map also holds moved entries classified as "unchanged", that is, entries an earlier stopped undo already restored.
-- The blocked-chain check applies only to moved entries.
-- UndoReport lists restored and unchanged entries by old path, and skipped entries by new path.
-- Warnings about links in files outside notes/ go to stderr.
-- A MigrationError from undo carries the map file.
+- Design change found by Devon: the restore fixture is autouse and resets the zone at SETUP, not at teardown, because the autouse `_no_real_auto_update` holds `monkeypatch`, which is undone only after a teardown reset would run against a patched core. The design doc named an opt-in teardown fixture.
+- Ivan: `_load_core_setter` catches `ImportError` (not only `ModuleNotFoundError`); Pat LOW: a broken `.so` that raises plain ImportError reads as "no core".
+- Ivan: `get_naive_timezone` does not take the lock (non-reentrant; the core setter may call it while the lock is held).
+- Pat LOW: a ValueError from the real core is passed through with the core's own message (it already contains the name).
 
-## 3: Add the argparse entry point to the bim id migration script
+## 5: Rust front-matter localization and zone threading through the parser
 
-Tess:
-- The repo root is `Path(__file__).resolve().parents[5]`. The dispatch said `parents[4]`, which was wrong.
-- The dry-run count labels may use any wording. The tests pin each count next to "migrat", "reference" or "UTC".
-- The outside-reference check cannot catch a `main` that drops `outside_references`, because `apply_migration` already warns on stderr.
+- Ivan found a pre-existing serde_yml 0.0.13 defect: a front matter block whose LAST line is a bare `key:` (null) fails to parse (the front matter regex drops the final newline), so the note's metadata is lost in Rust while PyYAML parses it. Not fixed here (an appended newline changed block-scalar parity; Pat MEDIUM, reverted); the test now keeps `empty:` off the last line. Follow-up candidate.
+- Ivan: `From<serde_yml::Value>` (back matter) and `from_front_matter` share one helper with `Option<Tz>`; `None` keeps the legacy UTC and `trim_end_matches('T')` behavior.
 
-Ivan:
-- `--apply` prints only the backup line before it applies, not the dry-run table.
-- The zone check sits in the CLI layer, so `plan_migration` with a bad zone still raises ZoneInfoNotFoundError.
-- The file was compacted to exactly 800 lines: the blank lines after section headers were removed and a few helpers reflowed (20 hunks). Pat's LOW on this churn is accepted.
+## 6: Python front-matter localization, ID fixer and formatter
 
-## 4: [D1] Fix the eight high review findings (review cycle 1 rework)
+- Tess measured: a back-matter value `- seen:: 2026-11-17 08:37:39` is a STRING in Python today (the back-matter preprocessor quotes it), while Rust's back matter turns the same quoted string into a UTC datetime. Pre-existing Python/Rust divergence in back matter; unchanged here.
+- Tess: `convert_datetimes` localizes datetime values under any top-level key; nested datetimes in the formatter are not covered.
+- Ivan: the fixer's old `if date.tzinfo is not None` branch is replaced by `localize(date).astimezone(timezone.utc)`; `YYYY-MM-DDT` strips the T with `rstrip("T")` after the regex allows at most one.
+- Style gate flags the pre-existing 52-line `extract_reference` (untouched); recorded as failed, no fix dispatched.
 
-Tess:
-- Leftover-scan refusal messages name the linking file; a refusal before the map leaves `MigrationError.map_file` None.
-- `UndoReport.unchanged` lists a mapped entry whose old path already holds its before bytes (from the rerun case in test_migrate_ids_apply.py).
-- A stray `.migrating` file from another run id is left untouched by apply.
-- `type: !tag` with no value, `type: &x note` and `type: !!str document` are REASON_TYPE_UNKNOWN skips.
-- A `~~~` fence nested in a blockquote is not tested.
+## 7: R6: cross-runtime naive id parity test
 
-Ivan:
-- Finding 2 ("another entry moves onto this old path") counts only entries with `old != new`. A second run of a finished undo on a rename chain would report the shadowed link as skipped (no write); no test covers it.
-- Finding 3 scans what `_read_notes` returns, so symlinked `.md` files are not scanned.
-- migrate_ids_text.py is loaded fresh on every import of migrate_ids, never reused from `sys.modules`.
-- The text helpers moved to the sibling module migrate_ids_text.py to stay under 800 lines (migrate_ids.py 758 lines); reflow tripwire flagged 20 hunks in migrate_ids.py from the move.
+- Measured divergence (strict xfail in the parity test): unpadded `date: "2026-1-5"` stays a string in Python, so `set_default_id` raises "Invalid date format" for a note without an id, while Rust reads it as 2026-01-04T23:00Z (chrono's `%m`/`%d` accept unpadded fields). Pre-existing; noted in the design review log as a non-blocker. Follow-up: one strict regex in both runtimes.
+- Devon not run: test-only task.
 
-## 5: [D2] Rewrite inbox links (review cycle 2 rework, owner decision C')
+## 8: Rust cache v6 with zone header
 
-Tess:
-- "Every .md file under <vault>/inbox" is recursive at any depth.
-- An inbox `.md` with no rewritten reference gets no map record and is not in the undo report.
-- Drift covers every `.md` under inbox, including files with no link to an old stem.
-- A non-`.md` inbox file is never rewritten, counted or listed in outside_references.
-- When undo keeps a renamed note, the mapped inbox file that links it is also skipped and keeps the new stem.
-- outside_references lists any `.md` outside notes/ and inbox/ at any depth, vault root included (`inboxes/` and `archive/inbox/` count as outside).
-- An inbox file with id/date frontmatter keeps its frontmatter; only its links change.
-- A "non-migrating 14-digit stem" is a stem with no note.
-- An inbox file that already links a new id is accepted either way: apply refuses it, or the plan picks another id and undo restores the vault byte for byte (the current script does the second, because a linked stem is occupied).
+- Tess found: the warm `load_filtered` path matches `metadata_eq` against CACHED metadata, then re-parses only the matches, so a stale cache is visible only through a filter on a zone-dependent field. The PRD test therefore also filters on `{"id": ...}` in each zone.
+- Tess: a cold rebuild after a zone mismatch rewrites the cache file with the new zone label; the `refresh_cache` summary text is not pinned (non-empty vs empty only).
+- Devon could not reach the Python cache tests (they need a rebuilt extension); his round covered the Rust `cache_zone_tests` only.
 
-Ivan:
-- A map record is an inbox record when its old_path or new_path resolves under vault/inbox; it must have a null temp_path and old_path == new_path. Null id/date fields are not checked.
-- The undo code moved to migrate_ids_undo.py (migrate_ids.py 751 -> 606 lines). The sibling binds to the loading module through a `_m` global set before exec, and binds its helpers at load time; `atomic_write_bytes` and `os.rename` stay the patch points through `_execute`.
-- A symlinked `inbox/` root raises MigrationError "<path> is a symlink" in plan, apply and undo; no test checks the message.
+## 9: BIM id_naive_timezone setting, CLI startup and refresh child
 
-Orchestrator:
-- sonnet-run.sh failed auth again (no CLAUDE_CODE_OAUTH_TOKEN in this session), so Pat ran as the native autopilot:pat agent (sonnet). Pat resolved all three findings and raised one LOW (the notes+inbox read merge appears three times); noted, not fixed.
-- Pat's first render was 55.9K (over the 50K budget) because the undo move showed as delete plus add; the dispatched prompt used a move-aware diff (40K).
-# Assumptions ledger: PRD 00174 (engram port Phase 1)
-
-## 1: Add DEFERRED_SCRIPTS to check_tool_wiring
-
-- Tess: `check` reads `DEFERRED_SCRIPTS` from module globals on each call, so `monkeypatch.setattr(_mod, ...)` takes effect.
-- Tess: error order stays sorted tool dirs, script error before package error per tool; order-free comparison where order across tools is not part of the contract.
-- Tess: the shipped map is pinned to exactly `{"engram"}`; the Phase 4 PRD must update that test on purpose.
-- Ivan: kept a pre-existing uncommitted reformat of check_tool_wiring.py (overruled: orchestrator reverted the reflow and committed only the two contract edits).
-
-## 2: Wire engram packaging
-
-- Ivan: the extras table is not alphabetical, so `engram` went right after `dot` (the contract's slot) without reordering the table.
-
-## 3: Port client, memory, store, corpora, migrate
-
-- Ivan: sqlite rows are plain tuples (no `row_factory`), so `_row_to_hit(row: tuple[Any, ...])`.
-- Ivan: `_parse_vector_item(item: object)`; the body already narrows it with isinstance.
-- Ivan: `front` is cast to `dict[str, Any]` at each use in memory.py and migrate.py rather than annotating `_split_frontmatter` as returning `Any`.
-
-## 4: Port chunker, findings, transcripts, symbols, diffmap, query, harvest, indexer
-
-- Ivan: imports of type names needed by annotations and casts (`StructureItem`, `Span`, `StructureKind`, `Callable`) count as part of allowed edits 1 and 4; plain imports, not TYPE_CHECKING guards.
-- Ivan: tree-sitter structure items are typed as the exported `tree_sitter_language_pack.StructureItem`, whose `span`/`kind`/`name` are Optional or unions, hence 11 rule-4 casts; `cast(str, item.name)` keeps the source's runtime None for anonymous items.
-- Ivan: `content: object` (narrowed by existing isinstance checks) is concrete, not an `Any` parameter.
-
-## 5: Port mcp_server, nudge, pack, cli
-
-- Ivan: concrete parameter types come from the landed callee signatures (`store: Store`, `config: EngramConfig`, `embed` -> `list[Vector]`, `pack_budget: PackBudget`).
-- Ivan: `Any` used where items are `list[Pointer] | list[str]` with matching render callables (`pack._cap_items`, the `sections` dicts); a TypeVar would be a new module-level name, outside the allowed edits.
-- Orchestrator: string-quoted annotations count as annotation edits (needed in cli.py, which lacks `from __future__ import annotations`).
-
-## 6: Windows-safe write lock
-
-- Tess: msvcrt constants are read from the module, not hardcoded (a fake with distinct values pins it).
-- Tess: a fresh fd is never seeked, so both msvcrt calls see file offset 0 (byte 0 is the lock region).
-- Tess: a non-OSError from the lock call skips unlock and still closes the fd (extends the contract's busy rule, coordinator-requested).
-- Tess: an `OSError` with no errno also counts as busy under the "any OSError" rule.
-- Ivan: the guarded `import fcntl` sits after the first-party imports (ruff import order).
-
-# Assumptions Ledger — 00140-library-warnings-lack-marker-v1
-
-## 1: Add console-warning bridge for configuration package logging
-
-- Tess: used a content-based/DOTALL regex match (`⚠.*?Retired config file.*?is ignored; move its values to`) rather than a strict single-line match, because the brief doesn't pin the console's terminal/wrap width and Rich may wrap a long temp-path message across lines; the regex still enforces "marker appears before message, exactly once" and the companion `count("Retired config file") == 1` check rules out any unmarked duplicate line.
-- Tess: assumed `_ConsoleWarningHandler.emit` calls `console.warning(escape(message))` positionally (first positional arg), since the brief states it renders the message "through ... console.warning" but doesn't pin keyword-vs-positional calling convention. (Superseded by the real implementation: `console.console.print(console.format_warning(escape(message)), soft_wrap=True)`, to avoid Rich wrapping a long message across lines — see Ivan's note below. The orchestrator fixed the one test this broke, `test_handler_emit_dedupes_identical_message_but_not_distinct_ones`, to assert against the real call surface.)
-- Tess: appending to `test_click_integration.py` per the explicit task instruction pushes the file past the general 800-line test-file size-limit guideline (now ~1345 lines); followed the task's explicit "append to the existing file; do not create a new test file" instruction as the more specific directive, flagging the conflict here rather than splitting silently.
-- Tess: treated the file as having no internal importers (confirmed via `rg` — only docs/report/log files reference the module name in prose, not Python imports).
-- Ivan: assumed the correct call target is the `ConsoleAdapter` singleton (`console.console` → `.console` attribute → raw rich `Console`, `.format_warning` → `ConsoleAdapter` method), mirroring the existing `ConfigurationError` handling two call sites below in the same file, since the design's literal `console.warning(...)` call produces Rich word-wrapping that breaks 2 of the 3 CliRunner tests on this environment's tmp_path length (the wrap landed exactly between "values" and "to").
-- Ivan: did not touch `console.py` to add a module-level `warning` alias even though that would let `unittest.mock.patch("buvis.pybase.adapters.console.console.warning")` resolve cleanly, because `console.py` is outside this task's file allowlist; flagged the blocker instead of guessing. The orchestrator resolved it by fixing the test's patch target (`patch.object` on the live instance) rather than widening the implementation allowlist — the ambiguity was in the test's `unittest.mock` dotted-string resolution (it collides with the `buvis.pybase.adapters.console.console` *submodule*), not in the implementation.
+- Design refinement (Devon): the CLI catches `ValueError` AND `RuntimeError` (stale core) from the setter and reports via `console.panic`, never a traceback.
+- Tess: the refresh-child test runs the real `python -c` child with a fake `_core` injected through `sitecustomize.py` (the loupe hook blocked `exec`/`runpy`).
+- Ivan found 2 bim-suite regressions caused by task 6 (date-only values become datetimes): the zettel-writer round trip and the book template round trip. Handled as a separate fix after task 9 (see below).
