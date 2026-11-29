@@ -104,6 +104,22 @@ class TestGitGate:
         with pytest.raises(TxGitError, match="not inside a git work tree"):
             require_work_tree(paths)
 
+    def test_vault_in_a_linked_worktree_returns_the_worktree_top(self, tmp_path: Path) -> None:
+        main = init_git_vault(tmp_path / "main")
+        git(main, "worktree", "add", "-q", "--detach", str(tmp_path / "linked"))
+        linked = (tmp_path / "linked").resolve()
+        assert (linked / ".git").is_file()
+
+        assert require_work_tree(resolve_tiromex(linked / "notes", "tiromex")) == linked
+
+    def test_empty_git_directory_is_not_a_work_tree(self, tx_vault: TxVault, paths: TiromexPaths) -> None:
+        (tx_vault.root / ".git").mkdir()
+
+        with pytest.raises(TxGitError) as raised:
+            require_work_tree(paths)
+
+        assert str(raised.value) == GIT_REFUSAL
+
 
 class TestTxIdentity:
     @pytest.mark.parametrize(
@@ -114,8 +130,13 @@ class TestTxIdentity:
                 TxSettings(git_identity_name="Tess Ingest", git_identity_email="tess@example.org"),
                 GitIdentity(name="Tess Ingest", email="tess@example.org"),
             ),
+            (
+                TxSettings(git_identity_name="Other", git_identity_email="o@x.y"),
+                GitIdentity(name="Other", email="o@x.y"),
+            ),
+            (TxSettings(git_identity_email="only@x.y"), GitIdentity(name="bim-tx", email="only@x.y")),
         ],
-        ids=["default", "configured"],
+        ids=["default", "configured", "other", "email-only"],
     )
     def test_identity_comes_from_the_settings(self, settings: TxSettings, expected: GitIdentity) -> None:
         assert tx_identity(settings) == expected
@@ -154,9 +175,15 @@ class TestLock:
         with tx_lock(paths) as held:
             assert held == lock_path(paths)
             assert held.exists()
+            inode = held.stat().st_ino
             assert not _can_flock(held)
 
+        # The file outlives the block: unlinking a held flock file lets two runs lock two inodes.
+        assert held.exists()
+        assert held.stat().st_ino == inode
         assert _can_flock(held)
+        with tx_lock(paths) as again:
+            assert again.stat().st_ino == inode
 
     def test_lock_held_elsewhere_raises_busy_naming_the_path(self, paths: TiromexPaths) -> None:
         target = lock_path(paths)
@@ -199,6 +226,7 @@ class TestLock:
             raise error
 
         assert raised.value is error
+        assert lock_path(paths).exists()
         assert _can_flock(lock_path(paths))
         with tx_lock(paths) as held:
             assert held == lock_path(paths)
@@ -211,10 +239,14 @@ class TestLandedCommit:
         one = commit_file(top, "notes/tiromex/a.md", "a\n", "feat: one\n\nTx-Id: x-1")
         ten = commit_file(top, "notes/tiromex/b.md", "b\n", "feat: ten\n\nTx-Id: x-10")
         commit_file(top, "notes/tiromex/c.md", "c\n", "feat: two\n\nSee Tx-Id: x-2\nTx-Id: x-2-retry")
+        trailer = "feat: three\n\nTx-Id: x-3\nCo-Authored-By: A <a@example.org>"
+        three = commit_file(top, "notes/tiromex/d.md", "d\n", trailer)
 
         assert landed_commit(top, base, "Tx-Id: x-1") == one
         assert landed_commit(top, base, "Tx-Id: x-10") == ten
-        for near_miss in ["Tx-Id: x-", "Tx-Id: x", "Tx-Id: x-100", "x-1", "Tx-Id: x-1 ", "Tx-Id: x-2"]:
+        assert landed_commit(top, base, "Tx-Id: x-3") == three
+        near_misses = ["Tx-Id: x-", "Tx-Id: x", "Tx-Id: x-100", "x-1", "Tx-Id: x-1 ", "Tx-Id: x-2"]
+        for near_miss in [*near_misses, "tx-id: x-1", "TX-ID: X-1"]:
             assert landed_commit(top, base, near_miss) is None, near_miss
 
     def test_regex_characters_in_the_needle_match_literally(self, tx_vault: TxVault) -> None:
@@ -233,6 +265,8 @@ class TestLandedCommit:
         first = commit_file(top, "notes/tiromex/a.md", "a\n", "feat: a\n\nTx-Id: dup")
         second = commit_file(top, "notes/tiromex/b.md", "b\n", "feat: b\n\nTx-Id: dup")
         later = commit_file(top, "notes/tiromex/c.md", "c\n", "feat: c\n\nTx-Id: late")
+        for number in range(6):
+            commit_file(top, f"notes/tiromex/f{number}.md", "f\n", f"feat: filler {number}")
 
         assert landed_commit(top, "", "Tx-Id: dup") == second
         assert landed_commit(top, "", "Tx-Id: late") == later
@@ -240,6 +274,19 @@ class TestLandedCommit:
         assert landed_commit(top, second, "Tx-Id: dup") is None
         assert landed_commit(top, second, "Tx-Id: late") == later
         assert landed_commit(top, later, "Tx-Id: late") is None
+
+    def test_commit_on_a_branch_head_does_not_contain_is_not_landed(self, tx_vault: TxVault) -> None:
+        top = init_git_vault(tx_vault.root)
+        base = head(top)
+        git(top, "checkout", "-q", "-b", "side")
+        side = commit_file(top, "notes/tiromex/s.md", "s\n", "feat: side\n\nTx-Id: x-side")
+        git(top, "checkout", "-q", "-")
+        assert head(top) == base
+
+        assert landed_commit(top, "", "Tx-Id: x-side") is None
+        assert landed_commit(top, base, "Tx-Id: x-side") is None
+        git(top, "merge", "-q", "--ff-only", "side")
+        assert landed_commit(top, base, "Tx-Id: x-side") == side
 
     def test_unborn_head_gives_none(self, tx_vault: TxVault) -> None:
         top = init_repo(tx_vault.root)
@@ -285,6 +332,18 @@ class TestIndexBlobs:
         assert result == {folder / "a.md": _blob(b"a staged\n"), folder / "b.md": _blob(b"b old\n")}
         assert index_blobs(top, [folder / "a.md.bak"]) == {folder / "a.md.bak": _blob(b"backup\n")}
         assert index_blobs(top, []) == {}
+
+    def test_maps_every_path_of_a_long_list(self, tx_vault: TxVault, paths: TiromexPaths) -> None:
+        top = init_git_vault(tx_vault.root)
+        texts = {paths.folder / f"n{number:03}.md": f"note {number}\n" for number in range(450)}
+        for path, text in texts.items():
+            path.write_text(text, encoding="utf-8")
+        git(top, "add", "--", "notes/tiromex")
+        git(top, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "feat: many")
+
+        result = index_blobs(top, list(texts))
+
+        assert result == {path: _blob(text.encode()) for path, text in texts.items()}
 
     def test_keys_are_resolved_and_nfc_from_a_subdirectory_root(
         self, tmp_path: Path, tx_vault: TxVault, paths: TiromexPaths
