@@ -1540,3 +1540,5 @@
 {"id":"9ff42dd8","ended_at":1795966061,"elapsed_s":180,"outcome":"ok","detail":null}
 {"id":"3b02fd5e","ended_at":1795966566,"elapsed_s":688,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1795966873,"phase":"done","prd":"00222-rust-unit-tests-in-ci-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1795982914,"phase":"done","prd":"00222-rust-unit-tests-in-ci-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1795982955,"phase":"build","prd":"00222-rust-unit-tests-in-ci-v1.md"}

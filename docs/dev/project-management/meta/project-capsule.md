@@ -29,7 +29,8 @@ Generated: 2026-11-29 (catchup: feature/bim-naive-timezone, autopilot batch 2026
 
 ### feature/bim-naive-timezone (this worktree, `~/git/src/worktrees/gems/feature-bim-utc-ids`), batch 202611290950
 - [x] 00165-bim-naive-timezone-v1.md (2 cycles): naive front-matter dates read in a configured IANA zone (default Europe/Prague) in both Python and Rust; chrono-tz in Rust, `ZoneInfo` in Python; cache `CACHE_VERSION` 5 -> 6 with zone in header; query/serve show local dates; closes 00161 review R6-R8. 4 findings deferred (`autopilot/deferred/202611290950-deferred.json`); all are owned by follow-ups 00229 (parity) and 00232 (midnight offset), so the 3 hold stubs `mint-stubs` made were dropped and their ledger keys recorded in 00232.
-- [ ] Ship gate: follow-up PRDs 00222-00235 (on master 28c53060, `eligibility: test -f src/lib/buvis/pybase/zettel/naive_timezone.py`) plus agent-plugins 00104 must be done on this branch before the PR. Merge origin/master, then run each by explicit filename.
+- [x] 00222-rust-unit-tests-in-ci-v1.md (1 cycle, fast-track lane): CI lint job now runs `cargo test` for the `_core` crate; follow-up 00238 (CI rust step hardening) in backlog.
+- [ ] Ship gate: follow-up PRDs 00223-00235 and 00238 (on master 28c53060, `eligibility: test -f src/lib/buvis/pybase/zettel/naive_timezone.py`) plus agent-plugins 00104 must be done on this branch before the PR. Merge origin/master, then run each by explicit filename.
 - Backlog holds a second `00165-` file (square-brackets crash), unrelated; this worktree handles only the timezone PRD and its follow-ups.
 
 Observations: `mint-stubs` numbers from this branch's PRD dirs only, so before master is merged it reuses numbers master already holds (it picked 00207-00209). Merge master before minting.
