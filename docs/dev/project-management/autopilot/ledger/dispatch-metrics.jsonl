@@ -1248,3 +1248,11 @@
 {"id":"537da265","kind":"ivan","task":"2","queued_at":1795960480,"prompt_bytes":5667}
 {"id":"537da265","ended_at":1795960496,"elapsed_s":16,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1795961240,"phase":"review","prd":"00158-empty-path-setting-uses-cwd-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1795961302,"phase":"review","prd":"00158-empty-path-setting-uses-cwd-v1.md"}
+{"id":"1ac08d38","kind":"bob","task":"review-00158-c1-20261129","queued_at":1795961558,"prompt_bytes":13691}
+{"id":"b9a6a0b0","kind":"carl","task":"review-00158-c1-20261129","queued_at":1795961558,"prompt_bytes":6660}
+{"id":"1ac08d38","ended_at":1795961816,"elapsed_s":258,"outcome":"ok","detail":null}
+{"id":"b9a6a0b0","ended_at":1795961817,"elapsed_s":259,"outcome":"ok","detail":null}
+{"id":"1ac08d38","ended_at":1795961889,"elapsed_s":331,"outcome":"ok","detail":null}
+{"id":"b9a6a0b0","ended_at":1795961889,"elapsed_s":331,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1795961911,"phase":"done","prd":"00158-empty-path-setting-uses-cwd-v1.md"}
