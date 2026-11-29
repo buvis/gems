@@ -61,3 +61,13 @@
 - Ivan: the journal title uses the wall clock of `created`'s own zone; the journal id is written unquoted (reads back as int; the validator uses `str()`).
 - Ivan: the prompt keeps klyreon's extra rules (at most four H2 sections, claims of at most 40 words) that no code enforces.
 - Open LOW notes from Pat on task 6 (not fixed): `fields(self)[3:]` slice in journal text; the voice front-matter regex misses CRLF and front-matter-only files; the H1 strip is not anchored to the body start.
+
+## 7: bim tx: ingest pipeline and CommandTxIngest
+
+- Ivan: tx_id is `<journal id><8 hex>-<n>`; the manifest is `manifest_dir(paths)/<tx_id>.json`.
+- Ivan: journal entries: committed = citation; failed = `<citation>: <reason>`; moved = `<old> -> <new>`; apply_links and skip lines go to `skipped`.
+- Ivan: an explicit PATH uses settle 0 and no cap; a unique move runs that move; an unchanged hash warns; every other case (ambiguous included) ingests the file.
+- Ivan: dry-run lines: `would ingest:`, `move:`, `settling:`, `deferred:`, `ambiguous:`, or "nothing to ingest"; absent roots warn "mirror root not on this host: <name>".
+- Ivan: a missing backend outside dry run fails with "ingest needs an LLM backend; only a dry run works without one".
+- Tess: a recorded source whose mirror file is gone (no matching hash) is neither a failure nor a move.
+- Open LOW notes from Pat on task 7 (not fixed): `_move_still_valid` rescans mirrors per move; `_ask_backend` returns a union; a `RecordPendingError` failure is not committed to the journal; `_with_source` can raise on a note without a source line; `_skip` mutates and returns.
