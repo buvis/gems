@@ -19,6 +19,7 @@ DEFAULTS: dict[str, Any] = {
     "prune_window_days": 365,
     "git_identity_name": "bim-tx",
     "git_identity_email": "bim-tx@localhost",
+    "mirror_settle_minutes": 10,
 }
 
 OVERRIDES = [

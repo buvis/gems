@@ -52,6 +52,7 @@ STATUS_PREFIXES = [
     "prune candidates:",
     "git:",
     "maintenance:",
+    "sources:",
 ]
 CLAIM_KEYS = ["zettel", "assent", "lifecycle", "claim_id", "statement"]
 
@@ -412,6 +413,7 @@ class TestTxStatusIntegration:
         assert lines[2] == "lifecycle: fleeting=1"
         assert lines[3] == "assent: tentative=1"
         assert lines[8] == "maintenance: never run (stale)"
+        assert lines[9] == "sources: no mirror roots configured"
         assert _flat("skipped unparseable note notes/tiromex/[draft]/bad.md") in _flat(result.stderr)
         assert "unparseable" not in result.stdout
 

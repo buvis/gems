@@ -37,6 +37,7 @@ STATUS_KEYS = {
     "open_disagreements",
     "prune_candidates",
     "pruning_enabled",
+    "pending_sources",
 }
 INDEX_ID = "20260411140000"
 RUN_ID = "20260411150000"
@@ -501,7 +502,7 @@ class TestStatusOutput:
 
         assert result.success is True
         lines = result.output.splitlines()
-        assert len(lines) == 9
+        assert len(lines) == 10
         assert lines[0] == f"tiromex: {paths.folder}"
         assert lines[1] == "notes: 7 (concept: 4, index: 1, runs: 1, plain: 1)"
         assert _pairs(lines[2], "lifecycle: ") == {"fleeting": 2, "literature": 1}
@@ -512,6 +513,7 @@ class TestStatusOutput:
         assert lines[7] == "git: tracked"
         assert lines[8] == "maintenance: last run 10d ago (fresh)"
         assert lines[8] == staleness_line(NOW, 14)[1]
+        assert lines[9] == "sources: no mirror roots configured"
 
     def test_metadata_keys_and_values(self, paths: TiromexPaths, status_vault: TxVault, git: FakeGit) -> None:
         result = CommandTxStatus(paths, now=NOW).execute()
@@ -559,6 +561,7 @@ class TestStatusOutput:
             "prune candidates: 0 (deletion report-only)",
             "git: NOT a git work tree",
             "maintenance: never run (stale)",
+            "sources: no mirror roots configured",
         ]
         assert result.metadata["zettels"] == 0
         assert result.metadata["mean_links"] == 0.0
