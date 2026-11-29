@@ -41,6 +41,15 @@ from tests.tools.bim.tx.fixtures.ingest import (
     tiromex_concept,
     write_source,
 )
+from tests.tools.bim.tx.test_ingest_cli import (
+    backend_calls,
+    configure,
+    flat,
+    invoke,
+    settled,
+    state_files,
+    stub_backend,
+)
 
 if TYPE_CHECKING:
     from buvis.pybase.result import CommandResult
@@ -646,3 +655,105 @@ class TestExplicitPath:
         assert backend.requests == []
         assert head(bed.top) == base
         assert list(tx_vault.state_home.rglob("sources-*.json")) == []
+
+
+def _cli_bed(tmp_path: Path, tx_vault: TxVault, bed: IngestBed) -> str:
+    """Configure a ``stub`` command backend, write one settled source, return the HEAD sha."""
+    configure(tx_vault, bed, {"stub": stub_backend(tmp_path, "stub", {"notes": [draft("Stub thesis", "Stub.")]})})
+    settled(bed, "a.md", "Alpha text.\n")
+    return head(bed.top)
+
+
+def _assert_no_work(tmp_path: Path, tx_vault: TxVault, bed: IngestBed, base: str) -> None:
+    assert backend_calls(tmp_path, "stub") == []
+    assert head(bed.top) == base
+    assert state_files(tx_vault) == []
+
+
+def _tree(root: Path) -> dict[str, bytes]:
+    files = (path for path in root.rglob("*") if path.is_file() and ".git" not in path.relative_to(root).parts)
+    return {path.relative_to(root).as_posix(): path.read_bytes() for path in files}
+
+
+class TestCli:
+    @pytest.mark.parametrize(("name", "known"), [("stub", True), ("stubx", False), ("stu", False)])
+    def test_cli_backend_option_accepts_only_a_configured_name(
+        self, tmp_path: Path, tx_vault: TxVault, bed: IngestBed, name: str, known: bool
+    ) -> None:
+        base = _cli_bed(tmp_path, tx_vault, bed)
+
+        result = invoke("tx", "ingest", "--backend", name)
+
+        if known:
+            assert result.exit_code == 0, result.output
+            assert len(backend_calls(tmp_path, "stub")) == 1
+            assert set(load_records(bed.paths)) == {"mirror:git/a.md"}
+            return
+        assert result.exit_code == 1
+        assert flat(f"unknown LLM backend '{name}'") in flat(result.output)
+        _assert_no_work(tmp_path, tx_vault, bed, base)
+
+    @pytest.mark.parametrize("dry_run", [[], ["--dry-run"]], ids=["run", "dry-run"])
+    @pytest.mark.parametrize(("option", "value"), [(o, v) for o in ("--max-sources", "--timeout") for v in ("0", "-1")])
+    def test_cli_max_sources_and_timeout_below_one_are_rejected(
+        self, tmp_path: Path, tx_vault: TxVault, bed: IngestBed, dry_run: list[str], option: str, value: str
+    ) -> None:
+        base = _cli_bed(tmp_path, tx_vault, bed)
+
+        result = invoke("tx", "ingest", "--backend", "stub", *dry_run, option, value)
+
+        assert result.exit_code == 1
+        assert "Usage:" not in result.output
+        assert option.lstrip("-") in flat(result.output)
+        assert "would ingest" not in result.output
+        _assert_no_work(tmp_path, tx_vault, bed, base)
+
+    @pytest.mark.parametrize("option", ["--max-sources", "--timeout"])
+    def test_cli_max_sources_and_timeout_of_one_are_accepted(
+        self, tmp_path: Path, tx_vault: TxVault, bed: IngestBed, option: str
+    ) -> None:
+        _cli_bed(tmp_path, tx_vault, bed)
+
+        result = invoke("tx", "ingest", "--backend", "stub", "--dry-run", option, "1")
+
+        assert result.exit_code == 0, result.output
+        assert flat("would ingest: mirror:git/a.md") in flat(result.output)
+
+    @pytest.mark.parametrize("backend", [[], ["--backend", "nope"]], ids=["default", "unknown-name"])
+    def test_cli_dry_run_lists_the_selection_builds_no_backend_and_writes_nothing(
+        self, tmp_path: Path, tx_vault: TxVault, bed: IngestBed, backend: list[str]
+    ) -> None:
+        base = _cli_bed(tmp_path, tx_vault, bed)
+        settled(bed, "b.md", "Beta text.\n")
+        settled(bed, "fresh.md", "Fresh text.\n", age=60)
+        before = _tree(tmp_path)
+
+        result = invoke("tx", "ingest", "--dry-run", "--max-sources", "1", *backend)
+
+        assert result.exit_code == 0, result.output
+        output = flat(result.stdout)
+        assert flat("would ingest: mirror:git/a.md") in output
+        assert flat("deferred: mirror:git/b.md") in output
+        assert flat("settling: mirror:git/fresh.md") in output
+        assert flat("would ingest: mirror:git/b.md") not in output
+        assert flat("would ingest: mirror:git/fresh.md") not in output
+        assert " ".join(result.stderr.split()).count("maintenance has never run") == 1
+        assert _tree(tmp_path) == before
+        _assert_no_work(tmp_path, tx_vault, bed, base)
+
+    @pytest.mark.parametrize("where", ["missing", "outside"])
+    def test_cli_missing_or_unregistered_path_errors_before_any_work(
+        self, tmp_path: Path, tx_vault: TxVault, bed: IngestBed, where: str
+    ) -> None:
+        base = _cli_bed(tmp_path, tx_vault, bed)
+        path = bed.mirror / "nope.md" if where == "missing" else tmp_path.resolve() / "loose.md"
+        if where == "outside":
+            path.write_text("Loose text.\n", encoding="utf-8")
+
+        result = invoke("tx", "ingest", "--backend", "stub", str(path))
+
+        assert result.exit_code == 1
+        assert "Usage:" not in result.output
+        reason = f"source not found: {path}" if where == "missing" else f"{path} is under no mirror root on this host"
+        assert flat(reason) in flat(result.output)
+        _assert_no_work(tmp_path, tx_vault, bed, base)
