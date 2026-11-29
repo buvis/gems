@@ -6,6 +6,8 @@ rebuilt as tiromex notes in ``fixtures/ingest.py``. No test reads the private va
 
 from __future__ import annotations
 
+import copy
+import dataclasses
 import datetime as dt
 import re
 from typing import TYPE_CHECKING, Any
@@ -36,6 +38,7 @@ from bim.commands.tx.shared.paths import TiromexPaths, resolve_tiromex
 from bim.commands.tx.shared.payload import IngestPayload
 from bim.commands.tx.shared.render import IdAllocator, RenderedNote, link_for, render_draft
 from bim.commands.tx.shared.staging import read_snapshots
+from bim.commands.tx.shared.validator import validate_note
 
 from tests.tools.bim.tx.fixtures.ingest import (
     ACCEPTED_ID,
@@ -118,6 +121,15 @@ def _doubt(claim: str, rationale: str, to: str, target_claim: str) -> dict[str, 
     return {"mode": "disagreement", "claim": claim, "rationale": rationale, "target": {"to": to, "claim": target_claim}}
 
 
+def _two_theses() -> dict[str, Any]:
+    """The aporia-doubt case with a second thesis draft (claim ``c1``) as new note 1."""
+    raw = conflict_payload("conflict-aporia-doubt")
+    second = copy.deepcopy(raw["notes"][0])
+    second["title"] = "Certainty needs a knower who can doubt"
+    raw["notes"].append(second)
+    return raw
+
+
 def _line(kind: str, new_id: str, target_id: str, tail: str = "") -> re.Pattern[str]:
     return re.compile(rf"{kind} \S*{new_id}\S* -> \S*{target_id}\S*{re.escape(tail)}")
 
@@ -130,6 +142,14 @@ class TestNoteHandles:
         assert note_handle(paths, f"{FOLDER}/20261129143000.md") == "20261129143000"
         assert note_handle(paths, f"{FOLDER}/sub/20261129143001.md") == "sub/20261129143001"
         assert note_handle(other, "notes/inbox/20261129143002.md") == "20261129143002"
+
+    @pytest.mark.parametrize(
+        "vault_rel", ["notes/inbox/20261129143000.md", "notes/tiromex2/20261129143000.md", "20261129143000.md"]
+    )
+    def test_note_handle_refuses_a_path_outside_the_folder(self, paths: TiromexPaths, vault_rel: str) -> None:
+        # TargetError is a ValueError, so either one says "this path has no handle".
+        with pytest.raises(ValueError):
+            note_handle(paths, vault_rel)
 
     @pytest.mark.parametrize("handle", ["20261129143000", "sub/20261129143001", "20261129143000.mdx"])
     def test_handle_path_inverts_note_handle(self, tx_vault: TxVault, paths: TiromexPaths, handle: str) -> None:
@@ -185,24 +205,28 @@ class TestResolveTarget:
         (folder / "20260301096000.md").symlink_to(escape)
         tx_notes.write(tx_notes.plain("20260301097000"), "20260301097000")
         concepts = _concepts(paths)
-        # Pretend every unsafe file was read as a concept, so only the path checks can refuse it.
+        # Pretend every unsafe file was read as a concept at its own path, so only the path checks can refuse it.
         for rel in ("notes/escape.md", f"{FOLDER}/20260301095000.md", f"{FOLDER}/20260301096000.md"):
-            concepts[rel] = concepts[ACCEPTED]
+            concepts[rel] = dataclasses.replace(concepts[ACCEPTED], path=rel)
 
         with pytest.raises(TargetError):
             resolve_target(paths, handle, concepts)
 
 
 class TestRequireClaim:
-    def test_passes_none_and_any_claim_id_on_the_note(self) -> None:
+    def test_passes_none_and_exactly_the_claim_ids_on_the_note(self) -> None:
         text = tiromex_concept(
-            ACCEPTED_ID, ACCEPTED_TITLE, assent="accepted", claims=[("c1", "One."), ("c2", "Two.")], citation="m:a"
+            ACCEPTED_ID, ACCEPTED_TITLE, assent="accepted", claims=[("k7", "One."), ("c1", "Two.")], citation="m:a"
         )
         note = parse_note(text, ACCEPTED)
+        only_c1 = parse_note(accepted_note(), ACCEPTED)
 
-        require_claim(note, None, what="conflict target")
-        require_claim(note, "c1", what="conflict target")
-        require_claim(note, "c2", what="doubt target")
+        assert require_claim(note, None, what="conflict target") is None
+        assert require_claim(note, "k7", what="conflict target") is None
+        assert require_claim(note, "c1", what="doubt target") is None
+        assert require_claim(only_c1, "c1", what="new claim") is None
+        with pytest.raises(TargetError):
+            require_claim(only_c1, "c2", what="conflict target")
 
     @pytest.mark.parametrize(
         ("claim", "what"),
@@ -229,21 +253,31 @@ class TestRequireClaim:
 
 @pytest.mark.usefixtures("conflict_vault")
 class TestConflictShapes:
-    def test_aporia_links_and_doubts_both_sides_and_reopens_the_target(self, paths: TiromexPaths) -> None:
+    def test_aporia_links_and_doubts_both_sides_and_reopens_the_target(
+        self, tx_notes: TxNoteBuilder, paths: TiromexPaths
+    ) -> None:
+        tx_notes.write(accepted_note(doubts=[("circular", "c1", "Old doubt.")]), ACCEPTED_ID)
         raw = conflict_payload("conflict-aporia-doubt")
-        raw["notes"][0]["claims"].append({"id": "c2", "statement": "A second claim."})
-        raw["conflicts"][0]["new-claim"] = "c2"
+        raw["notes"][0]["claims"].append({"id": "k7", "statement": "A second claim."})
+        raw["notes"][0]["doubts"] = [{"mode": "regress", "claim": "k7", "rationale": "Own doubt."}]
+        raw["conflicts"][0]["new-claim"] = "k7"
         rationale = raw["conflicts"][0]["rationale"]
 
         new, plan = _plan(paths, raw)
 
         new_title = new[0].data.metadata["title"]
         assert _links(new[0].data.reference, "contradicts") == [ACCEPTED_LINK]
-        assert new[0].data.metadata["doubts"] == [_doubt("c2", rationale, ACCEPTED, "c1")]
+        assert new[0].data.metadata["doubts"] == [
+            {"mode": "regress", "claim": "k7", "rationale": "Own doubt."},
+            _doubt("k7", rationale, ACCEPTED, "c1"),
+        ]
         assert set(plan.edits) == {ACCEPTED}
         edited = plan.edits[ACCEPTED]
         assert _links(edited.reference, "contradicts") == [WikiLink(f"{FOLDER}/{NEW0_ID}", new_title)]
-        assert edited.metadata["doubts"] == [_doubt("c1", rationale, NEW0, "c2")]
+        assert edited.metadata["doubts"] == [
+            {"mode": "circular", "claim": "c1", "rationale": "Old doubt."},
+            _doubt("c1", rationale, NEW0, "k7"),
+        ]
         assert as_datetime(edited.metadata["updated"]) == NOW
         assert edited.metadata["processed"] is False
         assert "reviewed" not in edited.metadata
@@ -271,15 +305,58 @@ class TestConflictShapes:
     def test_aporia_merges_into_an_existing_relation_without_duplicates(
         self, tx_notes: TxNoteBuilder, paths: TiromexPaths
     ) -> None:
-        prior = f"[[{FOLDER}/{REJECTED_ID}|{REJECTED_TITLE}]]"
+        raw = conflict_payload("conflict-aporia-doubt")
+        title = raw["notes"][0]["title"]
+        prior = f"[[{FOLDER}/{REJECTED_ID}|{REJECTED_TITLE}]], [[{FOLDER}/{NEW0_ID}|{title}]]"
         tx_notes.write(accepted_note(relations={"contradicts": prior}), ACCEPTED_ID)
 
-        new, plan = _plan(paths, conflict_payload("conflict-aporia-doubt"))
+        new, plan = _plan(paths, raw)
 
+        assert new[0].data.metadata["title"] == title
         assert _links(plan.edits[ACCEPTED].reference, "contradicts") == [
             WikiLink(f"{FOLDER}/{REJECTED_ID}", REJECTED_TITLE),
-            WikiLink(f"{FOLDER}/{NEW0_ID}", new[0].data.metadata["title"]),
+            WikiLink(f"{FOLDER}/{NEW0_ID}", title),
         ]
+
+    def test_two_aporias_on_one_target_keep_both_edits(self, paths: TiromexPaths) -> None:
+        raw = _two_theses()
+        raw["conflicts"].append({**raw["conflicts"][0], "new-note": 1, "rationale": "Second rationale."})
+        first = raw["conflicts"][0]["rationale"]
+
+        new, plan = _plan(paths, raw)
+
+        assert set(plan.edits) == {ACCEPTED}
+        edited = plan.edits[ACCEPTED]
+        assert _links(edited.reference, "contradicts") == [
+            WikiLink(f"{FOLDER}/{NEW0_ID}", new[0].data.metadata["title"]),
+            WikiLink(f"{FOLDER}/{NEW1_ID}", new[1].data.metadata["title"]),
+        ]
+        assert edited.metadata["doubts"] == [
+            _doubt("c1", first, NEW0, "c1"),
+            _doubt("c1", "Second rationale.", NEW1, "c1"),
+        ]
+        assert as_datetime(edited.metadata["updated"]) == NOW
+        assert edited.metadata["processed"] is False
+
+    def test_conflict_rows_act_on_the_new_note_they_name(self, paths: TiromexPaths) -> None:
+        raw = _two_theses()
+        rationale = raw["conflicts"][0]["rationale"]
+        raw["conflicts"][0]["new-note"] = 1
+        raw["conflicts"].append({**raw["conflicts"][0], "target": {"to": REJECTED_ID}, "shape": "refine"})
+
+        new, plan = _plan(paths, raw)
+
+        assert _links(new[1].data.reference, "contradicts") == [ACCEPTED_LINK]
+        assert new[1].data.metadata["doubts"] == [_doubt("c1", rationale, ACCEPTED, "c1")]
+        assert _links(new[0].data.reference, "contradicts") == []
+        assert "doubts" not in new[0].data.metadata
+        edited = plan.edits[ACCEPTED]
+        assert _links(edited.reference, "contradicts") == [
+            WikiLink(f"{FOLDER}/{NEW1_ID}", new[1].data.metadata["title"])
+        ]
+        assert edited.metadata["doubts"] == [_doubt("c1", rationale, NEW1, "c1")]
+        assert len(plan.lines) == 1
+        assert _line("conflict", NEW1_ID, REJECTED_ID, REJECTED_TAIL).fullmatch(plan.lines[0])
 
     def test_refine_links_the_new_note_only(self, paths: TiromexPaths) -> None:
         new, plan = _plan(paths, conflict_payload("conflict-refine"))
@@ -369,11 +446,25 @@ class TestBadTargetsFailTheSource:
             ("to", "20260301099999"),
             ("to", EPISTEMICS_ID),
             ("claim", "c9"),
+            ("claim", "c2"),
             ("new-claim", "c9"),
+            ("new-claim", "c2"),
             ("corroboration-to", "20260301099999"),
             ("corroboration-claim", "c9"),
+            ("corroboration-claim", "c2"),
         ],
-        ids=["outside", "missing", "index-note", "target-claim", "new-claim", "corr-missing", "corr-claim"],
+        ids=[
+            "outside",
+            "missing",
+            "index-note",
+            "target-claim",
+            "target-claim-c2",
+            "new-claim",
+            "new-claim-c2",
+            "corr-missing",
+            "corr-claim",
+            "corr-claim-c2",
+        ],
     )
     def test_bad_target_raises_target_error(
         self, tx_notes: TxNoteBuilder, paths: TiromexPaths, field: str, value: str
@@ -431,6 +522,8 @@ class TestResolveMocs:
             "logic": MocTarget("logic", NEW1, "§ Logic", START + dt.timedelta(seconds=1)),
         }
         assert allocator.next()[0] == "20261129143002"
+        in_path_order = sorted(index_notes, key=lambda note: note.path)
+        assert resolve_mocs(names, in_path_order, paths=paths, allocator=IdAllocator(paths, START)) == targets
 
     def test_no_index_notes_makes_every_name_new_and_no_names_take_no_id(self, paths: TiromexPaths) -> None:
         allocator = IdAllocator(paths, START)
@@ -472,8 +565,13 @@ class TestFillMemberBlocks:
         assert note.kind is NoteKind.INDEX
         assert note.data.metadata["title"] == "§ Ethics"
         assert str(note.data.metadata["id"]) == NEW0_ID
+        assert as_datetime(note.data.metadata["date"]) == target.created
+        assert note.data.metadata["tags"] == []
+        assert note.data.metadata["publish"] is False
+        assert note.data.metadata["processed"] is False
         assert h1_titles(note.body) == ["§ Ethics"]
         assert _block_links(writes[0].new_text) == [DUTY, VIRTUE]
+        assert validate_note(note) == []
 
     def test_existing_block_appends_unlinked_members_and_keeps_prose_bytes(
         self, tx_notes: TxNoteBuilder, paths: TiromexPaths

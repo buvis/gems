@@ -120,10 +120,12 @@ def tiromex_concept(
     processed: bool = True,
     reviewed: str | None = None,
     relations: dict[str, str] | None = None,
+    doubts: list[tuple[str, str, str]] | None = None,
 ) -> str:
     """Return a tiromex concept note (thesis) under the epistemics index.
 
-    ``relations`` maps a relation key to its raw backmatter value.
+    ``relations`` maps a relation key to its raw backmatter value; ``doubts`` holds
+    target-less ``(mode, claim, rationale)`` doubts for the front matter.
     """
     front = [
         "---",
@@ -143,6 +145,11 @@ def tiromex_concept(
     if claims:
         front.append("claims:")
         front.extend(f'  - id: {claim_id}\n    statement: "{statement}"' for claim_id, statement in claims)
+    if doubts:
+        front.append("doubts:")
+        front.extend(
+            f'  - mode: {mode}\n    claim: {claim}\n    rationale: "{rationale}"' for mode, claim, rationale in doubts
+        )
     back = [f"- parent:: [[{folder_rel}/{EPISTEMICS_ID}|{EPISTEMICS_TITLE}]]"]
     back.extend(f"- {key}:: {value}" for key, value in (relations or {}).items())
     back.append(f"- source:: {citation}")
@@ -150,7 +157,11 @@ def tiromex_concept(
     return "\n".join([*front, "---", "", *body, "", "---", "", *back, ""])
 
 
-def accepted_note(folder_rel: str = TIROMEX_REL, relations: dict[str, str] | None = None) -> str:
+def accepted_note(
+    folder_rel: str = TIROMEX_REL,
+    relations: dict[str, str] | None = None,
+    doubts: list[tuple[str, str, str]] | None = None,
+) -> str:
     """The accepted thesis every conflict case targets (claim ``c1``, reviewed, processed)."""
     return tiromex_concept(
         ACCEPTED_ID,
@@ -161,6 +172,7 @@ def accepted_note(folder_rel: str = TIROMEX_REL, relations: dict[str, str] | Non
         folder_rel=folder_rel,
         reviewed="2026-03-01T10:00:00+00:00",
         relations=relations,
+        doubts=doubts,
     )
 
 
