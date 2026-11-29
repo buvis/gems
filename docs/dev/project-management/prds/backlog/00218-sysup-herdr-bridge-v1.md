@@ -8,7 +8,7 @@ model_tier_rationale: Async command delivery, freshness deadlines and shared sta
 Source: `docs/dev/project-management/intake/processed/00157-sysup-herdr-update-orchestration/discovery.md` and sibling decisions.md.
 Reference only: `docs/dev/project-management/spikes/herdr-update-bridge/RESULTS.md`.
 Rebuild production code; the disposable spike must not become an installed asset.
-Keep the spike directory in this PRD: PRD 00159 cites its RESULTS.md.
+Keep the spike directory in this PRD: PRD 00220 cites its RESULTS.md.
 
 ## Overview
 
