@@ -118,7 +118,7 @@ class CommandMigrateArticles:
         try:
             plan = build_plan(self._services)
             outcome = self._preview(plan) if self._dry_run else self._migrate(plan)
-        except Exception as exc:  # every failure, PremiseError included, becomes a CommandResult
+        except Exception as exc:
             return CommandResult(success=False, error=str(exc))
         if isinstance(outcome, str):
             return CommandResult(success=False, error=outcome)
