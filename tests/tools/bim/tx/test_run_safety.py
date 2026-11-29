@@ -538,7 +538,9 @@ class TestIngestDryRun:
         assert not lock_path(paths).exists()
         output = result.output or ""
         for citation in ("mirror:git/a.md", "mirror:git/b.md", "mirror:git/c.md"):
-            assert citation in output
+            assert output.count(citation) == 1, citation
+        # Categories come in contract order: would-ingest (a), settling (c), deferred (b, over the cap).
+        assert output.index("mirror:git/a.md") < output.index("mirror:git/c.md") < output.index("mirror:git/b.md")
         assert known not in output
 
 

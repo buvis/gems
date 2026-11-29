@@ -7,6 +7,7 @@ lives under ``tmp_path``, git never sees the host's config, and the backend is a
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import hashlib
 from pathlib import Path
@@ -127,6 +128,72 @@ def _conflict(target: str, claim: str, *, new_claim: str = "c1", shape: str = "s
     return {"new-note": 0, "new-claim": new_claim, "target": {"to": target, "claim": claim}, "shape": shape}
 
 
+def _when(value: object) -> dt.datetime:
+    """A front-matter date as an aware datetime, whether the parser kept it as text or not."""
+    return value if isinstance(value, dt.datetime) else dt.datetime.fromisoformat(str(value))
+
+
+class TestRunMetadata:
+    def test_metadata_names_the_journal_the_commits_and_the_committed_sources(self, bed: IngestBed) -> None:
+        alpha = _source(bed, "a.md", "Alpha source.\n")
+        beta = _source(bed, "b.md", "Beta source.\n")
+        base = head(bed.top)
+        backend = RecordingBackend(
+            [{"notes": [draft("Alpha thesis", "Alpha claim.")]}, {"notes": [draft("Beta thesis", "Beta claim.")]}]
+        )
+
+        result = _ingest(bed, backend)
+
+        assert result.success, result.error
+        (journal,) = journals(bed.paths)
+        assert journal.stem == NOW.astimezone(dt.UTC).strftime("%Y%m%d%H%M%S")
+        assert str(result.metadata["journal"]) == f"{FOLDER_REL}/runs/{journal.name}"
+        shas = git(bed.top, "log", "--reverse", "--format=%H", f"{base}..HEAD").stdout.split()
+        assert len(shas) == 2
+        assert list(result.metadata["commits"]) == shas
+        assert list(result.metadata["committed"]) == [alpha, beta]
+        for key in ("failed", "moved", "deferred", "settling", "ambiguous"):
+            assert list(result.metadata[key]) == [], key
+        for citation in (alpha, beta):
+            handle = _handle(bed, citation)
+            assert handle.startswith(NOW.astimezone(dt.UTC).strftime("%Y%m%d%H%M"))
+            created = dt.datetime.strptime(handle, "%Y%m%d%H%M%S").replace(tzinfo=dt.UTC)
+            assert _when(citing(bed.paths, citation)[handle].note.data.metadata["date"]) == created
+
+    def test_sources_over_the_cap_are_deferred_not_ingested(self, bed: IngestBed) -> None:
+        alpha = _source(bed, "a.md", "Alpha source.\n")
+        beta = _source(bed, "b.md", "Beta source.\n")
+        backend = RecordingBackend(
+            [{"notes": [draft("Alpha thesis", "Alpha claim.")]}, {"notes": [draft("Beta thesis", "Beta claim.")]}]
+        )
+
+        result = _ingest(bed, backend, limits=dataclasses.replace(LIMITS, max_sources=1))
+
+        assert result.success, result.error
+        assert len(backend.requests) == 1
+        assert alpha in backend.prompts[0]
+        assert set(load_records(bed.paths)) == {alpha}
+        assert citing(bed.paths, beta) == {}
+        assert list(result.metadata["committed"]) == [alpha]
+        assert list(result.metadata["deferred"]) == [beta]
+
+    def test_source_inside_the_settle_window_waits_in_a_normal_run(self, bed: IngestBed) -> None:
+        alpha = _source(bed, "a.md", "Alpha source.\n")
+        fresh = "mirror:git/fresh.md"
+        write_source(bed.mirror, "fresh.md", "FRESH-TEXT.\n", (NOW - dt.timedelta(minutes=1)).timestamp())
+        backend = RecordingBackend([{"notes": [draft("Alpha thesis", "Alpha claim.")]}])
+
+        result = _ingest(bed, backend)
+
+        assert result.success, result.error
+        assert len(backend.requests) == 1
+        assert all(fresh not in prompt and "FRESH-TEXT" not in prompt for prompt in backend.prompts)
+        assert set(load_records(bed.paths)) == {alpha}
+        assert citing(bed.paths, fresh) == {}
+        assert list(result.metadata["settling"]) == [fresh]
+        assert list(result.metadata["committed"]) == [alpha]
+
+
 class TestNewSources:
     def test_new_sources_land_as_valid_notes_one_commit_each_with_their_records(self, bed: IngestBed) -> None:
         alpha = _source(bed, "a.md", "Alpha source: evidence piles up.\n")
@@ -238,7 +305,7 @@ class TestChangedSources:
         assert list(citing(bed.paths, alpha)) == [h_alpha]
         edited = citing(bed.paths, alpha)[h_alpha].note.data.metadata
         assert edited["title"] == "Alpha thesis revised"
-        assert "updated" in edited
+        assert _when(edited["updated"]) == LATER
         assert "Evidence only nears it." in _text(bed, h_alpha)
         assert {path: path.read_bytes() for path in others} == others
         assert subjects(bed.top, base) == [f"tx ingest: {alpha}"]

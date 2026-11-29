@@ -20,6 +20,7 @@ from bim.commands.tx.shared.lock import lock_path
 from bim.commands.tx.shared.paths import TiromexPaths, resolve_tiromex
 from bim.commands.tx.shared.state import load_records, state_file
 from bim.shared.git_commit import GitIdentity
+from bim.shared.llm.base import LLMRequest
 from bim.shared.mirrors import MirrorRoots
 
 from tests.tools.bim.tx.fixtures.ingest import (
@@ -94,14 +95,14 @@ class TestIngestGuards:
     ) -> None:
         mirror = tmp_path.resolve() / "mirror-git"
         write_source(mirror, "a.md", "Alpha text.\n", (NOW - dt.timedelta(hours=1)).timestamp())
-        backend = None if dry_run else _alpha_backend()
+        backend = _alpha_backend()
         bed = IngestBed(top=tx_vault.root, paths=paths, mirror=mirror, mirrors=MirrorRoots({"git": mirror}))
 
         result = _ingest(bed, backend, dry_run=dry_run)
 
         assert not result.success
         assert result.error == GIT_REFUSAL
-        assert backend is None or backend.requests == []
+        assert backend.requests == []
         assert list(paths.folder.iterdir()) == []
         assert list(tx_vault.state_home.iterdir()) == []
         assert not (tx_vault.root / ".git").exists()
@@ -129,6 +130,29 @@ class TestIngestGuards:
         free = _alpha_backend()
         assert _ingest(bed, free).success
         assert len(free.requests) == 1
+        assert set(load_records(paths)) == {alpha}
+
+    def test_lock_is_held_while_the_backend_call_runs(self, bed: IngestBed, paths: TiromexPaths) -> None:
+        alpha = _source(bed, "a.md", "Alpha text.\n")
+        free_during_call: list[bool] = []
+
+        def reply(request: LLMRequest) -> dict[str, object]:
+            fd = os.open(lock_path(paths), os.O_RDWR | os.O_CREAT, 0o600)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                free_during_call.append(False)
+            else:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+                free_during_call.append(True)
+            finally:
+                os.close(fd)
+            return {"notes": [draft("Alpha thesis", "Alpha claim.")]}
+
+        result = _ingest(bed, RecordingBackend(reply))
+
+        assert result.success, result.error
+        assert free_during_call == [False]
         assert set(load_records(paths)) == {alpha}
 
     def test_corrupt_state_file_fails_the_run_without_a_backend_call(self, bed: IngestBed, paths: TiromexPaths) -> None:
