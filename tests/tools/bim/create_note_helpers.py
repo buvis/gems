@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -67,6 +68,55 @@ def create_symlink(path: Path, target: Path, *, target_is_directory: bool = Fals
         path.symlink_to(target, target_is_directory=target_is_directory)
     except OSError as error:
         pytest.skip(f"symlink fixture unavailable: {error}")
+
+
+LEAKY_AUTHOR = "Leaky Human"
+# Variables that would point git at another repository (set when pytest runs
+# inside a git hook); the helpers below must only ever touch tmp_path repos.
+_REPO_REDIRECT_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")
+
+
+def isolated_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """Isolate HOME, state and git config from the real machine; return the global git config file.
+
+    ``GIT_AUTHOR_NAME`` is set to ``LEAKY_AUTHOR`` so a test can prove an explicit identity wins.
+    """
+    home = tmp_path / "home"
+    home.mkdir(exist_ok=True)
+    global_config = tmp_path / "gitconfig-global"
+    global_config.write_bytes(b"")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(global_config))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.delenv("BUVIS_CONFIG_DIR", raising=False)
+    monkeypatch.setenv("GIT_AUTHOR_NAME", LEAKY_AUTHOR)
+    for name in _REPO_REDIRECT_VARS:
+        monkeypatch.delenv(name, raising=False)
+    return global_config
+
+
+def git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """Run a test-side git command in ``root``; raise on failure."""
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, check=True)
+
+
+def git_repo(path: Path) -> Path:
+    """``git init -q`` a scratch repository at ``path`` (always under tmp_path); skip when git is denied.
+
+    Sets repo-local ``user.name``, ``user.email`` and ``commit.gpgsign false``. Returns the resolved path.
+    """
+    path.mkdir(parents=True, exist_ok=True)
+    try:
+        completed = subprocess.run(["git", "-C", str(path), "init", "-q"], capture_output=True, text=True, check=False)
+    except OSError as error:
+        pytest.skip(f"git is not runnable here: {error}")
+    if completed.returncode != 0:
+        pytest.skip(f"git init failed under tmp_path: {completed.stderr.strip()}")
+    git(path, "config", "user.name", "Human Owner")
+    git(path, "config", "user.email", "human@example.com")
+    git(path, "config", "commit.gpgsign", "false")
+    return path.resolve()
 
 
 def scratch_vault(tmp_path: Path) -> ScratchVault:

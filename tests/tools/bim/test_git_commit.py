@@ -1,0 +1,449 @@
+"""Exact-path git helper for bim, on real scratch repositories under tmp_path."""
+
+from __future__ import annotations
+
+import dataclasses
+import os
+import subprocess
+import time
+import unicodedata
+from pathlib import Path
+from typing import Any
+
+import pytest
+from bim.shared.git_commit import (
+    BIM_GIT_IDENTITY,
+    GIT_TIMEOUT_SECONDS,
+    GitCommitError,
+    GitIdentity,
+    commit_paths,
+    dirty_paths,
+    tracked_paths,
+    unstage_paths,
+    work_tree_top,
+)
+
+from tests.tools.bim.create_note_helpers import LEAKY_AUTHOR, create_symlink, git, git_repo, isolated_env
+
+TIROMEX = GitIdentity(name="tiromex", email="tx@example.org")
+
+
+@pytest.fixture
+def global_config(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    return isolated_env(monkeypatch, tmp_path)
+
+
+@pytest.fixture
+def repo(global_config: Path, tmp_path: Path) -> Path:
+    return git_repo(tmp_path / "repo")
+
+
+def _write(path: Path, text: str = "x\n") -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def _seed(root: Path, *names: str) -> None:
+    for name in names:
+        _write(root / name, f"seed {name}\n")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "seed")
+
+
+def _head(root: Path) -> str:
+    return git(root, "rev-parse", "HEAD").stdout.strip()
+
+
+def _count(root: Path) -> int:
+    return int(git(root, "rev-list", "--count", "HEAD").stdout.strip())
+
+
+def _commit_files(root: Path, sha: str) -> list[str]:
+    out = git(root, "diff-tree", "-r", "--root", "--no-commit-id", "--name-only", "-z", sha).stdout
+    return sorted(name for name in out.split("\0") if name)
+
+
+def _log(root: Path, fmt: str) -> str:
+    return git(root, "log", "-1", f"--format={fmt}").stdout.strip()
+
+
+def _status(root: Path) -> dict[str, str]:
+    out = git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames").stdout
+    return {entry[3:]: entry[:2] for entry in out.split("\0") if entry}
+
+
+def _hook(root: Path, name: str, body: str) -> None:
+    hook = root / ".git" / "hooks" / name
+    hook.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+    hook.chmod(0o755)
+
+
+def _argv(call: Any) -> list[str]:
+    return [str(part) for part in (call.args[0] if call.args else call.kwargs["args"])]
+
+
+def _subcommand(argv: list[str]) -> str:
+    index = 3
+    while argv[index] == "-c":
+        index += 2
+    return argv[index]
+
+
+class TestContract:
+    def test_identity_timeout_and_error_type(self) -> None:
+        assert GIT_TIMEOUT_SECONDS == 120
+        assert BIM_GIT_IDENTITY == GitIdentity(name="bim", email="bim@localhost")
+        assert BIM_GIT_IDENTITY != GitIdentity(name="bim", email="bim@elsewhere")
+        assert issubclass(GitCommitError, RuntimeError)
+        field = "name"
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            setattr(BIM_GIT_IDENTITY, field, "other")
+
+
+class TestWorkTreeTop:
+    def test_returns_resolved_top_from_subdirectory_and_symlink(self, tmp_path: Path, repo: Path) -> None:
+        other = git_repo(tmp_path / "other")
+        sub = repo / "vault" / "notes"
+        sub.mkdir(parents=True)
+        link = tmp_path / "link"
+        create_symlink(link, other, target_is_directory=True)
+
+        assert work_tree_top(sub) == repo
+        assert work_tree_top(repo) == repo
+        assert work_tree_top(link) == other
+
+    def test_returns_none_outside_a_work_tree(self, tmp_path: Path, repo: Path) -> None:
+        plain = tmp_path / "plain"
+        plain.mkdir()
+
+        assert work_tree_top(plain) is None
+        assert work_tree_top(tmp_path / "missing") is None
+        assert work_tree_top(repo / ".git") is None
+
+
+class TestTrackedPaths:
+    def test_returns_only_tracked_paths_absolute_from_a_subdirectory_root(self, repo: Path) -> None:
+        _seed(repo, "vault/notes/a.md", "vault/notes/b.md")
+        root = repo / "vault"
+        a, b = root / "notes" / "a.md", root / "notes" / "b.md"
+        untracked = _write(root / "notes" / "c.md")
+        same_basename = _write(root / "a.md")
+
+        assert tracked_paths(root, [a, untracked, same_basename]) == frozenset({a})
+        assert tracked_paths(root, [a, b]) == frozenset({a, b})
+        assert tracked_paths(root, []) == frozenset()
+
+    def test_path_outside_the_repository_raises_ls_files_failure(self, tmp_path: Path, repo: Path) -> None:
+        _seed(repo, "a.md")
+        outside = _write(tmp_path / "elsewhere.md")
+
+        with pytest.raises(GitCommitError) as raised:
+            tracked_paths(repo, [repo / "a.md", outside])
+
+        assert str(raised.value).startswith("git ls-files failed:")
+        assert "elsewhere.md" in str(raised.value)
+
+
+class TestDirtyPaths:
+    def test_every_kind_of_change_counts_and_clean_files_do_not(self, repo: Path) -> None:
+        _seed(repo, "vault/clean.md", "vault/mod.md", "vault/del.md", "vault/staged.md", "vault/other.md")
+        root = repo / "vault"
+        _write(root / "mod.md", "changed\n")
+        (root / "del.md").unlink()
+        _write(root / "staged.md", "staged\n")
+        _write(root / "new.md")
+        git(repo, "add", "vault/staged.md", "vault/new.md")
+        _write(root / "unt.md")
+        _write(root / "other.md", "dirty but not asked\n")
+        names = ["clean.md", "mod.md", "del.md", "staged.md", "new.md", "unt.md", "never.md"]
+
+        result = dirty_paths(root, [root / name for name in names])
+
+        assert result == frozenset(root / name for name in ["mod.md", "del.md", "staged.md", "new.md", "unt.md"])
+        assert dirty_paths(root, []) == frozenset()
+
+    def test_reads_leave_the_index_bytes_unchanged(self, repo: Path) -> None:
+        _seed(repo, "a.md")
+        a = repo / "a.md"
+        past = time.time() - 1000
+        os.utime(a, (past, past))
+        index = repo / ".git" / "index"
+        before = index.read_bytes()
+
+        assert dirty_paths(repo, [a]) == frozenset()
+        assert tracked_paths(repo, [a]) == frozenset({a})
+        assert work_tree_top(repo) == repo
+
+        assert index.read_bytes() == before
+        git(repo, "status")  # control: a plain status refreshes the stale stat data
+        assert index.read_bytes() != before
+
+    def test_path_outside_the_repository_raises_status_failure(self, tmp_path: Path, repo: Path) -> None:
+        _seed(repo, "a.md")
+        outside = _write(tmp_path / "elsewhere.md")
+
+        with pytest.raises(GitCommitError, match=r"^git status failed:"):
+            dirty_paths(repo, [outside])
+
+
+class TestUnicodeNormalization:
+    def test_nfd_and_nfc_forms_of_a_name_compare_equal(self, repo: Path) -> None:
+        nfc = "Čaj s mlékem.md"
+        nfd = unicodedata.normalize("NFD", nfc)
+        assert nfd != nfc
+        _seed(repo, nfd)
+        untracked_nfd = unicodedata.normalize("NFD", "Žluťoučký.md")
+        _write(repo / untracked_nfd)
+
+        assert tracked_paths(repo, [repo / nfd]) == frozenset({repo / nfc})
+        assert dirty_paths(repo, [repo / untracked_nfd]) == frozenset({repo / "Žluťoučký.md"})
+
+
+class TestCommitPaths:
+    @pytest.mark.parametrize("identity", [BIM_GIT_IDENTITY, TIROMEX], ids=["bim", "tiromex"])
+    def test_commits_only_the_given_path_under_the_identity(self, repo: Path, identity: GitIdentity) -> None:
+        _seed(repo, "base.md")
+        target = _write(repo / "articles" / "target.md")
+        _write(repo / "base.md", "staged by the human\n")
+        git(repo, "add", "base.md")
+        _write(repo / "loose.md")
+        before = _count(repo)
+
+        sha = commit_paths(repo, [target], f"feat: archive for {identity.name}", identity)
+
+        assert sha == _head(repo)
+        assert _count(repo) == before + 1
+        assert _commit_files(repo, sha) == ["articles/target.md"]
+        assert _log(repo, "%an|%ae|%cn|%ce") == f"{identity.name}|{identity.email}|{identity.name}|{identity.email}"
+        assert LEAKY_AUTHOR not in _log(repo, "%an %cn")
+        assert _log(repo, "%s") == f"feat: archive for {identity.name}"
+        assert _status(repo) == {"base.md": "M ", "loose.md": "??"}
+
+    def test_205_paths_make_exactly_one_commit(self, repo: Path) -> None:
+        _seed(repo, "README.md")
+        root = repo / "vault"
+        paths = [_write(root / "notes" / f"n{index:03}.md", f"{index}\n") for index in range(205)]
+        before = _count(repo)
+
+        sha = commit_paths(root, paths, "feat: many", BIM_GIT_IDENTITY)
+
+        assert _count(repo) == before + 1
+        assert _commit_files(repo, sha) == [f"vault/notes/n{index:03}.md" for index in range(205)]
+        assert tracked_paths(root, paths) == frozenset(paths)
+        assert dirty_paths(root, paths) == frozenset()
+
+    def test_glob_characters_in_a_name_never_match_a_sibling(self, repo: Path) -> None:
+        _seed(repo, "README.md")
+        bracket = _write(repo / "[x]*?.md")
+        sibling = _write(repo / "xy.md")
+
+        sha = commit_paths(repo, [bracket], "feat: bracket", BIM_GIT_IDENTITY)
+
+        assert _commit_files(repo, sha) == ["[x]*?.md"]
+        assert _status(repo) == {"xy.md": "??"}
+        assert tracked_paths(repo, [bracket, sibling]) == frozenset({bracket})
+        assert dirty_paths(repo, [bracket]) == frozenset()
+        assert dirty_paths(repo, [sibling]) == frozenset({sibling})
+
+    def test_empty_paths_raise_and_commit_nothing(self, repo: Path) -> None:
+        _seed(repo, "a.md")
+        _write(repo / "a.md", "changed\n")
+        head = _head(repo)
+
+        with pytest.raises(GitCommitError, match=r"^commit requires at least one path$"):
+            commit_paths(repo, [], "feat: nothing", BIM_GIT_IDENTITY)
+
+        assert _head(repo) == head
+        assert _status(repo) == {"a.md": " M"}
+
+    def test_failing_pre_commit_hook_raises_commit_failure(self, repo: Path) -> None:
+        _seed(repo, "a.md")
+        head = _head(repo)
+        _hook(repo, "pre-commit", "echo 'hook says no' >&2\nexit 1")
+        target = _write(repo / "t.md")
+
+        with pytest.raises(GitCommitError) as raised:
+            commit_paths(repo, [target], "feat: blocked", BIM_GIT_IDENTITY)
+
+        message = str(raised.value)
+        assert message.startswith("git commit failed:")
+        assert not message.startswith("git -c")
+        assert "hook says no" in message
+        assert _head(repo) == head
+
+    def test_hook_printing_non_utf8_bytes_is_still_a_successful_commit(self, repo: Path) -> None:
+        _seed(repo, "a.md")
+        _hook(repo, "pre-commit", "printf '\\377\\376 pre\\n'\nprintf '\\377\\n' >&2\nexit 0")
+        _hook(repo, "post-commit", "printf '\\376\\377 post\\n' >&2\nexit 0")
+        target = _write(repo / "t.md")
+
+        sha = commit_paths(repo, [target], "feat: noisy hooks", BIM_GIT_IDENTITY)
+
+        assert sha == _head(repo)
+        assert _commit_files(repo, sha) == ["t.md"]
+
+    def test_hooks_see_the_identity_but_not_read_only_overrides(self, tmp_path: Path, repo: Path) -> None:
+        _seed(repo, "a.md")
+        dump = tmp_path / "hook-env.txt"
+        _hook(repo, "pre-commit", f"env > '{dump}'")
+        _write(repo / "t.md")
+
+        commit_paths(repo, [repo / "t.md"], "feat: env", TIROMEX)
+
+        hook_env = dump.read_text(encoding="utf-8", errors="replace").splitlines()
+        assert "GIT_AUTHOR_NAME=tiromex" in hook_env
+        assert "GIT_COMMITTER_EMAIL=tx@example.org" in hook_env
+        assert not any(line.startswith(("GIT_LITERAL_PATHSPECS=", "GIT_OPTIONAL_LOCKS=")) for line in hook_env)
+
+    def test_caller_repository_redirect_variables_are_ignored(
+        self, tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        other = git_repo(tmp_path / "other")
+        _seed(other, "o.md")
+        target = _write(repo / "t.md")
+        monkeypatch.setenv("GIT_DIR", str(other / ".git"))
+        monkeypatch.setenv("GIT_WORK_TREE", str(other))
+        monkeypatch.setenv("GIT_INDEX_FILE", str(other / ".git" / "index"))
+
+        sha = commit_paths(repo, [target], "feat: first", BIM_GIT_IDENTITY)
+        tracked = tracked_paths(repo, [target])
+
+        for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+            monkeypatch.delenv(name)
+        assert tracked == frozenset({target})
+        assert sha == _head(repo)
+        assert _commit_files(repo, sha) == ["t.md"]
+        assert _count(other) == 1
+
+    def test_rev_parse_failure_after_commit_returns_empty_sha(self, repo: Path, mocker: Any) -> None:
+        _seed(repo, "a.md")
+        before = _count(repo)
+        target = _write(repo / "t.md")
+        original = subprocess.run
+        committed: list[bool] = []
+
+        def fake_run(*args: Any, **kwargs: Any) -> Any:
+            argv = [str(part) for part in (args[0] if args else kwargs["args"])]
+            if _subcommand(argv) == "commit":
+                committed.append(True)
+            if _subcommand(argv) == "rev-parse" and committed:
+                return subprocess.CompletedProcess(argv, 1, "", "fatal: rev-parse broke")
+            return original(*args, **kwargs)
+
+        mocker.patch.object(subprocess, "run", side_effect=fake_run)
+        sha = commit_paths(repo, [target], "feat: t", BIM_GIT_IDENTITY)
+        mocker.stopall()
+
+        assert sha == ""
+        assert _count(repo) == before + 1
+        assert _commit_files(repo, _head(repo)) == ["t.md"]
+
+
+class TestUnstagePaths:
+    def test_with_head_unstages_only_the_given_paths(self, repo: Path) -> None:
+        _seed(repo, "a.md", "b.md")
+        _write(repo / "a.md", "new a\n")
+        _write(repo / "b.md", "new b\n")
+        git(repo, "add", "a.md", "b.md")
+
+        unstage_paths(repo, [repo / "a.md"])
+
+        assert _status(repo) == {"a.md": " M", "b.md": "M "}
+        assert (repo / "a.md").read_text(encoding="utf-8") == "new a\n"
+
+    def test_without_head_removes_the_given_paths_from_the_index(self, repo: Path) -> None:
+        _write(repo / "a.md", "first a\n")
+        _write(repo / "[b].md", "first b\n")
+        git(repo, "add", "a.md", "[b].md")
+
+        unstage_paths(repo, [repo / "a.md"])
+
+        assert _status(repo) == {"a.md": "??", "[b].md": "A "}
+        assert (repo / "a.md").read_text(encoding="utf-8") == "first a\n"
+
+    def test_outside_a_work_tree_raises(self, tmp_path: Path, global_config: Path) -> None:
+        plain = tmp_path / "plain"
+        target = _write(plain / "a.md")
+
+        with pytest.raises(GitCommitError, match=r"^git "):
+            unstage_paths(plain, [target])
+
+
+class TestGitInvocation:
+    def test_calls_are_scoped_never_push_or_write_config(self, repo: Path, global_config: Path, mocker: Any) -> None:
+        _seed(repo, "a.md")
+        target = _write(repo / "target.md")
+        spy = mocker.spy(subprocess, "run")
+
+        work_tree_top(repo)
+        tracked_paths(repo, [target])
+        dirty_paths(repo, [target])
+        commit_paths(repo, [target], "feat: spy", BIM_GIT_IDENTITY)
+        unstage_paths(repo, [target])
+        calls = list(spy.call_args_list)
+        mocker.stopall()
+
+        subcommands = {_subcommand(_argv(call)) for call in calls}
+        assert {"ls-files", "status", "add", "commit"} <= subcommands
+        for call in calls:
+            argv = _argv(call)
+            assert argv[:2] == ["git", "-C"]
+            assert Path(argv[2]).resolve() == repo
+            assert argv[3:5] == ["-c", "core.fsmonitor=false"]
+            assert not {"push", "config", "--no-verify"} & set(argv)
+            sub = _subcommand(argv)
+            if sub in {"ls-files", "status"}:
+                assert call.kwargs["timeout"] == GIT_TIMEOUT_SECONDS
+                assert call.kwargs["env"]["GIT_OPTIONAL_LOCKS"] == "0"
+            if sub == "commit":
+                assert call.kwargs.get("timeout") is None
+            if sub in {"add", "commit", "reset", "rm"}:
+                assert not any("target.md" in part for part in argv)
+                assert "target.md" in call.kwargs["input"]
+        assert global_config.read_bytes() == b""
+        assert not (Path(os.environ["HOME"]) / ".gitconfig").exists()
+        assert git(repo, "config", "user.name").stdout.strip() == "Human Owner"
+
+
+class TestFailureSignals:
+    @pytest.mark.parametrize(
+        ("call", "subcommand"),
+        [("tracked", "ls-files"), ("dirty", "status")],
+    )
+    def test_timeout_names_subcommand_and_limit(self, repo: Path, mocker: Any, call: str, subcommand: str) -> None:
+        _seed(repo, "a.md")
+        original = subprocess.run
+
+        def fake_run(*args: Any, **kwargs: Any) -> Any:
+            argv = [str(part) for part in (args[0] if args else kwargs["args"])]
+            if _subcommand(argv) == subcommand:
+                raise subprocess.TimeoutExpired(argv, GIT_TIMEOUT_SECONDS)
+            return original(*args, **kwargs)
+
+        mocker.patch.object(subprocess, "run", side_effect=fake_run)
+        reader = tracked_paths if call == "tracked" else dirty_paths
+
+        with pytest.raises(GitCommitError) as raised:
+            reader(repo, [repo / "a.md"])
+
+        assert str(raised.value) == f"git {subcommand} timed out after 120s"
+
+    @pytest.mark.parametrize("subcommand", ["ls-files", "add"])
+    def test_missing_git_binary_is_reported(self, repo: Path, mocker: Any, subcommand: str) -> None:
+        target = _write(repo / "a.md")
+        original = subprocess.run
+
+        def fake_run(*args: Any, **kwargs: Any) -> Any:
+            argv = [str(part) for part in (args[0] if args else kwargs["args"])]
+            if _subcommand(argv) == subcommand:
+                raise FileNotFoundError("git")
+            return original(*args, **kwargs)
+
+        mocker.patch.object(subprocess, "run", side_effect=fake_run)
+
+        with pytest.raises(GitCommitError, match=r"^git is not installed$"):
+            if subcommand == "ls-files":
+                tracked_paths(repo, [target])
+            else:
+                commit_paths(repo, [target], "feat: a", BIM_GIT_IDENTITY)
