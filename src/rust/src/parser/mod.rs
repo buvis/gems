@@ -76,8 +76,11 @@ mod naive_front_matter_tests {
     use super::*;
     use chrono::{DateTime, TimeZone, Utc};
     use chrono_tz::America::Chicago;
+    use chrono_tz::Asia::Tokyo;
+    use chrono_tz::Australia::Sydney;
     use chrono_tz::Europe::Prague;
     use chrono_tz::Tz;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     fn utc(y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32) -> DateTime<Utc> {
         Utc.with_ymd_and_hms(y, mo, d, h, mi, s).unwrap()
@@ -136,10 +139,12 @@ mod naive_front_matter_tests {
 
     #[test]
     fn date_with_two_trailing_t_stays_a_string() {
-        let data = parse_content(&note("date: 2026-12-01TT"), Prague);
-        match data.metadata.get("date") {
-            Some(YamlValue::String(s)) => assert_eq!(s, "2026-12-01TT"),
-            _ => panic!("2026-12-01TT must stay a YamlValue::String"),
+        for raw in ["2026-12-01TT", "2026-11-30TT", "2026-12-01TTT"] {
+            let data = parse_content(&note(&format!("date: {raw}")), Prague);
+            match data.metadata.get("date") {
+                Some(YamlValue::String(s)) => assert_eq!(s, raw),
+                _ => panic!("{raw} must stay a YamlValue::String"),
+            }
         }
     }
 
@@ -263,6 +268,148 @@ mod naive_front_matter_tests {
         let chicago = parse_content(content, Chicago);
         assert_eq!(instant(chicago.metadata.get("date")), utc(2026, 11, 17, 14, 37, 39));
         assert_eq!(instant(chicago.reference.get("seen")), utc(2026, 11, 17, 8, 37, 39));
+    }
+
+    #[test]
+    fn zone_argument_decides_the_instant_for_zones_beyond_prague_and_chicago() {
+        assert_eq!(
+            front_date("date: 2026-11-17 08:37:39", Tokyo),
+            utc(2026, 11, 16, 23, 37, 39)
+        );
+        assert_eq!(
+            front_date("date: 2026-01-15 08:00:00", Sydney),
+            utc(2026, 1, 14, 21, 0, 0)
+        );
+    }
+
+    #[test]
+    fn naive_dates_just_past_a_dst_change_use_the_new_offset() {
+        assert_eq!(
+            front_date("date: 2026-03-30 08:00:00", Prague),
+            utc(2026, 3, 30, 6, 0, 0)
+        );
+        assert_eq!(
+            front_date("date: 2026-10-25 04:00:00", Prague),
+            utc(2026, 10, 25, 3, 0, 0)
+        );
+        assert_eq!(
+            front_date("date: 2026-10-26 08:00:00", Prague),
+            utc(2026, 10, 26, 7, 0, 0)
+        );
+        assert_eq!(
+            front_date("date: 2026-03-15 08:00:00", Chicago),
+            utc(2026, 3, 15, 13, 0, 0)
+        );
+    }
+
+    #[test]
+    fn naive_dates_two_levels_deep_are_localized() {
+        let front = "meta:\n  history:\n    - 2026-11-17 08:37:39\nitems:\n  - when: 2026-12-01";
+        let data = parse_content(&note(front), Prague);
+        match data.metadata.get("meta") {
+            Some(YamlValue::Dict(inner)) => match inner.get("history") {
+                Some(YamlValue::List(items)) => {
+                    assert_eq!(items.len(), 1);
+                    assert_eq!(instant(items.first()), utc(2026, 11, 17, 7, 37, 39));
+                }
+                _ => panic!("meta.history must be a YamlValue::List"),
+            },
+            _ => panic!("meta must be a YamlValue::Dict"),
+        }
+        match data.metadata.get("items") {
+            Some(YamlValue::List(items)) => match items.first() {
+                Some(YamlValue::Dict(entry)) => {
+                    assert_eq!(instant(entry.get("when")), utc(2026, 11, 30, 23, 0, 0))
+                }
+                _ => panic!("items[0] must be a YamlValue::Dict"),
+            },
+            _ => panic!("items must be a YamlValue::List"),
+        }
+    }
+
+    #[test]
+    fn aware_dates_keep_their_written_offset() {
+        let cases = [
+            ("date: 2026-11-17 08:37:39 +01:00", 3600, utc(2026, 11, 17, 7, 37, 39)),
+            ("date: 2026-11-17T08:37:39-05:00", -18000, utc(2026, 11, 17, 13, 37, 39)),
+            ("date: 2026-11-17 08:37:39 +00:00", 0, utc(2026, 11, 17, 8, 37, 39)),
+        ];
+        for tz in [Prague, Chicago] {
+            for (front, offset, expected) in cases {
+                let data = parse_content(&note(front), tz);
+                match data.metadata.get("date") {
+                    Some(YamlValue::DateTime(dt)) => {
+                        assert_eq!(dt.offset().local_minus_utc(), offset, "{front}");
+                        assert_eq!(dt.with_timezone(&Utc), expected, "{front}");
+                    }
+                    _ => panic!("{front} must give a YamlValue::DateTime"),
+                }
+            }
+        }
+    }
+
+    static NOTE_FILE_COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+    #[test]
+    fn parse_file_and_fallback_read_front_matter_in_the_given_zone() {
+        let path = std::env::temp_dir().join(format!(
+            "naive_front_matter_{}_{}.md",
+            std::process::id(),
+            NOTE_FILE_COUNTER.fetch_add(1, Ordering::SeqCst)
+        ));
+        std::fs::write(&path, note("date: 2026-11-17 08:37:39")).unwrap();
+        let cases = [
+            (Chicago, utc(2026, 11, 17, 14, 37, 39)),
+            (Prague, utc(2026, 11, 17, 7, 37, 39)),
+        ];
+        for (tz, expected) in cases {
+            let plain = parse_file(&path, tz).unwrap();
+            assert_eq!(instant(plain.metadata.get("date")), expected, "parse_file {tz:?}");
+            let fallback = parse_file_with_fallback(&path, tz).unwrap();
+            assert_eq!(
+                instant(fallback.metadata.get("date")),
+                expected,
+                "parse_file_with_fallback {tz:?}"
+            );
+        }
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn bools_floats_and_nulls_keep_their_types_at_top_level_and_nested() {
+        let front = "publish: true\nscore: 1.5\nempty:\nmeta:\n  publish: true\n  score: 1.5\n  empty:";
+        let data = parse_content(&note(front), Prague);
+        let top = &data.metadata;
+        let nested = match top.get("meta") {
+            Some(YamlValue::Dict(inner)) => inner,
+            _ => panic!("meta must be a YamlValue::Dict"),
+        };
+        for (level, map) in [("top", top), ("nested", nested)] {
+            match map.get("publish") {
+                Some(YamlValue::Bool(b)) => assert!(*b, "{level} publish"),
+                _ => panic!("{level} publish must stay a YamlValue::Bool"),
+            }
+            match map.get("score") {
+                Some(YamlValue::Float(f)) => assert_eq!(*f, 1.5, "{level} score"),
+                _ => panic!("{level} score must stay a YamlValue::Float"),
+            }
+            match map.get("empty") {
+                Some(YamlValue::Null) => {}
+                _ => panic!("{level} empty must stay a YamlValue::Null"),
+            }
+        }
+    }
+
+    #[test]
+    fn naive_date_under_any_top_level_key_is_localized() {
+        let (meta, _) =
+            front_matter::extract_metadata(&note("created: 2026-11-17 08:37:39"), Prague);
+        assert_eq!(
+            instant(meta.expect("front matter should parse").get("created")),
+            utc(2026, 11, 17, 7, 37, 39)
+        );
+        let data = parse_content(&note("reviewed: 2026-07-01 08:00:00"), Prague);
+        assert_eq!(instant(data.metadata.get("reviewed")), utc(2026, 7, 1, 6, 0, 0));
     }
 
     #[test]
