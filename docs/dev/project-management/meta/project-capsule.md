@@ -28,8 +28,11 @@ Generated: 2026-11-29 (catchup: feature/bim-naive-timezone, autopilot batch 2026
 ## Active Work
 
 ### feature/bim-naive-timezone (this worktree, `~/git/src/worktrees/gems/feature-bim-utc-ids`), batch 202611290950
-- [ ] 00165-bim-naive-timezone-v1.md (in wip): naive front-matter dates read in a configured IANA zone (default Europe/Prague) in both Python and Rust; chrono-tz in Rust, `ZoneInfo` in Python; cache `CACHE_VERSION` 5 -> 6 with zone in header; query/serve show local dates; closes 00161 review R6-R8. Branch starts at master a4724231 (00161 + 00162 merged via #306), no commits yet.
-- Backlog holds a second `00165-` file (square-brackets crash), unrelated; this worktree handles only the timezone PRD.
+- [x] 00165-bim-naive-timezone-v1.md (2 cycles): naive front-matter dates read in a configured IANA zone (default Europe/Prague) in both Python and Rust; chrono-tz in Rust, `ZoneInfo` in Python; cache `CACHE_VERSION` 5 -> 6 with zone in header; query/serve show local dates; closes 00161 review R6-R8. 4 findings deferred (`autopilot/deferred/202611290950-deferred.json`); all are owned by follow-ups 00229 (parity) and 00232 (midnight offset), so the 3 hold stubs `mint-stubs` made were dropped and their ledger keys recorded in 00232.
+- [ ] Ship gate: follow-up PRDs 00222-00235 (on master 28c53060, `eligibility: test -f src/lib/buvis/pybase/zettel/naive_timezone.py`) plus agent-plugins 00104 must be done on this branch before the PR. Merge origin/master, then run each by explicit filename.
+- Backlog holds a second `00165-` file (square-brackets crash), unrelated; this worktree handles only the timezone PRD and its follow-ups.
+
+Observations: `mint-stubs` numbers from this branch's PRD dirs only, so before master is merged it reuses numbers master already holds (it picked 00207-00209). Merge master before minting.
 
 ### feature/bim-utc-ids (batch 202611231043, then batch 202611242230)
 - [x] 00161-bim-utc-ids-v1.md (1 cycle): ids are UTC digits of `date`; same-second collisions take seconds `60`-`99`, no sleep. Python and Rust changed together; parity tests pin them.

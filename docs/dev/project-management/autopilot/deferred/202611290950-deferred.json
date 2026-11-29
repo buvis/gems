@@ -18,6 +18,46 @@
       "file": "tests/tools/bim/doc/test_zettel_writer.py:252",
       "reason": "hedged assertions predate PRD 00165; tightening them is outside this PRD",
       "prd": "00165-bim-naive-timezone-v1.md"
+    },
+    {
+      "cycle": 1,
+      "issue": "Saved midnight values lose the explicit offset the spec requires. `convert_datetimes` writes any value whose configured-zone time is exactly 00:00:00 as a bare date (`2026-12-01`), including values that were aware with an explicit offset. The spec says a saved date has \"an explicit offset that reloads to the same instant\". A bare date reloads as midnight in whatever zone is configured at that time. After a later zone change, an originally aware value silently moves to a different instant. This is a deliberate deviation (commit d61610f4, docs/source/tools/bim.rst:52-54), but it is not in the PRD.",
+      "severity": "\ud83d\udfe0",
+      "file": "src/lib/buvis/pybase/zettel/infrastructure/formatting/markdown_zettel_formatter/helpers.py:51",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "type": "deferred_decision",
+      "prd": "00165-bim-naive-timezone-v1.md"
+    },
+    {
+      "cycle": 1,
+      "issue": "[MECH] `test_body_truncation_when_ocr_text_max_chars_set` hedges with `or`",
+      "severity": "\ud83d\udfe1",
+      "file": "tests/tools/bim/doc/test_zettel_writer.py:252",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "type": "deferred_decision",
+      "prd": "00165-bim-naive-timezone-v1.md"
+    },
+    {
+      "cycle": 2,
+      "issue": "Python and Rust disagree on naive timestamp forms outside the three specified ones. PyYAML turns `2026-11-17T08:37:39`, `2026-1-5 08:00:00`, `2026-11-17 8:37:39` and `...39.5` into naive datetimes, and `localize_front_matter` then reads them in the configured zone. Rust (`has_shape` in `string_to_yaml_value`) leaves them as plain strings. The three listed forms and both DST edges do agree, and the parity tests cover only those, so the gap sits outside the stated success metric. Notes using the ISO `T` form can still get different default IDs per runtime.",
+      "severity": "\ud83d\udfe1",
+      "file": "src/rust/src/types.rs:139",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "type": "deferred_decision",
+      "prd": "00165-bim-naive-timezone-v1.md"
+    },
+    {
+      "cycle": 2,
+      "issue": "The rework extends the midnight offset loss to nested datetimes. A nested `2026-11-30T23:00:00Z` previously kept its instant on save. It now becomes bare `2026-12-01` under Prague and reloads as `06:00Z` under Chicago, seven hours later.",
+      "severity": "\ud83d\udfe0",
+      "file": "src/lib/buvis/pybase/zettel/infrastructure/formatting/markdown_zettel_formatter/helpers.py:82",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "type": "deferred_decision",
+      "prd": "00165-bim-naive-timezone-v1.md"
     }
   ]
 }
