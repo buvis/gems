@@ -253,7 +253,7 @@ class TestRealRun:
         for name, reason in UNEDITED_SKIPS.items():
             assert reasons[str(s.note(name))] == reason
         assert reasons[str(s.note("latin.md"))].startswith("cannot read note: ")
-        assert reasons[str(s.note("untracked.md"))] in {"note is not tracked", "note has uncommitted changes"}
+        assert reasons[str(s.note("untracked.md"))] == "note is not tracked"
 
     def test_exporter_folders_keep_their_tree_hashes_and_bytes(self, migrated: Migrated) -> None:
         s = migrated.full.scratch

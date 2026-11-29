@@ -75,6 +75,8 @@ LEAKY_AUTHOR = "Leaky Human"
 # Variables that would point git at another repository (set when pytest runs
 # inside a git hook); the helpers below must only ever touch tmp_path repos.
 _REPO_REDIRECT_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")
+# Inherited from a caller (some agent hosts export it); it would stop test-side git from refreshing the index.
+_CALLER_GIT_VARS = ("GIT_OPTIONAL_LOCKS",)
 
 
 def isolated_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
@@ -92,7 +94,7 @@ def isolated_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     monkeypatch.delenv("BUVIS_CONFIG_DIR", raising=False)
     monkeypatch.setenv("GIT_AUTHOR_NAME", LEAKY_AUTHOR)
-    for name in _REPO_REDIRECT_VARS:
+    for name in (*_REPO_REDIRECT_VARS, *_CALLER_GIT_VARS):
         monkeypatch.delenv(name, raising=False)
     return global_config
 
