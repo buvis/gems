@@ -21,6 +21,12 @@ DATE_ONLY_UTC = datetime(2026, 11, 30, 23, 0, tzinfo=timezone.utc)
 # 2026-12-02 00:30 in Prague, still 2026-12-01 in UTC.
 LATE_EVENING_UTC = datetime(2026, 12, 1, 23, 30, tzinfo=timezone.utc)
 RAW_TEXT = "2026-11-30T23:00:00+00:00"
+# Summer instant: 2026-07-02 00:30 in Prague (+02:00), 2026-07-01 17:30 in Chicago (-05:00).
+SUMMER_UTC = datetime(2026, 7, 1, 22, 30, tzinfo=timezone.utc)
+# Late evening UTC with sub-second precision: 2026-12-02 00:30:15.123456 in Prague.
+PRECISE_UTC = datetime(2026, 12, 1, 23, 30, 15, 123456, tzinfo=timezone.utc)
+# A naive wall clock, read in the configured zone.
+NAIVE_MIDNIGHT = datetime(2026, 12, 1, 0, 0)
 
 
 def _zettel(title: str, when: datetime) -> Zettel:
@@ -35,6 +41,22 @@ def _run(zettels: list[Zettel], columns: list[QueryColumn]) -> list[dict]:
     repo.find_all.return_value = zettels
     spec = QuerySpec(source=QuerySource(directory="/notes"), columns=columns)
     return sorted(QueryZettelsUseCase(repo, python_eval).execute(spec), key=lambda row: row["title"])
+
+
+def _mixed_zettel() -> Zettel:
+    data = ZettelData()
+    data.metadata.update(
+        {
+            "id": "mixed",
+            "title": "mixed",
+            "date": DATE_ONLY_UTC,
+            "reviewed": SUMMER_UTC,
+            "stamped": PRECISE_UTC,
+            "drafted": NAIVE_MIDNIGHT,
+        }
+    )
+    data.file_path = "/notes/mixed.md"
+    return Zettel(data, from_rust=True)
 
 
 def _formatted_dates(zettels: list[Zettel]) -> list[str]:
@@ -255,3 +277,92 @@ class TestQueryConfiguredZone:
             set_naive_timezone("Europe/Pragu")
 
         assert _formatted_dates(zettels) == ["2026-12-01", "2026-12-02"]
+
+    def test_query_converts_every_datetime_field_to_configured_zone(self) -> None:
+        columns = [
+            QueryColumn(field="title"),
+            QueryColumn(field="reviewed"),
+            QueryColumn(field="stamped"),
+            QueryColumn(field="drafted"),
+        ]
+
+        [row] = _run([_mixed_zettel()], columns)
+
+        prague = get_naive_timezone()
+        assert [row[key].tzinfo for key in ("reviewed", "stamped", "drafted")] == [prague] * 3
+        # Summer instant uses the DST offset, not a fixed winter one.
+        assert row["reviewed"] == SUMMER_UTC
+        assert row["reviewed"].utcoffset() == timedelta(hours=2)
+        assert row["reviewed"].replace(tzinfo=None) == datetime(2026, 7, 2, 0, 30)
+        # Same instant down to the microsecond.
+        assert row["stamped"] == PRECISE_UTC
+        assert row["stamped"].replace(tzinfo=None) == datetime(2026, 12, 2, 0, 30, 15, 123456)
+        # A naive value keeps its wall clock and gains the configured zone.
+        assert row["drafted"].replace(tzinfo=None) == NAIVE_MIDNIGHT
+        assert row["drafted"].utcoffset() == timedelta(hours=1)
+
+        set_naive_timezone("America/Chicago")
+
+        [row] = _run([_mixed_zettel()], columns)
+        assert row["reviewed"] == SUMMER_UTC
+        assert row["reviewed"].utcoffset() == timedelta(hours=-5)
+        assert row["reviewed"].replace(tzinfo=None) == datetime(2026, 7, 1, 17, 30)
+        assert row["drafted"].replace(tzinfo=None) == NAIVE_MIDNIGHT
+        assert row["drafted"].utcoffset() == timedelta(hours=-6)
+
+    def test_query_converts_expr_datetime_to_configured_zone(self) -> None:
+        columns = [
+            QueryColumn(field="title"),
+            QueryColumn(expr="reviewed", label="reviewed_at"),
+            QueryColumn(expr="stamped", label="stamped_at"),
+            QueryColumn(expr="drafted", label="drafted_at"),
+        ]
+
+        [row] = _run([_mixed_zettel()], columns)
+
+        prague = get_naive_timezone()
+        assert row["reviewed_at"] == SUMMER_UTC
+        assert row["reviewed_at"].tzinfo == prague
+        assert row["reviewed_at"].replace(tzinfo=None) == datetime(2026, 7, 2, 0, 30)
+        assert row["stamped_at"] == PRECISE_UTC
+        assert row["stamped_at"].replace(tzinfo=None) == datetime(2026, 12, 2, 0, 30, 15, 123456)
+        assert row["drafted_at"].tzinfo == prague
+        assert row["drafted_at"].replace(tzinfo=None) == NAIVE_MIDNIGHT
+        assert row["drafted_at"].utcoffset() == timedelta(hours=1)
+
+        set_naive_timezone("America/Chicago")
+
+        [row] = _run([_mixed_zettel()], columns)
+        assert row["reviewed_at"].replace(tzinfo=None) == datetime(2026, 7, 1, 17, 30)
+        assert row["reviewed_at"].utcoffset() == timedelta(hours=-5)
+
+    def test_query_applies_column_format_to_converted_datetime(self) -> None:
+        fmt = "%d.%m.%Y %H:%M"
+        columns = [
+            QueryColumn(field="title"),
+            QueryColumn(field="drafted", format=fmt),
+            QueryColumn(field="reviewed", format=fmt),
+            QueryColumn(field="stamped", format="%H:%M:%S.%f"),
+            QueryColumn(field="date", format=fmt),
+        ]
+
+        [row] = _run([_mixed_zettel()], columns)
+
+        assert row == {
+            "title": "mixed",
+            "drafted": "01.12.2026 00:00",
+            "reviewed": "02.07.2026 00:30",
+            "stamped": "00:30:15.123456",
+            "date": "01.12.2026 00:00",
+        }
+
+        set_naive_timezone("America/Chicago")
+
+        [row] = _run([_mixed_zettel()], columns)
+        assert row == {
+            "title": "mixed",
+            "drafted": "01.12.2026 00:00",
+            "reviewed": "01.07.2026 17:30",
+            "stamped": "17:30:15.123456",
+            "date": "30.11.2026 17:00",
+        }

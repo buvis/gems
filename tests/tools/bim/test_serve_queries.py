@@ -19,6 +19,10 @@ from starlette.testclient import TestClient
 DATE_ONLY_UTC = datetime(2026, 11, 30, 23, 0, tzinfo=timezone.utc)
 # 2026-12-02 00:30 in Prague, still 2026-12-01 in UTC.
 LATE_EVENING_UTC = datetime(2026, 12, 1, 23, 30, tzinfo=timezone.utc)
+# Summer instant: 2026-07-02 00:30 in Prague (+02:00), 2026-07-01 17:30 in Chicago (-05:00).
+SUMMER_UTC = datetime(2026, 7, 1, 22, 30, tzinfo=timezone.utc)
+# A naive wall clock, read in the configured zone.
+NAIVE_MIDNIGHT = datetime(2026, 12, 1, 0, 0)
 
 
 @dataclass
@@ -448,7 +452,13 @@ def _exec_rows(client: TestClient, query_spec: QuerySpecStub, rows: list[dict[st
 
 
 def _zettel_metadata(client: TestClient, tmp_path: Path, metadata: dict[str, Any]) -> dict[str, Any]:
-    data = SimpleNamespace(metadata=metadata, reference={}, sections=[], file_path="note.md")
+    return _zettel_body(client, tmp_path, metadata, {})["metadata"]
+
+
+def _zettel_body(
+    client: TestClient, tmp_path: Path, metadata: dict[str, Any], reference: dict[str, Any]
+) -> dict[str, Any]:
+    data = SimpleNamespace(metadata=metadata, reference=reference, sections=[], file_path="note.md")
     repo = MagicMock()
     repo.find_by_location.return_value.get_data.return_value = data
     with (
@@ -457,7 +467,7 @@ def _zettel_metadata(client: TestClient, tmp_path: Path, metadata: dict[str, Any
     ):
         response = client.get(f"/api/zettels/{tmp_path / 'zettels' / 'note.md'}")
     assert response.status_code == 200
-    return response.json()["metadata"]
+    return response.json()
 
 
 class TestServeConfiguredZone:
@@ -489,3 +499,55 @@ class TestServeConfiguredZone:
         assert [row["due"] for row in served] == ["2026-12-01", "2026-12-02"]
         metadata = _zettel_metadata(client, tmp_path, {"date": DATE_ONLY_UTC})
         assert metadata == {"date": "2026-11-30T17:00:00-06:00"}
+
+    def test_serve_rows_convert_every_datetime_key_to_configured_zone(
+        self, client: TestClient, query_spec: QuerySpecStub
+    ) -> None:
+        precise = datetime(2026, 12, 1, 23, 30, 15, 123456, tzinfo=timezone.utc)
+        rows = [{"modified": LATE_EVENING_UTC, "summer": SUMMER_UTC, "drafted": NAIVE_MIDNIGHT, "stamped": precise}]
+
+        served = _exec_rows(client, query_spec, rows)
+
+        assert served == [
+            {
+                "modified": "2026-12-02T00:30:00+01:00",
+                # Summer instant uses the DST offset.
+                "summer": "2026-07-02T00:30:00+02:00",
+                # A naive value keeps its wall clock and gains the configured zone.
+                "drafted": "2026-12-01T00:00:00+01:00",
+                "stamped": "2026-12-02T00:30:15.123456+01:00",
+            }
+        ]
+
+        set_naive_timezone("America/Chicago")
+
+        served = _exec_rows(client, query_spec, rows)
+        assert served == [
+            {
+                "modified": "2026-12-01T17:30:00-06:00",
+                "summer": "2026-07-01T17:30:00-05:00",
+                "drafted": "2026-12-01T00:00:00-06:00",
+                "stamped": "2026-12-01T17:30:15.123456-06:00",
+            }
+        ]
+
+    def test_serve_zettel_converts_every_datetime_key_to_configured_zone(
+        self, client: TestClient, tmp_path: Path
+    ) -> None:
+        metadata = {"modified": LATE_EVENING_UTC, "summer": SUMMER_UTC, "drafted": NAIVE_MIDNIGHT}
+        reference = {"reviewed": LATE_EVENING_UTC, "seen": SUMMER_UTC}
+
+        body = _zettel_body(client, tmp_path, metadata, reference)
+
+        assert body["metadata"] == {
+            "modified": "2026-12-02T00:30:00+01:00",
+            "summer": "2026-07-02T00:30:00+02:00",
+            "drafted": "2026-12-01T00:00:00+01:00",
+        }
+        assert body["reference"] == {"reviewed": "2026-12-02T00:30:00+01:00", "seen": "2026-07-02T00:30:00+02:00"}
+
+        set_naive_timezone("America/Chicago")
+
+        body = _zettel_body(client, tmp_path, metadata, reference)
+        assert body["metadata"]["drafted"] == "2026-12-01T00:00:00-06:00"
+        assert body["reference"] == {"reviewed": "2026-12-01T17:30:00-06:00", "seen": "2026-07-01T17:30:00-05:00"}
