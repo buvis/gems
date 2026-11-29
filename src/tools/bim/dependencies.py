@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from bim.commands.tx.shared.paths import TiromexPaths
     from bim.settings import BimSettings
     from bim.shared.llm import LLMBackendSettings
+    from bim.shared.mirrors import MirrorRoots
 
 
 def get_tiromex_paths(settings: BimSettings) -> TiromexPaths:
@@ -40,6 +41,13 @@ def get_tiromex_paths(settings: BimSettings) -> TiromexPaths:
     from bim.commands.tx.shared.paths import resolve_tiromex
 
     return resolve_tiromex(Path(settings.path_zettelkasten).expanduser(), settings.tiromex_folder)
+
+
+def get_mirror_roots(settings: BimSettings) -> MirrorRoots:
+    """Build the mirror roots from the ``mirrors`` setting."""
+    from bim.shared.mirrors import build_mirror_roots
+
+    return build_mirror_roots(settings.mirrors)
 
 
 def get_repo(*, extensions: list[str] | None = None) -> ZettelRepository:

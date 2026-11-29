@@ -8,6 +8,8 @@ from datetime import date, datetime
 from enum import Enum
 from typing import TYPE_CHECKING
 
+from bim.shared.mirrors import MIRROR_PREFIX
+
 from .paths import to_vault_rel
 
 if TYPE_CHECKING:
@@ -104,7 +106,6 @@ TX_RUN_TYPE = "tx-run"
 FORBIDDEN_TAGS = frozenset({"person", "book"})
 MEMBERS_OPEN = "<!-- tx:members -->"
 MEMBERS_CLOSE = "<!-- /tx:members -->"
-MIRROR_PREFIX = "mirror:"
 
 _FRONT_MATTER = re.compile(r"\A---\n.*?\n---\n", re.DOTALL)
 _SEPARATOR = re.compile(r"^---$", re.MULTILINE)

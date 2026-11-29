@@ -93,13 +93,19 @@ def tx_new(ctx: click.Context, title: str, zettel_type: str, concept_type: str |
 @click.pass_context
 def tx_validate(ctx: click.Context, *, as_json: bool) -> None:
     from bim.commands.tx.validate import CommandTxValidate
+    from bim.dependencies import get_mirror_roots
 
     _warn_if_overdue(ctx)
     settings = get_settings(ctx, BimSettings)
     paths = _resolve_paths(settings)
     if paths is None:
         return
-    result = CommandTxValidate(paths, as_json=as_json, max_body_lines=settings.tx.max_zettel_body_lines).execute()
+    result = CommandTxValidate(
+        paths,
+        as_json=as_json,
+        max_body_lines=settings.tx.max_zettel_body_lines,
+        mirrors=get_mirror_roots(settings),
+    ).execute()
     if as_json:
         _warn_stderr(result.warnings)
         _out(result.output or "")

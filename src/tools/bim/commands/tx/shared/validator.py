@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
+from bim.shared.mirrors import MirrorCitationError, MirrorStatus, parse_citation
+
 from .format import (
     ASSENT_VALUES,
     CLAIM_BEARING_CONCEPT_TYPES,
@@ -22,7 +24,6 @@ from .format import (
     LIFECYCLE_VALUES,
     MEMBERS_CLOSE,
     MEMBERS_OPEN,
-    MIRROR_PREFIX,
     TRANSITIVE_RELATIONS,
     ConceptType,
     DoubtMode,
@@ -41,10 +42,12 @@ from .format import (
 from .paths import confine, iter_note_files, to_vault_rel
 
 if TYPE_CHECKING:
+    from bim.shared.mirrors import MirrorRoots
+
     from .format import TxNote
     from .paths import TiromexPaths
 
-__all__ = ["Diagnostic", "validate_note", "validate_tiromex"]
+__all__ = ["Diagnostic", "source_availability", "validate_note", "validate_tiromex"]
 
 _ZETTEL_ID = re.compile(r"[0-9]{14}")
 _TIMESTAMP = "%Y%m%d%H%M%S"
@@ -252,11 +255,10 @@ def _check_doubts(note: TxNote) -> list[Diagnostic]:
 def _check_sources(note: TxNote) -> list[Diagnostic]:
     found: list[Diagnostic] = []
     for value in sources(note.data):
-        root, _, rest = value.removeprefix(MIRROR_PREFIX).partition("/")
-        rel = PurePosixPath(rest)
-        if not value.startswith(MIRROR_PREFIX) or not root or not rest or rel.is_absolute() or ".." in rel.parts:
-            message = f"source {value!r} must be mirror:<root>/<relative path> without '..'"
-            found.append(Diagnostic(note.path, "source-shape", message))
+        try:
+            parse_citation(value)
+        except MirrorCitationError as exc:
+            found.append(Diagnostic(note.path, "source-shape", f"source {exc}"))
     return found
 
 
@@ -393,3 +395,44 @@ def validate_tiromex(paths: TiromexPaths, *, max_body_lines: int = 60) -> list[D
     for note in notes:
         found += _check_references(paths, note)
     return found + _check_cycles(paths, [note for note in notes if note.kind is NoteKind.CONCEPT])
+
+
+def source_availability(paths: TiromexPaths, mirrors: MirrorRoots) -> tuple[list[Diagnostic], list[Diagnostic]]:
+    """Resolve every ``source::`` of every concept note through the mirror roots.
+
+    A value with a bad shape and a note that cannot be read or parsed are skipped:
+    ``source-shape`` and ``parse-error`` already report them.
+
+    Args:
+        paths: The resolved tiromex paths.
+        mirrors: The mirror roots of this host.
+
+    Returns:
+        ``(errors, notices)``: ``source-escape`` errors, and ``source-not-on-host``
+        and ``source-missing`` notices.
+    """
+    errors: list[Diagnostic] = []
+    notices: list[Diagnostic] = []
+    for file in iter_note_files(paths):
+        try:
+            note = read_note(paths, file)
+        except (OSError, ValueError):
+            continue
+        if note.kind is not NoteKind.CONCEPT:
+            continue
+        for value in sources(note.data):
+            try:
+                citation = parse_citation(value)
+            except MirrorCitationError:
+                continue
+            try:
+                status = mirrors.resolve(citation).status
+            except MirrorCitationError as exc:
+                errors.append(Diagnostic(note.path, "source-escape", str(exc)))
+                continue
+            if status is MirrorStatus.NOT_ON_HOST:
+                notices.append(Diagnostic(note.path, "source-not-on-host", f"source {value} is not on this host"))
+            elif status is MirrorStatus.MISSING:
+                message = f"source {value} is missing from mirror root {citation.root!r}"
+                notices.append(Diagnostic(note.path, "source-missing", message))
+    return errors, notices

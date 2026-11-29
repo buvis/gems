@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **bim**: named mirror roots: `mirrors` maps a stable root name to a path (declare names in `buvis-bim.yaml`, set this host's paths in `~/.local/.config/buvis/buvis-bim.yaml`), and `mirror_articles_root` (default `git`) names the root that holds article originals. A citation `mirror:<root>/<path>` resolves inside its root only; a root without a path on this host reads as not on this host.
+- **bim tx validate**: checks each concept note's `source::` citations against the configured mirror roots. A citation that escapes its root is an error (`source-escape`); a root not on this host prints an info line and a missing file prints a warning, and neither fails validation. `--json` lists them under `notices`.
 - **config**: a new machine-local config directory, `~/.local/.config/buvis`, layers between the shared `~/.config/buvis` directory and `$BUVIS_CONFIG_DIR`, so a machine-only override lives in its own untracked directory instead of a sibling file.
 
 ### Changed
