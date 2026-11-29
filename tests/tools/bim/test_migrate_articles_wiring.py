@@ -70,6 +70,9 @@ def _invoke(runner: CliRunner, settings: MagicMock, args: list[str], result: Com
 
 class TestMigrateArticlesCli:
     def test_legacy_root_defaults_to_expanded_path_articles(self, runner: CliRunner, home: Path) -> None:
+        (home / "real-legacy-a").mkdir()
+        (home / "legacy-a").symlink_to(home / "real-legacy-a")
+
         outcome, command = _invoke(runner, _settings(home), [], CommandResult(success=True))
 
         assert outcome.exit_code == 0, outcome.output
@@ -78,6 +81,9 @@ class TestMigrateArticlesCli:
         assert services.legacy_root == home / "legacy-a"
 
     def test_from_option_overrides_path_articles(self, runner: CliRunner, home: Path) -> None:
+        (home / "real-legacy-b").mkdir()
+        (home / "legacy-b").symlink_to(home / "real-legacy-b")
+
         outcome, command = _invoke(runner, _settings(home), ["--from", "~/legacy-b"], CommandResult(success=True))
 
         assert outcome.exit_code == 0, outcome.output
@@ -162,12 +168,12 @@ class TestMigrateArticlesCli:
         assert "Copied articles/[bracket] note.md" in outcome.output
 
     def test_failure_exits_one_and_prints_the_error(self, runner: CliRunner, home: Path) -> None:
-        result = CommandResult(success=False, error="mirror root 'lab' is not on this host")
+        result = CommandResult(success=False, error="cannot copy [draft] note.md")
 
         outcome, _ = _invoke(runner, _settings(home), [], result)
 
         assert outcome.exit_code == 1
-        assert "mirror root 'lab' is not on this host" in outcome.output
+        assert "cannot copy [draft] note.md" in outcome.output
 
 
 class TestLegacyConfigReachability:
@@ -206,23 +212,16 @@ class _State(SimpleNamespace):
         return None
 
 
-def _run_handler(file_path: str, args: dict, state: object) -> tuple[CommandResult, MagicMock, list[int], int]:
+PLANNED = CommandResult(success=True, output="planned")
+
+
+def _run_handler(file_path: str, args: dict, state: object) -> tuple[dict, MagicMock]:
     from bim.commands.serve._actions import handle_migrate_articles
 
-    ran_on: list[int] = []
-
-    def execute() -> CommandResult:
-        ran_on.append(threading.get_ident())
-        return CommandResult(success=True, output="planned")
-
-    async def call() -> tuple[CommandResult, int]:
-        result = await handle_migrate_articles(file_path, args, state)
-        return result, threading.get_ident()
-
     with patch(COMMAND) as mock_command:
-        mock_command.return_value.execute.side_effect = execute
-        result, loop_thread = asyncio.run(call())
-    return result, mock_command, ran_on, loop_thread
+        mock_command.return_value.execute.return_value = PLANNED
+        result = asyncio.run(handle_migrate_articles(file_path, args, state))
+    return result, mock_command
 
 
 def _state(tmp_path: Path, **overrides: object) -> _State:
@@ -244,26 +243,26 @@ class TestMigrateArticlesServeHandler:
 
     @pytest.mark.parametrize(("args", "expected"), [({}, True), ({"dry_run": False}, False), ({"dry_run": True}, True)])
     def test_dry_run_defaults_to_true_over_http(self, tmp_path: Path, args: dict, expected: bool) -> None:
-        result, command, _, _ = _run_handler("", args, _state(tmp_path))
+        result, command = _run_handler("", args, _state(tmp_path))
 
-        assert result.success is True
+        assert result == PLANNED.to_dict()
         assert _built(command)[1] is expected
 
-    @pytest.mark.parametrize("state_kind", ["absent", "none"])
+    @pytest.mark.parametrize("state_kind", ["absent", "none", "empty"])
     def test_refuses_without_path_articles(self, tmp_path: Path, state_kind: str) -> None:
-        state = _state(tmp_path, path_articles=None)
+        state = _state(tmp_path, path_articles="" if state_kind == "empty" else None)
         if state_kind == "absent":
             del state.path_articles
 
-        result, command, _, _ = _run_handler("", {"dry_run": False}, state)
+        result, command = _run_handler("", {"dry_run": False}, state)
 
-        assert result == CommandResult(success=False, error="path_articles is not configured")
+        assert result == CommandResult(success=False, error="path_articles is not configured").to_dict()
         command.assert_not_called()
 
     def test_ignores_file_path_and_request_legacy_root(self, tmp_path: Path) -> None:
         args = {"legacy_root": "/evil", "from": "/evil", "path_articles": "/evil", "dry_run": True}
 
-        _, command, _, _ = _run_handler(str(tmp_path / "elsewhere"), args, _state(tmp_path))
+        _, command = _run_handler(str(tmp_path / "elsewhere"), args, _state(tmp_path))
 
         services = _built(command)[0]
         assert services.legacy_root == tmp_path / "legacy"
@@ -275,16 +274,29 @@ class TestMigrateArticlesServeHandler:
         real.mkdir()
         (tmp_path / "linked-vault").symlink_to(real)
 
-        _, command, _, _ = _run_handler("", {}, _state(tmp_path, default_directory=str(tmp_path / "linked-vault")))
+        _, command = _run_handler("", {}, _state(tmp_path, default_directory=str(tmp_path / "linked-vault")))
 
         assert _built(command)[0].zettelkasten == real.resolve()
+
+    def test_tilde_paths_from_state_are_expanded(self, tmp_path: Path, home: Path) -> None:
+        (home / "vault").mkdir()
+        (home / "archive").mkdir()
+        state = _state(tmp_path, path_articles="~/legacy", default_directory="~/vault", archive_directory="~/archive")
+
+        _, command = _run_handler("", {}, state)
+
+        services = _built(command)[0]
+        assert services.legacy_root == home / "legacy"
+        assert services.zettelkasten == (home / "vault").resolve()
+        assert services.archive == (home / "archive").resolve()
+        assert services.archive_unreadable is False
 
     def test_existing_archive_directory_is_resolved_and_readable(self, tmp_path: Path) -> None:
         real = tmp_path / "real-archive"
         real.mkdir()
         (tmp_path / "archive").symlink_to(real)
 
-        _, command, _, _ = _run_handler("", {}, _state(tmp_path, archive_directory=str(tmp_path / "archive")))
+        _, command = _run_handler("", {}, _state(tmp_path, archive_directory=str(tmp_path / "archive")))
 
         services = _built(command)[0]
         assert services.archive == real.resolve()
@@ -296,7 +308,7 @@ class TestMigrateArticlesServeHandler:
             (tmp_path / "archive").write_text("not a directory", encoding="utf-8")
         archive = {"none": None, "empty": ""}.get(kind, str(tmp_path / "archive"))
 
-        _, command, _, _ = _run_handler("", {}, _state(tmp_path, archive_directory=archive))
+        _, command = _run_handler("", {}, _state(tmp_path, archive_directory=archive))
 
         services = _built(command)[0]
         assert services.archive is None
@@ -307,19 +319,41 @@ class TestMigrateArticlesServeHandler:
         (tmp_path / "lab").mkdir()
         mirrors = {"git": str(tmp_path / "git"), "lab": str(tmp_path / "lab")}
 
-        _, command, _, _ = _run_handler("", {}, _state(tmp_path, mirrors=mirrors, mirror_articles_root="lab"))
+        _, command = _run_handler("", {}, _state(tmp_path, mirrors=mirrors, mirror_articles_root="lab"))
 
         services = _built(command)[0]
         assert services.mirror_name == "lab"
         assert services.mirrors.names() == ("git", "lab")
         assert services.mirrors.root_path("lab") == tmp_path / "lab"
 
-    def test_execute_runs_off_the_event_loop_thread(self, tmp_path: Path) -> None:
-        result, _, ran_on, loop_thread = _run_handler("", {}, _state(tmp_path))
+    def test_mirror_name_falls_back_to_git_when_state_has_none(self, tmp_path: Path) -> None:
+        _, command = _run_handler("", {}, _state(tmp_path))
 
-        assert result.output == "planned"
-        assert ran_on
-        assert ran_on[0] != loop_thread
+        assert _built(command)[0].mirror_name == "git"
+
+    def test_execute_does_not_block_the_event_loop(self, tmp_path: Path) -> None:
+        from bim.commands.serve._actions import handle_migrate_articles
+
+        released = threading.Event()
+        saw_release: list[bool] = []
+
+        def execute() -> CommandResult:
+            saw_release.append(released.wait(timeout=5))
+            return PLANNED
+
+        async def release() -> None:
+            await asyncio.sleep(0)
+            released.set()
+
+        async def both() -> list:
+            return await asyncio.gather(handle_migrate_articles("", {}, _state(tmp_path)), release())
+
+        with patch(COMMAND) as mock_command:
+            mock_command.return_value.execute.side_effect = execute
+            handled, _ = asyncio.run(both())
+
+        assert saw_release == [True]
+        assert handled == PLANNED.to_dict()
 
 
 class TestMigrateArticlesServeEndpoint:
