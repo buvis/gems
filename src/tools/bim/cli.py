@@ -39,7 +39,15 @@ def _print_skill(ctx: click.Context, _param: click.Parameter, value: bool) -> No
 @buvis_options(settings_class=BimSettings)
 @click.pass_context
 def cli(ctx: click.Context) -> None:
-    pass
+    from buvis.pybase.adapters import console
+    from buvis.pybase.configuration import get_settings
+    from buvis.pybase.zettel.naive_timezone import set_naive_timezone
+
+    settings = get_settings(ctx, BimSettings)
+    try:
+        set_naive_timezone(settings.id_naive_timezone)
+    except (ValueError, RuntimeError) as exc:
+        console.panic(str(exc))
 
 
 register_note_write_commands(cli)
