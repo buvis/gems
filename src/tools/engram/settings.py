@@ -248,8 +248,6 @@ def _legacy_mapping(path: Path, raw: dict[str, Any]) -> dict[str, Any]:
         raise _invalid_legacy(
             path, "; ".join(f"{'.'.join(map(str, e['loc'])) or 'config'}: {e['msg']}" for e in err.errors())
         ) from err
-    except (TypeError, KeyError) as err:
-        raise _invalid_legacy(path, err) from err
     return data
 
 
