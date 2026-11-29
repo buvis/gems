@@ -23,7 +23,8 @@
     },
     {
       "type": "deferred_decision",
-      "status": "deferred",
+      "status": "resolved",
+      "resolution": "fixed by PRD 00196 task 2 (2026-11-29): DEFAULT_DB_PATH deleted, paths resolve from settings data_dir, autouse tripwire in tests/tools/engram/conftest.py; hold stub 00175 moved to prds/done/ with the evidence",
       "prd": "00174-engram-port-core-library-v1.md",
       "cycle": 1,
       "severity": "\ud83d\udfe0",
