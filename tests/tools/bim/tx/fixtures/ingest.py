@@ -10,7 +10,16 @@ from __future__ import annotations
 import copy
 import os
 import subprocess
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
+
+from bim.commands.tx.shared.conflicts import note_handle
+from bim.commands.tx.shared.format import sources
+from bim.commands.tx.shared.paths import TiromexPaths
+from bim.commands.tx.shared.staging import NoteSnapshot, read_snapshots
+from bim.shared.llm.base import LLMRequest, SchemaT, validate_payload
+from bim.shared.mirrors import MirrorRoots
 
 OWNER_NAME = "Vault Owner"
 OWNER_EMAIL = "owner@example.org"
@@ -298,3 +307,127 @@ CONFLICT_CASE_NAMES = tuple(_CONFLICT_CASES)
 def conflict_payload(name: str) -> dict[str, object]:
     """Return a fresh copy of one conflict case as a wire-shaped (aliased) payload dict."""
     return copy.deepcopy(_CONFLICT_CASES[name])
+
+
+# --------------------------------------------------------------------------- #
+# Ingest pipeline helpers: a seeded git vault, mirror source files and a backend
+# that records every request instead of calling a model.
+# --------------------------------------------------------------------------- #
+
+
+def init_conflict_vault(root: Path, folder_rel: str = TIROMEX_REL) -> Path:
+    """Write the conflict baseline notes into the folder, commit them, return the repo top."""
+    folder = root / folder_rel
+    folder.mkdir(parents=True, exist_ok=True)
+    for note_id, text in conflict_vault_notes(folder_rel).items():
+        (folder / f"{note_id}.md").write_text(text, encoding="utf-8")
+    return init_git_vault(root, folder_rel)
+
+
+@dataclass(frozen=True)
+class IngestBed:
+    """A committed conflict vault plus one mirror root named ``git``."""
+
+    top: Path
+    paths: TiromexPaths
+    mirror: Path
+    mirrors: MirrorRoots
+
+
+def make_ingest_bed(paths: TiromexPaths, mirror: Path) -> IngestBed:
+    """Seed and commit the conflict vault at ``paths.vault_root``; register ``mirror`` as root ``git``."""
+    folder_rel = paths.folder.relative_to(paths.vault_root).as_posix()
+    top = init_conflict_vault(paths.vault_root, folder_rel)
+    mirror.mkdir(parents=True, exist_ok=True)
+    return IngestBed(top=top, paths=paths, mirror=mirror, mirrors=MirrorRoots({"git": mirror}))
+
+
+def citing(paths: TiromexPaths, citation: str) -> dict[str, NoteSnapshot]:
+    """Tiromex notes whose ``source::`` holds ``citation``, keyed by note handle."""
+    snapshots, _ = read_snapshots(paths)
+    return {note_handle(paths, rel): snap for rel, snap in snapshots.items() if citation in sources(snap.note.data)}
+
+
+def journals(paths: TiromexPaths) -> list[Path]:
+    """Every run journal file under the tiromex ``runs`` folder, sorted."""
+    return sorted((paths.folder / "runs").glob("*.md"))
+
+
+def subjects(top: Path, since: str) -> list[str]:
+    """Commit subjects in ``since..HEAD``, oldest first."""
+    return git(top, "log", "--reverse", "--format=%s", f"{since}..HEAD").stdout.splitlines()
+
+
+def changed_files(top: Path, sha: str) -> list[str]:
+    """Repo-relative paths the commit ``sha`` touched, sorted."""
+    return sorted(git(top, "show", "--name-only", "--format=", sha).stdout.split())
+
+
+def edit(target: str, title: str, statement: str) -> dict[str, object]:
+    """Return a wire-shaped edit of the note handle ``target`` with claim ``c1``."""
+    return {
+        "target": target,
+        "title": title,
+        "concept-type": "thesis",
+        "claims": [{"id": "c1", "statement": statement}],
+        "body": f"{statement} Restated after the source changed.",
+    }
+
+
+def write_source(mirror_root: Path, rel: str, text: str, mtime: float) -> Path:
+    """Write a mirror source file with the given modification time; return its path."""
+    target = mirror_root / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+    os.utime(target, (mtime, mtime))
+    return target
+
+
+def draft(title: str, statement: str, *, mocs: list[str] | None = None) -> dict[str, object]:
+    """Return a wire-shaped thesis draft with claim ``c1``, filed under the epistemics index by default."""
+    return {
+        "title": title,
+        "type": "note",
+        "concept-type": "thesis",
+        "claims": [{"id": "c1", "statement": statement}],
+        "mocs": [EPISTEMICS_TITLE] if mocs is None else mocs,
+        "body": f"{statement} The source argues it at length.",
+    }
+
+
+Reply = dict[str, object]
+
+
+class RecordingBackend:
+    """A ``Backend`` that records every request and replies from a list or a callable.
+
+    A list is consumed in order; a callable gets the ``LLMRequest`` and returns the wire
+    payload or raises (``BackendError``, ``KeyboardInterrupt``, ...). Each reply is
+    validated against the requested schema the way a real backend validates it.
+    """
+
+    name = "recording"
+    unattended_safe = True
+
+    def __init__(self, replies: list[Reply] | Callable[[LLMRequest], Reply]) -> None:
+        self._replies = replies if callable(replies) else list(replies)
+        self.requests: list[LLMRequest] = []
+        self.timeouts: list[float] = []
+
+    def complete(
+        self, request: LLMRequest, schema: type[SchemaT], *, timeout: float, model: str | None = None
+    ) -> SchemaT:
+        self.requests.append(request)
+        self.timeouts.append(timeout)
+        if callable(self._replies):
+            reply = self._replies(request)
+        elif self._replies:
+            reply = self._replies.pop(0)
+        else:
+            raise AssertionError(f"RecordingBackend has no reply left for request {len(self.requests)}")
+        return validate_payload(schema, reply, backend=self.name)
+
+    @property
+    def prompts(self) -> list[str]:
+        """Every recorded prompt, in call order."""
+        return [request.as_text() for request in self.requests]

@@ -6,6 +6,8 @@ The vault and the state home come from ``conftest.py``; every git repository liv
 
 from __future__ import annotations
 
+import dataclasses
+import datetime as dt
 import fcntl
 import hashlib
 import os
@@ -15,19 +17,51 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from bim.commands.tx.ingest import CommandTxIngest, IngestLimits
 from bim.commands.tx.shared.git import GIT_REFUSAL, TxGitError, require_work_tree, tx_identity
 from bim.commands.tx.shared.lock import LockBusyError, lock_path, tx_lock
 from bim.commands.tx.shared.paths import TiromexPaths, resolve_tiromex
 from bim.commands.tx.shared.settings import TxSettings
-from bim.commands.tx.shared.state import vault_digest
+from bim.commands.tx.shared.staging import manifest_dir
+from bim.commands.tx.shared.state import SourceRecord, load_records, save_record, vault_digest
 from bim.shared.git_commit import GitCommitError, GitIdentity, commit_paths, index_blobs, landed_commit
+from bim.shared.llm.base import BackendError, LLMRequest
 
-from tests.tools.bim.tx.fixtures.ingest import commit_file, git, git_env, head, init_git_vault, init_repo
+from tests.tools.bim.tx.fixtures.ingest import (
+    ACCEPTED_ID,
+    EPISTEMICS_ID,
+    IngestBed,
+    RecordingBackend,
+    accepted_note,
+    changed_files,
+    citing,
+    commit_file,
+    conflict_payload,
+    draft,
+    edit,
+    git,
+    git_env,
+    head,
+    init_git_vault,
+    init_repo,
+    journals,
+    make_ingest_bed,
+    subjects,
+    write_source,
+)
 
 if TYPE_CHECKING:
+    from buvis.pybase.result import CommandResult
+
     from tests.tools.bim.tx.conftest import TxVault
 
 IDENTITY_VARS = ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL")
+NOW = dt.datetime(2027, 5, 1, 10, 0, tzinfo=dt.UTC)
+LATER = NOW + dt.timedelta(days=1)
+LAST = NOW + dt.timedelta(days=2)
+LIMITS = IngestLimits(max_sources=5, timeout_seconds=60, max_body_lines=12, settle_minutes=10)
+TX_IDENTITY = GitIdentity(name="Tess Ingest", email="tess@example.org")
+FOLDER_REL = "notes/tiromex"
 
 
 @pytest.fixture(autouse=True)
@@ -374,3 +408,210 @@ class TestIndexBlobs:
 
         with pytest.raises(GitCommitError, match=r"^git ls-files failed:"):
             index_blobs(top, [outside])
+
+
+# --------------------------------------------------------------------------- #
+# The ingest command over a real scratch git vault (task 7).
+# --------------------------------------------------------------------------- #
+
+
+@pytest.fixture
+def bed(tmp_path: Path, paths: TiromexPaths) -> IngestBed:
+    return make_ingest_bed(paths, tmp_path.resolve() / "mirror-git")
+
+
+def _source(bed: IngestBed, rel: str, text: str, *, now: dt.datetime = NOW) -> str:
+    """Write a settled mirror source (an hour older than ``now``); return its citation."""
+    write_source(bed.mirror, rel, text, (now - dt.timedelta(hours=1)).timestamp())
+    return f"mirror:git/{rel}"
+
+
+def _ingest(
+    bed: IngestBed,
+    backend: RecordingBackend | None,
+    *,
+    now: dt.datetime = NOW,
+    limits: IngestLimits = LIMITS,
+    dry_run: bool = False,
+) -> CommandResult:
+    command = CommandTxIngest(
+        bed.paths, bed.mirrors, backend=backend, identity=TX_IDENTITY, limits=limits, dry_run=dry_run, now=now
+    )
+    return command.execute()
+
+
+def _tree(root: Path) -> dict[str, bytes | None]:
+    """Every path under ``root`` with its bytes (None for a directory)."""
+    return {path.relative_to(root).as_posix(): None if path.is_dir() else path.read_bytes() for path in root.rglob("*")}
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _tx_files(top: Path, since: str) -> set[str]:
+    shas = git(top, "log", "--format=%H", f"--author={TX_IDENTITY.name}", f"{since}..HEAD").stdout.split()
+    return {name for sha in shas for name in changed_files(top, sha)}
+
+
+class TestIngestInterrupts:
+    @pytest.mark.parametrize("error_type", [KeyboardInterrupt, SystemExit])
+    def test_interrupted_backend_call_leaves_no_trace_and_the_next_run_ingests(
+        self, bed: IngestBed, paths: TiromexPaths, error_type: type[BaseException]
+    ) -> None:
+        alpha = _source(bed, "a.md", "Alpha text.\n")
+        base = head(bed.top)
+        before = _tree(paths.folder)
+        error = error_type("killed")
+
+        def interrupt(request: LLMRequest) -> dict[str, object]:
+            raise error
+
+        with pytest.raises(error_type) as raised:
+            _ingest(bed, RecordingBackend(interrupt))
+
+        assert raised.value is error
+        assert head(bed.top) == base
+        assert _tree(paths.folder) == before
+        assert load_records(paths) == {}
+        assert list(manifest_dir(paths).glob("*")) == []
+        assert git(bed.top, "status", "--porcelain").stdout == ""
+        assert _can_flock(lock_path(paths))
+
+        backend = RecordingBackend([{"notes": [draft("Alpha thesis", "Alpha claim.")]}])
+        result = _ingest(bed, backend, now=LATER)
+
+        assert result.success, result.error
+        assert len(backend.requests) == 1
+        assert alpha in backend.prompts[0]
+        assert len(citing(paths, alpha)) == 1
+        assert set(load_records(paths)) == {alpha}
+        assert subjects(bed.top, base) == [f"tx ingest: {alpha}"]
+
+    def test_caught_failure_then_interrupt_keeps_the_failure_journaled(
+        self, bed: IngestBed, paths: TiromexPaths
+    ) -> None:
+        alpha = _source(bed, "a.md", "Alpha text.\n")
+        beta = _source(bed, "b.md", "Beta text.\n")
+        base = head(bed.top)
+        calls: list[LLMRequest] = []
+
+        def reply(request: LLMRequest) -> dict[str, object]:
+            calls.append(request)
+            if len(calls) == 1:
+                raise BackendError("timeout", "no answer in 60 s", backend="recording")
+            raise KeyboardInterrupt
+
+        with pytest.raises(KeyboardInterrupt):
+            _ingest(bed, RecordingBackend(reply))
+
+        assert len(calls) == 2
+        (journal,) = journals(paths)
+        journal_rel = f"{FOLDER_REL}/runs/{journal.name}"
+        assert subjects(bed.top, base) == [f"tx ingest: run journal {journal.stem}"]
+        assert changed_files(bed.top, head(bed.top)) == [journal_rel]
+        committed = git(bed.top, "show", f"HEAD:{journal_rel}").stdout
+        assert alpha in committed
+        assert "backend failed (timeout): no answer in 60 s" in committed
+        assert beta not in committed
+        assert load_records(paths) == {}
+        assert citing(paths, alpha) == citing(paths, beta) == {}
+        assert git(bed.top, "status", "--porcelain").stdout == ""
+        assert _can_flock(lock_path(paths))
+
+
+class TestIngestDryRun:
+    def test_dry_run_reports_the_selection_and_writes_nothing_anywhere(
+        self, tmp_path: Path, bed: IngestBed, paths: TiromexPaths
+    ) -> None:
+        _source(bed, "a.md", "Alpha text.\n")
+        _source(bed, "b.md", "Beta text.\n")
+        write_source(bed.mirror, "c.md", "Fresh text.\n", (NOW - dt.timedelta(minutes=1)).timestamp())
+        known = _source(bed, "ab.md", "Known text.\n")
+        save_record(paths, known, SourceRecord(sha256=_sha("Known text.\n"), ingested_at="2027-04-01T10:00:00+00:00"))
+        before = _tree(tmp_path)
+
+        result = _ingest(bed, None, limits=dataclasses.replace(LIMITS, max_sources=1), dry_run=True)
+
+        assert result.success, result.error
+        assert _tree(tmp_path) == before
+        assert not lock_path(paths).exists()
+        output = result.output or ""
+        for citation in ("mirror:git/a.md", "mirror:git/b.md", "mirror:git/c.md"):
+            assert citation in output
+        assert known not in output
+
+
+class TestIngestConcurrentWriters:
+    @pytest.mark.parametrize("committed", [True, False], ids=["committed", "dirty"])
+    def test_conflict_target_changed_during_the_backend_call_is_skipped_not_overwritten(
+        self, bed: IngestBed, paths: TiromexPaths, committed: bool
+    ) -> None:
+        alpha = _source(bed, "a.md", "Alpha text.\n")
+        target_rel = f"{FOLDER_REL}/{ACCEPTED_ID}.md"
+        human = accepted_note().replace("as an earlier source argued.", "as the owner rewrote it.")
+        assert human != accepted_note()
+        base = head(bed.top)
+
+        def reply(request: LLMRequest) -> dict[str, object]:
+            if committed:
+                commit_file(bed.top, target_rel, human, "owner: edit during the call")
+            else:
+                (paths.vault_root / target_rel).write_text(human, encoding="utf-8")
+            return conflict_payload("conflict-aporia-doubt")
+
+        result = _ingest(bed, RecordingBackend(reply))
+
+        assert result.success, result.error
+        assert (paths.vault_root / target_rel).read_text(encoding="utf-8") == human
+        (handle,) = citing(paths, alpha)
+        new_text = (paths.folder / f"{handle}.md").read_text(encoding="utf-8")
+        assert f"contradicts:: [[{FOLDER_REL}/{ACCEPTED_ID}|" in new_text
+        assert f"[[{FOLDER_REL}/{handle}|" in (paths.folder / f"{EPISTEMICS_ID}.md").read_text(encoding="utf-8")
+        (journal,) = journals(paths)
+        assert f"skipped changed file: {target_rel} (" in journal.read_text(encoding="utf-8")
+        assert set(load_records(paths)) == {alpha}
+        assert target_rel not in _tx_files(bed.top, base)
+        if committed:
+            assert "owner: edit during the call" in subjects(bed.top, base)
+        else:
+            assert git(bed.top, "diff", "--name-only").stdout.split() == [target_rel]
+
+    def test_skipped_own_note_edit_holds_the_record_until_a_later_run_lands_it(
+        self, bed: IngestBed, paths: TiromexPaths
+    ) -> None:
+        alpha = _source(bed, "a.md", "Alpha v1.\n")
+        assert _ingest(bed, RecordingBackend([{"notes": [draft("Alpha thesis", "Alpha claim.")]}])).success
+        (h_alpha,) = citing(paths, alpha)
+        rel = f"{FOLDER_REL}/{h_alpha}.md"
+        original = (paths.vault_root / rel).read_text(encoding="utf-8")
+        human = original.replace("The source argues it", "The owner argues it")
+        assert human != original
+        _source(bed, "a.md", "Alpha v2.\n", now=LATER)
+
+        def reply(request: LLMRequest) -> dict[str, object]:
+            commit_file(bed.top, rel, human, "owner: edit own note during the call")
+            return {
+                "notes": [draft("Alpha second thought", "Second claim.")],
+                "edits": [edit(h_alpha, "Alpha hijack", "Overwritten claim.")],
+            }
+
+        result = _ingest(bed, RecordingBackend(reply), now=LATER)
+
+        assert result.success, result.error
+        assert (paths.vault_root / rel).read_text(encoding="utf-8") == human
+        (second,) = set(citing(paths, alpha)) - {h_alpha}
+        assert load_records(paths)[alpha].sha256 == _sha("Alpha v1.\n")
+        journal = journals(paths)[-1].read_text(encoding="utf-8")
+        assert f"skipped changed file: {rel} (" in journal
+        assert f"record held, own-note edit skipped: {rel}" in journal
+
+        final = RecordingBackend([{"edits": [edit(h_alpha, "Alpha thesis revised", "Revised claim.")]}])
+        result = _ingest(bed, final, now=LAST)
+
+        assert result.success, result.error
+        assert len(final.requests) == 1
+        assert h_alpha in final.prompts[0]
+        assert second in final.prompts[0]
+        assert citing(paths, alpha)[h_alpha].note.data.metadata["title"] == "Alpha thesis revised"
+        assert load_records(paths)[alpha].sha256 == _sha("Alpha v2.\n")
