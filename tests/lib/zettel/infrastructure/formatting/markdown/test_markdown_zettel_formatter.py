@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import time
 from collections.abc import Iterator
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
@@ -13,6 +13,7 @@ from buvis.pybase.zettel.infrastructure.formatting.markdown_zettel_formatter imp
 from buvis.pybase.zettel.infrastructure.persistence.file_parsers.parsers.markdown.markdown import (
     MarkdownZettelFileParser,
 )
+from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 
 
 @pytest.fixture
@@ -298,3 +299,90 @@ class TestStableBodyFormatting:
         formatted = MarkdownZettelFormatter.format(data)
         assert f"# Probe\n\n{body}\n" in formatted
         assert MarkdownZettelFormatter.format(MarkdownZettelFileParser.parse(formatted)) == formatted
+
+
+@pytest.fixture
+def utc_host() -> Iterator[None]:
+    """Run with the host zone set to UTC, so host-local output differs from the naive zone."""
+    if not hasattr(time, "tzset"):
+        pytest.skip("Controlled system timezone requires time.tzset")
+    original = os.environ.get("TZ")
+    os.environ["TZ"] = "UTC"
+    time.tzset()
+    try:
+        yield
+    finally:
+        if original is None:
+            del os.environ["TZ"]
+        else:
+            os.environ["TZ"] = original
+        time.tzset()
+
+
+NAIVE_NOTE = """---
+title: Naive note
+date: 2026-11-17 08:37:39
+---
+
+# Naive note
+
+Body.
+"""
+
+
+def _date_line(formatted: str) -> str:
+    return next(line for line in formatted.splitlines() if line.startswith("date: "))
+
+
+def _format_date(value: datetime) -> str:
+    data = ZettelData(metadata={"title": "Probe", "date": value}, sections=[("# Probe", "")])
+    return _date_line(MarkdownZettelFormatter.format(data))
+
+
+class TestNaiveDateOffset:
+    @pytest.mark.usefixtures("utc_host")
+    def test_naive_date_round_trips_with_offset(self) -> None:
+        data = MarkdownZettelFileParser.parse(NAIVE_NOTE)
+        data.metadata["title"] = "Edited title"
+
+        formatted = MarkdownZettelFormatter.format(data)
+        reparsed = MarkdownZettelFileParser.parse(formatted)
+
+        assert _date_line(formatted) == "date: 2026-11-17T07:37:39+00:00"
+        assert reparsed.metadata["title"] == "Edited title"
+        assert reparsed.metadata["date"] == datetime(2026, 11, 17, 7, 37, 39, tzinfo=timezone.utc)
+        assert reparsed.metadata["date"].utcoffset() == timedelta(0)
+
+        assert _format_date(datetime(2026, 7, 1, 8, 0, 0, 123456)) == "date: 2026-07-01T06:00:00+00:00"
+        assert _format_date(datetime(2026, 11, 17, 8, 37, 39)) == "date: 2026-11-17T07:37:39+00:00"
+        assert _format_date(datetime(2026, 11, 17, 8, 37, 39, tzinfo=timezone(timedelta(hours=5, minutes=30)))) == (
+            "date: 2026-11-17T03:07:39+00:00"
+        )
+
+        lmt = MarkdownZettelFormatter.format(
+            ZettelData(metadata={"title": "Old", "date": datetime(1880, 1, 1, 12, 0, 0)}, sections=[("# Old", "")])
+        )
+        assert _date_line(lmt) == "date: 1880-01-01T11:02:16+00:00"
+        lmt_date = MarkdownZettelFileParser.parse(lmt).metadata["date"]
+        assert isinstance(lmt_date, datetime)
+        assert lmt_date == datetime(1880, 1, 1, 11, 2, 16, tzinfo=timezone.utc)
+
+    @pytest.mark.usefixtures("utc_host")
+    def test_naive_date_uses_configured_zone_when_formatting(self) -> None:
+        set_naive_timezone("America/Chicago")
+
+        assert _format_date(datetime(2026, 11, 17, 8, 37, 39)) == "date: 2026-11-17T14:37:39+00:00"
+        assert _format_date(datetime(2026, 7, 1, 8, 0, 0)) == "date: 2026-07-01T13:00:00+00:00"
+
+    @pytest.mark.usefixtures("vault_timezone")
+    def test_lmt_offset_with_seconds_is_written_as_utc(self) -> None:
+        formatted = MarkdownZettelFormatter.format(
+            ZettelData(metadata={"title": "Old", "date": datetime(1880, 1, 1, 12, 0, 0)}, sections=[("# Old", "")])
+        )
+
+        assert _date_line(formatted) == "date: 1880-01-01T11:02:16+00:00"
+        reparsed = MarkdownZettelFileParser.parse(formatted).metadata["date"]
+        assert isinstance(reparsed, datetime)
+        assert reparsed == datetime(1880, 1, 1, 11, 2, 16, tzinfo=timezone.utc)
+        assert _format_date(datetime(2026, 11, 17, 8, 37, 39)) == "date: 2026-11-17T08:37:39+01:00"
+        assert _format_date(datetime(2026, 7, 1, 8, 0, 0)) == "date: 2026-07-01T08:00:00+02:00"

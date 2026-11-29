@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -14,6 +14,7 @@ from buvis.pybase.zettel.infrastructure.persistence.file_parsers.parsers.markdow
     MarkdownZettelFileParser,
 )
 from buvis.pybase.zettel.infrastructure.persistence.file_parsers.zettel_file_parser import ZettelFileParser
+from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 
 
 class TestMarkdownPreprocessors:
@@ -149,3 +150,171 @@ class TestZettelFileParser:
 
         assert parsed.metadata["title"] == "Project alpha"
         assert parsed.metadata["date"] == datetime(2024, 1, 15, 10, 30, tzinfo=timezone.utc)
+
+    def test_from_file_reads_naive_front_matter_in_configured_zone(self, tmp_path: Path) -> None:
+        path = tmp_path / "Naive note.md"
+        path.write_text("---\ntitle: Naive note\ndate: 2026-11-17 08:37:39\n---\n\n## Body\n\nText.", encoding="utf-8")
+
+        parsed = ZettelFileParser.from_file(path)
+
+        assert _utc_instant(parsed.metadata["date"]) == datetime(2026, 11, 17, 7, 37, 39, tzinfo=timezone.utc)
+        set_naive_timezone("America/Chicago")
+        chicago = ZettelFileParser.from_file(path)
+        assert _utc_instant(chicago.metadata["date"]) == datetime(2026, 11, 17, 14, 37, 39, tzinfo=timezone.utc)
+
+
+# "2026-12-01" written with Arabic-Indic digits (U+0660 to U+0669), which are not ASCII [0-9].
+ARABIC_INDIC_DATE = "".join(chr(0x0660 + int(c)) if c.isdigit() else c for c in "2026-12-01")
+
+
+def _utc_instant(value: object) -> datetime:
+    """Assert ``value`` is an aware datetime and return its instant in UTC."""
+    assert isinstance(value, datetime)
+    assert value.tzinfo is not None
+    assert value.utcoffset() is not None
+    return value.astimezone(timezone.utc)
+
+
+def _front_matter(body: str) -> dict:
+    return MarkdownZettelFileParser.parse(f"---\n{body}\n---\n\n## Body\n\nText.\n").metadata
+
+
+class TestNaiveFrontMatter:
+    def test_naive_date_read_in_configured_zone(self) -> None:
+        unquoted = _front_matter("date: 2026-11-17 08:37:39")["date"]
+        quoted = _front_matter('date: "2026-11-17 08:37:39"')["date"]
+        summer = _front_matter("date: '2026-07-01 08:00:00'")["date"]
+
+        assert _utc_instant(unquoted) == datetime(2026, 11, 17, 7, 37, 39, tzinfo=timezone.utc)
+        assert unquoted.utcoffset() == timedelta(hours=1)
+        assert getattr(unquoted.tzinfo, "key", None) == "Europe/Prague"
+        assert _utc_instant(quoted) == datetime(2026, 11, 17, 7, 37, 39, tzinfo=timezone.utc)
+        assert quoted.utcoffset() == timedelta(hours=1)
+        assert _utc_instant(summer) == datetime(2026, 7, 1, 6, 0, 0, tzinfo=timezone.utc)
+        assert summer.utcoffset() == timedelta(hours=2)
+
+        set_naive_timezone("America/Chicago")
+        chicago_unquoted = _front_matter("date: 2026-11-17 08:37:39")["date"]
+        chicago_quoted = _front_matter('date: "2026-11-17 08:37:39"')["date"]
+
+        assert _utc_instant(chicago_unquoted) == datetime(2026, 11, 17, 14, 37, 39, tzinfo=timezone.utc)
+        assert getattr(chicago_unquoted.tzinfo, "key", None) == "America/Chicago"
+        assert _utc_instant(chicago_quoted) == datetime(2026, 11, 17, 14, 37, 39, tzinfo=timezone.utc)
+
+    @pytest.mark.parametrize(
+        "raw",
+        ["2026-12-01", '"2026-12-01"', "2026-12-01T", "'2026-12-01T'"],
+        ids=["unquoted", "quoted", "truncated-iso", "quoted-truncated-iso"],
+    )
+    def test_naive_date_only_is_midnight_in_zone(self, raw: str) -> None:
+        value = _front_matter(f"date: {raw}")["date"]
+
+        assert isinstance(value, datetime)
+        assert _utc_instant(value) == datetime(2026, 11, 30, 23, 0, 0, tzinfo=timezone.utc)
+        assert value.utcoffset() == timedelta(hours=1)
+
+        set_naive_timezone("America/Chicago")
+        chicago = _front_matter(f"date: {raw}")["date"]
+        assert _utc_instant(chicago) == datetime(2026, 12, 1, 6, 0, 0, tzinfo=timezone.utc)
+
+    def test_naive_summer_date_only_uses_summer_offset(self) -> None:
+        value = _front_matter("date: 2026-07-01")["date"]
+
+        assert _utc_instant(value) == datetime(2026, 6, 30, 22, 0, 0, tzinfo=timezone.utc)
+
+    def test_naive_dst_overlap_takes_first_occurrence(self) -> None:
+        unquoted = _front_matter("date: 2026-10-25 02:30:00")["date"]
+        quoted = _front_matter('date: "2026-10-25 02:30:00"')["date"]
+
+        assert _utc_instant(unquoted) == datetime(2026, 10, 25, 0, 30, 0, tzinfo=timezone.utc)
+        assert unquoted.utcoffset() == timedelta(hours=2)
+        assert _utc_instant(quoted) == datetime(2026, 10, 25, 0, 30, 0, tzinfo=timezone.utc)
+
+    def test_naive_dst_gap_uses_offset_before_gap(self) -> None:
+        unquoted = _front_matter("date: 2026-03-29 02:30:00")["date"]
+        quoted = _front_matter('date: "2026-03-29 02:30:00"')["date"]
+
+        assert _utc_instant(unquoted) == datetime(2026, 3, 29, 1, 30, 0, tzinfo=timezone.utc)
+        assert unquoted.utcoffset() == timedelta(hours=1)
+        assert _utc_instant(quoted) == datetime(2026, 3, 29, 1, 30, 0, tzinfo=timezone.utc)
+
+    def test_nested_naive_front_matter_preserves_reference_parsing(self) -> None:
+        content = """\
+---
+title: Nested
+date: 2026-11-17 08:37:39
+log:
+  - 2026-11-17 08:37:39
+  - "2026-07-01 08:00:00"
+  - 2026-12-01
+meta:
+  inner:
+    at: 2026-11-17 08:37:39
+  aware: 2026-11-17T08:37:39+05:30
+  aware-utc: 2026-11-17T08:37:39Z
+---
+
+## Body
+
+Text.
+
+---
+- seen:: 2026-11-17 08:37:39
+"""
+        parsed = MarkdownZettelFileParser.parse(content)
+        log = parsed.metadata["log"]
+        meta = parsed.metadata["meta"]
+
+        assert len(log) == 3
+        assert _utc_instant(log[0]) == datetime(2026, 11, 17, 7, 37, 39, tzinfo=timezone.utc)
+        assert _utc_instant(log[1]) == datetime(2026, 7, 1, 6, 0, 0, tzinfo=timezone.utc)
+        assert _utc_instant(log[2]) == datetime(2026, 11, 30, 23, 0, 0, tzinfo=timezone.utc)
+        assert _utc_instant(meta["inner"]["at"]) == datetime(2026, 11, 17, 7, 37, 39, tzinfo=timezone.utc)
+        assert meta["aware"] == datetime(2026, 11, 17, 8, 37, 39, tzinfo=timezone(timedelta(hours=5, minutes=30)))
+        assert meta["aware"].utcoffset() == timedelta(hours=5, minutes=30)
+        assert meta["aware-utc"] == datetime(2026, 11, 17, 8, 37, 39, tzinfo=timezone.utc)
+        assert meta["aware-utc"].utcoffset() == timedelta(0)
+        assert parsed.reference == {"seen": "2026-11-17 08:37:39"}
+
+    def test_non_matching_front_matter_values_stay_unchanged(self) -> None:
+        metadata = _front_matter(
+            "unpadded: 2026-1-5\n"
+            "double-t: 2026-12-01TT\n"
+            "words: 2026 plans\n"
+            "suffix: 2026-11-17 08:37:39 CET\n"
+            "prefix: x2026-12-01\n"
+            "iso-string: '2026-11-17T08:37:39'\n"
+            f"arabic-digits: '{ARABIC_INDIC_DATE}'\n"
+            "count: 7\n"
+            "flag: true\n"
+            "nothing: null\n"
+            "empty-list: []\n"
+            "empty-map: {}"
+        )
+
+        assert metadata == {
+            "unpadded": "2026-1-5",
+            "double-t": "2026-12-01TT",
+            "words": "2026 plans",
+            "suffix": "2026-11-17 08:37:39 CET",
+            "prefix": "x2026-12-01",
+            "iso-string": "2026-11-17T08:37:39",
+            "arabic-digits": ARABIC_INDIC_DATE,
+            "count": 7,
+            "flag": True,
+            "nothing": None,
+            "empty-list": [],
+            "empty-map": {},
+        }
+        assert metadata["flag"] is True
+
+    @pytest.mark.parametrize(
+        "raw",
+        ['"2026-02-30 08:00:00"', '"2026-11-17 25:00:00"', '"2026-13-01"', "'2026-02-30T'"],
+        ids=["no-february-30", "hour-25", "month-13", "truncated-february-30"],
+    )
+    def test_matching_string_rejected_by_strptime_stays_string(self, raw: str) -> None:
+        value = _front_matter(f"date: {raw}")["date"]
+
+        assert value == raw.strip("\"'")
+        assert not isinstance(value, (date, datetime))
