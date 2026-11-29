@@ -1,0 +1,394 @@
+"""Staging for ``bim tx ingest``: note snapshots, write confinement, apply/commit, rollback and recovery.
+
+Every write target passes ``confine_write``. ``apply_and_commit`` writes a crash journal
+(the manifest) before it touches a target, so ``recover_interrupted`` can finish or undo an
+apply that a crash or a signal cut short.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import os
+import subprocess
+import unicodedata
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from buvis.pybase.filesystem import atomic_write_bytes, atomic_write_text
+
+from bim.commands.tx.shared.format import parse_note
+from bim.commands.tx.shared.paths import iter_note_files, to_vault_rel, tx_state_dir
+from bim.commands.tx.shared.state import SourceRecord, StateError, move_record, save_record, vault_digest
+from bim.shared.git_commit import (
+    GIT_TIMEOUT_SECONDS,
+    GitCommitError,
+    commit_paths,
+    dirty_paths,
+    index_blobs,
+    landed_commit,
+    unstage_paths,
+)
+
+if TYPE_CHECKING:
+    from bim.commands.tx.shared.format import TxNote
+    from bim.commands.tx.shared.paths import TiromexPaths
+    from bim.shared.git_commit import GitIdentity
+
+LEFT_IN_PLACE = "left in place, changed by another writer: {}"
+# Variables that would point git at another repository than the work-tree top.
+_GIT_REDIRECT_VARS = frozenset({"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY"})
+
+
+class ApplyError(RuntimeError):
+    """Apply or commit failed; this source's own writes were rolled back."""
+
+
+class ConcurrentChangeError(ApplyError):
+    """A target changed or became dirty between plan and apply/commit."""
+
+
+class RecoveryRequiredError(ApplyError):
+    """Unstage or rollback failed; the manifest is kept for the next run's ``recover_interrupted``."""
+
+
+class RecordPendingError(RuntimeError):
+    """The commit landed but the source record could not be stored; the manifest is kept."""
+
+    def __init__(self, sha: str, reason: str) -> None:
+        super().__init__(f"commit {sha} landed but its source record was not stored: {reason}")
+        self.sha = sha
+
+
+def confine_write(paths: TiromexPaths, path: Path) -> Path:
+    """Return ``path`` when it is a safe write target under the tiromex folder.
+
+    Raises:
+        ApplyError: ``path`` is relative, holds a ``..`` part, lies outside ``paths.folder``
+            without resolving, or a component from the folder down to it is a symlink.
+    """
+    if not path.is_absolute() or ".." in path.parts or not path.is_relative_to(paths.folder):
+        raise ApplyError(f"refusing a write target outside {paths.folder}: {path}")
+    chain = [paths.folder]
+    for part in path.relative_to(paths.folder).parts:
+        chain.append(chain[-1] / part)
+    if any(link.is_symlink() for link in chain):
+        raise ApplyError(f"refusing a write target through a symlink: {path}")
+    return path
+
+
+@dataclass(slots=True)
+class WriteSet:
+    """The planned writes of one transaction and the bytes the plan was built from."""
+
+    top: Path
+    paths: TiromexPaths
+    writes: dict[Path, bytes]
+    originals: dict[Path, bytes | None]
+
+    def add(self, path: Path, data: bytes, original: bytes | None) -> None:
+        """Record a write of ``data``; ``original`` is the planned-from bytes, None for a new file.
+
+        Raises:
+            ApplyError: ``path`` fails ``confine_write``.
+        """
+        confine_write(self.paths, path)
+        self.writes[path] = data
+        self.originals[path] = original
+
+
+@dataclass(frozen=True, slots=True)
+class RecordUpdate:
+    """The state change that completes a source once its commit landed."""
+
+    citation: str
+    sha256: str
+    old_citation: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class NoteSnapshot:
+    """A note read once: the parse, the exact bytes and the absolute file."""
+
+    note: TxNote
+    raw: bytes
+    file: Path
+
+
+def read_snapshots(paths: TiromexPaths) -> tuple[dict[str, NoteSnapshot], list[str]]:
+    """Read and parse every note file once, keyed by vault-relative path; skip unparseable ones with a warning."""
+    snapshots: dict[str, NoteSnapshot] = {}
+    warnings: list[str] = []
+    for file in iter_note_files(paths):
+        rel = to_vault_rel(paths, file)
+        try:
+            raw = file.read_bytes()
+            note = parse_note(raw.decode("utf-8"), rel)
+        except (OSError, ValueError) as exc:
+            warnings.append(f"skipped unparseable note {rel}: {exc}")
+            continue
+        snapshots[rel] = NoteSnapshot(note=note, raw=raw, file=file)
+    return snapshots, warnings
+
+
+def manifest_dir(paths: TiromexPaths) -> Path:
+    """The directory holding the vault's interrupted-apply manifests."""
+    return tx_state_dir() / "staging" / vault_digest(paths)
+
+
+def _read(path: Path) -> bytes | None:
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+def _blob_id(data: bytes) -> str:
+    return hashlib.sha1(b"blob %d\0" % len(data) + data, usedforsecurity=False).hexdigest()
+
+
+def _undo(path: Path, ours: bool, current: bytes | None, original: bytes | None) -> str | None:
+    """Put ``original`` back when ``path`` holds our bytes; return a line when another writer changed it."""
+    if ours:
+        if original is None:
+            path.unlink()
+        else:
+            atomic_write_bytes(path, original)
+        return None
+    if current == original:
+        return None
+    return LEFT_IN_PLACE.format(path)
+
+
+def rollback(writes: dict[Path, bytes], originals: dict[Path, bytes | None]) -> list[str]:
+    """Restore each target that still holds our bytes; name each one another writer changed."""
+    lines: list[str] = []
+    for path, data in writes.items():
+        current = _read(path)
+        line = _undo(path, current == data, current, originals[path])
+        if line is not None:
+            lines.append(line)
+    return lines
+
+
+def _unstage_ours(top: Path, blobs: dict[Path, str]) -> None:
+    """Unstage the targets whose index entry still holds the blob we wrote."""
+    staged = index_blobs(top, list(blobs))
+    ours = [path for path, blob in blobs.items() if staged.get(Path(unicodedata.normalize("NFC", str(path)))) == blob]
+    unstage_paths(top, ours)
+
+
+def _head(top: Path) -> str:
+    """The HEAD sha of ``top``; "" when there is none."""
+    env = {key: value for key, value in os.environ.items() if key not in _GIT_REDIRECT_VARS}
+    env["GIT_OPTIONAL_LOCKS"] = "0"
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(top), "rev-parse", "--verify", "-q", "HEAD"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=GIT_TIMEOUT_SECONDS,
+            env=env,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ApplyError(f"cannot read HEAD of {top}: {exc}") from exc
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def _finish(paths: TiromexPaths, record: RecordUpdate | None, manifest: Path, sha: str) -> None:
+    """Store the record of a landed commit, then drop its manifest; keep the manifest when the store fails."""
+    if record is not None:
+        stored = SourceRecord(sha256=record.sha256, ingested_at=datetime.now(UTC).isoformat(timespec="seconds"))
+        try:
+            if record.old_citation is None:
+                save_record(paths, record.citation, stored)
+            else:
+                move_record(paths, record.old_citation, record.citation, stored)
+        except (OSError, StateError) as exc:
+            raise RecordPendingError(sha, str(exc)) from exc
+    manifest.unlink()
+
+
+def _check_plan(write_set: WriteSet, targets: list[Path]) -> None:
+    dirty = dirty_paths(write_set.top, targets)
+    changed = [target for target in targets if _read(target) != write_set.originals[target]]
+    if dirty or changed:
+        names = ", ".join(sorted({str(path) for path in [*dirty, *changed]}))
+        raise ConcurrentChangeError(f"targets changed since the plan: {names}")
+
+
+def _write_manifest(manifest: Path, write_set: WriteSet, paths: TiromexPaths, header: dict[str, object]) -> None:
+    entries = [
+        {
+            "path": to_vault_rel(paths, target),
+            "original": None if original is None else base64.b64encode(original).decode("ascii"),
+            "sha256": hashlib.sha256(write_set.writes[target]).hexdigest(),
+            "blob": _blob_id(write_set.writes[target]),
+        }
+        for target, original in sorted(write_set.originals.items())
+    ]
+    manifest.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write_text(manifest, json.dumps({**header, "paths": entries}, indent=2) + "\n")
+
+
+def _landed(top: Path, head_before: str, tx_id: str, manifest: Path) -> str | None:
+    try:
+        return landed_commit(top, head_before, f"Tx-Id: {tx_id}")
+    except GitCommitError as exc:
+        raise RecoveryRequiredError(f"cannot tell whether the commit landed, kept {manifest}: {exc}") from exc
+
+
+def _unwind(write_set: WriteSet, manifest: Path) -> list[str]:
+    """Unstage and roll back an apply whose commit did not land; drop the manifest only when both succeed."""
+    try:
+        _unstage_ours(write_set.top, {target: _blob_id(data) for target, data in write_set.writes.items()})
+        lines = rollback(write_set.writes, write_set.originals)
+    except (GitCommitError, OSError) as exc:
+        raise RecoveryRequiredError(f"could not undo the apply, kept {manifest} for the next run: {exc}") from exc
+    manifest.unlink()
+    return lines
+
+
+def apply_and_commit(
+    write_set: WriteSet,
+    *,
+    subject: str,
+    tx_id: str,
+    identity: GitIdentity,
+    manifest: Path,
+    paths: TiromexPaths,
+    record: RecordUpdate | None,
+) -> str:
+    """Write, recheck, commit exactly the write set, then store the record; return the commit sha.
+
+    Raises:
+        ConcurrentChangeError: A target changed between plan and apply or commit; our writes are undone.
+        ApplyError: The commit failed; our writes are undone.
+        RecoveryRequiredError: Undoing failed; the manifest is kept.
+        RecordPendingError: The commit landed but the record was not stored; the manifest is kept.
+    """
+    top, targets = write_set.top, sorted(write_set.writes)
+    _check_plan(write_set, targets)
+    head_before = _head(top)
+    header: dict[str, object] = {
+        "tx_id": tx_id,
+        "subject": subject,
+        "head_before": head_before,
+        "record": None if record is None else asdict(record),
+    }
+    _write_manifest(manifest, write_set, paths, header)
+    try:
+        for target in targets:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            atomic_write_bytes(target, write_set.writes[target])
+        changed = [str(target) for target in targets if _read(target) != write_set.writes[target]]
+        if changed:
+            raise ConcurrentChangeError(f"targets changed before the commit: {', '.join(changed)}")
+        sha = commit_paths(top, targets, f"{subject}\n\nTx-Id: {tx_id}", identity)
+    except BaseException as exc:
+        landed = _landed(top, head_before, tx_id, manifest)
+        if landed is not None:
+            _finish(paths, record, manifest, landed)
+            if isinstance(exc, GitCommitError):
+                return landed
+            raise
+        lines = _unwind(write_set, manifest)
+        if isinstance(exc, (GitCommitError, ConcurrentChangeError)):
+            error = ConcurrentChangeError if isinstance(exc, ConcurrentChangeError) else ApplyError
+            raise error("; ".join([str(exc), *lines])) from exc
+        raise
+    _finish(paths, record, manifest, sha)
+    return sha
+
+
+@dataclass(frozen=True, slots=True)
+class _Journal:
+    """A validated manifest: per target its original bytes, written sha256 and written blob id."""
+
+    subject: str
+    tx_id: str
+    head_before: str
+    record: RecordUpdate | None
+    targets: dict[Path, tuple[bytes | None, str, str]]
+
+
+def _load_manifest(paths: TiromexPaths, manifest: Path) -> _Journal:
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        targets = {
+            confine_write(paths, paths.vault_root / entry["path"]): (
+                None if entry["original"] is None else base64.b64decode(entry["original"], validate=True),
+                str(entry["sha256"]),
+                str(entry["blob"]),
+            )
+            for entry in data["paths"]
+        }
+        record = None if data["record"] is None else RecordUpdate(**data["record"])
+        return _Journal(str(data["subject"]), str(data["tx_id"]), str(data["head_before"]), record, targets)
+    except (ApplyError, OSError, ValueError, KeyError, TypeError) as exc:
+        raise ApplyError(f"refusing interrupted-apply manifest {manifest}, kept for inspection: {exc}") from exc
+
+
+def _undo_journal(top: Path, journal: _Journal) -> list[str]:
+    """Unstage and restore each target that still holds the bytes the interrupted apply wrote."""
+    current = {target: _read(target) for target in journal.targets}
+    ours = {
+        target
+        for target, (_, sha256, _) in journal.targets.items()
+        if (data := current[target]) is not None and hashlib.sha256(data).hexdigest() == sha256
+    }
+    _unstage_ours(top, {target: journal.targets[target][2] for target in ours})
+    lines: list[str] = []
+    for target, (original, _, _) in journal.targets.items():
+        line = _undo(target, target in ours, current[target], original)
+        if target in ours:
+            lines.append(f"restored {target}")
+        elif line is not None:
+            lines.append(line)
+    return lines
+
+
+def recover_interrupted(paths: TiromexPaths, top: Path) -> list[str]:
+    """Finish or undo every apply a crash or signal left behind; return the journal lines.
+
+    Raises:
+        ApplyError: A manifest is unreadable or names a path ``confine_write`` refuses; it is kept.
+        RecordPendingError: A landed commit's record could not be stored; its manifest is kept.
+    """
+    folder = manifest_dir(paths)
+    if not folder.is_dir():
+        return []
+    lines: list[str] = []
+    for manifest in sorted(folder.glob("*.json")):
+        journal = _load_manifest(paths, manifest)
+        lines.append(f"recovered interrupted apply: {journal.subject}")
+        landed = landed_commit(top, journal.head_before, f"Tx-Id: {journal.tx_id}")
+        if landed is not None:
+            _finish(paths, journal.record, manifest, landed)
+            lines.append(f"kept landed commit {landed}")
+            continue
+        lines.extend(_undo_journal(top, journal))
+        manifest.unlink()
+    return lines
+
+
+__all__ = [
+    "ApplyError",
+    "ConcurrentChangeError",
+    "NoteSnapshot",
+    "RecordPendingError",
+    "RecordUpdate",
+    "RecoveryRequiredError",
+    "WriteSet",
+    "apply_and_commit",
+    "confine_write",
+    "manifest_dir",
+    "read_snapshots",
+    "recover_interrupted",
+    "rollback",
+]
