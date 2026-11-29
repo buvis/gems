@@ -411,3 +411,118 @@ class TestNaiveDateOffset:
 
         set_naive_timezone("America/Chicago")
         assert _format_date(datetime(2026, 12, 1, 6, 0, 0, tzinfo=timezone.utc)) == "date: 2026-12-01"
+
+    @pytest.mark.usefixtures("vault_timezone")
+    def test_naive_datetimes_nested_in_lists_and_mappings_are_saved_with_offset(self) -> None:
+        metadata = {
+            "title": "Nested",
+            "events": [datetime(2026, 11, 17, 8, 37, 39), {"at": datetime(2026, 7, 1, 8, 0, 0), "label": "x"}],
+            "deep": {"outer": [{"inner": [datetime(2026, 11, 18, 9, 15, 0)]}]},
+        }
+
+        formatted = MarkdownZettelFormatter.format(ZettelData(metadata=metadata, sections=[("# Nested", "")]))
+
+        assert "2026-11-17T08:37:39+01:00" in formatted
+        assert "2026-07-01T08:00:00+02:00" in formatted
+        assert "2026-11-18T09:15:00+01:00" in formatted
+        assert "2026-11-17 08:37:39\n" not in formatted
+        assert "2026-07-01 08:00:00\n" not in formatted
+        assert "2026-11-18 09:15:00\n" not in formatted
+
+        for zone in ("Europe/Prague", "America/Chicago", "Asia/Tokyo"):
+            set_naive_timezone(zone)
+            reparsed = MarkdownZettelFileParser.parse(formatted).metadata
+            first, second = reparsed["events"]
+            prague = ZoneInfo("Europe/Prague")
+            assert first == datetime(2026, 11, 17, 8, 37, 39, tzinfo=prague)
+            assert second["at"] == datetime(2026, 7, 1, 8, 0, 0, tzinfo=prague)
+            assert second["label"] == "x"
+            assert reparsed["deep"]["outer"][0]["inner"][0] == datetime(2026, 11, 18, 9, 15, 0, tzinfo=prague)
+
+    @pytest.mark.usefixtures("vault_timezone")
+    def test_nested_naive_datetime_is_read_in_the_configured_zone(self) -> None:
+        set_naive_timezone("America/Chicago")
+        metadata = {"title": "Nested", "events": [datetime(2026, 11, 17, 8, 37, 39)]}
+
+        formatted = MarkdownZettelFormatter.format(ZettelData(metadata=metadata, sections=[]))
+
+        assert "2026-11-17T15:37:39+01:00" in formatted
+        set_naive_timezone("Asia/Tokyo")
+        reparsed = MarkdownZettelFileParser.parse(formatted).metadata["events"][0]
+        assert reparsed == datetime(2026, 11, 17, 8, 37, 39, tzinfo=ZoneInfo("America/Chicago"))
+
+    @pytest.mark.usefixtures("vault_timezone")
+    def test_nested_local_midnight_is_written_date_only(self) -> None:
+        metadata = {
+            "title": "Nested",
+            "days": [datetime(2026, 12, 1), {"due": datetime(2026, 12, 2)}, datetime(2026, 12, 3, 0, 0, 1)],
+        }
+
+        formatted = MarkdownZettelFormatter.format(ZettelData(metadata=metadata, sections=[]))
+
+        assert "- 2026-12-01\n" in formatted
+        assert "due: 2026-12-02\n" in formatted
+        assert "2026-12-03T00:00:01+01:00" in formatted
+        assert "2026-12-01T" not in formatted
+        assert "2026-12-02T" not in formatted
+        reparsed = MarkdownZettelFileParser.parse(formatted).metadata["days"]
+        prague = ZoneInfo("Europe/Prague")
+        assert reparsed[0] == datetime(2026, 12, 1, tzinfo=prague)
+        assert reparsed[1]["due"] == datetime(2026, 12, 2, tzinfo=prague)
+        assert reparsed[2] == datetime(2026, 12, 3, 0, 0, 1, tzinfo=prague)
+
+    @pytest.mark.usefixtures("vault_timezone")
+    def test_nested_aware_datetimes_keep_their_instant(self) -> None:
+        ist = timezone(timedelta(hours=5, minutes=30))
+        metadata = {
+            "title": "Nested",
+            "events": [
+                datetime(2026, 11, 17, 8, 37, 39, tzinfo=ist),
+                {"at": datetime(2026, 7, 1, 8, 0, tzinfo=timezone.utc)},
+            ],
+        }
+
+        formatted = MarkdownZettelFormatter.format(ZettelData(metadata=metadata, sections=[]))
+
+        set_naive_timezone("Asia/Tokyo")
+        events = MarkdownZettelFileParser.parse(formatted).metadata["events"]
+        assert events[0] == datetime(2026, 11, 17, 3, 7, 39, tzinfo=timezone.utc)
+        assert events[1]["at"] == datetime(2026, 7, 1, 8, 0, tzinfo=timezone.utc)
+
+    @pytest.mark.usefixtures("vault_timezone")
+    def test_naive_datetime_shared_by_several_places_round_trips_in_each(self) -> None:
+        shared = datetime(2026, 11, 17, 8, 37, 39)
+        shared_list = [datetime(2026, 7, 1, 8, 0, 0)]
+        metadata = {
+            "title": "Shared",
+            "date": shared,
+            "events": [shared, {"again": shared}],
+            "first": shared_list,
+            "second": {"same": shared_list},
+        }
+
+        formatted = MarkdownZettelFormatter.format(ZettelData(metadata=metadata, sections=[]))
+
+        set_naive_timezone("America/Chicago")
+        reparsed = MarkdownZettelFileParser.parse(formatted).metadata
+        prague = ZoneInfo("Europe/Prague")
+        expected = datetime(2026, 11, 17, 8, 37, 39, tzinfo=prague)
+        assert reparsed["date"] == expected
+        assert reparsed["events"][0] == expected
+        assert reparsed["events"][1]["again"] == expected
+        assert reparsed["first"] == [datetime(2026, 7, 1, 8, 0, 0, tzinfo=prague)]
+        assert reparsed["second"]["same"] == reparsed["first"]
+        assert "2026-11-17 08:37:39\n" not in formatted
+        assert "2026-07-01 08:00:00\n" not in formatted
+
+    @pytest.mark.usefixtures("vault_timezone")
+    def test_formatting_nested_datetimes_leaves_the_input_metadata_unchanged(self) -> None:
+        naive = datetime(2026, 11, 17, 8, 37, 39)
+        events = [naive, {"at": naive}]
+        metadata = {"title": "Nested", "events": events}
+
+        MarkdownZettelFormatter.format(ZettelData(metadata=metadata, sections=[]))
+
+        assert metadata["events"] is events
+        assert events[0].tzinfo is None
+        assert events[1]["at"].tzinfo is None
