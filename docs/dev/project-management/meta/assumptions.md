@@ -54,3 +54,10 @@
 - Tess: conflict doubts append after existing doubts on both sides; a member counts as linked when the block already links its target.
 - Orchestrator: split hygiene flags `CONFLICT_CASE_NAMES` as unused; kept for the task 10 qualification runner.
 - Open LOW notes from Pat on task 5 (not fixed): rejected-target check reads the original note, not an earlier supersede in the same payload; duplicate aporia doubts are not deduped; `_apply_conflict` could split per shape; `_edit_index` assumes the body is a byte suffix of the raw text.
+
+## 6: bim tx: shipped ingest prompt, voice loading and the tx-run journal note
+
+- Orchestrator: journal headings are `name.replace("_", " ").capitalize()` in field order; a missing voice.md falls back to the default with a warning; a starter marker anywhere falls back; only the H1 is removed from a voice with front matter.
+- Ivan: the journal title uses the wall clock of `created`'s own zone; the journal id is written unquoted (reads back as int; the validator uses `str()`).
+- Ivan: the prompt keeps klyreon's extra rules (at most four H2 sections, claims of at most 40 words) that no code enforces.
+- Open LOW notes from Pat on task 6 (not fixed): `fields(self)[3:]` slice in journal text; the voice front-matter regex misses CRLF and front-matter-only files; the H1 strip is not anchored to the body start.
