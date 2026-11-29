@@ -1542,3 +1542,5 @@
 {"kind":"handoff","site":"build","edge":"leave","at":1795966873,"phase":"done","prd":"00222-rust-unit-tests-in-ci-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1795982914,"phase":"done","prd":"00222-rust-unit-tests-in-ci-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1795982955,"phase":"build","prd":"00222-rust-unit-tests-in-ci-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1795984372,"phase":"build","prd":"00223-bim-frontend-tests-in-ci-v1.md"}
+{"id":"9c08a36a","kind":"fast-track:tess","task":"00223-bim-frontend-tests-in-ci-v1-c1","queued_at":1795984431,"prompt_bytes":31518}
