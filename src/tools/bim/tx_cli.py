@@ -173,10 +173,10 @@ def tx_ingest(
             return
     tx_settings = settings.tx
     limits = IngestLimits(
-        max_sources or tx_settings.max_sources_per_run,
-        timeout or tx_settings.source_timeout_seconds,
-        tx_settings.max_zettel_body_lines,
-        tx_settings.mirror_settle_minutes,
+        max_sources=max_sources or tx_settings.max_sources_per_run,
+        timeout_seconds=timeout or tx_settings.source_timeout_seconds,
+        max_body_lines=tx_settings.max_zettel_body_lines,
+        settle_minutes=tx_settings.mirror_settle_minutes,
     )
     identity, mirrors = tx_identity(tx_settings), get_mirror_roots(settings)
     run = CommandTxIngest(paths, mirrors, backend=backend, identity=identity, limits=limits, path=path, dry_run=dry_run)
