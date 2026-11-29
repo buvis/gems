@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 import pytest
-from engram.client import EmbeddingEntry, EngramConfig, PackBudget
+from engram.client import FRAMING_OVERHEAD_TOKENS, EmbeddingEntry, EngramConfig, PackBudget
 from engram.settings import (
     DB_NAME,
     DEFAULT_EMBEDDINGS,
@@ -71,9 +71,9 @@ def _resolve_error(tmp_path: Path, yaml_text: str) -> str:
     return str(exc.value)
 
 
-def _entry_error(endpoint: str) -> str:
+def _entry_error(endpoint: str, entry_id: str) -> str:
     with pytest.raises(ValueError) as exc:
-        EmbeddingEntry(id="probe", endpoint=endpoint)
+        EmbeddingEntry(id=entry_id, endpoint=endpoint)
     return str(exc.value)
 
 
@@ -122,10 +122,21 @@ class TestDefaults:
         assert second.data_dir == other / ".local" / "share" / "engram"
         assert second.db_path == other / ".local" / "share" / "engram" / "engram.db"
 
-    def test_tilde_data_dir_expands_through_path_home_not_env_home(self, home):
-        settings = EngramSettings(data_dir="~/engram-data")
-        assert settings.data_dir == home / "engram-data"
-        assert settings.db_path == home / "engram-data" / "engram.db"
+    @pytest.mark.parametrize(
+        ("raw", "relative"),
+        [("~/engram-data", "engram-data"), ("~/a/b", "a/b"), ("~", ".")],
+    )
+    def test_tilde_data_dir_expands_through_path_home_not_env_home(self, home, raw, relative):
+        settings = EngramSettings(data_dir=raw)
+        assert settings.data_dir == home / relative
+        assert settings.db_path == home / relative / "engram.db"
+
+    @pytest.mark.parametrize(("raw", "relative"), [("~/env-data", "env-data"), ("~", ".")])
+    def test_tilde_data_dir_from_env_expands_through_path_home(self, home, monkeypatch, raw, relative):
+        monkeypatch.setenv("BUVIS_ENGRAM_DATA_DIR", raw)
+        settings, _ = resolve_settings()
+        assert settings.data_dir == home / relative
+        assert settings.db_path == home / relative / "engram.db"
 
     def test_absolute_data_dir_is_kept(self, tmp_path):
         settings = EngramSettings(data_dir=tmp_path / "abs")
@@ -147,7 +158,7 @@ class TestYamlOverrides:
             "pinned_id: model-b\n"
             "code:\n  exclude_globs: ['vendor/**', '*.lock']\n"
             "transcripts:\n  in_flight_seconds: 42\n  error_patterns: ['Traceback', 'FAILED \\d+']\n"
-            "pack:\n  hard_cap_tokens: 3000\n  similar_cap_tokens: 900\n",
+            "pack:\n  hard_cap_tokens: 3600\n  similar_cap_tokens: 900\n",
         )
         settings, legacy_only = resolve_settings(config)
         assert legacy_only is False
@@ -159,9 +170,31 @@ class TestYamlOverrides:
         assert settings.code.exclude_globs == ("vendor/**", "*.lock")
         assert settings.transcripts.in_flight_seconds == 42
         assert settings.transcripts.error_patterns == ("Traceback", "FAILED \\d+")
-        assert settings.pack.hard_cap_tokens == 3000
+        assert settings.pack.hard_cap_tokens == 3600
         assert settings.pack.similar_cap_tokens == 900
         assert settings.pack.reuse_cap_tokens == PackBudget().reuse_cap_tokens
+
+    def test_yaml_data_dir_moves_the_database(self, tmp_path):
+        data_dir = tmp_path / "x"
+        config = _write(tmp_path / "buvis-engram.yaml", f"data_dir: '{data_dir}'\n")
+        settings, _ = resolve_settings(config)
+        assert settings.data_dir == data_dir
+        assert settings.db_path == data_dir / "engram.db"
+        assert settings.legacy_config_path == data_dir / "config.toml"
+
+    def test_env_data_dir_beats_yaml_data_dir(self, tmp_path, monkeypatch):
+        config = _write(tmp_path / "buvis-engram.yaml", f"data_dir: '{tmp_path / 'from-yaml'}'\n")
+        monkeypatch.setenv("BUVIS_ENGRAM_DATA_DIR", str(tmp_path / "from-env"))
+        settings, _ = resolve_settings(config)
+        assert settings.data_dir == tmp_path / "from-env"
+        assert settings.db_path == tmp_path / "from-env" / "engram.db"
+
+    def test_env_code_section_beats_yaml_code_section(self, tmp_path, monkeypatch):
+        config = _write(tmp_path / "buvis-engram.yaml", "code:\n  exclude_globs: ['from-yaml/**']\n")
+        assert resolve_settings(config)[0].code.exclude_globs == ("from-yaml/**",)
+        monkeypatch.setenv("BUVIS_ENGRAM_CODE", '{"exclude_globs": ["a", "b"]}')
+        settings, _ = resolve_settings(config)
+        assert settings.code.exclude_globs == ("a", "b")
 
     def test_machine_local_layer_overrides_shared_layer(self, home):
         _write(
@@ -192,21 +225,34 @@ class TestYamlOverrides:
 
 
 class TestEmbeddingValidation:
-    def test_loopback_endpoint_with_port_is_accepted(self):
-        entry = EmbeddingSettings(id="m", endpoint="http://127.0.0.1:9000/v1")
-        assert (entry.id, entry.endpoint) == ("m", "http://127.0.0.1:9000/v1")
+    @pytest.mark.parametrize("endpoint", ["http://127.0.0.1:9000/v1", "http://localhost:9000/v1"])
+    def test_loopback_endpoint_with_port_is_accepted(self, tmp_path, endpoint):
+        entry = EmbeddingSettings(id="m", endpoint=endpoint)
+        assert (entry.id, entry.endpoint) == ("m", endpoint)
+        config = _write(tmp_path / "buvis-engram.yaml", f"embedding:\n  - id: m\n    endpoint: '{endpoint}'\n")
+        settings, _ = resolve_settings(config)
+        assert [(e.id, e.endpoint) for e in settings.embedding] == [("m", endpoint)]
 
-    def test_non_loopback_endpoint_is_rejected_with_the_entry_message(self, tmp_path):
-        expected = _entry_error("http://10.0.0.5:8081/v1")
+    @pytest.mark.parametrize(
+        "endpoint",
+        [
+            "http://10.0.0.5:8081/v1",
+            "http://example.com:80/v1",
+            "http://8.8.8.8:53/v1",
+            "http://[::1]:9000/v1",
+        ],
+    )
+    def test_non_loopback_endpoint_is_rejected_with_the_entry_message(self, tmp_path, endpoint):
+        expected = _entry_error(endpoint, "m")
         with pytest.raises(ValidationError) as exc:
-            EmbeddingSettings(id="m", endpoint="http://10.0.0.5:8081/v1")
+            EmbeddingSettings(id="m", endpoint=endpoint)
         assert expected in str(exc.value)
-        message = _resolve_error(tmp_path, "embedding:\n  - id: m\n    endpoint: http://10.0.0.5:8081/v1\n")
+        message = _resolve_error(tmp_path, f"embedding:\n  - id: m\n    endpoint: '{endpoint}'\n")
         assert expected in message
         assert "\n" not in message
 
     def test_endpoint_without_port_is_rejected_with_the_entry_message(self):
-        expected = _entry_error("http://127.0.0.1/v1")
+        expected = _entry_error("http://127.0.0.1/v1", "m")
         with pytest.raises(ValidationError) as exc:
             EmbeddingSettings(id="m", endpoint="http://127.0.0.1/v1")
         assert expected in str(exc.value)
@@ -227,7 +273,7 @@ class TestEmbeddingValidation:
             "embedding:\n  - id: ok\n    endpoint: http://127.0.0.1:9000/v1\n"
             "  - id: bad\n    endpoint: http://192.168.1.2:9000/v1\n",
         )
-        assert _entry_error("http://192.168.1.2:9000/v1") in message
+        assert _entry_error("http://192.168.1.2:9000/v1", "bad") in message
         assert "at least 1 item" not in message
         assert "embedding must list at least one entry" not in message
 
@@ -271,10 +317,24 @@ class TestPackValidation:
         )
         assert found is not None
         section_sum = int(found.group(1))
-        assert section_sum >= 1400 + 1000 + 1000 + 500
+        assert section_sum == 1400 + 1000 + 1000 + 500 + FRAMING_OVERHEAD_TOKENS
         assert PackSettings(hard_cap_tokens=section_sum).hard_cap_tokens == section_sum
         with pytest.raises(ValidationError, match=rf"exceed hard_cap_tokens \({section_sum - 1}\)"):
             PackSettings(hard_cap_tokens=section_sum - 1)
+
+    @pytest.mark.parametrize("name", ["reuse_cap_tokens", "findings_cap_tokens"])
+    def test_one_oversized_section_alone_breaks_the_hard_cap(self, name):
+        caps = {"similar_cap_tokens": 400, "reuse_cap_tokens": 300, "findings_cap_tokens": 200, "prose_cap_tokens": 100}
+        caps[name] += 1000
+        section_sum = sum(caps.values()) + FRAMING_OVERHEAD_TOKENS
+        with pytest.raises(ValidationError) as exc:
+            PackSettings(hard_cap_tokens=2000, **caps)
+        assert f"pack section caps plus framing overhead ({section_sum}) exceed hard_cap_tokens (2000)" in str(
+            exc.value
+        )
+        assert PackSettings(hard_cap_tokens=section_sum, **caps).to_budget() == PackBudget(
+            hard_cap_tokens=section_sum, **caps
+        )
 
     def test_smaller_sections_fit_a_smaller_hard_cap(self):
         pack = PackSettings(
@@ -325,10 +385,16 @@ class TestTranscriptValidation:
         assert TranscriptSettings().error_patterns is None
         assert EngramSettings().transcripts.error_patterns is None
 
-    def test_invalid_regex_is_named_in_the_error(self, tmp_path):
+    @pytest.mark.parametrize(
+        ("patterns", "bad"),
+        [(["Traceback", "[unclosed", "ok"], "[unclosed"), (["bad(", "ok"], "bad("), (["bad("], "bad(")],
+    )
+    def test_invalid_regex_at_any_position_is_named_in_the_error(self, patterns, bad):
         with pytest.raises(ValidationError) as exc:
-            TranscriptSettings(error_patterns=["Traceback", "[unclosed", "ok"])
-        assert "invalid regex in transcripts.error_patterns: '[unclosed'" in str(exc.value)
+            TranscriptSettings(error_patterns=patterns)
+        assert f"invalid regex in transcripts.error_patterns: {bad!r}" in str(exc.value)
+
+    def test_invalid_regex_is_named_in_the_error(self, tmp_path):
         message = _resolve_error(tmp_path, "transcripts:\n  error_patterns: ['fine', 'bad(']\n")
         assert "invalid regex in transcripts.error_patterns: 'bad('" in message
         assert "'fine'" not in message
@@ -382,6 +448,25 @@ class TestLegacyDetection:
         assert load_settings().pinned_id == NOMIC
         assert settings.pinned_id == NOMIC
 
+    @pytest.mark.parametrize("field", ENGRAM_FIELDS)
+    def test_yaml_setting_any_single_engram_field_suppresses_legacy_error(self, home, field):
+        legacy = self._legacy_toml(home)
+        yaml_by_field = {
+            "embedding": "embedding:\n  - id: m\n    endpoint: 'http://127.0.0.1:9000/v1'\n",
+            "pinned_id": f"pinned_id: {NOMIC}\n",
+            "code": "code:\n  exclude_globs: ['x/**']\n",
+            "transcripts": "transcripts:\n  in_flight_seconds: 30\n",
+            "pack": "pack:\n  hard_cap_tokens: 4500\n",
+            # Same directory as the legacy TOML, so only the YAML source can clear legacy_only.
+            "data_dir": f"data_dir: '{legacy.parent}'\n",
+        }
+        assert set(yaml_by_field) == set(ENGRAM_FIELDS)
+        _write(home / ".config" / "buvis" / "buvis-engram.yaml", yaml_by_field[field])
+        settings, legacy_only = resolve_settings()
+        assert settings.legacy_config_path == legacy
+        assert legacy_only is False
+        assert load_settings() == settings
+
     def test_yaml_with_only_global_keys_still_counts_as_legacy_only(self, home, tmp_path):
         self._legacy_toml(home)
         config = _write(tmp_path / "buvis-engram.yaml", "debug: true\n")
@@ -419,7 +504,7 @@ class TestLoadConfig:
             "  - id: model-b\n    endpoint: http://127.0.0.1:9102/v1\n"
             "pinned_id: model-a\n"
             "code:\n  exclude_globs: ['dist/**', 'node_modules/**']\n"
-            "pack:\n  hard_cap_tokens: 3500\n  prose_cap_tokens: 300\n",
+            "pack:\n  hard_cap_tokens: 3850\n  prose_cap_tokens: 300\n",
         )
         cfg = load_config(load_settings(config))
         expected = EngramConfig(
@@ -429,7 +514,7 @@ class TestLoadConfig:
             ],
             pinned_id="model-a",
             config_path=Path(),
-            pack_budget=PackBudget(hard_cap_tokens=3500, prose_cap_tokens=300),
+            pack_budget=PackBudget(hard_cap_tokens=3850, prose_cap_tokens=300),
             exclude_globs=("dist/**", "node_modules/**"),
         )
         assert dataclasses.replace(cfg, config_path=Path()) == dataclasses.replace(expected, config_path=Path())
