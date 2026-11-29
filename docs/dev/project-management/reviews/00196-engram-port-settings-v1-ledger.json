@@ -166,5 +166,45 @@
     "issue": "The `${...}` escape covers values only. The leading \"not carried over\" comment in `legacy_yaml` names unknown TOML keys unescaped, and the gems loader substitutes `${VAR}` over the whole file text including comments. A key such as `${FOO}` could make the saved preview fail to load. Apply `_escape_dollar_brace` to the comment text as well",
     "file": "src/tools/engram/settings.py:278",
     "reason": "single-voice, so review-close refuses a task; the gate judged it a real defect and deferred it to batch end"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Both dispatch ledgers record two completion events each for Bob and Carl in cycle 1, with different elapsed times and only one queue event per dispatch",
+    "file": "docs/dev/project-management/autopilot/dispatch-metrics.jsonl:1442",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The new pin test covers the merged result. It leaves context restoration untested when the resolver raises before returning settings",
+    "file": "tests/tools/engram/test_settings.py:226",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The tightened regex test passes against the base revision because it now requires the error type that production already raised",
+    "file": "tests/tools/engram/test_transcripts.py:590",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "nudge silences the \"buvis.pybase.configuration\" logger, but mcp does not. A config-layer log record during mcp goes to the stderr last-resort handler, not stdout, so the JSON-RPC stream stays clean",
+    "file": "src/tools/engram/cli.py:636",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The legacy detector looks for config.toml only under the resolved data_dir. If a user moves data_dir through env or non-Engram YAML while the old TOML sits at the default path, the preview won't fire. Consistent with \"no Engram YAML applies\"; an edge, not a defect",
+    "file": "src/tools/engram/settings.py:182",
+    "reason": "single-voice"
   }
 ]
