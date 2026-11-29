@@ -1594,3 +1594,11 @@
 {"kind":"handoff","site":"done","edge":"leave","at":1795987450,"phase":"build","prd":"00225-zettel-extract-reference-split-v1.md"}
 {"kind":"handoff","site":"build","edge":"resume","at":1795987465,"phase":"build","prd":"00226-python-filename-title-digits-v1.md"}
 {"kind":"handoff","site":"build","edge":"leave","at":1795987788,"phase":"review","prd":"00226-python-filename-title-digits-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1795987813,"phase":"review","prd":"00226-python-filename-title-digits-v1.md"}
+{"id":"18eac405","kind":"bob","task":"review-00226-c1-20261129","queued_at":1795987864,"prompt_bytes":13452}
+{"id":"f16cc091","kind":"carl","task":"review-00226-c1-20261129","queued_at":1795987864,"prompt_bytes":6642}
+{"id":"18eac405","ended_at":1795987952,"elapsed_s":88,"outcome":"error","detail":"exit 3"}
+{"id":"f16cc091","ended_at":1795987953,"elapsed_s":89,"outcome":"error","detail":"exit 3"}
+{"id":"18eac405","ended_at":1795988030,"elapsed_s":166,"outcome":"ok","detail":null}
+{"id":"f16cc091","ended_at":1795988030,"elapsed_s":166,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1795988047,"phase":"done","prd":"00226-python-filename-title-digits-v1.md"}
