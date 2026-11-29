@@ -144,3 +144,19 @@ class TestGroupedTests:
         assert "tests/tools/broken --cov=src/tools/broken" in result.stdout
         assert "tests/tools/pinger --cov=src/tools/pinger" in result.stdout
         assert result.stdout.count("--cov-fail-under=50") == 2
+
+
+class TestRustUnitTests:
+    def test_lint_job_runs_cargo_test_after_toolchain_and_python(self):
+        jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+        steps = jobs["lint"]["steps"]
+        uses = [step.get("uses", "") for step in steps]
+        toolchain = next(i for i, use in enumerate(uses) if use.startswith("dtolnay/rust-toolchain@"))
+        python = next(i for i, use in enumerate(uses) if use.startswith("actions/setup-python@"))
+        index, step = next((i, step) for i, step in enumerate(steps) if step.get("name") == "Run Rust unit tests")
+        assert step["run"] == "cargo test --locked --manifest-path src/rust/Cargo.toml"
+        assert "if" not in step
+        assert index > max(toolchain, python)
+        assert (WORKFLOW.parents[2] / "src/rust/Cargo.lock").is_file()
+        runs = [step.get("run", "") for job in jobs.values() for step in job.get("steps", [])]
+        assert not any("cargo fmt" in run for run in runs)
