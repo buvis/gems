@@ -1,6 +1,8 @@
 import io
 import json
+import logging
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -202,6 +204,37 @@ def test_dollar_brace_patterns_round_trip_without_env_substitution(monkeypatch):
     assert transcripts._load_error_patterns() == patterns
 
 
+DOLLAR_BRACE_TOML = """[[embedding]]
+id = "m/${USER}"
+endpoint = "http://127.0.0.1:9201/v1/${HOME}"
+
+[pinned]
+id = "m/${USER}"
+
+[code]
+exclude_globs = ["${HOME}/**"]
+"""
+
+
+def test_dollar_brace_in_every_copied_value_round_trips_without_env_substitution(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", "/substituted-home")
+    monkeypatch.setenv("USER", "substituted-user")
+    toml_path = write_legacy(DOLLAR_BRACE_TOML)
+
+    text = settings.legacy_yaml(toml_path)
+
+    assert "$${HOME}" in text
+    assert "$${USER}" in text
+    assert re.search(r"(?<!\$)\$\{", text) is None
+    assert "substituted-" not in text
+    yaml_file = tmp_path / "buvis-engram.yaml"
+    yaml_file.write_text(text, encoding="utf-8")
+    resolved, _ = settings.resolve_settings(config_path=yaml_file)
+    assert list(resolved.code.exclude_globs) == ["${HOME}/**"]
+    assert [(e.id, e.endpoint) for e in resolved.embedding] == [("m/${USER}", "http://127.0.0.1:9201/v1/${HOME}")]
+    assert resolved.pinned_id == "m/${USER}"
+
+
 # --- legacy_yaml: key order and the unknown-keys comment ---
 
 ALL_KEYS_TOML = """alpha = 1
@@ -297,26 +330,58 @@ def test_unreadable_toml_raises_one_line_invalid_legacy_config(tmp_path):
     assert not missing.exists()
 
 
+SHORTLIST_A = '[[embedding]]\nid = "m/a"\nendpoint = "http://127.0.0.1:9201/v1"\n'
+# (TOML text, a substring naming the offending key or value)
 WRONG_SHAPES = [
-    'embedding = "x"\n',
-    '[[embedding]]\nid = "m/a"\n',
-    'pinned = "x"\n',
-    '[[embedding]]\nid = "m/a"\nendpoint = "http://127.0.0.1:9201/v1"\nweight = 2\n',
-    '[transcripts]\nerror_patterns = "Traceback"\n',
-    '[pinned]\nid = "nope/model"\n',
-    "[pack]\nhard_cap_tokens = 10\n",
-    '[[embedding]]\nid = "m/a"\nendpoint = "http://example.com:80/v1"\n',
+    ('embedding = "x"\n', "embedding"),
+    ('[[embedding]]\nid = "m/a"\n', "endpoint"),
+    ('pinned = "x"\n', "pinned"),
+    (SHORTLIST_A + "weight = 2\n", "weight"),
+    ('[transcripts]\nerror_patterns = "Traceback"\n', "error_patterns"),
+    ('[transcripts]\nerror_patterns = ["("]\n', "error_patterns"),
+    ("[transcripts]\nin_flight_seconds = 0\n", "in_flight_seconds"),
+    ('[pinned]\nid = "nope/model"\n', "nope/model"),
+    (SHORTLIST_A + '\n[pinned]\nid = "m/zzz"\n', "m/zzz"),
+    ("[pack]\nhard_cap_tokens = 10\n", "hard_cap_tokens"),
+    ("[pack]\nprose_cap_tokens = -1\n", "prose_cap_tokens"),
+    ("[pack]\nhard_cap_tokens = 4000\nsimilar_cap_tokens = 3900\n", "hard_cap_tokens"),
+    ('[[embedding]]\nid = "m/a"\nendpoint = "http://example.com:80/v1"\n', "example.com"),
+    ('[[embedding]]\nid = "m/a"\nendpoint = "http://127.0.0.1/v1"\n', "http://127.0.0.1/v1"),
+    ('[[embedding]]\nid = "m/a"\nendpoint = "http://evil.com/127.0.0.1"\n', "evil.com"),
 ]
 
 
-@pytest.mark.parametrize("toml_text", WRONG_SHAPES)
-def test_wrong_shaped_toml_raises_one_line_invalid_legacy_config(toml_text):
+@pytest.mark.parametrize(("toml_text", "offender"), WRONG_SHAPES)
+def test_wrong_shaped_toml_raises_one_line_error_naming_the_offender(toml_text, offender):
     toml_path = write_legacy(toml_text)
+    prefix = f"{toml_path}: invalid legacy config: "
 
     with pytest.raises(EngramSettingsError) as exc_info:
         settings.legacy_yaml(toml_path)
 
-    assert one_line_message(exc_info.value).startswith(f"{toml_path}: invalid legacy config: ")
+    message = one_line_message(exc_info.value)
+    assert message.startswith(prefix)
+    assert offender in message.removeprefix(prefix)
+
+
+def test_unknown_key_inside_pinned_is_named_not_dropped():
+    toml_path = write_legacy(SHORTLIST_A + '\n[pinned]\nid = "m/a"\nnote = 1\n')
+    prefix = f"{toml_path}: invalid legacy config: "
+
+    try:
+        text = settings.legacy_yaml(toml_path)
+    except EngramSettingsError as exc:
+        message = one_line_message(exc)
+        assert message.startswith(prefix)
+        assert "note" in message.removeprefix(prefix)
+        return
+
+    head, _, body = text.partition("\n")
+    assert head == "# not carried over (unknown to engram): pinned.note"
+    assert yaml.safe_load(body) == {
+        "embedding": [{"id": "m/a", "endpoint": "http://127.0.0.1:9201/v1"}],
+        "pinned_id": "m/a",
+    }
 
 
 EMPTY_MAPPINGS = [
@@ -350,6 +415,10 @@ def test_legacy_preview_returns_path_and_yaml_only_when_toml_is_the_only_config(
     yaml_file.write_text("transcripts:\n  in_flight_seconds: 300\n", encoding="utf-8")
     assert settings.legacy_preview(config_path=yaml_file) is None
     assert settings.legacy_preview() == (toml_path, settings.legacy_yaml(toml_path))
+
+    fieldless_yaml = tmp_path / "fieldless.yaml"
+    fieldless_yaml.write_text("# unrelated comment, no engram field\n", encoding="utf-8")
+    assert settings.legacy_preview(config_path=fieldless_yaml) == (toml_path, settings.legacy_yaml(toml_path))
 
 
 def test_legacy_preview_reads_the_toml_from_the_configured_data_dir(tmp_path, monkeypatch):
@@ -445,16 +514,18 @@ def test_engram_yaml_takes_precedence_over_the_preview(monkeypatch, capsys):
 
 
 @pytest.mark.parametrize(
-    "toml_text",
+    ("toml_text", "offender"),
     [
-        "[[embedding]\nid = 'x'\n",
-        'embedding = "x"\n',
-        '[[embedding]]\nid = "m/a"\n',
-        '[transcripts]\nerror_patterns = "Traceback"\n',
+        ("[[embedding]\nid = 'x'\n", None),
+        ('embedding = "x"\n', "embedding"),
+        ('[[embedding]]\nid = "m/a"\n', "endpoint"),
+        ('[transcripts]\nerror_patterns = "Traceback"\n', "error_patterns"),
+        ("[pack]\nprose_cap_tokens = -1\n", "prose_cap_tokens"),
     ],
 )
-def test_invalid_legacy_toml_fails_operator_command_with_one_line(capsys, toml_text):
+def test_invalid_legacy_toml_fails_operator_command_with_one_line(capsys, toml_text, offender):
     toml_path = write_legacy(toml_text)
+    prefix = f"engram: {toml_path}: invalid legacy config: "
 
     code = cli.main(["status"])
 
@@ -463,9 +534,9 @@ def test_invalid_legacy_toml_fails_operator_command_with_one_line(capsys, toml_t
     assert captured.out == ""
     lines = captured.err.splitlines()
     assert len(lines) == 1
-    assert lines[0].startswith("engram: ")
-    assert "invalid legacy config" in lines[0]
-    assert str(toml_path) in lines[0]
+    assert lines[0].startswith(prefix)
+    if offender is not None:
+        assert offender in lines[0].removeprefix(prefix)
 
 
 @pytest.mark.parametrize("toml_text", ["# only a comment\n", '[pinned]\nid = ""\n'])
@@ -522,6 +593,11 @@ def run_nudge_cli(monkeypatch, host: str, payload: str) -> tuple[int, str, str]:
     return cli.main(["nudge", host]), stdout.getvalue(), stderr.getvalue()
 
 
+def config_logging_state() -> tuple:
+    config_logger = logging.getLogger("buvis.pybase.configuration")
+    return logging.root.manager.disable, list(config_logger.handlers), config_logger.propagate
+
+
 @pytest.mark.parametrize("host", ["copilot", "plain"])
 def test_nudge_stays_quiet_with_legacy_only_config(monkeypatch, broad_search_payload, host):
     toml_path = write_legacy(PRODUCTION_TOML)
@@ -535,6 +611,31 @@ def test_nudge_stays_quiet_with_legacy_only_config(monkeypatch, broad_search_pay
     assert len(lines) <= 1
     assert all(line.startswith("engram nudge:") for line in lines)
     assert toml_path.read_bytes() == original
+
+
+def test_nudge_restores_logging_state_after_silencing_config_warnings(monkeypatch, broad_search_payload):
+    write_legacy(PRODUCTION_TOML)
+    before = config_logging_state()
+
+    code, _, _ = run_nudge_cli(monkeypatch, "plain", broad_search_payload)
+
+    assert code == 0
+    assert config_logging_state() == before
+    assert logging.root.manager.disable == 0
+
+
+def test_operator_command_still_reports_unknown_config_keys(caplog, capsys):
+    shared = Path.home() / ".config" / "buvis" / "config.yaml"
+    shared.parent.mkdir(parents=True, exist_ok=True)
+    shared.write_text("unknown_probe_key: 1\n", encoding="utf-8")
+    write_legacy(PRODUCTION_TOML)
+
+    with caplog.at_level(logging.WARNING):
+        code = cli.main(["status"])
+
+    assert code == 1
+    assert logging.root.manager.disable == 0
+    assert "unknown_probe_key" in caplog.text + capsys.readouterr().err
 
 
 @pytest.mark.parametrize("host", ["copilot", "plain"])
