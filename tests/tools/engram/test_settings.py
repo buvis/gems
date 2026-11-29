@@ -223,6 +223,17 @@ class TestYamlOverrides:
         with pytest.raises(EngramSettingsError, match="not-a-model"):
             resolve_settings()
 
+    def test_env_pin_is_checked_against_the_yaml_shortlist_not_the_defaults(self, tmp_path, monkeypatch):
+        yaml_text = "embedding:\n  - id: custom\n    endpoint: http://127.0.0.1:9101/v1\n"
+        config = _write(tmp_path / "buvis-engram.yaml", yaml_text)
+        monkeypatch.setenv("BUVIS_ENGRAM_PINNED_ID", "custom")
+        assert resolve_settings(config)[0].pinned_id == "custom"
+
+        monkeypatch.setenv("BUVIS_ENGRAM_PINNED_ID", QWEN)
+        with pytest.raises(EngramSettingsError) as excinfo:
+            resolve_settings(config)
+        assert str(excinfo.value) == f"pinned_id {QWEN!r} is not in the embedding shortlist"
+
 
 class TestEmbeddingValidation:
     @pytest.mark.parametrize("endpoint", ["http://127.0.0.1:9000/v1", "http://localhost:9000/v1"])

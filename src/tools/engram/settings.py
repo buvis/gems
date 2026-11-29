@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Annotated, Any, ClassVar
 
@@ -26,6 +27,16 @@ DEFAULT_EMBEDDINGS: tuple[tuple[str, str], ...] = (
 )
 
 PositiveInt = Annotated[int, Field(gt=0)]
+
+# The resolver validates an env-only instance before it merges YAML, so resolve_settings
+# defers the pin check and runs it on the merged result (env pin, YAML shortlist).
+_defer_pin_check: ContextVar[bool] = ContextVar("_defer_pin_check", default=False)
+
+
+def _pin_error(pinned_id: str | None, embedding: tuple[EmbeddingSettings, ...]) -> str | None:
+    if pinned_id is None or pinned_id in {e.id for e in embedding}:
+        return None
+    return f"pinned_id {pinned_id!r} is not in the embedding shortlist"
 
 
 def _require_positive_int(value: object, label: str) -> None:
@@ -158,8 +169,9 @@ class EngramSettings(GlobalSettings):
     def _shortlist_is_valid(self) -> EngramSettings:
         if not self.embedding:
             raise ValueError("embedding must list at least one entry")
-        if self.pinned_id is not None and self.pinned_id not in {e.id for e in self.embedding}:
-            raise ValueError(f"pinned_id {self.pinned_id!r} is not in the embedding shortlist")
+        error = None if _defer_pin_check.get() else _pin_error(self.pinned_id, self.embedding)
+        if error:
+            raise ValueError(error)
         return self
 
     @property
@@ -183,10 +195,16 @@ def resolve_settings(config_path: Path | None = None) -> tuple[EngramSettings, b
         EngramSettingsError: The configuration is invalid; the message is one line.
     """
     resolver = ConfigResolver()
+    token = _defer_pin_check.set(True)
     try:
         settings = resolver.resolve(EngramSettings, config_path=config_path)
     except ConfigurationError as err:
         raise EngramSettingsError("; ".join(s.strip() for s in str(err).splitlines() if s.strip())) from err
+    finally:
+        _defer_pin_check.reset(token)
+    pin_error = _pin_error(settings.pinned_id, settings.embedding)
+    if pin_error:
+        raise EngramSettingsError(pin_error)
     sources = resolver.sources
     legacy_only = settings.legacy_config_path.is_file() and not any(
         sources.get(name) is ConfigSource.YAML for name in ENGRAM_FIELDS
