@@ -10,6 +10,8 @@ from buvis.pybase.zettel.infrastructure.persistence.file_parsers.zettel_file_par
 READER = "buvis.pybase.zettel.infrastructure.persistence.file_parsers.zettel_file_parser.FileMetadataReader"
 EARLIER_FILE_SYSTEM_DATE = datetime(2001, 2, 3, 4, 5, 6, tzinfo=timezone.utc)
 INDIA = timezone(timedelta(hours=5, minutes=30))
+# ASCII digits -> fullwidth digits (U+FF10..U+FF19), Unicode decimal digits that str.isdigit() accepts.
+FULLWIDTH = str.maketrans("0123456789", "".join(chr(0xFF10 + digit) for digit in range(10)))
 
 SUFFIX_CASES = [
     (f"202401151430{second} note.md", datetime(2024, 1, 15, 14, 30, 59, tzinfo=timezone.utc))
@@ -161,3 +163,41 @@ class TestGetDateFromFile:
             assert f"{result:%Y%m%d%H%M%S}" == f"{expected:%Y%m%d%H%M%S}"
         mock_reader.get_creation_datetime.assert_called_once_with(f)
         mock_reader.get_first_commit_datetime.assert_called_once_with(f)
+
+    @pytest.mark.parametrize(
+        ("file_name", "expected"),
+        [
+            (
+                f"202401151430{'22'.translate(FULLWIDTH)} note.md",
+                datetime(2024, 1, 15, 14, 30, 22, tzinfo=timezone.utc),
+            ),
+            (f"202401151430{'05'.translate(FULLWIDTH)}.md", datetime(2024, 1, 15, 14, 30, 5, tzinfo=timezone.utc)),
+            (
+                f"202401151430{'60'.translate(FULLWIDTH)} note.md",
+                datetime(2024, 1, 15, 14, 30, 59, tzinfo=timezone.utc),
+            ),
+            (f"202401151430{'99'.translate(FULLWIDTH)}.md", datetime(2024, 1, 15, 14, 30, 59, tzinfo=timezone.utc)),
+            (
+                f"{'20240115143022'.translate(FULLWIDTH)} note.md",
+                datetime(2024, 1, 15, 14, 30, 22, tzinfo=timezone.utc),
+            ),
+        ],
+        ids=["fullwidth-22-stays", "fullwidth-05-stays", "fullwidth-60-to-59", "fullwidth-99-to-59", "all-fullwidth"],
+    )
+    @patch(READER)
+    def test_filename_seconds_suffix_is_numeric(
+        self, mock_reader, tmp_path, file_name: str, expected: datetime
+    ) -> None:
+        mock_reader.get_creation_datetime.return_value = EARLIER_FILE_SYSTEM_DATE
+        mock_reader.get_first_commit_datetime.return_value = EARLIER_FILE_SYSTEM_DATE
+        assert not file_name.isascii()
+        f = tmp_path / file_name
+        f.touch()
+
+        result = _get_date_from_file(f)
+
+        assert result == expected
+        assert result.tzinfo == timezone.utc
+        assert f"{result:%Y%m%d%H%M%S}" == f"{expected:%Y%m%d%H%M%S}"
+        mock_reader.get_creation_datetime.assert_not_called()
+        mock_reader.get_first_commit_datetime.assert_not_called()
