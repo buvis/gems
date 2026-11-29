@@ -358,6 +358,27 @@ class TestArticleWorkflow:
         assert _head(mirror) == head
         _assert_unrelated_work_survives(mirror)
 
+    def test_failed_unstage_still_removes_note_and_original(
+        self, scratch_vault: ScratchVault, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        from bim.shared.git_commit import GitCommitError
+
+        mirror = scratch_mirror(monkeypatch, tmp_path)
+        _seed(mirror)
+        _refusing_hook(mirror)
+
+        def broken_unstage(_root: Path, _paths: object) -> None:
+            raise GitCommitError("git reset failed: index locked")
+
+        cmd = article_command(scratch_vault, _article(), {"git": mirror})
+        with patch("bim.commands.create_note.create_note.unstage_paths", broken_unstage):
+            result = cmd.execute()
+
+        assert result.success is False
+        assert (result.error or "").endswith("; cleanup failed: git reset failed: index locked")
+        assert list(scratch_vault[0].rglob("*.md")) == []
+        assert list(mirror.rglob("T.md")) == []
+
     def test_article_interrupted_commit_removes_note_and_original(
         self, scratch_vault: ScratchVault, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:

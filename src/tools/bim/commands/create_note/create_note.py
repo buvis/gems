@@ -4,6 +4,7 @@ import os
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -162,12 +163,18 @@ class CommandCreateNote:
                 f"cannot commit the article original in mirror root {citation.root!r}: {exc}; "
                 "the note and the original were removed"
             )
-            try:
-                unstage_paths(root, [target])
-                target.unlink(missing_ok=True)
-                note.unlink(missing_ok=True)
-            except (OSError, GitCommitError) as err:
-                error += f"; cleanup failed: {err}"
+            failures: list[str] = []
+            for step in (
+                partial(unstage_paths, root, [target]),
+                partial(target.unlink, missing_ok=True),
+                partial(note.unlink, missing_ok=True),
+            ):
+                try:
+                    step()
+                except (OSError, GitCommitError) as err:
+                    failures.append(str(err))
+            if failures:
+                error += f"; cleanup failed: {'; '.join(failures)}"
             if not isinstance(exc, GitCommitError):
                 raise
             return CommandResult(success=False, error=error)
