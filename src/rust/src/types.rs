@@ -243,6 +243,8 @@ mod naive_timezone_tests {
 
         let skipped = localize_naive(wall(2026, 3, 29, 2, 30, 0), tz);
         assert_eq!(skipped.with_timezone(&Utc), utc(2026, 3, 29, 1, 30, 0));
+        // The pre-gap offset is applied, so the result reads 02:30+01:00.
+        assert_eq!(skipped.offset().local_minus_utc(), 3600);
 
         // Neighbours of the skipped hour resolve to their single instant.
         let before = localize_naive(wall(2026, 3, 29, 1, 30, 0), tz);
@@ -274,5 +276,77 @@ mod naive_timezone_tests {
 
         let prague = localize_naive(naive, chrono_tz::Europe::Prague);
         assert_eq!(prague.with_timezone(&Utc), utc(2026, 11, 17, 7, 37, 39));
+    }
+
+    #[test]
+    fn naive_timezone_set_is_visible_from_other_threads() {
+        let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _restore = RestorePrague;
+
+        assert_eq!(set_naive_timezone("America/Chicago"), Ok(()));
+        let seen = std::thread::spawn(naive_timezone).join().unwrap();
+        assert_eq!(seen, chrono_tz::America::Chicago);
+
+        // A zone set on another thread is the zone this thread reads.
+        let set_elsewhere = std::thread::spawn(|| set_naive_timezone("Asia/Tokyo"))
+            .join()
+            .unwrap();
+        assert_eq!(set_elsewhere, Ok(()));
+        assert_eq!(naive_timezone(), chrono_tz::Asia::Tokyo);
+    }
+
+    #[test]
+    fn naive_timezone_accepts_any_iana_zone() {
+        let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _restore = RestorePrague;
+
+        assert_eq!(set_naive_timezone("Europe/London"), Ok(()));
+        assert_eq!(naive_timezone(), chrono_tz::Europe::London);
+        assert_eq!(naive_timezone().name(), "Europe/London");
+
+        assert_eq!(set_naive_timezone("Australia/Sydney"), Ok(()));
+        assert_eq!(naive_timezone(), chrono_tz::Australia::Sydney);
+        assert_eq!(naive_timezone().name(), "Australia/Sydney");
+    }
+
+    #[test]
+    fn naive_timezone_gap_in_chicago_uses_offset_before_gap() {
+        // US clocks skip 02:00-03:00 on 2026-03-08; CST (-6h) is in effect before.
+        let skipped = localize_naive(wall(2026, 3, 8, 2, 30, 0), chrono_tz::America::Chicago);
+        assert_eq!(skipped.with_timezone(&Utc), utc(2026, 3, 8, 8, 30, 0));
+        assert_eq!(skipped.offset().local_minus_utc(), -6 * 3600);
+    }
+
+    #[test]
+    fn naive_timezone_overlap_in_chicago_takes_first_occurrence() {
+        // US clocks repeat 01:00-02:00 on 2026-11-01; the first pass is CDT (-5h).
+        let repeated = localize_naive(wall(2026, 11, 1, 1, 30, 0), chrono_tz::America::Chicago);
+        assert_eq!(repeated.with_timezone(&Utc), utc(2026, 11, 1, 6, 30, 0));
+        assert_eq!(repeated.offset().local_minus_utc(), -5 * 3600);
+    }
+
+    #[test]
+    fn naive_timezone_localize_follows_each_zones_own_dst_rules() {
+        let chicago = chrono_tz::America::Chicago;
+
+        let chicago_summer = localize_naive(wall(2026, 7, 1, 8, 0, 0), chicago);
+        assert_eq!(chicago_summer.with_timezone(&Utc), utc(2026, 7, 1, 13, 0, 0));
+        assert_eq!(chicago_summer.offset().local_minus_utc(), -5 * 3600);
+
+        // US DST started 2026-03-08, EU DST only starts 2026-03-29.
+        let chicago_mid_march = localize_naive(wall(2026, 3, 15, 8, 0, 0), chicago);
+        assert_eq!(chicago_mid_march.with_timezone(&Utc), utc(2026, 3, 15, 13, 0, 0));
+        assert_eq!(chicago_mid_march.offset().local_minus_utc(), -5 * 3600);
+
+        // Tokyo has no DST: +9h all year.
+        let tokyo_summer = localize_naive(wall(2026, 7, 1, 8, 0, 0), chrono_tz::Asia::Tokyo);
+        assert_eq!(tokyo_summer.with_timezone(&Utc), utc(2026, 6, 30, 23, 0, 0));
+        assert_eq!(tokyo_summer.offset().local_minus_utc(), 9 * 3600);
+
+        // Southern hemisphere: Sydney is on summer time (AEDT, +11h) in January.
+        let sydney_january =
+            localize_naive(wall(2026, 1, 15, 8, 0, 0), chrono_tz::Australia::Sydney);
+        assert_eq!(sydney_january.with_timezone(&Utc), utc(2026, 1, 14, 21, 0, 0));
+        assert_eq!(sydney_january.offset().local_minus_utc(), 11 * 3600);
     }
 }
