@@ -91,6 +91,32 @@ def localize_front_matter(value: Any) -> Any:
     return localize(parsed) if isinstance(parsed, datetime) else value
 
 
+def _merge_reference_items(reference_raw: list[dict[str, Any]]) -> dict[str, Any]:
+    if not isinstance(reference_raw, list):
+        msg = f"Failed to parse reference: expected a list, got {type(reference_raw).__name__}"
+        raise ValueError(msg)
+    reference: dict[str, Any] = {}
+
+    for item in reference_raw:
+        if not isinstance(item, dict):
+            msg = f"Failed to parse reference: expected a mapping, got {type(item).__name__}"
+            raise ValueError(msg)
+        for key, value in item.items():
+            key = key.rstrip(":")
+
+            if key not in reference:
+                reference[key] = value
+            else:
+                existing = reference[key]
+
+                if isinstance(existing, list):
+                    existing.append(value)
+                else:
+                    reference[key] = [existing, value]
+
+    return reference
+
+
 def extract_reference(content: str) -> tuple[dict[str, Any] | None, str]:
     match = re.search(REFERENCE_SECTION_REGEX, content, re.DOTALL)
 
@@ -109,27 +135,7 @@ def extract_reference(content: str) -> tuple[dict[str, Any] | None, str]:
             )
             or [],
         )
-        if not isinstance(reference_raw, list):
-            msg = f"Failed to parse reference: expected a list, got {type(reference_raw).__name__}"
-            raise ValueError(msg)
-        reference: dict[str, Any] = {}
-
-        for item in reference_raw:
-            if not isinstance(item, dict):
-                msg = f"Failed to parse reference: expected a mapping, got {type(item).__name__}"
-                raise ValueError(msg)
-            for key, value in item.items():
-                key = key.rstrip(":")
-
-                if key not in reference:
-                    reference[key] = value
-                else:
-                    existing = reference[key]
-
-                    if isinstance(existing, list):
-                        existing.append(value)
-                    else:
-                        reference[key] = [existing, value]
+        reference = _merge_reference_items(reference_raw)
     except yaml.YAMLError as e:
         msg = f"Failed to parse reference: {e}"
         raise ValueError(msg) from e
