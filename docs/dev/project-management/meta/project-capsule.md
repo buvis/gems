@@ -29,9 +29,17 @@ Generated: 2026-11-29 (catchup: feature/engram-port-settings, autopilot batch 20
 
 ### feature/engram-port-settings (worktree `~/git/src/worktrees/gems/engram-port`), batch 202611290908
 - [ ] 00196-engram-port-settings-v1 (port Phase 2): `EngramSettings(GlobalSettings)` replaces `config.toml` reads; legacy-only TOML prints YAML and exits 1 for operator commands only (`nudge`/`mcp` keep their contracts); autouse conftest tripwire keeps every engram test off the real `~/.local/share/engram` and closes hold stub 00175 (R7). Phase 1 (00174) merged to master as #302 (4ab0e4f8).
-- Branch is master dd7acbf5 + one PRD-start commit; master has since gained a4724231 (bim UTC ids, unrelated).
+- Branch is master + the PRD-start and catchup commits; origin/master a4724231 (bim UTC ids, unrelated) merged in on 2026-11-29.
 - #297 (2397ef56) runs every test with auto-update disabled, so `BUVIS_DEV_MODE=1` is no longer needed for the full suite on this branch.
 - Next phases queued in backlog: 00197 (Click CLI + contract tests), 00198 (release/cutover); both eligibility-gated on the previous phase landing on master.
+
+### feature/bim-utc-ids (batch 202611231043, then batch 202611242230)
+- [x] 00161-bim-utc-ids-v1.md (1 cycle): ids are UTC digits of `date`; same-second collisions take seconds `60`-`99`, no sleep. Python and Rust changed together; parity tests pin them.
+- [x] 00162-bim-migrate-ids-to-utc-v1.md (3 cycles, batch 202611242230; cycle 3 capped, R1/R2 fixed outside the cap, 24 findings deferred and 12 hold stubs 00166-00177 minted, several duplicates of each other; on 2026-11-29 the seven whose numbers master already used moved to 00200-00206): standalone script in `docs/dev/project-management/spikes/bim-migrate-ids/`, no bim import, no CHANGELOG; gate is `uv run pytest docs/dev/project-management/spikes/bim-migrate-ids`. It restates the 00161 UTC rule instead of importing it.
+- [ ] 00165 intake (Prague rule: naive dates read in a configured zone) carries verified findings R6/R7/R8 from the 00161 review ledger.
+- [ ] 00122, 00123, 00156-00160 in backlog (other features).
+
+Observations: the dot two-host pull tests error in the agent sandbox (fixture git commit exits 128); deferred in `deferred/202611231043-deferred.json`. Rebuild and sign the `_core` `.so` before parity tests.
 
 ### feature/engram-port (worktree `~/git/src/worktrees/gems/engram-port`), batch 202611250726
 - [x] 00174-engram-port-core-library-v1 (1 cycle; 10 tasks; 1356 ported tests + Windows lock tests, coverage 96.65%). 3 deferred items in `autopilot/deferred/202611250726-deferred.json`; hold stub 00175 (rebuild test touches the live user store dir). Full suite needs `BUVIS_DEV_MODE=1` while this branch's version trails PyPI (auto-updater execvp's pytest).
@@ -95,6 +103,10 @@ Observations: Batch drained; all four tasks completed, including the cycle-2 Tai
 - `gems/.../prds/backlog/00197-engram-port-click-cli-v1.md:1-6` — 0.0156, next phase.
 Staleness (`engram status --scope portfolio`, exit 1): memory stale=5; transcripts dead=13848; prd stale=1 dead=83; code stale=29 dead=66, skipped=2464, excluded=6273. Review harvest skipped: no new review files on this branch.
 
+2026-11-24: topic `bim migrate ids to utc one-off script`. Portfolio hits are the PRD itself (`prds/backlog/00162-bim-migrate-ids-to-utc-v1.md:6-21`, ~0.016) and the 00161 PRD (`:121-129`); no prior migration code exists. Repo index not run (worktree unregistered). GitHub: 2 open issues (#272, #273), PR #275 (config layer) open; master CI green 2026-11-24.
+
+2026-11-23: topic `bim utc ids note id collision suffix`. Portfolio hits are the PRD itself (`prds/backlog/00161-bim-utc-ids-v1.md:6`, `:38`, ~0.016) and transcripts of the feature/improve-bim-from-skill-experience sessions (PRD 00118, the local-time rule this PRD reverses). Repo-scope index and status were not run (worktree unregistered, as before).
+
 2026-11-25: topic `engram port core library`, portfolio query (repo scope not indexed for this worktree):
 - `gems/docs/dev/project-management/discovery/00161-engram-port-plan.md:179-189` — 0.0164, phase ordering of the port.
 - `engram/src/engram/cli.py:1-42` — 0.0164, the source CLI module context being ported.
@@ -116,6 +128,7 @@ Previous (2026-10-29): No topic this session: catchup ran on master with no `prd
 
 ## GitHub State
 - 2026-11-29: 1 open issue (#308 bim: three regression tests fail, pre-existing on macOS 3.13); 1 open PR #306 (bim UTC ids, now merged to master as a4724231). Latest release `gems-v0.21.0` (2026-11-25), 17 unreleased master commits. Last master Test failure 45572023833 (2026-11-25, tools matrix); later master runs green; a new master Test is queued. No runs failed on feature/engram-port-settings.
+- 2026-11-23: 2 open issues (#272 braid config in buvis yaml, #273 config reads `~/.local/.config/buvis`), both covered by open PR #275 (`feature/config-local-layer-braid`, PRDs 00122-00135). Latest release `gems-v0.20.0` (2026-11-10), 26 unreleased master commits. Latest master Test run green; no failures on this branch. PR #275 brings parity test `test_id_cut_from_the_file_creation_time_is_local_wall_clock`, which 00161 must flip to UTC if it lands first.
 - 2026-11-25: 2 open issues (#272 braid config in buvis yaml, #273 loader reads `~/.local/.config/buvis`); 0 open PRs. Latest release `gems-v0.20.0` (2026-11-10), 29 unreleased master commits. Latest Test on master green. No runs on feature/engram-port.
 - 2026-11-13: 2 open issues (#272 braid config, #273 loader machine-local read path, both addressed on this branch). Open PR #275 (this branch -> master), no reviews; its Test run was queued at catchup. Latest release `gems-v0.20.0` (2026-11-10); 8 master commits since (Renovate frontend bumps #276-#278, muc #274). Master Test green. Remote branches: renovate/patch-all-non-major-dependencies, renovate/lock-file-maintenance, claude/python-3.15-wheels.
 - 2026-11-09: 0 open issues; 1 open PR, #267 (`renovate/jsdom-31.x`, jsdom 30.1.3 -> 31.0.0). All listed checks pass. It touches only postup frontend package manifests/lock, with no bim overlap.

@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use chrono::{DateTime, FixedOffset, Local, NaiveDateTime, TimeZone};
+use chrono::{DateTime, FixedOffset, Local, NaiveDateTime, TimeZone, Utc};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -8,17 +8,25 @@ static DATETIME_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\d{14}|\d{
 
 /// Extract date from filename stem (YYYYMMDDHHMMSS or YYYYMMDDHHMM).
 ///
-/// The digits are the note's id, which bim and the vault's Templater derive from
-/// local time, so they are read back as local time (same as the Python parser).
+/// The digits are read as UTC (same as the Python parser). Seconds 60-99 read as 59.
 pub fn date_from_filename(stem: &str) -> Option<DateTime<FixedOffset>> {
     let caps = DATETIME_RE.captures(stem)?;
     let matched = caps.get(1)?.as_str();
+    if !matched.is_ascii() {
+        return None;
+    }
+
+    let clamped;
+    let input = if matched.len() == 14 && matched[12..].parse::<u32>().is_ok_and(|s| s >= 60) {
+        clamped = format!("{}59", &matched[..12]);
+        clamped.as_str()
+    } else {
+        matched
+    };
 
     for fmt in &["%Y%m%d%H%M%S", "%Y%m%d%H%M"] {
-        if let Ok(naive) = NaiveDateTime::parse_from_str(matched, fmt) {
-            if let Some(local) = Local.from_local_datetime(&naive).earliest() {
-                return Some(local.fixed_offset());
-            }
+        if let Ok(naive) = NaiveDateTime::parse_from_str(input, fmt) {
+            return Some(Utc.from_utc_datetime(&naive).fixed_offset());
         }
     }
 
@@ -69,13 +77,46 @@ mod tests {
     }
 
     #[test]
-    fn test_filename_digits_are_local_wall_clock() {
+    fn test_filename_digits_are_utc() {
         let dt = date_from_filename("20240115143022").unwrap();
-        assert_eq!(
-            dt.offset(),
-            &Local.offset_from_utc_datetime(&dt.naive_utc())
-        );
-        assert_eq!(dt.naive_local().format("%H%M%S").to_string(), "143022");
+        assert_eq!(dt.offset().local_minus_utc(), 0);
+        assert_eq!(dt.naive_utc().format("%Y%m%d%H%M%S").to_string(), "20240115143022");
+
+        let dt = date_from_filename("202407311759").unwrap();
+        assert_eq!(dt.offset().local_minus_utc(), 0);
+        assert_eq!(dt.naive_utc().format("%Y%m%d%H%M%S").to_string(), "20240731175900");
+
+        // Another year, and a day of 12 or less (March 5, not May 3).
+        for stem in ["19991231235958", "20240305101112"] {
+            let dt = date_from_filename(stem).unwrap();
+            assert_eq!(dt.offset().local_minus_utc(), 0, "stem {stem}");
+            assert_eq!(dt.naive_utc().format("%Y%m%d%H%M%S").to_string(), stem);
+        }
+    }
+
+    #[test]
+    fn test_suffix_seconds_read_as_59() {
+        let utc_digits = |stem: &str| {
+            let dt = date_from_filename(stem).unwrap();
+            assert_eq!(dt.offset().local_minus_utc(), 0, "stem {stem}");
+            dt.naive_utc().format("%Y%m%d%H%M%S").to_string()
+        };
+
+        assert_eq!(utc_digits("20240115143060"), "20240115143059");
+        assert_eq!(utc_digits("20240115143075 Note"), "20240115143059");
+        assert_eq!(utc_digits("20240115143099"), "20240115143059");
+        assert_eq!(utc_digits("20240115143059"), "20240115143059");
+        for second in 0..=59 {
+            let stem = format!("202401151430{second:02}");
+            assert_eq!(utc_digits(&stem), stem);
+        }
+    }
+
+    #[test]
+    fn test_non_ascii_digit_stem_returns_none() {
+        assert!(date_from_filename("20240115143\u{FF11}").is_none());
+        assert!(date_from_filename("2024011514\u{FF13}0").is_none());
+        assert!(date_from_filename("\u{FF12}0240115143022").is_none());
     }
 
     #[test]
@@ -100,6 +141,10 @@ mod tests {
     #[test]
     fn test_no_date_in_filename() {
         assert!(date_from_filename("my-note").is_none());
+        // Impossible calendar values give no date; they do not roll over.
+        assert!(date_from_filename("20240230120000").is_none());
+        assert!(date_from_filename("20241301120000").is_none());
+        assert!(date_from_filename("20240115250000").is_none());
     }
 
     #[test]
