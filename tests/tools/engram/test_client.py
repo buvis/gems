@@ -8,8 +8,7 @@ import time
 from pathlib import Path
 
 import pytest
-import tomllib
-from engram import client
+from engram import client, settings
 from engram.client import (
     EMBED_BATCH_SIZE,
     EMBED_MAX_CHARS,
@@ -22,7 +21,6 @@ from engram.client import (
     ServerLease,
     embed,
     ensure_served,
-    load_config,
     preflight,
     resolve_pinned_entry,
     stop_served,
@@ -278,41 +276,35 @@ def _write_stub_llama_server_wrong_model_id(bin_dir: Path) -> Path:
 # --- load_config ---
 
 
-def test_load_config_writes_default_shortlist_when_file_absent(tmp_path):
-    config_path = tmp_path / "config.toml"
-    assert not config_path.exists()
+MODEL_A_YAML = "embedding:\n  - id: model-a\n    endpoint: http://127.0.0.1:8081/v1\n"
 
-    config = load_config(path=config_path)
 
-    assert config_path.exists()
-    with config_path.open("rb") as f:
-        raw = tomllib.load(f)
+def _load_yaml_config(tmp_path: Path, text: str) -> EngramConfig:
+    path = tmp_path / "buvis-engram.yaml"
+    path.write_text(text)
+    return settings.load_config(settings.load_settings(config_path=path))
 
-    assert len(raw["embedding"]) == 3
-    for entry in raw["embedding"]:
-        assert entry["id"]
-    endpoints = {entry["endpoint"] for entry in raw["embedding"]}
-    assert endpoints == {
+
+def test_load_config_loads_default_shortlist_and_writes_no_file_when_absent():
+    assert [p for p in Path.home().rglob("*") if p.is_file()] == []
+
+    config = settings.load_config(settings.load_settings())
+
+    assert len(config.embeddings) == 3
+    for entry in config.embeddings:
+        assert entry.id
+    assert {e.endpoint for e in config.embeddings} == {
         "http://127.0.0.1:8081/v1",
         "http://127.0.0.1:8082/v1",
         "http://127.0.0.1:8083/v1",
     }
-    assert raw["pinned"]["id"] == ""
-
-    assert len(config.embeddings) == 3
-    assert {e.endpoint for e in config.embeddings} == endpoints
     assert config.pinned_id is None
-    assert config.config_path == config_path
+    assert [p for p in Path.home().rglob("*") if p.is_file()] == []
 
 
 def test_load_config_rejects_non_loopback_endpoint(tmp_path):
-    config_path = tmp_path / "config.toml"
-    config_path.write_text(
-        '[[embedding]]\nid = "remote-model"\nendpoint = "http://93.184.216.34:8081/v1"\n\n[pinned]\nid = ""\n',
-    )
-
     with pytest.raises(ValueError) as excinfo:
-        load_config(path=config_path)
+        _load_yaml_config(tmp_path, "embedding:\n  - id: remote-model\n    endpoint: http://93.184.216.34:8081/v1\n")
 
     assert "remote-model" in str(excinfo.value)
 
@@ -947,23 +939,13 @@ def test_ensure_served_reaps_process_on_model_identity_mismatch(tmp_path, monkey
 
 
 def test_load_config_rejects_empty_embedding_list(tmp_path):
-    config_path = tmp_path / "config.toml"
-    config_path.write_text(
-        '[pinned]\nid = ""\n',
-    )
-
-    with pytest.raises(ValueError):
-        load_config(path=config_path)
+    with pytest.raises(ValueError, match="embedding"):
+        _load_yaml_config(tmp_path, "embedding: []\n")
 
 
 def test_load_config_rejects_pinned_id_absent_from_shortlist(tmp_path):
-    config_path = tmp_path / "config.toml"
-    config_path.write_text(
-        '[[embedding]]\nid = "model-a"\nendpoint = "http://127.0.0.1:8081/v1"\n\n[pinned]\nid = "model-b"\n',
-    )
-
     with pytest.raises(ValueError) as excinfo:
-        load_config(path=config_path)
+        _load_yaml_config(tmp_path, MODEL_A_YAML + "pinned_id: model-b\n")
 
     assert "model-b" in str(excinfo.value)
 
@@ -1039,58 +1021,35 @@ def test_packbudget_defaults_are_the_five_documented_values():
 
 
 def test_load_config_defaults_pack_budget_when_pack_table_absent(tmp_path):
-    config_path = tmp_path / "config.toml"
-    config_path.write_text(
-        '[[embedding]]\nid = "model-a"\nendpoint = "http://127.0.0.1:8081/v1"\n\n[pinned]\nid = ""\n',
-    )
-
-    config = load_config(path=config_path)
+    config = _load_yaml_config(tmp_path, MODEL_A_YAML)
 
     assert config.pack_budget == PackBudget()
 
 
 def test_load_config_accepts_pack_table_with_explicit_default_values(tmp_path):
-    config_path = tmp_path / "config.toml"
-    config_path.write_text(
-        "[[embedding]]\n"
-        'id = "model-a"\n'
-        'endpoint = "http://127.0.0.1:8081/v1"\n'
-        "\n"
-        "[pinned]\n"
-        'id = ""\n'
-        "\n"
-        "[pack]\n"
-        "hard_cap_tokens = 4000\n"
-        "similar_cap_tokens = 1400\n"
-        "reuse_cap_tokens = 1000\n"
-        "findings_cap_tokens = 1000\n"
-        "prose_cap_tokens = 500\n",
-    )
-
-    config = load_config(path=config_path)  # must not raise
+    config = _load_yaml_config(
+        tmp_path,
+        MODEL_A_YAML + "pack:\n"
+        "  hard_cap_tokens: 4000\n"
+        "  similar_cap_tokens: 1400\n"
+        "  reuse_cap_tokens: 1000\n"
+        "  findings_cap_tokens: 1000\n"
+        "  prose_cap_tokens: 500\n",
+    )  # must not raise
 
     assert config.pack_budget == PackBudget()
 
 
 def test_load_config_reads_full_pack_table_field_by_field(tmp_path):
-    config_path = tmp_path / "config.toml"
-    config_path.write_text(
-        "[[embedding]]\n"
-        'id = "model-a"\n'
-        'endpoint = "http://127.0.0.1:8081/v1"\n'
-        "\n"
-        "[pinned]\n"
-        'id = ""\n'
-        "\n"
-        "[pack]\n"
-        "hard_cap_tokens = 8000\n"
-        "similar_cap_tokens = 3000\n"
-        "reuse_cap_tokens = 2000\n"
-        "findings_cap_tokens = 1500\n"
-        "prose_cap_tokens = 1000\n",
+    config = _load_yaml_config(
+        tmp_path,
+        MODEL_A_YAML + "pack:\n"
+        "  hard_cap_tokens: 8000\n"
+        "  similar_cap_tokens: 3000\n"
+        "  reuse_cap_tokens: 2000\n"
+        "  findings_cap_tokens: 1500\n"
+        "  prose_cap_tokens: 1000\n",
     )
-
-    config = load_config(path=config_path)
 
     assert config.pack_budget.hard_cap_tokens == 8000
     assert config.pack_budget.similar_cap_tokens == 3000
@@ -1100,21 +1059,10 @@ def test_load_config_reads_full_pack_table_field_by_field(tmp_path):
 
 
 def test_load_config_fills_defaults_for_fields_absent_from_partial_pack_table(tmp_path):
-    config_path = tmp_path / "config.toml"
-    config_path.write_text(
-        "[[embedding]]\n"
-        'id = "model-a"\n'
-        'endpoint = "http://127.0.0.1:8081/v1"\n'
-        "\n"
-        "[pinned]\n"
-        'id = ""\n'
-        "\n"
-        "[pack]\n"
-        "hard_cap_tokens = 5000\n"
-        "similar_cap_tokens = 2000\n",
+    config = _load_yaml_config(
+        tmp_path,
+        MODEL_A_YAML + "pack:\n  hard_cap_tokens: 5000\n  similar_cap_tokens: 2000\n",
     )
-
-    config = load_config(path=config_path)
 
     assert config.pack_budget.hard_cap_tokens == 5000
     assert config.pack_budget.similar_cap_tokens == 2000
@@ -1124,111 +1072,33 @@ def test_load_config_fills_defaults_for_fields_absent_from_partial_pack_table(tm
 
 
 def test_load_config_rejects_zero_value_for_pack_cap_field(tmp_path):
-    config_path = tmp_path / "config.toml"
-    config_path.write_text(
-        "[[embedding]]\n"
-        'id = "model-a"\n'
-        'endpoint = "http://127.0.0.1:8081/v1"\n'
-        "\n"
-        "[pinned]\n"
-        'id = ""\n'
-        "\n"
-        "[pack]\n"
-        "reuse_cap_tokens = 0\n",
-    )
-
-    with pytest.raises(ValueError):
-        load_config(path=config_path)
+    with pytest.raises(ValueError, match="reuse_cap_tokens"):
+        _load_yaml_config(tmp_path, MODEL_A_YAML + "pack:\n  reuse_cap_tokens: 0\n")
 
 
 def test_load_config_rejects_negative_value_for_pack_cap_field(tmp_path):
-    config_path = tmp_path / "config.toml"
-    config_path.write_text(
-        "[[embedding]]\n"
-        'id = "model-a"\n'
-        'endpoint = "http://127.0.0.1:8081/v1"\n'
-        "\n"
-        "[pinned]\n"
-        'id = ""\n'
-        "\n"
-        "[pack]\n"
-        "reuse_cap_tokens = -5\n",
-    )
-
-    with pytest.raises(ValueError):
-        load_config(path=config_path)
+    with pytest.raises(ValueError, match="reuse_cap_tokens"):
+        _load_yaml_config(tmp_path, MODEL_A_YAML + "pack:\n  reuse_cap_tokens: -5\n")
 
 
 def test_load_config_rejects_string_value_for_pack_cap_field(tmp_path):
-    config_path = tmp_path / "config.toml"
-    config_path.write_text(
-        "[[embedding]]\n"
-        'id = "model-a"\n'
-        'endpoint = "http://127.0.0.1:8081/v1"\n'
-        "\n"
-        "[pinned]\n"
-        'id = ""\n'
-        "\n"
-        "[pack]\n"
-        'findings_cap_tokens = "1000"\n',
-    )
-
-    with pytest.raises(ValueError):
-        load_config(path=config_path)
+    with pytest.raises(ValueError, match="findings_cap_tokens"):
+        _load_yaml_config(tmp_path, MODEL_A_YAML + 'pack:\n  findings_cap_tokens: "1000"\n')
 
 
 def test_load_config_rejects_float_value_for_pack_cap_field(tmp_path):
-    config_path = tmp_path / "config.toml"
-    config_path.write_text(
-        "[[embedding]]\n"
-        'id = "model-a"\n'
-        'endpoint = "http://127.0.0.1:8081/v1"\n'
-        "\n"
-        "[pinned]\n"
-        'id = ""\n'
-        "\n"
-        "[pack]\n"
-        "findings_cap_tokens = 1000.0\n",
-    )
-
-    with pytest.raises(ValueError):
-        load_config(path=config_path)
+    with pytest.raises(ValueError, match="findings_cap_tokens"):
+        _load_yaml_config(tmp_path, MODEL_A_YAML + "pack:\n  findings_cap_tokens: 1000.0\n")
 
 
 def test_load_config_rejects_boolean_value_for_pack_cap_field(tmp_path):
-    config_path = tmp_path / "config.toml"
-    config_path.write_text(
-        "[[embedding]]\n"
-        'id = "model-a"\n'
-        'endpoint = "http://127.0.0.1:8081/v1"\n'
-        "\n"
-        "[pinned]\n"
-        'id = ""\n'
-        "\n"
-        "[pack]\n"
-        "prose_cap_tokens = true\n",
-    )
-
-    with pytest.raises(ValueError):
-        load_config(path=config_path)
+    with pytest.raises(ValueError, match="prose_cap_tokens"):
+        _load_yaml_config(tmp_path, MODEL_A_YAML + "pack:\n  prose_cap_tokens: true\n")
 
 
 def test_load_config_rejects_pack_table_whose_section_caps_exceed_hard_cap(tmp_path):
-    config_path = tmp_path / "config.toml"
-    config_path.write_text(
-        "[[embedding]]\n"
-        'id = "model-a"\n'
-        'endpoint = "http://127.0.0.1:8081/v1"\n'
-        "\n"
-        "[pinned]\n"
-        'id = ""\n'
-        "\n"
-        "[pack]\n"
-        "hard_cap_tokens = 3000\n",
-    )
-
-    with pytest.raises(ValueError) as excinfo:
-        load_config(path=config_path)
+    with pytest.raises(ValueError, match="hard_cap_tokens") as excinfo:
+        _load_yaml_config(tmp_path, MODEL_A_YAML + "pack:\n  hard_cap_tokens: 3000\n")
 
     assert "3000" in str(excinfo.value)
 
@@ -1236,24 +1106,15 @@ def test_load_config_rejects_pack_table_whose_section_caps_exceed_hard_cap(tmp_p
 def test_load_config_accepts_pack_table_where_section_caps_sum_exactly_to_hard_cap(
     tmp_path,
 ):
-    config_path = tmp_path / "config.toml"
-    config_path.write_text(
-        "[[embedding]]\n"
-        'id = "model-a"\n'
-        'endpoint = "http://127.0.0.1:8081/v1"\n'
-        "\n"
-        "[pinned]\n"
-        'id = ""\n'
-        "\n"
-        "[pack]\n"
-        "hard_cap_tokens = 2000\n"
-        "similar_cap_tokens = 500\n"
-        "reuse_cap_tokens = 500\n"
-        "findings_cap_tokens = 500\n"
-        "prose_cap_tokens = 400\n",
-    )
-
-    config = load_config(path=config_path)  # must not raise: sum == hard cap exactly
+    config = _load_yaml_config(
+        tmp_path,
+        MODEL_A_YAML + "pack:\n"
+        "  hard_cap_tokens: 2000\n"
+        "  similar_cap_tokens: 500\n"
+        "  reuse_cap_tokens: 500\n"
+        "  findings_cap_tokens: 500\n"
+        "  prose_cap_tokens: 400\n",
+    )  # must not raise: sum == hard cap exactly
 
     assert config.pack_budget.hard_cap_tokens == 2000
     assert config.pack_budget.similar_cap_tokens == 500

@@ -16,7 +16,6 @@ from engram.client import (
     EmbeddingServerError,
     EngramConfig,
     embed,
-    load_config,
     resolve_pinned_entry,
 )
 from engram.corpora import GITA_REPOS_CSV, enumerate_corpora
@@ -28,7 +27,7 @@ from engram.memory import MEMORY_SUBDIR, check_directory, memory_dir, redact
 from engram.migrate import OK_ACTIONS, MigrationError, apply_migration, plan_migration
 from engram.pack import build
 from engram.query import query
-from engram.settings import load_settings
+from engram.settings import load_config, load_settings
 from engram.store import (
     Chunk,
     ChunkWithVector,

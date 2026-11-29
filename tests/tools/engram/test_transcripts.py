@@ -1,7 +1,7 @@
 import json
+from pathlib import Path
 
 import pytest
-import tomllib
 from engram import transcripts
 from engram.corpora import CorpusFile
 from engram.store import Chunk
@@ -580,43 +580,45 @@ def test_file_with_undecodable_bytes_is_skipped_not_raised(tmp_path):
 # --- _load_error_patterns(): config-supplied regexes are validated at load time ---
 
 
-def test_malformed_regex_in_error_patterns_raises_error_naming_pattern_and_config_key(tmp_path):
-    config_path = tmp_path / "config.toml"
-    config_path.write_text('[transcripts]\nerror_patterns = ["[unclosed"]\n')
+def _write_engram_yaml(text: str) -> None:
+    path = Path.home() / ".config" / "buvis" / "buvis-engram.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
 
-    # Today _load_error_patterns() returns the bad pattern untouched; the
-    # re.error only surfaces later, from deep inside _has_error_match(), with
-    # no mention of the pattern or the config key. This must raise here instead.
+
+def test_malformed_regex_in_error_patterns_raises_error_naming_pattern_and_config_key():
+    _write_engram_yaml('transcripts:\n  error_patterns: ["[unclosed"]\n')
+
+    # A bad pattern must raise at load, naming the pattern and the config key,
+    # not surface later as a bare re.error from deep inside _has_error_match().
     with pytest.raises(Exception) as exc_info:
-        transcripts._load_error_patterns(config_path=config_path)
+        transcripts._load_error_patterns()
 
     message = str(exc_info.value)
     assert "[unclosed" in message
     assert "error_patterns" in message
 
 
-def test_valid_custom_error_patterns_from_config_replace_the_defaults(tmp_path):
-    config_path = tmp_path / "config.toml"
-    config_path.write_text('[transcripts]\nerror_patterns = ["CUSTOM_MARKER"]\n')
+def test_valid_custom_error_patterns_from_config_replace_the_defaults():
+    _write_engram_yaml('transcripts:\n  error_patterns: ["CUSTOM_MARKER"]\n')
 
-    patterns = transcripts._load_error_patterns(config_path=config_path)
+    patterns = transcripts._load_error_patterns()
 
     assert patterns == ["CUSTOM_MARKER"]
 
 
-def test_config_without_transcripts_table_falls_back_to_default_error_patterns(tmp_path):
-    config_path = tmp_path / "config.toml"
-    config_path.write_text('[pinned]\nid = ""\n')
+def test_config_without_transcripts_table_falls_back_to_default_error_patterns():
+    _write_engram_yaml("embedding:\n  - id: model-a\n    endpoint: http://127.0.0.1:8081/v1\n")
 
-    patterns = transcripts._load_error_patterns(config_path=config_path)
+    patterns = transcripts._load_error_patterns()
 
     assert patterns == transcripts.DEFAULT_ERROR_PATTERNS
 
 
-def test_missing_config_file_falls_back_to_default_error_patterns(tmp_path):
-    config_path = tmp_path / "does-not-exist.toml"
+def test_missing_config_file_falls_back_to_default_error_patterns():
+    assert not (Path.home() / ".config" / "buvis" / "buvis-engram.yaml").exists()
 
-    patterns = transcripts._load_error_patterns(config_path=config_path)
+    patterns = transcripts._load_error_patterns()
 
     assert patterns == transcripts.DEFAULT_ERROR_PATTERNS
 
@@ -624,23 +626,22 @@ def test_missing_config_file_falls_back_to_default_error_patterns(tmp_path):
 # --- _load_error_patterns(): the config is parsed once per run, not once per file ---
 
 
-def test_repeated_loader_calls_with_the_same_config_path_parse_the_toml_file_only_once(tmp_path, monkeypatch):
-    config_path = tmp_path / "config.toml"
-    config_path.write_text('[transcripts]\nerror_patterns = ["ONCE_MARKER"]\n')
+def test_repeated_loader_calls_load_the_engram_settings_only_once(monkeypatch):
+    _write_engram_yaml('transcripts:\n  error_patterns: ["ONCE_MARKER"]\n')
 
-    parse_count = 0
-    real_load = tomllib.load
+    load_count = 0
+    real_load_settings = transcripts.load_settings
 
-    def counting_load(f):
-        nonlocal parse_count
-        parse_count += 1
-        return real_load(f)
+    def counting_load_settings(*args, **kwargs):
+        nonlocal load_count
+        load_count += 1
+        return real_load_settings(*args, **kwargs)
 
-    monkeypatch.setattr(transcripts.tomllib, "load", counting_load)
+    monkeypatch.setattr("engram.transcripts.load_settings", counting_load_settings)
 
-    # chunk() calls _load_error_patterns() with this same config path once per
-    # transcript file in a real run; simulate several such calls here.
-    results = [transcripts._load_error_patterns(config_path=config_path) for _ in range(5)]
+    # chunk() calls _load_error_patterns() once per transcript file in a real
+    # run; simulate several such calls here.
+    results = [transcripts._load_error_patterns() for _ in range(5)]
 
     assert results == [["ONCE_MARKER"]] * 5
-    assert parse_count == 1
+    assert load_count == 1

@@ -16,8 +16,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Any
 
-import tomllib
-
 EMBED_MAX_CHARS = 8000
 EMBED_BATCH_SIZE = 64
 # A request's total size, not just its text count, has to fit the server's
@@ -38,26 +36,7 @@ WORST_CASE_TOKENS_PER_CHAR = 1.0
 EMBED_REQUEST_TIMEOUT_S = 120
 STOP_WAIT_TIMEOUT_S = 5
 
-DEFAULT_CONFIG_PATH = Path.home() / ".local" / "share" / "engram" / "config.toml"
-
 _LOOPBACK_HOSTS = {"127.0.0.1", "localhost"}
-
-_DEFAULT_CONFIG_TOML = """\
-[[embedding]]
-id = "Qwen/Qwen3-Embedding-0.6B-GGUF:Q8_0"
-endpoint = "http://127.0.0.1:8081/v1"
-
-[[embedding]]
-id = "nomic-ai/nomic-embed-text-v1.5-GGUF:Q8_0"
-endpoint = "http://127.0.0.1:8082/v1"
-
-[[embedding]]
-id = "CompendiumLabs/bge-m3-GGUF:Q8_0"
-endpoint = "http://127.0.0.1:8083/v1"
-
-[pinned]
-id = ""
-"""
 
 
 @dataclass(frozen=True)
@@ -186,104 +165,6 @@ def _forget_spawned(pid: int) -> None:
     for endpoint, spawned_pid in list(_spawned_pids_by_endpoint.items()):
         if spawned_pid == pid:
             del _spawned_pids_by_endpoint[endpoint]
-
-
-def _build_pack_budget(pack_raw: dict[str, Any], path: Path) -> PackBudget:
-    defaults = PackBudget()
-    pack_budget = PackBudget(
-        hard_cap_tokens=pack_raw.get("hard_cap_tokens", defaults.hard_cap_tokens),
-        similar_cap_tokens=pack_raw.get(
-            "similar_cap_tokens",
-            defaults.similar_cap_tokens,
-        ),
-        reuse_cap_tokens=pack_raw.get("reuse_cap_tokens", defaults.reuse_cap_tokens),
-        findings_cap_tokens=pack_raw.get(
-            "findings_cap_tokens",
-            defaults.findings_cap_tokens,
-        ),
-        prose_cap_tokens=pack_raw.get("prose_cap_tokens", defaults.prose_cap_tokens),
-    )
-    for field_name, value in (
-        ("hard_cap_tokens", pack_budget.hard_cap_tokens),
-        ("similar_cap_tokens", pack_budget.similar_cap_tokens),
-        ("reuse_cap_tokens", pack_budget.reuse_cap_tokens),
-        ("findings_cap_tokens", pack_budget.findings_cap_tokens),
-        ("prose_cap_tokens", pack_budget.prose_cap_tokens),
-    ):
-        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-            raise ValueError(
-                f"config {path} has invalid [pack] {field_name} {value!r}; must be a positive integer",
-            )
-
-    section_sum = (
-        pack_budget.similar_cap_tokens
-        + pack_budget.reuse_cap_tokens
-        + pack_budget.findings_cap_tokens
-        + pack_budget.prose_cap_tokens
-        + FRAMING_OVERHEAD_TOKENS
-    )
-    if section_sum > pack_budget.hard_cap_tokens:
-        raise ValueError(
-            f"config {path} [pack] section caps plus framing overhead ({section_sum}) "
-            f"exceed hard_cap_tokens ({pack_budget.hard_cap_tokens})",
-        )
-
-    return pack_budget
-
-
-def _corpus_settings(raw: dict[str, Any]) -> tuple[tuple[str, ...], int]:
-    code = raw.get("code", {})
-    globs = code.get("exclude_globs", []) if isinstance(code, dict) else None
-    if not isinstance(globs, list) or not all(isinstance(g, str) for g in globs):
-        raise ValueError("[code] exclude_globs must be a list of strings")
-    transcripts = raw.get("transcripts", {})
-    seconds = transcripts.get("in_flight_seconds", 600) if isinstance(transcripts, dict) else None
-    if isinstance(seconds, bool) or not isinstance(seconds, int) or seconds <= 0:
-        raise ValueError("[transcripts] in_flight_seconds must be a positive integer")
-    return tuple(globs), seconds
-
-
-def load_corpus_settings(
-    path: Path = DEFAULT_CONFIG_PATH,
-) -> tuple[tuple[str, ...], int]:
-    """Read corpus options without requiring or creating embedding configuration."""
-    if not path.exists():
-        return (), 600
-    with path.open("rb") as f:
-        return _corpus_settings(tomllib.load(f))
-
-
-def load_config(path: Path = DEFAULT_CONFIG_PATH) -> EngramConfig:
-    if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(_DEFAULT_CONFIG_TOML)
-
-    with path.open("rb") as f:
-        raw = tomllib.load(f)
-
-    embeddings = []
-    for entry in raw.get("embedding", []):
-        embeddings.append(EmbeddingEntry(id=entry["id"], endpoint=entry["endpoint"]))
-
-    pinned_id = raw.get("pinned", {}).get("id") or None
-
-    if not embeddings:
-        raise ValueError(f"config {path} has no [[embedding]] entries")
-    if pinned_id is not None and pinned_id not in {e.id for e in embeddings}:
-        raise ValueError(
-            f"config {path} pins id {pinned_id!r} which is not in the embedding shortlist",
-        )
-
-    pack_budget = _build_pack_budget(raw.get("pack", {}), path)
-    exclude_globs, _ = _corpus_settings(raw)
-
-    return EngramConfig(
-        embeddings=embeddings,
-        pinned_id=pinned_id,
-        config_path=path,
-        pack_budget=pack_budget,
-        exclude_globs=exclude_globs,
-    )
 
 
 def resolve_pinned_entry(config: EngramConfig) -> EmbeddingEntry:
