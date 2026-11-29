@@ -253,6 +253,13 @@ pub fn refresh_cache(
         .map_err(pyo3::exceptions::PyRuntimeError::new_err)
 }
 
+/// Set the IANA zone used to read naive (offset-less) dates.
+/// Raises ValueError for an unknown zone name.
+#[pyfunction]
+pub fn set_naive_timezone(name: &str) -> PyResult<()> {
+    crate::types::set_naive_timezone(name).map_err(pyo3::exceptions::PyValueError::new_err)
+}
+
 /// Apply the full zettel processing pipeline.
 fn apply_pipeline(data: &mut ZettelData) {
     let is_project = data

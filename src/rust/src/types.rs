@@ -1,3 +1,4 @@
+use chrono_tz::Tz;
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
@@ -135,6 +136,45 @@ impl From<serde_yml::Value> for YamlValue {
                 YamlValue::Dict(map)
             }
             serde_yml::Value::Tagged(tagged) => YamlValue::from(tagged.value().clone()),
+        }
+    }
+}
+
+/// Zone used to read naive (offset-less) wall-clock times.
+pub const DEFAULT_NAIVE_TZ: Tz = chrono_tz::Europe::Prague;
+
+static NAIVE_TZ: std::sync::RwLock<Tz> = std::sync::RwLock::new(DEFAULT_NAIVE_TZ);
+
+/// Validate `name` as an IANA zone and make it the active naive zone.
+/// On error the active zone is unchanged.
+pub fn set_naive_timezone(name: &str) -> Result<(), String> {
+    let tz: Tz = name
+        .parse()
+        .map_err(|_| format!("unknown timezone: {name}"))?;
+    *NAIVE_TZ.write().unwrap_or_else(|e| e.into_inner()) = tz;
+    Ok(())
+}
+
+/// The active naive zone.
+pub fn naive_timezone() -> Tz {
+    *NAIVE_TZ.read().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Resolve a naive wall-clock time in `tz` like Python's fold=0: the first
+/// occurrence of a repeated time, and the pre-gap offset for a skipped time.
+pub fn localize_naive(
+    naive: chrono::NaiveDateTime,
+    tz: Tz,
+) -> chrono::DateTime<chrono::FixedOffset> {
+    use chrono::{LocalResult, Offset, TimeZone};
+    match tz.from_local_datetime(&naive) {
+        LocalResult::Single(dt) => dt.fixed_offset(),
+        LocalResult::Ambiguous(earliest, _) => earliest.fixed_offset(),
+        LocalResult::None => {
+            let offset = tz
+                .offset_from_utc_datetime(&(naive - chrono::TimeDelta::days(1)))
+                .fix();
+            chrono::DateTime::from_naive_utc_and_offset(naive - offset, offset)
         }
     }
 }

@@ -16,5 +16,6 @@ rayon = "1.10"
 walkdir = "2"
 regex = "1"
 chrono = { version = "0.4", features = ["serde"] }
+chrono-tz = "0.10"
 indexmap = { version = "2", features = ["serde"] }
 rmp-serde = "1"
