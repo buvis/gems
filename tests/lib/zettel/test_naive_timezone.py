@@ -110,15 +110,48 @@ def test_unknown_zone_names_raise_value_error_and_keep_zone(monkeypatch: pytest.
     assert [name for name, _ in calls] == ["Asia/Kolkata"]
 
 
-def test_real_core_accepts_valid_zone_and_python_rejects_unknown() -> None:
-    pytest.importorskip(CORE_MODULE)
+def test_real_core_accepts_valid_zone_and_python_rejects_unknown(monkeypatch: pytest.MonkeyPatch) -> None:
+    core = pytest.importorskip(CORE_MODULE)
+    assert naive_timezone._load_core_setter() is core.set_naive_timezone
+
+    real_setter = core.set_naive_timezone
+    core_calls: list[str] = []
+
+    def spy(name: str) -> None:
+        core_calls.append(name)
+        real_setter(name)
+
+    monkeypatch.setattr(core, "set_naive_timezone", spy)
 
     set_naive_timezone("America/Chicago")
     assert get_naive_timezone().key == "America/Chicago"
+    assert core_calls == ["America/Chicago"]
 
     with pytest.raises(ValueError, match=r"^unknown timezone: Mars/Base$"):
         set_naive_timezone("Mars/Base")
     assert get_naive_timezone().key == "America/Chicago"
+    assert core_calls == ["America/Chicago"]
+
+
+def test_repeated_set_of_current_zone_still_reaches_core(monkeypatch: pytest.MonkeyPatch) -> None:
+    core_setter, calls = _recording_core(rejected=set())
+    _patch_core_setter(monkeypatch, core_setter)
+
+    set_naive_timezone("Europe/Prague")
+
+    assert [name for name, _ in calls] == ["Europe/Prague"]
+    assert get_naive_timezone().key == "Europe/Prague"
+
+
+@pytest.mark.parametrize("zone_name", ["UTC", "Europe/London", "Australia/Lord_Howe"])
+def test_any_valid_iana_zone_is_accepted(monkeypatch: pytest.MonkeyPatch, zone_name: str) -> None:
+    core_setter, calls = _recording_core(rejected=set())
+    _patch_core_setter(monkeypatch, core_setter)
+
+    set_naive_timezone(zone_name)
+
+    assert get_naive_timezone().key == zone_name
+    assert [name for name, _ in calls] == [zone_name]
 
 
 def test_stale_core_without_setter_raises_runtime_error(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -133,11 +166,13 @@ def test_stale_core_without_setter_raises_runtime_error(monkeypatch: pytest.Monk
 
 
 def test_localize_reads_naive_value_in_default_zone() -> None:
-    result = localize(datetime(2026, 11, 17, 8, 37, 39))
+    naive = datetime(2026, 11, 17, 8, 37, 39, 123456)
+
+    result = localize(naive)
 
     assert result.tzinfo.key == "Europe/Prague"
-    assert result.replace(tzinfo=None) == datetime(2026, 11, 17, 8, 37, 39)
-    assert result.astimezone(UTC) == datetime(2026, 11, 17, 7, 37, 39, tzinfo=UTC)
+    assert result.replace(tzinfo=None) == naive
+    assert result.astimezone(UTC) == datetime(2026, 11, 17, 7, 37, 39, 123456, tzinfo=UTC)
 
 
 def test_localize_follows_active_zone() -> None:
@@ -154,8 +189,9 @@ def test_localize_follows_active_zone() -> None:
     [
         datetime(2026, 11, 17, 8, 37, 39, tzinfo=timezone(timedelta(hours=-6))),
         datetime(2026, 10, 25, 2, 30, fold=1, tzinfo=ZoneInfo("Europe/Prague")),
+        datetime(2026, 11, 17, 8, 37, 39, tzinfo=UTC),
     ],
-    ids=["fixed-offset", "zoneinfo-second-fold"],
+    ids=["fixed-offset", "zoneinfo-second-fold", "utc"],
 )
 def test_localize_returns_aware_value_unchanged(aware: datetime) -> None:
     result = localize(aware)
@@ -167,35 +203,68 @@ def test_localize_returns_aware_value_unchanged(aware: datetime) -> None:
 
 
 @pytest.mark.parametrize(
-    ("naive", "expected_utc"),
+    ("zone_name", "naive", "expected_utc"),
     [
-        (datetime(2026, 10, 25, 2, 30), datetime(2026, 10, 25, 0, 30, tzinfo=UTC)),
-        (datetime(2026, 10, 25, 2, 30, fold=1), datetime(2026, 10, 25, 0, 30, tzinfo=UTC)),
-        (datetime(2026, 3, 29, 2, 30), datetime(2026, 3, 29, 1, 30, tzinfo=UTC)),
+        ("Europe/Prague", datetime(2026, 10, 25, 2, 30), datetime(2026, 10, 25, 0, 30, tzinfo=UTC)),
+        ("Europe/Prague", datetime(2026, 10, 25, 2, 30, fold=1), datetime(2026, 10, 25, 0, 30, tzinfo=UTC)),
+        ("Europe/Prague", datetime(2026, 3, 29, 2, 30), datetime(2026, 3, 29, 1, 30, tzinfo=UTC)),
+        ("America/Chicago", datetime(2026, 11, 1, 1, 30), datetime(2026, 11, 1, 6, 30, tzinfo=UTC)),
+        ("America/Chicago", datetime(2026, 11, 1, 1, 30, fold=1), datetime(2026, 11, 1, 6, 30, tzinfo=UTC)),
+        ("America/Chicago", datetime(2026, 3, 8, 2, 30), datetime(2026, 3, 8, 8, 30, tzinfo=UTC)),
     ],
-    ids=["overlap-first-fold", "overlap-input-fold-ignored", "gap"],
+    ids=[
+        "prague-overlap-first-fold",
+        "prague-overlap-input-fold-ignored",
+        "prague-gap",
+        "chicago-overlap-first-fold",
+        "chicago-overlap-input-fold-ignored",
+        "chicago-gap",
+    ],
 )
-def test_localize_resolves_dst_edges_with_first_fold(naive: datetime, expected_utc: datetime) -> None:
+def test_localize_resolves_dst_edges_with_first_fold(zone_name: str, naive: datetime, expected_utc: datetime) -> None:
+    set_naive_timezone(zone_name)
+
     result = localize(naive)
 
+    assert result.tzinfo.key == zone_name
     assert result.fold == 0
     assert result.astimezone(UTC) == expected_utc
 
 
 @pytest.mark.parametrize(
-    ("value", "expected"),
+    ("value", "expected", "expected_utc"),
     [
-        (datetime(2026, 11, 30, 23, 0, tzinfo=UTC), "2026-12-01T00:00:00+01:00"),
-        (datetime(2026, 7, 1, 12, 0, tzinfo=timezone(timedelta(hours=9))), "2026-07-01T05:00:00+02:00"),
-        (datetime(2026, 3, 29, 2, 30), "2026-03-29T03:30:00+02:00"),
+        (
+            datetime(2026, 11, 30, 23, 0, tzinfo=UTC),
+            "2026-12-01T00:00:00+01:00",
+            datetime(2026, 11, 30, 23, 0, tzinfo=UTC),
+        ),
+        (
+            datetime(2026, 7, 1, 12, 0, tzinfo=timezone(timedelta(hours=9))),
+            "2026-07-01T05:00:00+02:00",
+            datetime(2026, 7, 1, 3, 0, tzinfo=UTC),
+        ),
+        (
+            datetime(2026, 11, 30, 23, 0, 17, 250000, tzinfo=UTC),
+            "2026-12-01T00:00:17.250000+01:00",
+            datetime(2026, 11, 30, 23, 0, 17, 250000, tzinfo=UTC),
+        ),
+        (
+            datetime(2026, 3, 29, 2, 30),
+            "2026-03-29T03:30:00+02:00",
+            datetime(2026, 3, 29, 1, 30, tzinfo=UTC),
+        ),
     ],
-    ids=["utc-crosses-month", "foreign-offset", "naive-gap-projects-through-utc"],
+    ids=["utc-crosses-month", "foreign-offset", "utc-seconds-and-microseconds", "naive-gap-projects-through-utc"],
 )
-def test_to_naive_timezone_shows_same_instant_in_default_zone(value: datetime, expected: str) -> None:
+def test_to_naive_timezone_shows_same_instant_in_default_zone(
+    value: datetime, expected: str, expected_utc: datetime
+) -> None:
     result = to_naive_timezone(value)
 
     assert result.isoformat() == expected
     assert result.tzinfo.key == "Europe/Prague"
+    assert result.astimezone(UTC) == expected_utc
 
 
 def test_to_naive_timezone_follows_active_zone() -> None:

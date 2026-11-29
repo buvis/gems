@@ -55,8 +55,13 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 
 @pytest.fixture(autouse=True)
 def restore_naive_timezone() -> Iterator[None]:
-    """Reset the process-wide naive zone (Python and Rust) after every test."""
-    yield
+    """Start every test on the default naive zone (Python and Rust).
+
+    Reset at setup, not teardown: the autouse `_no_real_auto_update` holds
+    `monkeypatch`, which is undone only after this fixture's teardown, so a
+    teardown reset would run against a test's patched core setter.
+    """
     from buvis.pybase.zettel.naive_timezone import DEFAULT_NAIVE_TIMEZONE, set_naive_timezone
 
     set_naive_timezone(DEFAULT_NAIVE_TIMEZONE)
+    yield
