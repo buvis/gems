@@ -307,6 +307,19 @@ class TestCommandServeExecute:
         assert kwargs["mirrors"] == {"git": "/srv/mirror-git", "lab": None}
         assert kwargs["mirror_articles_root"] == "lab"
 
+    def test_create_app_keeps_mirror_roots_on_app_state(self, tmp_path: Path) -> None:
+        mirrors = {"git": str(tmp_path / "git"), "lab": None}
+
+        app = create_app(
+            default_directory=str(tmp_path), archive_directory="archive", mirrors=mirrors, mirror_articles_root="lab"
+        )
+        unset = create_app(default_directory=str(tmp_path), archive_directory="archive")
+
+        assert app.state.mirrors == {"git": str(tmp_path / "git"), "lab": None}
+        assert app.state.mirror_articles_root == "lab"
+        assert unset.state.mirrors is None
+        assert unset.state.mirror_articles_root is None
+
 
 class TestRemoteTokenHandoff:
     @pytest.mark.parametrize("interrupt", [False, True])

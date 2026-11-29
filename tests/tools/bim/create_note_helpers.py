@@ -162,6 +162,7 @@ def article_command(
     params: CreateNoteParams,
     mirrors: dict[str, Path | None] | None,
     mirror_articles_root: str = "git",
+    path_daily: Path | None = None,
 ) -> CommandCreateNote:
     """An article ``CommandCreateNote``; ``mirrors=None`` leaves the ``mirrors`` argument at its default."""
     notes, repo, formatter = scratch_vault
@@ -169,6 +170,8 @@ def article_command(
     if mirrors is not None:
         roots = {key: None if value is None else str(value) for key, value in mirrors.items()}
         extra["mirrors"] = build_mirror_roots(roots)
+    if path_daily is not None:
+        extra["path_daily"] = path_daily
     return CommandCreateNote(
         params=params,
         path_zettelkasten=notes,
