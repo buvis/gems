@@ -17,6 +17,7 @@ from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
 from buvis.pybase.zettel.infrastructure.persistence.file_parsers.zettel_file_parser import (
     ZettelFileParser,
 )
+from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 
 try:
     from buvis.pybase.zettel._core import load_all, parse_file
@@ -42,6 +43,49 @@ def chicago_local_zone(monkeypatch: pytest.MonkeyPatch):
     time.tzset()
 
 
+@pytest.fixture
+def utc_host_zone(monkeypatch: pytest.MonkeyPatch):
+    """Force the host zone to UTC so it cannot mask the configured naive zone."""
+    if not hasattr(time, "tzset"):
+        pytest.skip("time.tzset is not available on this platform")
+    monkeypatch.setenv("TZ", "UTC")
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
+
+PRAGUE = "Europe/Prague"
+CHICAGO = "America/Chicago"
+# Front-matter lines, configured zone, expected id (None: compare the date type only).
+NAIVE_ID_CASES = [
+    pytest.param("date: 2026-11-17 08:37:39", PRAGUE, 20261117073739, id="datetime-winter"),
+    pytest.param("date: 2026-07-01 08:00:00", PRAGUE, 20260701060000, id="datetime-summer"),
+    pytest.param("date: 2026-12-01", PRAGUE, 20261130230000, id="date-only"),
+    pytest.param('date: "2026-12-01"', PRAGUE, 20261130230000, id="quoted-date-only"),
+    pytest.param("date: 2026-12-01T", PRAGUE, 20261130230000, id="date-trailing-t"),
+    pytest.param('date: "2026-11-17 08:37:39"', PRAGUE, 20261117073739, id="quoted-datetime"),
+    pytest.param("date: 2026-10-25 02:30:00", PRAGUE, 20261025003000, id="dst-overlap-first"),
+    pytest.param("date: 2026-03-29 02:30:00", PRAGUE, 20260329013000, id="dst-gap-offset-before"),
+    pytest.param("date: 2026-11-17 08:37:39", CHICAGO, 20261117143739, id="chicago-datetime"),
+    pytest.param("date: 2026-12-01", CHICAGO, 20261201060000, id="chicago-date-only"),
+    pytest.param("id: 20200101000000\ndate: 2026-11-17 08:37:39", PRAGUE, 20200101000000, id="stored-id-kept"),
+    pytest.param(
+        'date: "2026-1-5"',
+        PRAGUE,
+        None,
+        id="unpadded-string",
+        marks=pytest.mark.xfail(
+            strict=True,
+            reason=(
+                "Python keeps '2026-1-5' a str and set_default_id raises ValueError('Invalid date format'); "
+                "Rust parses it to 2026-01-04 23:00 UTC with id 20260104230000"
+            ),
+        ),
+    ),
+]
+
+
 def _rust_dict_to_zettel_data(raw: dict[str, Any]) -> ZettelData:
     data = ZettelData()
     data.metadata = dict(raw.get("metadata", {}))
@@ -54,8 +98,9 @@ def _rust_dict_to_zettel_data(raw: dict[str, Any]) -> ZettelData:
 def _normalize_datetime(val: Any) -> Any:
     """Normalize datetime for comparison: the same instant in UTC, without microseconds.
 
-    The Rust bridge hands aware dates to Python converted to UTC and reads naive
-    dates as UTC, so an aware Python value is converted and a naive one is labelled.
+    The Rust bridge hands aware dates to Python converted to UTC, and Python
+    front-matter dates are now aware too, so both are converted. The naive branch
+    remains only for back-matter and in-memory values, which it labels as UTC.
     """
     if isinstance(val, datetime):
         if val.tzinfo is None:
@@ -143,6 +188,32 @@ class TestParseFileParity:
 
         assert py_zettel.get_data().metadata["id"] == expected_id
         assert rust_data.metadata["id"] == expected_id
+
+    @pytest.mark.parametrize(("front", "zone", "expected_id"), NAIVE_ID_CASES)
+    def test_rust_python_naive_id_parity(
+        self, tmp_path: Path, utc_host_zone: None, front: str, zone: str, expected_id: int | None
+    ):
+        set_naive_timezone(zone)
+        note = tmp_path / "note.md"
+        note.write_text(f"---\ntitle: x\n{front}\n---\n\n# x\n", encoding="utf-8")
+
+        py_zettel = Zettel(ZettelFileParser.from_file(note))
+        py_zettel.ensure_consistency()
+        py_zettel.migrate()
+        py_zettel.ensure_consistency()
+        py_meta = py_zettel.get_data().metadata
+        rust_meta = parse_file(str(note))["metadata"]
+        py_date, rust_date = py_meta["date"], rust_meta["date"]
+
+        if expected_id is None:
+            # An unpadded date string: both runtimes must give the same type and value.
+            assert type(py_date) is type(rust_date), f"Python={py_date!r} vs Rust={rust_date!r}"
+            assert py_date == rust_date
+            return
+        assert py_date.tzinfo is not None, f"Python date is naive: {py_date!r}"
+        assert rust_date.tzinfo is not None, f"Rust date is naive: {rust_date!r}"
+        assert py_date.astimezone(timezone.utc) == rust_date.astimezone(timezone.utc)
+        assert py_meta["id"] == rust_meta["id"] == expected_id
 
     @pytest.mark.parametrize(
         ("file_name", "expected_date"),
