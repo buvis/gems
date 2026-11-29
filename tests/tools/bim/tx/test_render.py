@@ -274,6 +274,7 @@ class TestIngestPayload:
         data = self._data()
         note = data["notes"][0]
         data["notes"] = [{**copy.deepcopy(note), "title": f"Note {number}"} for number in range(note_count)]
+        data["corroborations" if key == "conflicts" else "conflicts"][0]["new-note"] = 0  # keep the other list valid
         data[key][0]["new-note"] = index
 
         if valid:
