@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     from bim.commands.doc.triage.triage import TriageApproveServices, TriageListServices
     from bim.commands.tx.shared.paths import TiromexPaths
     from bim.settings import BimSettings
-    from bim.shared.llm import LLMBackendSettings
+    from bim.shared.llm import Backend, LLMBackendSettings
     from bim.shared.mirrors import MirrorRoots
 
 
@@ -48,6 +48,23 @@ def get_mirror_roots(settings: BimSettings) -> MirrorRoots:
     from bim.shared.mirrors import build_mirror_roots
 
     return build_mirror_roots(settings.mirrors)
+
+
+def get_tx_backend(settings: BimSettings, name: str | None = None) -> Backend:
+    """Build the tx LLM backend ``name`` (default: the ``tx.backend`` setting) for an unattended run.
+
+    ``claude`` needs no ``llm`` entry: the default adapter settings stand in when it is absent.
+
+    Raises:
+        LLMConfigError: The name is unknown, or the backend is not safe unattended.
+    """
+    from bim.shared.llm import ClaudeBackendSettings, build_registry
+
+    name = name or settings.tx.backend
+    entries = dict(settings.llm)
+    if name == "claude" and name not in entries:
+        entries[name] = ClaudeBackendSettings(kind="claude")
+    return build_registry(entries).get(name, unattended=True)
 
 
 def get_repo(*, extensions: list[str] | None = None) -> ZettelRepository:

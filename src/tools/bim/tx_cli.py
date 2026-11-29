@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -133,10 +134,71 @@ def tx_export_claims(ctx: click.Context, out: Path | None) -> None:
     _out(result.output or "")
 
 
+@tx.command("ingest", help="Turn changed mirror sources into tiromex notes, one git commit per source")
+@click.argument("path", required=False, type=click.Path(path_type=Path))
+@click.option("--backend", "backend_name", default=None, help="LLM backend name (default: the tx.backend setting)")
+@click.option("--max-sources", "max_sources", type=int, default=None, help="Most sources to ingest in this run")
+@click.option("--timeout", "timeout", type=int, default=None, help="Seconds the backend gets per source")
+@click.option("--dry-run", "dry_run", is_flag=True, default=False, help="List the selection; write nothing")
+@click.pass_context
+def tx_ingest(
+    ctx: click.Context,
+    path: Path | None,
+    backend_name: str | None,
+    max_sources: int | None,
+    timeout: int | None,
+    *,
+    dry_run: bool,
+) -> None:
+    from bim.commands.tx.ingest import CommandTxIngest, IngestLimits
+    from bim.commands.tx.shared.git import tx_identity
+    from bim.dependencies import get_mirror_roots, get_tx_backend
+    from bim.shared.llm import LLMConfigError
+
+    _warn_if_overdue(ctx)
+    settings = get_settings(ctx, BimSettings)
+    for option, value in (("--max-sources", max_sources), ("--timeout", timeout)):
+        if value is not None and value < 1:
+            console.panic(f"{option} must be at least 1, got {value}")
+            return
+    paths = _resolve_paths(settings)
+    if paths is None:
+        return
+    backend = None
+    if not dry_run:
+        try:
+            backend = get_tx_backend(settings, backend_name)
+        except LLMConfigError as exc:
+            console.panic(escape(str(exc)))
+            return
+    limits = IngestLimits(
+        max_sources=max_sources or settings.tx.max_sources_per_run,
+        timeout_seconds=timeout or settings.tx.source_timeout_seconds,
+        max_body_lines=settings.tx.max_zettel_body_lines,
+        settle_minutes=settings.tx.mirror_settle_minutes,
+    )
+    result = CommandTxIngest(
+        paths,
+        get_mirror_roots(settings),
+        backend=backend,
+        identity=tx_identity(settings.tx),
+        limits=limits,
+        path=path,
+        dry_run=dry_run,
+    ).execute()
+    _warn_stderr(result.warnings)
+    if not result.success and result.output:
+        _out(result.output)
+    console.report_result(dataclasses.replace(result, warnings=[]), literal=True)
+    if not result.success:
+        ctx.exit(1)
+
+
 @tx.command("status", help="Print the tiromex dashboard")
 @click.pass_context
 def tx_status(ctx: click.Context) -> None:
     from bim.commands.tx.status import CommandTxStatus
+    from bim.dependencies import get_mirror_roots
 
     settings = get_settings(ctx, BimSettings)
     paths = _resolve_paths(settings)
@@ -147,6 +209,9 @@ def tx_status(ctx: click.Context) -> None:
         maintenance_window_days=settings.tx.maintenance_window_days,
         prune_window_days=settings.tx.prune_window_days,
         pruning_enabled=settings.tx.pruning_enabled,
+        mirrors=get_mirror_roots(settings),
+        settle_minutes=settings.tx.mirror_settle_minutes,
+        max_sources=settings.tx.max_sources_per_run,
     ).execute()
     if not result.success:
         console.report_result(result, literal=True)
