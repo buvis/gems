@@ -8,6 +8,16 @@ import pytest
 import yaml
 from bim.settings import BimSettings
 from buvis.pybase.configuration.resolver import ConfigResolver
+from pydantic import ValidationError
+
+
+def _isolate_settings_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    for name in [name for name in os.environ if name.upper().startswith("BUVIS_")]:
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.chdir(home)
 
 
 class TestBimDefaultVaultFolder:
@@ -47,3 +57,27 @@ class TestBimDefaultVaultFolder:
         contacts = Path(bim.__file__).parent / "commands" / "query" / "contacts.yaml"
         source = yaml.safe_load(contacts.read_text(encoding="utf-8"))["source"]
         assert source["directory"] == "~/bim/notes/contact"
+
+
+class TestBimIdNaiveTimezone:
+    def test_id_naive_timezone_defaults_to_prague(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        _isolate_settings_env(tmp_path, monkeypatch)
+
+        assert BimSettings().id_naive_timezone == "Europe/Prague"
+
+    def test_id_naive_timezone_follows_env_override(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        _isolate_settings_env(tmp_path, monkeypatch)
+
+        monkeypatch.setenv("BUVIS_BIM_ID_NAIVE_TIMEZONE", "America/Chicago")
+        assert BimSettings().id_naive_timezone == "America/Chicago"
+        monkeypatch.setenv("BUVIS_BIM_ID_NAIVE_TIMEZONE", "Australia/Sydney")
+        assert BimSettings().id_naive_timezone == "Australia/Sydney"
+
+    def test_unknown_zone_name_is_refused(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        _isolate_settings_env(tmp_path, monkeypatch)
+
+        assert BimSettings(id_naive_timezone="Asia/Tokyo").id_naive_timezone == "Asia/Tokyo"
+        for bad in ("Mars/Base", "", "Europe", "Europe/Pragu"):
+            with pytest.raises(ValidationError) as exc_info:
+                BimSettings(id_naive_timezone=bad)
+            assert f"unknown timezone: {bad}" in str(exc_info.value)
