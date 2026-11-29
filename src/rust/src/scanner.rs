@@ -489,3 +489,131 @@ fn process_zettel(data: &mut ZettelData) {
         consistency::ensure_project_consistency(data);
     }
 }
+
+#[cfg(test)]
+mod cache_zone_tests {
+    use super::*;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+    fn temp_cache_path() -> PathBuf {
+        let n = COUNTER.fetch_add(1, Ordering::SeqCst);
+        std::env::temp_dir().join(format!(
+            "buvis-cache-zone-test-{}-{}.bin",
+            std::process::id(),
+            n
+        ))
+    }
+
+    fn entry(mtime_secs: i64, mtime_nanos: u32) -> CacheEntry {
+        CacheEntry {
+            mtime_secs,
+            mtime_nanos,
+            metadata: indexmap::IndexMap::new(),
+            reference: indexmap::IndexMap::new(),
+        }
+    }
+
+    fn two_entry_cache() -> Cache {
+        let mut cache = Cache::new();
+        cache.insert("/vault/a.md".to_string(), entry(1_700_000_000, 11));
+        cache.insert("/vault/b.md".to_string(), entry(1_600_000_000, 22));
+        cache
+    }
+
+    fn assert_two_entries(loaded: &Cache) {
+        assert_eq!(loaded.len(), 2);
+        let a = loaded.get("/vault/a.md").expect("entry a survives the round trip");
+        assert_eq!((a.mtime_secs, a.mtime_nanos), (1_700_000_000, 11));
+        let b = loaded.get("/vault/b.md").expect("entry b survives the round trip");
+        assert_eq!((b.mtime_secs, b.mtime_nanos), (1_600_000_000, 22));
+    }
+
+    #[test]
+    fn cache_saved_in_a_zone_loads_back_in_the_same_zone() {
+        let path = temp_cache_path();
+        save_cache(&path, &two_entry_cache(), chrono_tz::Europe::Prague);
+        let prague = load_cache(&path, chrono_tz::Europe::Prague);
+        save_cache(&path, &two_entry_cache(), chrono_tz::America::Chicago);
+        let chicago = load_cache(&path, chrono_tz::America::Chicago);
+        let _ = std::fs::remove_file(&path);
+        assert_two_entries(&prague);
+        assert_two_entries(&chicago);
+    }
+
+    #[test]
+    fn saved_cache_starts_with_version_six_and_records_the_zone_name() {
+        let path = temp_cache_path();
+        save_cache(&path, &two_entry_cache(), chrono_tz::America::Chicago);
+        let bytes = std::fs::read(&path).expect("cache file is written");
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(bytes[0], 6);
+        let has = |needle: &[u8]| bytes.windows(needle.len()).any(|w| w == needle);
+        assert!(has(b"America/Chicago"));
+        assert!(!has(b"Europe/Prague"));
+    }
+
+    #[test]
+    fn cache_saved_in_one_zone_is_empty_when_loaded_in_another_zone() {
+        let path = temp_cache_path();
+        save_cache(&path, &two_entry_cache(), chrono_tz::Europe::Prague);
+        let chicago = load_cache(&path, chrono_tz::America::Chicago);
+        // Same "Europe/" prefix: a prefix match on the zone name must not pass.
+        let paris = load_cache(&path, chrono_tz::Europe::Paris);
+        let prague = load_cache(&path, chrono_tz::Europe::Prague);
+        let _ = std::fs::remove_file(&path);
+        assert!(chicago.is_empty());
+        assert!(paris.is_empty());
+        assert_two_entries(&prague);
+    }
+
+    #[test]
+    fn empty_cache_round_trips_as_empty() {
+        let path = temp_cache_path();
+        save_cache(&path, &Cache::new(), chrono_tz::Europe::Prague);
+        let loaded = load_cache(&path, chrono_tz::Europe::Prague);
+        let bytes = std::fs::read(&path).expect("cache file is written");
+        let _ = std::fs::remove_file(&path);
+        assert!(loaded.is_empty());
+        assert_eq!(bytes[0], 6);
+    }
+
+    #[test]
+    fn cache_file_with_version_five_header_is_empty() {
+        let path = temp_cache_path();
+        save_cache(&path, &two_entry_cache(), chrono_tz::Europe::Prague);
+        let mut bytes = std::fs::read(&path).expect("cache file is written");
+        bytes[0] = 5;
+        std::fs::write(&path, &bytes).expect("rewrite header");
+        let loaded = load_cache(&path, chrono_tz::Europe::Prague);
+        let _ = std::fs::remove_file(&path);
+        assert!(loaded.is_empty());
+    }
+
+    #[test]
+    fn empty_file_and_missing_file_load_as_empty() {
+        let empty = temp_cache_path();
+        std::fs::write(&empty, b"").expect("write empty file");
+        let from_empty = load_cache(&empty, chrono_tz::Europe::Prague);
+        let _ = std::fs::remove_file(&empty);
+        let missing = temp_cache_path();
+        let _ = std::fs::remove_file(&missing);
+        let from_missing = load_cache(&missing, chrono_tz::Europe::Prague);
+        assert!(from_empty.is_empty());
+        assert!(from_missing.is_empty());
+    }
+
+    #[test]
+    fn version_six_header_with_garbage_body_is_empty() {
+        let path = temp_cache_path();
+        std::fs::write(&path, [6u8, 0xc1, 0xff, 0x00, 0x13, 0x37]).expect("write garbage");
+        let garbage = load_cache(&path, chrono_tz::Europe::Prague);
+        std::fs::write(&path, [6u8]).expect("write header only");
+        let header_only = load_cache(&path, chrono_tz::Europe::Prague);
+        let _ = std::fs::remove_file(&path);
+        assert!(garbage.is_empty());
+        assert!(header_only.is_empty());
+    }
+}
