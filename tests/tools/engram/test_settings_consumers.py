@@ -59,16 +59,7 @@ def add_chunk(db, path, *, corpus="code") -> Chunk:
     return chunk
 
 
-# --- _load_error_patterns: defaults ---
-
-
-def test_error_patterns_default_when_no_config_exists():
-    assert not (Path.home() / ".config" / "buvis" / "buvis-engram.yaml").exists()
-
-    patterns = transcripts._load_error_patterns()
-
-    assert patterns == transcripts.DEFAULT_ERROR_PATTERNS
-    assert len(transcripts.DEFAULT_ERROR_PATTERNS) > 1
+# --- _load_error_patterns: defaults (no-config default and load-once live in test_transcripts.py) ---
 
 
 def test_error_patterns_default_when_yaml_omits_error_patterns():
@@ -84,15 +75,6 @@ def test_error_patterns_default_when_yaml_omits_error_patterns():
 
 
 # --- _load_error_patterns: YAML values ---
-
-
-def test_error_patterns_come_from_yaml_as_ordered_list():
-    write_error_patterns(["CUSTOM_A", "CUSTOM_B"])
-
-    patterns = transcripts._load_error_patterns()
-
-    assert isinstance(patterns, list)
-    assert patterns == ["CUSTOM_A", "CUSTOM_B"]
 
 
 def test_error_patterns_keep_every_yaml_entry_in_order():
@@ -130,23 +112,6 @@ def test_invalid_regex_raises_and_failed_call_is_not_memoized():
     write_error_patterns(["FIXED_A", "FIXED_B"])
 
     assert transcripts._load_error_patterns() == ["FIXED_A", "FIXED_B"]
-
-
-def test_error_patterns_settings_are_loaded_once_per_run(monkeypatch):
-    write_error_patterns(["ONCE_A", "ONCE_B"])
-    real_load_settings = transcripts.load_settings
-    calls = []
-
-    def counting_load_settings(*args, **kwargs):
-        calls.append((args, kwargs))
-        return real_load_settings(*args, **kwargs)
-
-    monkeypatch.setattr("engram.transcripts.load_settings", counting_load_settings)
-
-    results = [transcripts._load_error_patterns() for _ in range(5)]
-
-    assert len(calls) == 1
-    assert results == [["ONCE_A", "ONCE_B"]] * 5
 
 
 def test_error_patterns_come_from_the_loaded_settings_object(monkeypatch):

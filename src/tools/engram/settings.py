@@ -28,6 +28,12 @@ DEFAULT_EMBEDDINGS: tuple[tuple[str, str], ...] = (
 PositiveInt = Annotated[int, Field(gt=0)]
 
 
+def _require_positive_int(value: object, label: str) -> None:
+    # Strict like the standalone TOML reader: bool, str and float are rejected, not coerced.
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ValueError(f"{label} must be a positive integer")
+
+
 class EngramSettingsError(ValueError):
     """Settings could not be resolved (YAML syntax, unknown key, failed validation)."""
 
@@ -63,8 +69,7 @@ class TranscriptSettings(BaseModel):
     @field_validator("in_flight_seconds", mode="before")
     @classmethod
     def _in_flight_seconds_is_int(cls, value: object) -> object:
-        if isinstance(value, bool) or not isinstance(value, int):
-            raise ValueError("transcripts.in_flight_seconds must be a positive integer")
+        _require_positive_int(value, "transcripts.in_flight_seconds")
         return value
 
     @field_validator("error_patterns")
@@ -92,9 +97,8 @@ class PackSettings(BaseModel):
     def _caps_are_positive_integers(cls, data: Any) -> Any:
         if isinstance(data, dict):
             for name in cls.model_fields:
-                value = data.get(name, 1)
-                if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-                    raise ValueError(f"pack.{name} must be a positive integer")
+                if name in data:
+                    _require_positive_int(data[name], f"pack.{name}")
         return data
 
     @model_validator(mode="after")
@@ -274,7 +278,8 @@ def legacy_yaml(path: Path) -> str:
     except (tomllib.TOMLDecodeError, OSError) as err:
         raise _invalid_legacy(path, err) from err
     data = _legacy_mapping(path, raw)
-    unknown = [key for key in raw if key not in LEGACY_TABLES]
+    # unicode_escape keeps a quoted TOML key with a newline inside the comment line.
+    unknown = [key.encode("unicode_escape").decode("ascii") for key in raw if key not in LEGACY_TABLES]
     comment = f"# not carried over (unknown to engram): {', '.join(unknown)}\n" if unknown else ""
     return comment + yaml.safe_dump(_escape_dollar_brace(data), sort_keys=False, allow_unicode=True)
 

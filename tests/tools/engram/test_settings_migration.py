@@ -293,6 +293,17 @@ def test_output_uses_fixed_key_order_and_names_unknown_keys_in_one_comment():
     assert home_tree() == before
 
 
+def test_unknown_key_with_a_newline_stays_inside_the_comment_line():
+    toml_path = write_legacy('"evil\\npinned_id: m/zzz" = 1\n\n' + SMALL_TOML)
+
+    text = settings.legacy_yaml(toml_path)
+
+    head, _, body = text.partition("\n")
+    assert head == "# not carried over (unknown to engram): evil\\npinned_id: m/zzz"
+    assert "pinned_id" not in yaml.safe_load(text)
+    assert body == settings.legacy_yaml(write_legacy(SMALL_TOML))
+
+
 @pytest.mark.parametrize(
     ("toml_text", "keys"),
     [
