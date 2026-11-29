@@ -1518,3 +1518,25 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1795963279,"phase":"done","prd":"00165-bim-naive-timezone-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1795965333,"phase":"done","prd":"00165-bim-naive-timezone-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1795965466,"phase":"build","prd":"00165-bim-naive-timezone-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1795965651,"phase":"build","prd":"00222-rust-unit-tests-in-ci-v1.md"}
+{"id":"5628c6b3","kind":"fast-track:tess","task":"00222-rust-unit-tests-in-ci-v1-c1","queued_at":1795965711,"prompt_bytes":29910}
+{"id":"5628c6b3","ended_at":1795965745,"elapsed_s":34,"outcome":"ok","detail":null}
+{"id":"e9b84e90","kind":"fast-track:ivan","task":"00222-rust-unit-tests-in-ci-v1-c1","queued_at":1795965761,"prompt_bytes":28513}
+{"id":"e9b84e90","ended_at":1795965789,"elapsed_s":28,"outcome":"ok","detail":null}
+{"id":"0cdbe778","kind":"fast-track:fanout","task":"00222-rust-unit-tests-in-ci-v1-c1","queued_at":1795965876,"prompt_bytes":6229}
+{"id":"89aa2e46","kind":"fast-track:blake","task":"00222-rust-unit-tests-in-ci-v1-c1","queued_at":1795965877,"prompt_bytes":10204}
+{"id":"3b02fd5e","kind":"fast-track:eve","task":"00222-rust-unit-tests-in-ci-v1-c1","queued_at":1795965878,"prompt_bytes":8766}
+{"id":"cd134ec0","kind":"fast-track:bob","task":"00222-rust-unit-tests-in-ci-v1-c1","queued_at":1795965880,"prompt_bytes":9389}
+{"id":"9ff42dd8","kind":"fast-track:carl","task":"00222-rust-unit-tests-in-ci-v1-c1","queued_at":1795965881,"prompt_bytes":6585}
+{"id":"0cdbe778","ended_at":1795965928,"elapsed_s":52,"outcome":"error","detail":"Workflow tool refused scriptPath outside readable dirs"}
+{"id":"b79758d6","kind":"fast-track:alice","task":"00222-rust-unit-tests-in-ci-v1-c1","queued_at":1795965929,"prompt_bytes":6229}
+{"id":"89aa2e46","ended_at":1795965945,"elapsed_s":68,"outcome":"ok","detail":null}
+{"id":"b79758d6","ended_at":1795965950,"elapsed_s":21,"outcome":"ok","detail":null}
+{"id":"cd134ec0","ended_at":1795965961,"elapsed_s":81,"outcome":"ok","detail":null}
+{"id":"099ea0a9","kind":"fast-track:bob","task":"00222-rust-unit-tests-in-ci-v1-c1","queued_at":1795965965,"prompt_bytes":9389}
+{"id":"099ea0a9","ended_at":1795966004,"elapsed_s":39,"outcome":"ok","detail":null}
+{"id":"201b33fe","kind":"fast-track:bob","task":"00222-rust-unit-tests-in-ci-v1-c1","queued_at":1795966010,"prompt_bytes":9389}
+{"id":"201b33fe","ended_at":1795966041,"elapsed_s":31,"outcome":"ok","detail":"codex CLI sandbox_apply EPERM; general-purpose substitute"}
+{"id":"9ff42dd8","ended_at":1795966061,"elapsed_s":180,"outcome":"ok","detail":null}
+{"id":"3b02fd5e","ended_at":1795966566,"elapsed_s":688,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1795966873,"phase":"done","prd":"00222-rust-unit-tests-in-ci-v1.md"}
