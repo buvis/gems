@@ -9,6 +9,8 @@ model_tier_rationale: cross-cutting shape change - a new value type crosses the 
 
 Source: follow-up of PRD 00165-bim-naive-timezone-v1 (review 1 finding R2, deferred as requirements-ambiguity, `docs/dev/project-management/reviews/00165-bim-naive-timezone-v1-review-1.md`). Ship gate: branch feature/bim-naive-timezone does not ship until this PRD is done.
 
+Owns deferred ledger keys (batch 202611290950): 5c067bd0b3d9, 4452cb116249, c0ecde585d5d.
+
 ## Overview
 
 ### Problem Statement
