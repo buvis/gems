@@ -72,15 +72,7 @@ def extract_metadata(content: str) -> tuple[dict[str, Any] | None, str]:
 
 
 def localize_front_matter(value: Any) -> Any:
-    """Read naive front matter dates in the configured zone, recursing into dicts and lists.
-
-    Args:
-        value: A parsed front matter value.
-
-    Returns:
-        The value with naive datetimes, dates and naive date strings made aware.
-        Containers are rebuilt; anything else is returned unchanged.
-    """
+    """Read naive front matter dates in the configured zone, recursing into dicts and lists."""
     if isinstance(value, dict):
         return {key: localize_front_matter(item) for key, item in value.items()}
     if isinstance(value, list):
