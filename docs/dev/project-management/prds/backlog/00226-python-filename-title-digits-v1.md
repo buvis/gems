@@ -1,5 +1,4 @@
 ---
-eligibility: test -f src/lib/buvis/pybase/zettel/naive_timezone.py
 design: skip
 default_model: sonnet
 model_tier_rationale: transcription - one regex literal is given verbatim, the expected titles are measured, and named unit and parity tests fail loudly on a wrong fix
@@ -7,7 +6,7 @@ model_tier_rationale: transcription - one regex literal is given verbatim, the e
 
 # Python keeps digits inside a file-name title, like Rust
 
-Source: follow-up of PRD 00165-bim-naive-timezone-v1 (found while drafting the 00165 parity follow-ups, 2026-11-29; reported to the coordinator). Ship gate: branch feature/bim-naive-timezone does not ship until this PRD is done.
+Source: follow-up of PRD 00165-bim-naive-timezone-v1 (found while drafting the 00165 parity follow-ups, 2026-11-29; reported to the coordinator). Pre-existing and not about dates (titles only), so it runs from master and does not gate that branch.
 
 ## Overview
 
