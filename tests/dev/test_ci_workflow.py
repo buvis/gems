@@ -160,3 +160,15 @@ class TestRustUnitTests:
         assert (WORKFLOW.parents[2] / "src/rust/Cargo.lock").is_file()
         runs = [step.get("run", "") for job in jobs.values() for step in job.get("steps", [])]
         assert not any("cargo fmt" in run for run in runs)
+
+
+class TestFrontendJob:
+    def test_every_frontend_package_runs_npm_test(self):
+        job = yaml.safe_load(WORKFLOW.read_text())["jobs"]["frontend"]
+        step = next(step for step in job["steps"] if step.get("name") == "Test frontend")
+        assert "if" not in step
+        assert step["run"] == "npm test"
+        root = WORKFLOW.parents[2]
+        for entry in job["strategy"]["matrix"]["include"]:
+            package = json.loads((root / entry["directory"] / "package.json").read_text())
+            assert "test" in package["scripts"], entry["tool"]
