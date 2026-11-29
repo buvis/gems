@@ -454,6 +454,14 @@ def delete_note(
     )
 
 
+def _expand_user(value: str) -> Path:
+    """``Path(value).expanduser()``, naming the path when its ``~user`` is unknown."""
+    try:
+        return Path(value).expanduser()
+    except RuntimeError as exc:
+        raise RuntimeError(f"cannot expand {value!r}: {exc}") from exc
+
+
 @click.command(
     "migrate-articles", help="Move article originals from path_articles into the git mirror and repoint article:: links"
 )
@@ -470,13 +478,20 @@ def migrate_articles(ctx: click.Context, legacy_root: str | None, *, dry_run: bo
     if not legacy:
         console.panic("path_articles is not configured; pass --from")
         return
-    archive = resolve_archive_root(settings.path_archive)
+    try:
+        legacy_path = _expand_user(legacy)
+        zettelkasten = _expand_user(settings.path_zettelkasten).resolve()
+        archive = resolve_archive_root(str(_expand_user(settings.path_archive)) if settings.path_archive else None)
+        mirrors = get_mirror_roots(settings)
+    except RuntimeError as exc:
+        console.panic(str(exc))
+        return
     services = MigrateArticlesServices(
-        legacy_root=Path(legacy).expanduser(),
-        zettelkasten=Path(settings.path_zettelkasten).expanduser().resolve(),
+        legacy_root=legacy_path,
+        zettelkasten=zettelkasten,
         archive=archive,
         archive_unreadable=archive is None,
-        mirrors=get_mirror_roots(settings),
+        mirrors=mirrors,
         mirror_name=settings.mirror_articles_root,
     )
     result = CommandMigrateArticles(services, dry_run=dry_run).execute()

@@ -182,6 +182,26 @@ class TestMigrateArticlesCli:
         assert "path_articles is not configured; pass --from" in outcome.output
         mock_command.assert_not_called()
 
+    @pytest.mark.parametrize(
+        ("args", "overrides"),
+        [
+            (["--from", "~nosuchuser-bim/x"], {}),
+            ([], {"path_zettelkasten": "~nosuchuser-bim/notes"}),
+            ([], {"path_archive": "~nosuchuser-bim/archive"}),
+        ],
+        ids=["from", "zettelkasten", "archive"],
+    )
+    def test_unknown_home_user_in_a_path_reports_an_error_not_a_traceback(
+        self, runner: CliRunner, home: Path, args: list[str], overrides: dict[str, str]
+    ) -> None:
+        outcome, mock_command = _invoke(runner, _settings(home, **overrides), args, CommandResult(success=True))
+
+        assert outcome.exit_code == 1
+        assert "nosuchuser-bim" in outcome.output
+        assert "Traceback" not in outcome.output
+        assert not isinstance(outcome.exception, RuntimeError)
+        mock_command.assert_not_called()
+
 
 class TestLegacyConfigReachability:
     def _write_legacy_config(self, tmp_path: Path) -> None:
