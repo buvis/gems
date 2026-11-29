@@ -156,6 +156,30 @@ class TestServeActions:
         assert ran_on
         assert ran_on[0] != loop_thread
 
+    def test_archive_refuses_when_path_archive_is_not_configured(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import asyncio
+        from types import SimpleNamespace
+
+        from bim.commands.serve._actions import handle_archive
+
+        monkeypatch.chdir(tmp_path)
+        note = tmp_path / "note.md"
+        note.write_text("placeholder", encoding="utf-8")
+        state = SimpleNamespace(
+            default_directory=str(tmp_path), archive_directory=None, business_triage_root=None, jira_config={}
+        )
+
+        with patch("bim.commands.archive_note.archive_note.CommandArchiveNote") as mock_command:
+            result = asyncio.run(handle_archive(str(note), {}, state))
+
+        assert result["success"] is False
+        assert result["error"] == "path_archive is not configured"
+        mock_command.return_value.execute.assert_not_called()
+        assert note.read_text(encoding="utf-8") == "placeholder"
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["note.md"]
+
     @pytest.mark.parametrize(
         ("configured", "root_name", "names", "expected_root"),
         [(True, "lab", ("git", "lab"), "lab"), (False, None, (), "git")],

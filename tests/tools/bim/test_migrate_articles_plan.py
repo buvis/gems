@@ -281,6 +281,46 @@ class TestDestinationStates:
         assert reasons[s.original(rels["G"])] == "destination is ignored by git"
 
 
+class TestHiddenDirectories:
+    def test_hidden_directory_is_one_skip_and_nothing_inside_it_is_listed_or_planned(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        trash = f".trash/{MONTH_A}"
+        originals = {
+            ALPHA: b"# Alpha\n",
+            f"{trash}/Trashed.md": b"# Trashed\n",
+            f"{trash}/Second.md": b"# Second\n",
+            ".trash/deep/er/Third.md": b"# Third\n",
+            ".trashcan.md": b"# near miss, a regular dot-leading file\n",
+            f"{MONTH_A}/._Alpha.md": b"fork",
+            ".DS_Store": b"junk",
+        }
+        s = make_scratch(monkeypatch, tmp_path, originals, {})
+
+        plan = build_plan(s.services())
+
+        reasons = {str(skip.path): skip.reason for skip in plan.skipped}
+        hidden = s.original(".trash")
+        assert reasons[str(hidden)] == "hidden directory; not moved"
+        assert [skip.path for skip in plan.skipped if skip.reason == "hidden directory; not moved"] == [hidden]
+        assert not [skip for skip in plan.skipped if hidden in skip.path.parents]
+        assert not [p for p in plan.sources if hidden in p.source.parents]
+        assert reasons[str(s.original(".DS_Store"))] == "hidden file; not moved"
+        assert reasons[str(s.original(f"{MONTH_A}/._Alpha.md"))] == "hidden file; not moved"
+        assert str(s.original(".trashcan.md")) not in reasons
+        assert {p.source for p in plan.sources} == {s.original(ALPHA), s.original(".trashcan.md")}
+
+    def test_full_fixture_hidden_directory_skips_once_while_dot_file_still_migrates(self, full: Full) -> None:
+        s = full.scratch
+
+        plan = build_plan(s.services())
+
+        hidden = s.original(".trash")
+        assert [skip.reason for skip in plan.skipped if skip.path == hidden] == ["hidden directory; not moved"]
+        assert not [skip for skip in plan.skipped if hidden in skip.path.parents]
+        assert s.original(f"{MONTH_A}/.NET internals.md") in {p.source for p in plan.sources}
+
+
 class TestLinkScope:
     def test_archive_scan_skips_hidden_parts_and_the_legacy_subtree(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
