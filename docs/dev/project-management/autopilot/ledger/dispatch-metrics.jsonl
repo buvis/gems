@@ -1237,3 +1237,4 @@
 {"id":"8a3be74f","ended_at":1795597612,"elapsed_s":816,"outcome":"ok","detail":"prior HIGH resolved"}
 {"kind":"handoff","site":"build","edge":"leave","at":1795597693,"phase":"done","prd":"00177-update-fails-on-stale-uv-index-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1795638384,"phase":"done","prd":"00177-update-fails-on-stale-uv-index-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1795943346,"phase":"build","prd":"00196-engram-port-settings-v1.md"}

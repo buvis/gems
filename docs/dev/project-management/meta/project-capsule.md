@@ -1,6 +1,6 @@
 # Project Capsule: buvis-gems
 
-Generated: 2026-11-25 (catchup: feature/engram-port, autopilot batch 202611250726)
+Generated: 2026-11-29 (catchup: feature/engram-port-settings, autopilot batch 202611290908)
 
 ## Key Invariants
 - Commands return `CommandResult`; only `cli.py`/adapters render via `console`. No print/click.echo/logging.
@@ -26,6 +26,12 @@ Generated: 2026-11-25 (catchup: feature/engram-port, autopilot batch 20261125072
 - sysup step shape normalization (string/list/object -> argv + `label`) is a config-layer concern (`StepSpec`); `runner.py` only sees resolved argv, the child env and the label used for dry-run and the run log. The timeout ceiling above lives in the runner because that is where the spawn seam is.
 
 ## Active Work
+
+### feature/engram-port-settings (worktree `~/git/src/worktrees/gems/engram-port`), batch 202611290908
+- [ ] 00196-engram-port-settings-v1 (port Phase 2): `EngramSettings(GlobalSettings)` replaces `config.toml` reads; legacy-only TOML prints YAML and exits 1 for operator commands only (`nudge`/`mcp` keep their contracts); autouse conftest tripwire keeps every engram test off the real `~/.local/share/engram` and closes hold stub 00175 (R7). Phase 1 (00174) merged to master as #302 (4ab0e4f8).
+- Branch is master dd7acbf5 + one PRD-start commit; master has since gained a4724231 (bim UTC ids, unrelated).
+- #297 (2397ef56) runs every test with auto-update disabled, so `BUVIS_DEV_MODE=1` is no longer needed for the full suite on this branch.
+- Next phases queued in backlog: 00197 (Click CLI + contract tests), 00198 (release/cutover); both eligibility-gated on the previous phase landing on master.
 
 ### feature/engram-port (worktree `~/git/src/worktrees/gems/engram-port`), batch 202611250726
 - [x] 00174-engram-port-core-library-v1 (1 cycle; 10 tasks; 1356 ported tests + Windows lock tests, coverage 96.65%). 3 deferred items in `autopilot/deferred/202611250726-deferred.json`; hold stub 00175 (rebuild test touches the live user store dir). Full suite needs `BUVIS_DEV_MODE=1` while this branch's version trails PyPI (auto-updater execvp's pytest).
@@ -82,6 +88,13 @@ Observations: Batch drained; all four tasks completed, including the cycle-2 Tai
 
 ## Related context
 
+2026-11-29: topic `engram port settings Gems settings`. Repo and portfolio queries returned the same hits:
+- `gems/.../prds/backlog/00196-engram-port-settings-v1.md:7-10` — 0.0328, this PRD (indexed from the master checkout).
+- `gems/.../prds/hold/00195-engram-correct-operating-documentation-v1.md:48-53` — 0.0317, held QA PRD on install/config docs; overlaps the configuration.rst edit here, do not pull its behavior changes in.
+- `gems/.../prds/done/00174-engram-port-core-library-v1.md:31-34` — 0.0161, Phase 1 library port contract.
+- `gems/.../prds/backlog/00197-engram-port-click-cli-v1.md:1-6` — 0.0156, next phase.
+Staleness (`engram status --scope portfolio`, exit 1): memory stale=5; transcripts dead=13848; prd stale=1 dead=83; code stale=29 dead=66, skipped=2464, excluded=6273. Review harvest skipped: no new review files on this branch.
+
 2026-11-25: topic `engram port core library`, portfolio query (repo scope not indexed for this worktree):
 - `gems/docs/dev/project-management/discovery/00161-engram-port-plan.md:179-189` — 0.0164, phase ordering of the port.
 - `engram/src/engram/cli.py:1-42` — 0.0164, the source CLI module context being ported.
@@ -102,6 +115,7 @@ Staleness (`engram status --scope portfolio`, exit 1): memory stale=5; transcrip
 Previous (2026-10-29): No topic this session: catchup ran on master with no `prds/wip/` directory, so no engram query was made. Review harvest ran: 13 review files upserted, the rest (audits, task logs, backlog reviews, `docs/dev/tmp` scratch) rejected for missing or incomplete frontmatter, which is expected for those formats. `engram status --scope portfolio` (exit 1, 2026-10-29): memory 192/stale 24/dead 1; prd 11485/dead 3063; discovery 554/dead 50; transcripts 17713/dead 17604; code 62674/stale 69/dead 1466, skipped 5840; findings 49747; decision 29. The dead rows are the staleness stamp any later portfolio hit should be read against.
 
 ## GitHub State
+- 2026-11-29: 1 open issue (#308 bim: three regression tests fail, pre-existing on macOS 3.13); 1 open PR #306 (bim UTC ids, now merged to master as a4724231). Latest release `gems-v0.21.0` (2026-11-25), 17 unreleased master commits. Last master Test failure 45572023833 (2026-11-25, tools matrix); later master runs green; a new master Test is queued. No runs failed on feature/engram-port-settings.
 - 2026-11-25: 2 open issues (#272 braid config in buvis yaml, #273 loader reads `~/.local/.config/buvis`); 0 open PRs. Latest release `gems-v0.20.0` (2026-11-10), 29 unreleased master commits. Latest Test on master green. No runs on feature/engram-port.
 - 2026-11-13: 2 open issues (#272 braid config, #273 loader machine-local read path, both addressed on this branch). Open PR #275 (this branch -> master), no reviews; its Test run was queued at catchup. Latest release `gems-v0.20.0` (2026-11-10); 8 master commits since (Renovate frontend bumps #276-#278, muc #274). Master Test green. Remote branches: renovate/patch-all-non-major-dependencies, renovate/lock-file-maintenance, claude/python-3.15-wheels.
 - 2026-11-09: 0 open issues; 1 open PR, #267 (`renovate/jsdom-31.x`, jsdom 30.1.3 -> 31.0.0). All listed checks pass. It touches only postup frontend package manifests/lock, with no bim overlap.
