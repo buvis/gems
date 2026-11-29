@@ -1574,3 +1574,11 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1795986483,"phase":"done","prd":"00224-bim-doc-writer-exact-asserts-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1795986515,"phase":"done","prd":"00224-bim-doc-writer-exact-asserts-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1795986531,"phase":"build","prd":"00224-bim-doc-writer-exact-asserts-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1795986554,"phase":"build","prd":"00225-zettel-extract-reference-split-v1.md"}
+{"id":"17487b92","kind":"ivan","task":"1","queued_at":1795986649,"prompt_bytes":19708}
+{"id":"17487b92","ended_at":1795986676,"elapsed_s":27,"outcome":"ok","detail":null}
+{"id":"6376b3c4","kind":"ivan","task":"2","queued_at":1795986739,"prompt_bytes":21396}
+{"id":"6376b3c4","ended_at":1795986771,"elapsed_s":32,"outcome":"ok","detail":null}
+{"id":"ee043576","kind":"pat","task":"2","queued_at":1795986794,"prompt_bytes":7807}
+{"id":"ee043576","ended_at":1795986809,"elapsed_s":15,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1795987009,"phase":"review","prd":"00225-zettel-extract-reference-split-v1.md"}
