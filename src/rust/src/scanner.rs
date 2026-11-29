@@ -516,19 +516,36 @@ mod cache_zone_tests {
         }
     }
 
+    fn string_at<'a>(map: &'a IndexMap<String, YamlValue>, key: &str) -> Option<&'a str> {
+        match map.get(key) {
+            Some(YamlValue::String(s)) => Some(s.as_str()),
+            _ => None,
+        }
+    }
+
     fn two_entry_cache() -> Cache {
+        // mtimes past i32 seconds, at the u32 nanos edge, and before the epoch.
+        let mut a = entry(4_000_000_000, 999_999_999);
+        a.metadata
+            .insert("type".to_string(), YamlValue::String("note".to_string()));
+        a.reference
+            .insert("source".to_string(), YamlValue::String("book".to_string()));
         let mut cache = Cache::new();
-        cache.insert("/vault/a.md".to_string(), entry(1_700_000_000, 11));
-        cache.insert("/vault/b.md".to_string(), entry(1_600_000_000, 22));
+        cache.insert("/vault/a.md".to_string(), a);
+        cache.insert("/vault/b.md".to_string(), entry(-1_234_567, 22));
         cache
     }
 
     fn assert_two_entries(loaded: &Cache) {
         assert_eq!(loaded.len(), 2);
         let a = loaded.get("/vault/a.md").expect("entry a survives the round trip");
-        assert_eq!((a.mtime_secs, a.mtime_nanos), (1_700_000_000, 11));
+        assert_eq!((a.mtime_secs, a.mtime_nanos), (4_000_000_000, 999_999_999));
+        assert_eq!(string_at(&a.metadata, "type"), Some("note"));
+        assert_eq!(string_at(&a.reference, "source"), Some("book"));
         let b = loaded.get("/vault/b.md").expect("entry b survives the round trip");
-        assert_eq!((b.mtime_secs, b.mtime_nanos), (1_600_000_000, 22));
+        assert_eq!((b.mtime_secs, b.mtime_nanos), (-1_234_567, 22));
+        assert!(b.metadata.is_empty());
+        assert!(b.reference.is_empty());
     }
 
     #[test]
@@ -562,11 +579,64 @@ mod cache_zone_tests {
         let chicago = load_cache(&path, chrono_tz::America::Chicago);
         // Same "Europe/" prefix: a prefix match on the zone name must not pass.
         let paris = load_cache(&path, chrono_tz::Europe::Paris);
+        // Same name length as "Europe/Prague": a length check must not pass.
+        let berlin = load_cache(&path, chrono_tz::Europe::Berlin);
         let prague = load_cache(&path, chrono_tz::Europe::Prague);
         let _ = std::fs::remove_file(&path);
         assert!(chicago.is_empty());
         assert!(paris.is_empty());
+        assert!(berlin.is_empty());
         assert_two_entries(&prague);
+    }
+
+    #[test]
+    fn zone_is_read_from_the_recorded_zone_not_from_entry_keys() {
+        let path = temp_cache_path();
+        let mut cache = Cache::new();
+        cache.insert("/vault/America/Chicago/x.md".to_string(), entry(1, 2));
+        save_cache(&path, &cache, chrono_tz::Europe::Prague);
+        let chicago = load_cache(&path, chrono_tz::America::Chicago);
+        let prague = load_cache(&path, chrono_tz::Europe::Prague);
+        let _ = std::fs::remove_file(&path);
+        assert!(chicago.is_empty());
+        let x = prague
+            .get("/vault/America/Chicago/x.md")
+            .expect("entry loads back in the saving zone");
+        assert_eq!((x.mtime_secs, x.mtime_nanos), (1, 2));
+    }
+
+    #[test]
+    fn zone_names_must_match_exactly_not_by_prefix() {
+        let path = temp_cache_path();
+        save_cache(&path, &two_entry_cache(), chrono_tz::Etc::GMTPlus1);
+        let plus10_from_plus1 = load_cache(&path, chrono_tz::Etc::GMTPlus10);
+        let plus1 = load_cache(&path, chrono_tz::Etc::GMTPlus1);
+        save_cache(&path, &two_entry_cache(), chrono_tz::Etc::GMTPlus10);
+        let plus1_from_plus10 = load_cache(&path, chrono_tz::Etc::GMTPlus1);
+        let plus10 = load_cache(&path, chrono_tz::Etc::GMTPlus10);
+        let _ = std::fs::remove_file(&path);
+        assert!(plus10_from_plus1.is_empty());
+        assert!(plus1_from_plus10.is_empty());
+        assert_two_entries(&plus1);
+        assert_two_entries(&plus10);
+    }
+
+    #[test]
+    fn save_creates_a_missing_parent_directory() {
+        let n = COUNTER.fetch_add(1, Ordering::SeqCst);
+        let dir = std::env::temp_dir().join(format!(
+            "buvis-cache-zone-test-dir-{}-{}",
+            std::process::id(),
+            n
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("cache.bin");
+        save_cache(&path, &two_entry_cache(), chrono_tz::Europe::Prague);
+        let exists = path.is_file();
+        let loaded = load_cache(&path, chrono_tz::Europe::Prague);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(exists);
+        assert_two_entries(&loaded);
     }
 
     #[test]
@@ -581,15 +651,21 @@ mod cache_zone_tests {
     }
 
     #[test]
-    fn cache_file_with_version_five_header_is_empty() {
+    fn cache_file_with_a_header_other_than_six_is_empty() {
         let path = temp_cache_path();
         save_cache(&path, &two_entry_cache(), chrono_tz::Europe::Prague);
-        let mut bytes = std::fs::read(&path).expect("cache file is written");
-        bytes[0] = 5;
-        std::fs::write(&path, &bytes).expect("rewrite header");
-        let loaded = load_cache(&path, chrono_tz::Europe::Prague);
+        let valid = std::fs::read(&path).expect("cache file is written");
+        for header in [0u8, 4, 5, 7, 255] {
+            let mut bytes = valid.clone();
+            bytes[0] = header;
+            std::fs::write(&path, &bytes).expect("rewrite header");
+            let loaded = load_cache(&path, chrono_tz::Europe::Prague);
+            assert!(loaded.is_empty(), "header {header} must load as empty");
+        }
+        std::fs::write(&path, &valid).expect("restore header");
+        let restored = load_cache(&path, chrono_tz::Europe::Prague);
         let _ = std::fs::remove_file(&path);
-        assert!(loaded.is_empty());
+        assert_two_entries(&restored);
     }
 
     #[test]
