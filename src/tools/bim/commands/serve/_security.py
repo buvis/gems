@@ -48,6 +48,9 @@ class AppState:
     path_articles: str | None = None
     # The configured Jira adapter (``adapters.jira``); sync_note never takes one from a request.
     jira_config: dict[str, Any] | None = None
+    # Mirror root paths by name and the root that receives new article originals.
+    mirrors: dict[str, str | None] | None = None
+    mirror_articles_root: str | None = None
 
 
 def confine_path(file_path: str, app_state: AppState) -> Path:

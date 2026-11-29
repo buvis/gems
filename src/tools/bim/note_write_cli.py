@@ -17,6 +17,7 @@ from bim.shared.query_paths import resolve_paths
 
 if TYPE_CHECKING:
     from bim.params.create_note import CreateNoteParams
+    from bim.shared.mirrors import MirrorRoots
 
 __all__ = ["register_note_write_commands"]
 
@@ -164,16 +165,19 @@ def _dispatch_create(
     *,
     as_json: bool,
 ) -> None:
+    from bim.dependencies import get_mirror_roots
+
     try:
         path_zettelkasten = Path(settings.path_zettelkasten).expanduser().resolve()
         path_projects = Path(settings.path_projects).expanduser()
         path_daily = Path(settings.path_daily).expanduser()
-        path_articles = Path(settings.path_articles).expanduser()
     except RuntimeError as exc:
         if as_json:
             _fail_json(ctx, str(exc))
         console.panic(str(exc))
         return
+    mirrors = get_mirror_roots(settings)
+    mirror_articles_root = settings.mirror_articles_root
     if any(
         (
             as_json,
@@ -191,21 +195,31 @@ def _dispatch_create(
             path_zettelkasten,
             path_projects=path_projects,
             path_daily=path_daily,
-            path_articles=path_articles,
+            mirrors=mirrors,
+            mirror_articles_root=mirror_articles_root,
             params=params,
             body_file=body_file,
             summary_file=summary_file,
             as_json=as_json,
         )
         return
-    _create_note_interactive(path_zettelkasten, path_projects, path_daily, path_articles, params)
+    _create_note_interactive(
+        path_zettelkasten,
+        path_projects,
+        path_daily,
+        mirrors=mirrors,
+        mirror_articles_root=mirror_articles_root,
+        params=params,
+    )
 
 
 def _create_note_interactive(
     path_zettelkasten: Path,
     path_projects: Path,
     path_daily: Path,
-    path_articles: Path,
+    *,
+    mirrors: MirrorRoots,
+    mirror_articles_root: str,
     params: CreateNoteParams,
 ) -> None:
     from bim.tui.create_note import CreateNoteApp
@@ -218,7 +232,8 @@ def _create_note_interactive(
         extra_answers=params.extra_answers,
         path_projects=path_projects,
         path_daily=path_daily,
-        path_articles=path_articles,
+        mirrors=mirrors,
+        mirror_articles_root=mirror_articles_root,
     )
     app.run()
 
@@ -236,7 +251,8 @@ def _create_note_scripted(
     *,
     path_projects: Path,
     path_daily: Path,
-    path_articles: Path,
+    mirrors: MirrorRoots,
+    mirror_articles_root: str,
     params: CreateNoteParams,
     body_file: str | None,
     summary_file: str | None,
@@ -269,7 +285,8 @@ def _create_note_scripted(
             hook_runner=get_hook_runner(path_projects),
             formatter=get_formatter(),
             path_daily=path_daily,
-            path_articles=path_articles,
+            mirrors=mirrors,
+            mirror_articles_root=mirror_articles_root,
         )
     except (OSError, UnicodeError, RuntimeError) as exc:
         fail(str(exc))

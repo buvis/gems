@@ -21,5 +21,9 @@ class ServeParams(BaseModel):
     doc_settings: Any = Field(None, description="DocSettings for doc-action handlers, if [doc] is configured")
     path_projects: str | None = Field(None, description="Root for project resources folders")
     path_daily: str | None = Field(None, description="Daily notes folder for the create log entry")
-    path_articles: str | None = Field(None, description="Archive root for article originals")
+    path_articles: str | None = Field(
+        None, description="Legacy article archive, read only by the migrate_articles action"
+    )
     jira_config: dict[str, Any] | None = Field(None, description="Configured Jira adapter for sync_note")
+    mirrors: dict[str, str | None] | None = Field(None, description="Mirror root paths by name, for article creation")
+    mirror_articles_root: str | None = Field(None, description="Mirror root that receives new article originals")

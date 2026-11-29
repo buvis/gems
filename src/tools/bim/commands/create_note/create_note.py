@@ -6,13 +6,14 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
-from urllib.parse import quote
 
 from buvis.pybase.result import CommandResult
 from buvis.pybase.zettel.application.use_cases.create_zettel_use_case import CreateZettelUseCase
 from buvis.pybase.zettel.application.use_cases.print_zettel_use_case import PrintZettelUseCase
 
-from bim.shared.article_archive import archive_original, archive_path, archive_text
+from bim.shared.article_archive import archive_original, archive_rel_path, archive_text
+from bim.shared.git_commit import BIM_GIT_IDENTITY, GitCommitError, commit_paths, unstage_paths, work_tree_top
+from bim.shared.mirrors import DEFAULT_ARTICLES_ROOT, MirrorCitation, MirrorRootError, MirrorRoots
 from bim.shared.vault_links import append_daily_log, contact_names, daily_log_entry, link_contacts
 
 if TYPE_CHECKING:
@@ -37,6 +38,7 @@ class _Plan:
     now: datetime
     linked: list[str] = field(default_factory=list)
     archive: Path | None = None
+    citation: MirrorCitation | None = None
     original: str = ""
 
     @property
@@ -55,7 +57,8 @@ class CommandCreateNote:
         formatter: ZettelFormatter,
         *,
         path_daily: Path | None = None,
-        path_articles: Path | None = None,
+        mirrors: MirrorRoots | None = None,
+        mirror_articles_root: str = DEFAULT_ARTICLES_ROOT,
     ) -> None:
         if not path_zettelkasten.is_dir():
             raise FileNotFoundError(f"Zettelkasten directory not found: {path_zettelkasten}")
@@ -67,7 +70,8 @@ class CommandCreateNote:
         self.hook_runner = hook_runner
         self.formatter = formatter
         self.path_daily = path_daily
-        self.path_articles = path_articles
+        self.mirrors = mirrors if mirrors is not None else MirrorRoots({})
+        self.mirror_articles_root = mirror_articles_root
         self.extra_answers = self.params.extra_answers or {}
 
     def execute(self) -> CommandResult:
@@ -87,8 +91,14 @@ class CommandCreateNote:
         plan = _Plan(template, title, self._answers(template, title), body, source, now)
         if template.name == "article":
             plan.original, plan.body = self._article_inputs(body)
-            plan.archive = archive_path(self._articles_root(), title, now)
-            plan.answers["archive_link"] = f"[{title}](file://{quote(str(plan.archive), safe='/')})"
+            name = self.mirror_articles_root
+            rel = archive_rel_path(title, now)
+            root = self.mirrors.require_root(name)
+            if work_tree_top(root) is None:
+                raise MirrorRootError(f"mirror root {name!r} is not a git work tree: {root}")
+            plan.archive = self.mirrors.write_target(name, rel)
+            plan.citation = MirrorCitation(name, rel)
+            plan.answers["archive_link"] = str(plan.citation)
         plan.body, plan.linked = self._link_contacts(template, plan.body)
         use_case = CreateZettelUseCase(self.path_zettelkasten, self.repo, hook_runner=self.hook_runner)
         if self.params.dry_run:
@@ -102,6 +112,7 @@ class CommandCreateNote:
         if plan.archive is not None:
             metadata["archive"] = {
                 "path": str(plan.archive),
+                "citation": str(plan.citation),
                 "content": archive_text(plan.title, plan.original, plan.web),
             }
         if plan.linked:
@@ -112,30 +123,54 @@ class CommandCreateNote:
         return CommandResult(success=True, metadata=metadata)
 
     def _create(self, use_case: CreateZettelUseCase, plan: _Plan) -> CommandResult:
-        if plan.archive is not None:
-            root = self._articles_root().expanduser()
-            if not root.parent.is_dir():
-                raise ValueError(f"{root.parent} does not exist; set path_articles")
-            target = archive_path(root, plan.title, plan.now)
+        target, citation = plan.archive, plan.citation
+        root = None if citation is None else self.mirrors.require_root(citation.root)
+        if target is not None:
             archive_original(target, plan.title, plan.original, plan.web)
         try:
             path = use_case.execute(plan.template, plan.answers, body=plan.body)
         except BaseException:
-            if plan.archive is not None:
-                plan.archive.unlink(missing_ok=True)
+            if target is not None:
+                target.unlink(missing_ok=True)
             raise
+        sha = ""
+        if target is not None and citation is not None and root is not None:
+            committed = self._commit_original(root, target, citation, path)
+            if isinstance(committed, CommandResult):
+                return committed
+            sha = committed
         try:
             saved = self.repo.find_by_location(str(path))
             metadata = self._metadata(path, saved)
         except Exception as exc:
             return CommandResult(success=False, error=f"note saved at {path}, but metadata failed: {exc}")
-        if plan.archive is not None:
-            metadata["archive"] = {"path": str(plan.archive)}
+        if target is not None:
+            metadata["archive"] = {"path": str(target), "citation": str(citation), "commit": sha}
         if plan.linked:
             metadata["linked_contacts"] = plan.linked
         # The parsed date comes back in UTC; the daily note and its log line live in local time.
         self._after_save(metadata, (saved.date or plan.now).astimezone(), plan.source)
         return CommandResult(success=True, output=f"Created {path}", metadata=metadata, warnings=use_case.warnings)
+
+    def _commit_original(self, root: Path, target: Path, citation: MirrorCitation, note: Path) -> str | CommandResult:
+        """Commit the archived original; on any failure unstage and remove it and the note."""
+        message = f"bim: add article original {citation.rel.as_posix()}"
+        try:
+            return commit_paths(root, [target], message, BIM_GIT_IDENTITY)
+        except BaseException as exc:
+            error = (
+                f"cannot commit the article original in mirror root {citation.root!r}: {exc}; "
+                "the note and the original were removed"
+            )
+            try:
+                unstage_paths(root, [target])
+                target.unlink(missing_ok=True)
+                note.unlink(missing_ok=True)
+            except (OSError, GitCommitError) as err:
+                error += f"; cleanup failed: {err}"
+            if not isinstance(exc, GitCommitError):
+                raise
+            return CommandResult(success=False, error=error)
 
     def _after_save(self, metadata: dict[str, Any], now: datetime, source: Path | None) -> None:
         """Daily log and source cleanup: the note exists, so problems become ``errors``, not failures."""
@@ -182,11 +217,6 @@ class CommandCreateNote:
         if not original.strip():
             raise ValueError("article needs the original text: pass --body-file or --source")
         return original, summary
-
-    def _articles_root(self) -> Path:
-        if self.path_articles is None:
-            raise ValueError("path_articles is not configured")
-        return self.path_articles
 
     def _link_contacts(self, template: Any, body: str | None) -> tuple[str | None, list[str]]:
         if not body or not self.params.link_contacts or getattr(template, "folder", "") == "contact":

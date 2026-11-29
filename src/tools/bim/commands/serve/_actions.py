@@ -66,11 +66,12 @@ async def handle_create_note(file_path: str, args: dict[str, Any], app_state: Ap
     from bim.commands.create_note.create_note import CommandCreateNote
     from bim.dependencies import get_formatter, get_hook_runner, get_repo, get_templates
     from bim.params.create_note import CreateNoteParams
+    from bim.shared.mirrors import DEFAULT_ARTICLES_ROOT, build_mirror_roots
 
     directory = confine_path(file_path, app_state).parent if file_path else Path(str(app_state.default_directory))
-    path_projects, path_daily, path_articles = (
+    path_projects, path_daily = (
         Path(value).expanduser() if (value := getattr(app_state, name, None)) else None
-        for name in ("path_projects", "path_daily", "path_articles")
+        for name in ("path_projects", "path_daily")
     )
     # ``source`` is deliberately not forwarded: it names a path, and the command's inbox
     # check is the only confinement it would get here.
@@ -93,9 +94,11 @@ async def handle_create_note(file_path: str, args: dict[str, Any], app_state: Ap
         hook_runner=get_hook_runner(path_projects),
         formatter=get_formatter(),
         path_daily=path_daily,
-        path_articles=path_articles,
+        mirrors=build_mirror_roots(getattr(app_state, "mirrors", None) or {}),
+        mirror_articles_root=getattr(app_state, "mirror_articles_root", None) or DEFAULT_ARTICLES_ROOT,
     )
-    result = cmd.execute()
+    # Article creation runs git; keep it off the event loop.
+    result = await run_in_threadpool(cmd.execute)
     return result.to_dict()
 
 

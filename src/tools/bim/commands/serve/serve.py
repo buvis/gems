@@ -40,6 +40,8 @@ class CommandServe:
             path_daily=self.params.path_daily,
             path_articles=self.params.path_articles,
             jira_config=self.params.jira_config,
+            mirrors=self.params.mirrors,
+            mirror_articles_root=self.params.mirror_articles_root,
         )
 
         import uvicorn

@@ -27,6 +27,8 @@ def create_app(
     path_daily: str | None = None,
     path_articles: str | None = None,
     jira_config: dict[str, Any] | None = None,
+    mirrors: dict[str, str | None] | None = None,
+    mirror_articles_root: str | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -45,6 +47,8 @@ def create_app(
     app.state.path_daily = path_daily
     app.state.path_articles = path_articles
     app.state.jira_config = jira_config
+    app.state.mirrors = mirrors
+    app.state.mirror_articles_root = mirror_articles_root
 
     install_security(app, host)
 

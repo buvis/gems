@@ -46,6 +46,8 @@ def serve(
         path_daily=str(Path(settings.path_daily).expanduser()),
         path_articles=str(Path(settings.path_articles).expanduser()),
         jira_config=settings.adapters.get("jira", {}),
+        mirrors=dict(settings.mirrors),
+        mirror_articles_root=settings.mirror_articles_root,
     )
     cmd = CommandServe(params=params)
     cmd.execute()

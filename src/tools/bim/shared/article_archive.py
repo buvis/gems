@@ -19,11 +19,6 @@ def archive_file_name(title: str) -> str:
     return name
 
 
-def archive_path(path_articles: Path, title: str, now: datetime) -> Path:
-    """``<path_articles>/<YYYY>/<YYYYMM>00/<title>.md``: the month folder of the vault's archive."""
-    return path_articles.expanduser() / f"{now:%Y}" / f"{now:%Y%m}00" / f"{archive_file_name(title)}.md"
-
-
 def archive_rel_path(title: str, now: datetime) -> PurePosixPath:
     """``articles/<YYYY>/<YYYYMM>00/<title>.md``, relative to the mirror root."""
     return PurePosixPath(ARTICLES_FOLDER, f"{now:%Y}", f"{now:%Y%m}00", f"{archive_file_name(title)}.md")
@@ -65,7 +60,6 @@ __all__ = [
     "ARTICLES_FOLDER",
     "archive_file_name",
     "archive_original",
-    "archive_path",
     "archive_rel_path",
     "archive_text",
     "write_exclusive",
