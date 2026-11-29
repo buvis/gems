@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import logging
 import os
 import re
 import subprocess
@@ -27,7 +28,7 @@ from engram.memory import MEMORY_SUBDIR, check_directory, memory_dir, redact
 from engram.migrate import OK_ACTIONS, MigrationError, apply_migration, plan_migration
 from engram.pack import build
 from engram.query import query
-from engram.settings import load_config, load_settings
+from engram.settings import EngramSettingsError, legacy_preview, load_config, load_settings
 from engram.store import (
     Chunk,
     ChunkWithVector,
@@ -40,6 +41,11 @@ from engram.store import (
 )
 
 _NOT_IN_REPO_MSG = "not inside a registered repo; pass --scope portfolio instead"
+OPERATOR_COMMANDS: frozenset[str] = frozenset({"query", "index", "lookup", "status", "harvest", "pack", "memory"})
+LEGACY_NOTE: str = (
+    "engram: {path} is the old config format and no Engram YAML applies; "
+    "save the YAML above as ~/.config/buvis/buvis-engram.yaml"
+)
 
 
 def _resolve_repo_name() -> str | None:
@@ -627,10 +633,42 @@ def _run_pack(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     return 0
 
 
+def _run_nudge(args: argparse.Namespace) -> int:
+    config_logger = logging.getLogger("buvis.pybase.configuration")
+    handler = logging.NullHandler()
+    propagate = config_logger.propagate
+    config_logger.addHandler(handler)
+    config_logger.propagate = False
+    try:
+        return nudge.run_nudge(args.host, sys.stdin, sys.stdout, sys.stderr, os.environ)
+    finally:
+        config_logger.removeHandler(handler)
+        config_logger.propagate = propagate
+
+
+def _gate_legacy_config() -> int | None:
+    """Return 1 after printing the legacy YAML preview or a settings error; None lets the command run."""
+    try:
+        legacy = legacy_preview()
+    except EngramSettingsError as e:
+        print(f"engram: {e}", file=sys.stderr)
+        return 1
+    if legacy is None:
+        return None
+    toml_path, yaml_text = legacy
+    sys.stdout.write(yaml_text)
+    print(LEGACY_NOTE.format(path=toml_path), file=sys.stderr)
+    return 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
 
+    if args.command in OPERATOR_COMMANDS:
+        gate = _gate_legacy_config()
+        if gate is not None:
+            return gate
     if args.command == "query":
         return _run_query(args)
     if args.command == "lookup":
@@ -650,7 +688,7 @@ def main(argv: list[str] | None = None) -> int:
             sys.stdin.reconfigure(errors="replace")
         return mcp_server.serve_mcp(sys.stdin, sys.stdout)
     if args.command == "nudge":
-        return nudge.run_nudge(args.host, sys.stdin, sys.stdout, sys.stderr, os.environ)
+        return _run_nudge(args)
     return _run_status(args)
 
 

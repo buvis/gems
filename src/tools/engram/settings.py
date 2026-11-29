@@ -6,14 +6,17 @@ import re
 from pathlib import Path
 from typing import Annotated, Any, ClassVar
 
+import tomllib
+import yaml
 from buvis.pybase.configuration import ConfigResolver, ConfigSource, ConfigurationError, GlobalSettings
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 from pydantic_settings import SettingsConfigDict
 
 from engram.client import FRAMING_OVERHEAD_TOKENS, EmbeddingEntry, EngramConfig, PackBudget
 
 ENGRAM_FIELDS: tuple[str, ...] = ("embedding", "pinned_id", "code", "transcripts", "pack", "data_dir")
 LEGACY_CONFIG_NAME: str = "config.toml"
+LEGACY_TABLES: tuple[str, ...] = ("embedding", "pinned", "code", "transcripts", "pack")
 DB_NAME: str = "engram.db"
 
 DEFAULT_EMBEDDINGS: tuple[tuple[str, str], ...] = (
@@ -216,3 +219,71 @@ def load_corpus_settings(settings: EngramSettings | None = None) -> tuple[tuple[
     if settings is None:
         settings = load_settings()
     return settings.code.exclude_globs, settings.transcripts.in_flight_seconds
+
+
+def _invalid_legacy(path: Path, reason: object) -> EngramSettingsError:
+    return EngramSettingsError(f"{path}: invalid legacy config: {' '.join(str(reason).splitlines())}")
+
+
+def _legacy_mapping(path: Path, raw: dict[str, Any]) -> dict[str, Any]:
+    pinned = raw.get("pinned", {})
+    if not isinstance(pinned, dict):
+        raise _invalid_legacy(path, "pinned must be a table")
+    extra = [f"pinned.{key}" for key in pinned if key != "id"]
+    if extra:
+        raise _invalid_legacy(path, f"unknown key {', '.join(extra)}")
+    data: dict[str, Any] = {}
+    if "embedding" in raw:
+        data["embedding"] = raw["embedding"]
+    if pinned.get("id", "") != "":
+        data["pinned_id"] = pinned["id"]
+    for key in ("code", "transcripts", "pack"):
+        if key in raw:
+            data[key] = raw[key]
+    if not data:
+        raise EngramSettingsError(f"{path}: no Engram setting to carry over into ~/.config/buvis/buvis-engram.yaml")
+    try:
+        EngramSettings.model_validate(data)
+    except ValidationError as err:
+        raise _invalid_legacy(
+            path, "; ".join(f"{'.'.join(map(str, e['loc'])) or 'config'}: {e['msg']}" for e in err.errors())
+        ) from err
+    except (TypeError, KeyError) as err:
+        raise _invalid_legacy(path, err) from err
+    return data
+
+
+def _escape_dollar_brace(value: Any) -> Any:
+    if isinstance(value, str):
+        return value.replace("${", "$${")
+    if isinstance(value, list):
+        return [_escape_dollar_brace(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _escape_dollar_brace(item) for key, item in value.items()}
+    return value
+
+
+def legacy_yaml(path: Path) -> str:
+    """Parse the standalone TOML at path and return the equivalent buvis-engram.yaml text.
+
+    Unknown top-level keys are named in one leading comment line. Never writes a file.
+
+    Raises:
+        EngramSettingsError: The TOML is unreadable, wrong-shaped or maps to nothing; one line.
+    """
+    try:
+        raw = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (tomllib.TOMLDecodeError, OSError) as err:
+        raise _invalid_legacy(path, err) from err
+    data = _legacy_mapping(path, raw)
+    unknown = [key for key in raw if key not in LEGACY_TABLES]
+    comment = f"# not carried over (unknown to engram): {', '.join(unknown)}\n" if unknown else ""
+    return comment + yaml.safe_dump(_escape_dollar_brace(data), sort_keys=False, allow_unicode=True)
+
+
+def legacy_preview(config_path: Path | None = None) -> tuple[Path, str] | None:
+    """Return the legacy TOML path and its YAML equivalent when it is the only config, else None."""
+    settings, legacy_only = resolve_settings(config_path)
+    if not legacy_only:
+        return None
+    return settings.legacy_config_path, legacy_yaml(settings.legacy_config_path)
