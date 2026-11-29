@@ -138,3 +138,141 @@ impl From<serde_yml::Value> for YamlValue {
         }
     }
 }
+
+#[cfg(test)]
+mod naive_timezone_tests {
+    use super::*;
+    use chrono::{NaiveDate, NaiveDateTime, TimeZone, Utc};
+
+    static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    /// Restores the default zone when dropped, even if an assert panicked.
+    struct RestorePrague;
+
+    impl Drop for RestorePrague {
+        fn drop(&mut self) {
+            let restored = set_naive_timezone("Europe/Prague");
+            if restored.is_err() && !std::thread::panicking() {
+                panic!("could not restore Europe/Prague: {restored:?}");
+            }
+        }
+    }
+
+    fn wall(y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32) -> NaiveDateTime {
+        NaiveDate::from_ymd_opt(y, mo, d)
+            .unwrap()
+            .and_hms_opt(h, mi, s)
+            .unwrap()
+    }
+
+    fn utc(y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32) -> chrono::DateTime<Utc> {
+        Utc.with_ymd_and_hms(y, mo, d, h, mi, s).unwrap()
+    }
+
+    #[test]
+    fn naive_timezone_defaults_to_prague() {
+        let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        assert_eq!(DEFAULT_NAIVE_TZ, chrono_tz::Europe::Prague);
+        assert_eq!(naive_timezone(), DEFAULT_NAIVE_TZ);
+        assert_eq!(naive_timezone().name(), "Europe/Prague");
+    }
+
+    #[test]
+    fn naive_timezone_set_twice_keeps_last() {
+        let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _restore = RestorePrague;
+
+        assert_eq!(set_naive_timezone("America/Chicago"), Ok(()));
+        assert_eq!(naive_timezone().name(), "America/Chicago");
+        assert_eq!(naive_timezone(), chrono_tz::America::Chicago);
+
+        assert_eq!(set_naive_timezone("Asia/Tokyo"), Ok(()));
+        assert_eq!(naive_timezone().name(), "Asia/Tokyo");
+        assert_eq!(naive_timezone(), chrono_tz::Asia::Tokyo);
+    }
+
+    #[test]
+    fn naive_timezone_rejects_unknown_name_and_keeps_previous() {
+        let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _restore = RestorePrague;
+
+        assert_eq!(set_naive_timezone("America/Chicago"), Ok(()));
+
+        assert_eq!(
+            set_naive_timezone("Mars/Base"),
+            Err("unknown timezone: Mars/Base".to_string())
+        );
+        assert_eq!(naive_timezone().name(), "America/Chicago");
+
+        assert_eq!(
+            set_naive_timezone(""),
+            Err("unknown timezone: ".to_string())
+        );
+        assert_eq!(naive_timezone().name(), "America/Chicago");
+
+        // Near miss: a prefix of a valid zone name is still not a zone.
+        assert_eq!(
+            set_naive_timezone("Europe/Pragu"),
+            Err("unknown timezone: Europe/Pragu".to_string())
+        );
+        assert_eq!(naive_timezone(), chrono_tz::America::Chicago);
+
+        // Same shape, valid name: accepted after the rejections.
+        assert_eq!(set_naive_timezone("Asia/Tokyo"), Ok(()));
+        assert_eq!(naive_timezone().name(), "Asia/Tokyo");
+    }
+
+    #[test]
+    fn naive_timezone_overlap_takes_first_occurrence() {
+        let tz = chrono_tz::Europe::Prague;
+
+        let repeated = localize_naive(wall(2026, 10, 25, 2, 30, 0), tz);
+        assert_eq!(repeated.with_timezone(&Utc), utc(2026, 10, 25, 0, 30, 0));
+        assert_eq!(repeated.offset().local_minus_utc(), 2 * 3600);
+
+        // Neighbours of the repeated hour resolve to their single instant.
+        let before = localize_naive(wall(2026, 10, 25, 1, 30, 0), tz);
+        assert_eq!(before.with_timezone(&Utc), utc(2026, 10, 24, 23, 30, 0));
+        let after = localize_naive(wall(2026, 10, 25, 3, 30, 0), tz);
+        assert_eq!(after.with_timezone(&Utc), utc(2026, 10, 25, 2, 30, 0));
+    }
+
+    #[test]
+    fn naive_timezone_gap_uses_offset_before_gap() {
+        let tz = chrono_tz::Europe::Prague;
+
+        let skipped = localize_naive(wall(2026, 3, 29, 2, 30, 0), tz);
+        assert_eq!(skipped.with_timezone(&Utc), utc(2026, 3, 29, 1, 30, 0));
+
+        // Neighbours of the skipped hour resolve to their single instant.
+        let before = localize_naive(wall(2026, 3, 29, 1, 30, 0), tz);
+        assert_eq!(before.with_timezone(&Utc), utc(2026, 3, 29, 0, 30, 0));
+        let after = localize_naive(wall(2026, 3, 29, 3, 30, 0), tz);
+        assert_eq!(after.with_timezone(&Utc), utc(2026, 3, 29, 1, 30, 0));
+    }
+
+    #[test]
+    fn naive_timezone_localizes_ordinary_winter_and_summer_times() {
+        let tz = chrono_tz::Europe::Prague;
+
+        let winter = localize_naive(wall(2026, 11, 17, 8, 37, 39), tz);
+        assert_eq!(winter.with_timezone(&Utc), utc(2026, 11, 17, 7, 37, 39));
+        assert_eq!(winter.offset().local_minus_utc(), 3600);
+
+        let summer = localize_naive(wall(2026, 7, 1, 8, 0, 0), tz);
+        assert_eq!(summer.with_timezone(&Utc), utc(2026, 7, 1, 6, 0, 0));
+        assert_eq!(summer.offset().local_minus_utc(), 2 * 3600);
+    }
+
+    #[test]
+    fn naive_timezone_localize_uses_the_passed_zone() {
+        let naive = wall(2026, 11, 17, 8, 37, 39);
+
+        let chicago = localize_naive(naive, chrono_tz::America::Chicago);
+        assert_eq!(chicago.with_timezone(&Utc), utc(2026, 11, 17, 14, 37, 39));
+        assert_eq!(chicago.offset().local_minus_utc(), -6 * 3600);
+
+        let prague = localize_naive(naive, chrono_tz::Europe::Prague);
+        assert_eq!(prague.with_timezone(&Utc), utc(2026, 11, 17, 7, 37, 39));
+    }
+}
