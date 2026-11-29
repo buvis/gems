@@ -156,6 +156,51 @@ class TestServeActions:
         assert ran_on
         assert ran_on[0] != loop_thread
 
+    @pytest.mark.parametrize(
+        ("configured", "root_name", "names", "expected_root"),
+        [(True, "lab", ("git", "lab"), "lab"), (False, None, (), "git")],
+        ids=["configured-mirrors", "no-mirrors"],
+    )
+    def test_create_note_builds_mirror_roots_from_state_off_the_event_loop(
+        self, tmp_path: Path, configured: bool, root_name: str | None, names: tuple[str, ...], expected_root: str
+    ) -> None:
+        import asyncio
+        import threading
+        from types import SimpleNamespace
+
+        from bim.commands.serve._actions import handle_create_note
+
+        class State(SimpleNamespace):
+            def __getattr__(self, name: str) -> None:
+                return None
+
+        (tmp_path / "git").mkdir()
+        (tmp_path / "lab").mkdir()
+        mirrors = {"git": str(tmp_path / "git"), "lab": str(tmp_path / "lab")} if configured else None
+        state = State(default_directory=str(tmp_path), mirrors=mirrors, mirror_articles_root=root_name)
+        ran_on: list[int] = []
+
+        def execute() -> CommandResult:
+            ran_on.append(threading.get_ident())
+            return CommandResult(success=True, metadata={"dry_run": True})
+
+        async def call() -> int:
+            await handle_create_note("", {"type": "article", "title": "T", "dry_run": True}, state)
+            return threading.get_ident()
+
+        with patch("bim.commands.create_note.create_note.CommandCreateNote") as mock_command:
+            mock_command.return_value.execute.side_effect = execute
+            loop_thread = asyncio.run(call())
+
+        kwargs = mock_command.call_args.kwargs
+        assert "path_articles" not in kwargs
+        assert kwargs["mirror_articles_root"] == expected_root
+        assert kwargs["mirrors"].names() == names
+        for name in names:
+            assert kwargs["mirrors"].root_path(name) == tmp_path / name
+        assert ran_on
+        assert ran_on[0] != loop_thread
+
     def test_create_note_action_forwards_scripting_params_but_not_source(self, client: TestClient) -> None:
         client.app.state.buvis_token = "test-token"
 

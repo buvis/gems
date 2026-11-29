@@ -283,10 +283,29 @@ class TestCommandServeExecute:
             path_daily=None,
             path_articles=None,
             jira_config=None,
+            mirrors=None,
+            mirror_articles_root=None,
         )
         mock_uvicorn_run.assert_called_once_with(
             mock_app, host="0.0.0.0", port=9001, log_level="info", access_log=False
         )
+
+    def test_execute_passes_mirror_roots_to_create_app(self) -> None:
+        from bim.params.serve import ServeParams
+
+        mirrors = {"git": "/srv/mirror-git", "lab": None}
+        params = ServeParams(default_directory="zettels", mirrors=mirrors, mirror_articles_root="lab", no_browser=True)
+        cmd = CommandServe(params=params)
+
+        with (
+            patch("bim.commands.serve._app.create_app") as mock_create_app,
+            patch("uvicorn.run"),
+        ):
+            cmd.execute()
+
+        kwargs = mock_create_app.call_args.kwargs
+        assert kwargs["mirrors"] == {"git": "/srv/mirror-git", "lab": None}
+        assert kwargs["mirror_articles_root"] == "lab"
 
 
 class TestRemoteTokenHandoff:

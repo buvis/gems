@@ -12,6 +12,8 @@ from bim.params.create_note import CreateNoteParams
 from buvis.pybase.result import CommandResult
 from click.testing import CliRunner
 
+MIRRORS = {"lab": "/tmp/mirror-lab", "git": "/tmp/mirror-git"}
+
 
 class TestCreateNoteCli:
     @pytest.mark.parametrize("option", ["--source", "--body-file", "--summary-file", "settings"])
@@ -37,7 +39,8 @@ class TestCreateNoteCli:
                 path_zettelkasten=str(tmp_path),
                 path_projects="~missing/projects" if option == "settings" else str(tmp_path),
                 path_daily=str(tmp_path),
-                path_articles=str(tmp_path),
+                mirrors={},
+                mirror_articles_root="git",
             )
             result = runner.invoke(create_note, args, catch_exceptions=False)
 
@@ -75,7 +78,8 @@ class TestCreateNoteCli:
                 path_zettelkasten="/tmp/zk",
                 path_projects="/tmp/projects",
                 path_daily="/tmp/daily",
-                path_articles="/tmp/articles",
+                mirrors=MIRRORS,
+                mirror_articles_root="lab",
             )
             instance = mock_cmd.return_value
             instance.execute.return_value = CommandResult(success=True, output="Created note.md")
@@ -91,8 +95,10 @@ class TestCreateNoteCli:
                 hook_runner=ANY,
                 formatter=mock_get_formatter.return_value,
                 path_daily=Path("/tmp/daily"),
-                path_articles=Path("/tmp/articles"),
+                mirrors=ANY,
+                mirror_articles_root="lab",
             )
+            assert mock_cmd.call_args.kwargs["mirrors"].names() == ("git", "lab")
             instance.execute.assert_called_once_with()
 
     def test_create_note_tags_and_answers(self, runner: CliRunner) -> None:
@@ -108,7 +114,8 @@ class TestCreateNoteCli:
                 path_zettelkasten="/tmp/zk",
                 path_projects="/tmp/projects",
                 path_daily="/tmp/daily",
-                path_articles="/tmp/articles",
+                mirrors=MIRRORS,
+                mirror_articles_root="lab",
             )
             instance = mock_cmd.return_value
             instance.execute.return_value = CommandResult(success=True, output="Created note.md")
@@ -133,8 +140,10 @@ class TestCreateNoteCli:
                 hook_runner=ANY,
                 formatter=mock_get_formatter.return_value,
                 path_daily=Path("/tmp/daily"),
-                path_articles=Path("/tmp/articles"),
+                mirrors=ANY,
+                mirror_articles_root="lab",
             )
+            assert mock_cmd.call_args.kwargs["mirrors"].names() == ("git", "lab")
             instance.execute.assert_called_once_with()
 
     def test_create_note_without_type_or_title_launches_tui(self, runner: CliRunner) -> None:
@@ -146,7 +155,8 @@ class TestCreateNoteCli:
                 path_zettelkasten="/tmp/zk",
                 path_projects="/tmp/projects",
                 path_daily="/tmp/daily",
-                path_articles="/tmp/articles",
+                mirrors=MIRRORS,
+                mirror_articles_root="lab",
             )
 
             result = runner.invoke(create_note, ["--tags", "a,b"], catch_exceptions=False)
@@ -160,8 +170,10 @@ class TestCreateNoteCli:
                 extra_answers={},
                 path_projects=Path("/tmp/projects"),
                 path_daily=Path("/tmp/daily"),
-                path_articles=Path("/tmp/articles"),
+                mirrors=ANY,
+                mirror_articles_root="lab",
             )
+            assert mock_app.call_args.kwargs["mirrors"].names() == ("git", "lab")
             mock_app.return_value.run.assert_called_once_with()
 
     def test_execute_file_not_found_calls_panic(self, runner: CliRunner) -> None:
@@ -178,7 +190,8 @@ class TestCreateNoteCli:
                 path_zettelkasten="/tmp/zk",
                 path_projects="/tmp/projects",
                 path_daily="/tmp/daily",
-                path_articles="/tmp/articles",
+                mirrors=MIRRORS,
+                mirror_articles_root="lab",
             )
             mock_cmd.side_effect = FileNotFoundError("missing template")
 
@@ -193,7 +206,8 @@ class TestCreateNoteCli:
                 path_zettelkasten=str(tmp_path),
                 path_projects=str(tmp_path),
                 path_daily=str(tmp_path),
-                path_articles=str(tmp_path),
+                mirrors={},
+                mirror_articles_root="git",
             )
             result = runner.invoke(
                 create_note, ["--body-file", "missing.md", "--source", "~bim_nonexistent_user/inbox.md", "--json"]

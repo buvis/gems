@@ -13,7 +13,8 @@ def _settings(tmp_path: Path) -> MagicMock:
         path_zettelkasten=str(tmp_path),
         path_projects=str(tmp_path / "projects"),
         path_daily=str(tmp_path / "daily"),
-        path_articles=str(tmp_path / "articles"),
+        mirrors={"git": str(tmp_path / "mirror-git")},
+        mirror_articles_root="git",
         path_archive=str(tmp_path / "archive"),
     )
 

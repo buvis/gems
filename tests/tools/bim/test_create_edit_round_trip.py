@@ -8,6 +8,7 @@ from bim.commands.create_note.create_note import CommandCreateNote
 from bim.commands.edit_note.edit_note import CommandEditNote
 from bim.params.create_note import CreateNoteParams
 from bim.params.edit_note import EditNoteParams
+from bim.shared.mirrors import build_mirror_roots
 from buvis.pybase.zettel.infrastructure.formatting.markdown_zettel_formatter import MarkdownZettelFormatter
 from buvis.pybase.zettel.infrastructure.persistence.file_parsers.parsers.markdown.markdown import (
     MarkdownZettelFileParser,
@@ -15,7 +16,7 @@ from buvis.pybase.zettel.infrastructure.persistence.file_parsers.parsers.markdow
 from buvis.pybase.zettel.infrastructure.persistence.template_loader import discover_templates, run_template_hooks
 from buvis.pybase.zettel.infrastructure.query.expression_engine import python_eval
 
-from tests.tools.bim.create_note_helpers import ScratchVault
+from tests.tools.bim.create_note_helpers import ScratchVault, scratch_mirror
 
 TEMPLATE_NAMES = [
     "note",
@@ -36,6 +37,7 @@ class TestCreateEditRoundTrip:
         self, scratch_vault: ScratchVault, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, template_name: str
     ) -> None:
         notes, repo, formatter = scratch_vault
+        mirror = scratch_mirror(monkeypatch, tmp_path)
         monkeypatch.setenv("HOME", str(tmp_path / "home"))
         monkeypatch.setenv("BUVIS_CONFIG_DIR", str(tmp_path / "config"))
         projects = tmp_path / "projects"
@@ -59,7 +61,7 @@ class TestCreateEditRoundTrip:
             formatter=formatter,
             templates=discover_templates(python_eval),
             hook_runner=lambda hooks, data, root: run_template_hooks(hooks, data, root, path_projects=projects),
-            path_articles=tmp_path / "articles",
+            mirrors=build_mirror_roots({"git": str(mirror)}),
         )
         result = cmd.execute()
         assert result.success, result.error

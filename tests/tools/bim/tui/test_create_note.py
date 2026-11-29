@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
+from bim.shared.mirrors import build_mirror_roots
 from buvis.pybase.result import CommandResult
 from buvis.pybase.zettel.domain.templates import Question
 from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
@@ -206,3 +207,36 @@ class TestCreateNoteApp:
             assert params.title == "My Title"
             assert params.tags is None
             assert params.extra_answers == {"priority": "high"}
+            assert mock_command_cls.call_args.kwargs["mirror_articles_root"] == "git"
+            assert "path_articles" not in mock_command_cls.call_args.kwargs
+
+    @pytest.mark.anyio
+    async def test_create_passes_mirror_roots_and_articles_root_to_the_command(self, mocker, tmp_path):
+        mocker.patch("bim.tui.create_note.get_templates", return_value={"article": _make_template("article")})
+        mocker.patch("bim.tui.create_note.get_formatter").return_value = MagicMock()
+        mocker.patch("bim.tui.create_note.PrintZettelUseCase").return_value.execute.return_value = "preview"
+        mocker.patch("bim.tui.create_note.get_repo").return_value = MagicMock()
+        mocker.patch("bim.tui.create_note.get_hook_runner").return_value = MagicMock()
+        mock_command_cls = mocker.patch("bim.commands.create_note.create_note.CommandCreateNote")
+        mock_command_cls.return_value.execute.return_value = CommandResult(success=True, output="Created t.md")
+        roots = build_mirror_roots({"git": str(tmp_path / "git"), "lab": str(tmp_path / "lab")})
+
+        from bim.tui.create_note import CreateNoteApp
+
+        app = CreateNoteApp(path_zettelkasten=tmp_path, mirrors=roots, mirror_articles_root="lab")
+        async with app.run_test(size=(80, 40)) as pilot:
+            await pilot.pause()
+            app.query_one("#template-select", Select).value = "article"
+            await pilot.pause()
+            app.query_one("#title-input", Input).value = "T"
+            await pilot.pause()
+            await pilot.click("#create-btn")
+            await pilot.pause()
+            await app.workers.wait_for_complete()
+
+            assert mock_command_cls.call_count == 1
+            kwargs = mock_command_cls.call_args.kwargs
+            assert kwargs["params"].zettel_type == "article"
+            assert kwargs["mirrors"] is roots
+            assert kwargs["mirror_articles_root"] == "lab"
+            assert "path_articles" not in kwargs

@@ -1,20 +1,57 @@
 from __future__ import annotations
 
+import inspect
+import os
+import subprocess
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
-from urllib.parse import quote
 
 import pytest
+from bim.commands.create_note.create_note import CommandCreateNote
 from bim.params.create_note import CreateNoteParams
+from bim.shared.article_archive import archive_rel_path
+from bim.shared.mirrors import MirrorRootError, MirrorRoots
 
 from tests.tools.bim.create_note_helpers import (
+    LEAKY_AUTHOR,
     NoteTemplate,
     ScratchVault,
     article_command,
     create_command,
+    git,
+    scratch_mirror,
     write_contact,
 )
+
+BIM = "bim <bim@localhost>"
+
+
+def _article(title: str = "T", **extra: object) -> CreateNoteParams:
+    return CreateNoteParams(zettel_type="article", title=title, body="Original", summary="Facts", **extra)
+
+
+def _rel(title: str, when: datetime) -> str:
+    return f"articles/{when:%Y}/{when:%Y%m}00/{title}.md"
+
+
+def _head(root: Path) -> str | None:
+    """HEAD's sha, or ``None`` when the repository has no commit."""
+    completed = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--verify", "-q", "HEAD"], capture_output=True, text=True, check=False
+    )
+    return completed.stdout.strip() if completed.returncode == 0 else None
+
+
+def _seed(root: Path) -> str:
+    (root / "README.md").write_text("mirror\n")
+    git(root, "add", "README.md")
+    git(root, "commit", "-q", "-m", "seed")
+    return git(root, "rev-parse", "HEAD").stdout.strip()
+
+
+def _commit_files(root: Path) -> list[str]:
+    return [line for line in git(root, "show", "--name-only", "--format=", "HEAD").stdout.splitlines() if line]
 
 
 class TestVaultLinks:
@@ -114,27 +151,38 @@ class TestVaultLinks:
 
 
 class TestArticleWorkflow:
-    def test_article_without_summary_fails(self, scratch_vault: ScratchVault, tmp_path: Path) -> None:
+    def test_article_without_summary_fails(
+        self, scratch_vault: ScratchVault, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        mirror = scratch_mirror(monkeypatch, tmp_path)
         result = article_command(
-            scratch_vault, tmp_path, CreateNoteParams(zettel_type="article", title="T", body="Original")
+            scratch_vault, CreateNoteParams(zettel_type="article", title="T", body="Original"), {"git": mirror}
         ).execute()
 
         assert result.success is False
         assert result.error == "article needs --summary-file with the core facts"
         assert list(scratch_vault[0].iterdir()) == []
-        assert not (tmp_path / "archives" / "articles").exists()
+        assert not (mirror / "articles").exists()
 
-    def test_article_without_original_fails(self, scratch_vault: ScratchVault, tmp_path: Path) -> None:
+    def test_article_without_original_fails(
+        self, scratch_vault: ScratchVault, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        mirror = scratch_mirror(monkeypatch, tmp_path)
         result = article_command(
-            scratch_vault, tmp_path, CreateNoteParams(zettel_type="article", title="T", summary="Facts", body=" \n")
+            scratch_vault,
+            CreateNoteParams(zettel_type="article", title="T", summary="Facts", body=" \n"),
+            {"git": mirror},
         ).execute()
 
         assert result.success is False
         assert result.error == "article needs the original text: pass --body-file or --source"
-        assert not (tmp_path / "archives" / "articles").exists()
+        assert not (mirror / "articles").exists()
 
-    def test_article_archives_original_and_links_it(self, scratch_vault: ScratchVault, tmp_path: Path) -> None:
+    def test_article_stores_original_in_mirror_and_cites_it(
+        self, scratch_vault: ScratchVault, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
         notes, repo, _ = scratch_vault
+        mirror = scratch_mirror(monkeypatch, tmp_path)
         write_contact(notes, "ada-lovelace", "Ada Lovelace")
         source = notes.parent / "inbox" / "Big News.md"
         source.write_text("---\ntitle: ignored\n---\nOriginal text by Ada Lovelace.\n")
@@ -145,21 +193,26 @@ class TestArticleWorkflow:
             extra_answers={"web": "https://example.com/news"},
         )
 
-        result = article_command(scratch_vault, tmp_path, params).execute()
+        result = article_command(scratch_vault, params, {"git": mirror}).execute()
 
         assert result.success is True
         saved = repo.find_by_location(result.metadata["path"])
+        rel = _rel("Big News", saved.date)
         archive = Path(result.metadata["archive"]["path"])
-        assert archive.name == "Big News.md"
-        assert archive.parent.name == f"{saved.date:%Y%m}00"
-        assert archive.parent.parent == tmp_path / "archives" / "articles" / f"{saved.date:%Y}"
+        assert archive == mirror / rel
+        assert result.metadata["archive"] == {
+            "path": str(mirror / rel),
+            "citation": f"mirror:git/{rel}",
+            "commit": _head(mirror),
+        }
         assert archive.read_text() == (
             "# Big News\n\nOriginal text by Ada Lovelace.\n\n\n---\n\nSource: https://example.com/news\n"
         )
         content = Path(result.metadata["path"]).read_text()
         assert result.metadata["type"] == "note"
         assert result.metadata["title"] == "Big News"
-        assert f"- article:: [Big News](file://{quote(str(archive), safe='/')})" in content
+        assert f"- article:: mirror:git/{rel}" in content.splitlines()
+        assert "file://" not in content
         assert "- web:: [Big News](https://example.com/news)" in content
         assert "Core facts from [[notes/contact/ada-lovelace|Ada Lovelace]]." in content
         assert "Original text" not in content
@@ -167,34 +220,109 @@ class TestArticleWorkflow:
         assert not source.exists()
         assert result.metadata["trashed_source"] == str(notes.parent / ".trash" / "Big News.md")
 
-    def test_article_dry_run_writes_nothing(self, scratch_vault: ScratchVault, tmp_path: Path) -> None:
-        notes, _, _ = scratch_vault
-        params = CreateNoteParams(zettel_type="article", title="T", body="Original", summary="Facts", dry_run=True)
+    def test_article_commit_holds_only_the_original_under_bim_identity(
+        self, scratch_vault: ScratchVault, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        mirror = scratch_mirror(monkeypatch, tmp_path)
+        (mirror / "unrelated.md").write_text("staged by hand\n")
+        git(mirror, "add", "unrelated.md")
 
-        result = article_command(scratch_vault, tmp_path, params).execute()
+        result = article_command(scratch_vault, _article(), {"git": mirror}).execute()
 
         assert result.success is True
-        assert result.metadata["archive"]["content"] == "# T\n\nOriginal\n"
-        assert Path(result.metadata["archive"]["path"]).name == "T.md"
-        assert "Facts" in result.metadata["content"]
-        assert not (tmp_path / "archives" / "articles").exists()
-        assert list(notes.iterdir()) == []
+        assert os.environ["GIT_AUTHOR_NAME"] == LEAKY_AUTHOR
+        rel = _rel("T", scratch_vault[1].find_by_location(result.metadata["path"]).date)
+        assert _commit_files(mirror) == [rel]
+        assert git(mirror, "log", "-1", "--format=%an <%ae>|%cn <%ce>").stdout.strip() == f"{BIM}|{BIM}"
+        assert git(mirror, "log", "-1", "--format=%s").stdout.strip() == f"bim: add article original {rel}"
+        assert git(mirror, "rev-list", "--count", "HEAD").stdout.strip() == "1"
+        assert git(mirror, "diff", "--cached", "--name-only").stdout.split() == ["unrelated.md"]
+        assert result.metadata["archive"]["commit"] == _head(mirror)
 
-    def test_article_archive_is_removed_when_note_fails(self, scratch_vault: ScratchVault, tmp_path: Path) -> None:
+    def test_article_goes_to_the_configured_mirror_root(
+        self, scratch_vault: ScratchVault, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        git_root = scratch_mirror(monkeypatch, tmp_path, "git")
+        lab_root = scratch_mirror(monkeypatch, tmp_path, "lab")
+
+        result = article_command(
+            scratch_vault, _article("Lab Notes"), {"git": git_root, "lab": lab_root}, "lab"
+        ).execute()
+
+        assert result.success is True
+        rel = _rel("Lab Notes", scratch_vault[1].find_by_location(result.metadata["path"]).date)
+        assert result.metadata["archive"]["path"] == str(lab_root / rel)
+        assert result.metadata["archive"]["citation"] == f"mirror:lab/{rel}"
+        assert f"- article:: mirror:lab/{rel}" in Path(result.metadata["path"]).read_text().splitlines()
+        assert _commit_files(lab_root) == [rel]
+        assert _head(git_root) is None
+        assert not (git_root / "articles").exists()
+
+    def test_article_dry_run_writes_nothing(
+        self, scratch_vault: ScratchVault, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        notes, _, _ = scratch_vault
+        mirror = scratch_mirror(monkeypatch, tmp_path)
+
+        result = article_command(scratch_vault, _article(dry_run=True), {"git": mirror}).execute()
+
+        assert result.success is True
+        rel = _rel("T", datetime.now().astimezone())
+        assert result.metadata["archive"] == {
+            "path": str(mirror / rel),
+            "citation": f"mirror:git/{rel}",
+            "content": "# T\n\nOriginal\n",
+        }
+        assert "Facts" in result.metadata["content"]
+        assert f"- article:: mirror:git/{rel}" in result.metadata["content"].splitlines()
+        assert not (mirror / "articles").exists()
+        assert list(notes.iterdir()) == []
+        assert _head(mirror) is None
+
+    def test_article_archive_is_removed_when_note_fails(
+        self, scratch_vault: ScratchVault, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
         notes, repo, _ = scratch_vault
+        mirror = scratch_mirror(monkeypatch, tmp_path)
+        head = _seed(mirror)
         source = notes.parent / "inbox" / "Big News.md"
         source.write_text("Original")
         params = CreateNoteParams(zettel_type="article", source=source, summary="Facts")
 
         with patch.object(repo, "save", autospec=True, side_effect=OSError("disk full")):
-            result = article_command(scratch_vault, tmp_path, params).execute()
+            result = article_command(scratch_vault, params, {"git": mirror}).execute()
 
         assert result.success is False
         assert "disk full" in (result.error or "")
-        assert list((tmp_path / "archives" / "articles").rglob("*.md")) == []
+        assert list((mirror / "articles").rglob("*.md")) == []
         assert list(notes.iterdir()) == []
         assert source.read_text() == "Original"
         assert not (notes.parent / ".trash").exists()
+        assert _head(mirror) == head
+        assert git(mirror, "status", "--porcelain").stdout == ""
+
+    @pytest.mark.parametrize("seeded", [True, False], ids=["with-head", "empty-repo"])
+    def test_article_commit_failure_removes_note_and_original(
+        self, scratch_vault: ScratchVault, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, seeded: bool
+    ) -> None:
+        mirror = scratch_mirror(monkeypatch, tmp_path)
+        head = _seed(mirror) if seeded else None
+        hook = mirror / ".git" / "hooks" / "pre-commit"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\necho refused by hook >&2\nexit 1\n")
+        hook.chmod(0o755)
+
+        result = article_command(scratch_vault, _article(), {"git": mirror}).execute()
+
+        assert result.success is False
+        error = result.error or ""
+        assert error.startswith("cannot commit the article original in mirror root 'git': ")
+        assert error.endswith("; the note and the original were removed")
+        assert "git commit failed" in error
+        assert list(scratch_vault[0].rglob("*.md")) == []
+        assert list(mirror.rglob("T.md")) == []
+        assert git(mirror, "status", "--porcelain").stdout == ""
+        assert _head(mirror) == head
 
 
 class TestReviewVaultRegressions:
@@ -219,63 +347,106 @@ class TestReviewVaultRegressions:
         assert Path(result.metadata["path"]).is_file()
         assert not source.exists()
 
-    def test_interruption_removes_article_archive(self, scratch_vault: ScratchVault, tmp_path: Path) -> None:
-        cmd = article_command(
-            scratch_vault,
-            tmp_path,
-            CreateNoteParams(zettel_type="article", title="T", body="Original", summary="Facts"),
-        )
+    def test_interruption_removes_article_archive(
+        self, scratch_vault: ScratchVault, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        mirror = scratch_mirror(monkeypatch, tmp_path)
+        cmd = article_command(scratch_vault, _article(), {"git": mirror})
         with patch.object(scratch_vault[1], "save", side_effect=KeyboardInterrupt):
             with pytest.raises(KeyboardInterrupt):
                 cmd.execute()
-        assert list((tmp_path / "archives").rglob("*.md")) == []
+        assert list(mirror.rglob("*.md")) == []
+        assert _head(mirror) is None
 
     def test_article_body_strips_frontmatter_and_preserves_whitespace(
-        self, scratch_vault: ScratchVault, tmp_path: Path
+        self, scratch_vault: ScratchVault, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
+        mirror = scratch_mirror(monkeypatch, tmp_path)
         cmd = article_command(
             scratch_vault,
-            tmp_path,
             CreateNoteParams(
                 zettel_type="article", title="T", body="---\ntitle: ignored\n---\n\n Original  \n", summary="Facts"
             ),
+            {"git": mirror},
         )
         result = cmd.execute()
         assert result.success
         assert Path(result.metadata["archive"]["path"]).read_text() == "# T\n\n\n Original  \n\n"
 
-    @pytest.mark.parametrize("problem", ["existing", "unconfigured", "parent"])
-    def test_article_archive_error_creates_no_note(
-        self, scratch_vault: ScratchVault, tmp_path: Path, problem: str
+    def test_article_collision_keeps_the_existing_original(
+        self, scratch_vault: ScratchVault, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        cmd = article_command(
-            scratch_vault,
-            tmp_path,
-            CreateNoteParams(zettel_type="article", title="T", body="Original", summary="Facts"),
-        )
-        if problem == "existing":
-            from bim.shared.article_archive import archive_path
+        mirror = scratch_mirror(monkeypatch, tmp_path)
+        target = mirror / archive_rel_path("T", datetime.now().astimezone())
+        target.parent.mkdir(parents=True)
+        target.write_text("Keep")
+        git(mirror, "add", "articles")
+        git(mirror, "commit", "-q", "-m", "existing original")
+        head = _head(mirror)
 
-            target = archive_path(cmd.path_articles, "T", datetime.now().astimezone())
-            target.parent.mkdir(parents=True)
-            target.write_text("Keep")
-        elif problem == "unconfigured":
-            cmd.path_articles = None
-        else:
-            cmd.path_articles = tmp_path / "missing" / "articles"
-        result = cmd.execute()
-        assert not result.success
+        result = article_command(scratch_vault, _article(), {"git": mirror}).execute()
+
+        assert result.success is False
+        assert result.error
         assert list(scratch_vault[0].iterdir()) == []
-        if problem == "existing":
-            assert target.read_text() == "Keep"
+        assert target.read_text() == "Keep"
+        assert _head(mirror) == head
+        assert git(mirror, "status", "--porcelain").stdout == ""
+
+    @pytest.mark.parametrize(
+        "mirrors",
+        [None, {"git": None}, {"lab": "lab"}, {"git": "absent"}],
+        ids=["default-mirrors", "null-root", "other-root-only", "missing-directory"],
+    )
+    def test_article_root_not_on_this_host_fails_before_writing(
+        self, scratch_vault: ScratchVault, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mirrors: dict | None
+    ) -> None:
+        lab = scratch_mirror(monkeypatch, tmp_path, "lab")
+        paths = {"lab": lab, "absent": tmp_path / "absent", None: None}
+        roots = None if mirrors is None else {name: paths[value] for name, value in mirrors.items()}
+        with pytest.raises(MirrorRootError) as expected:
+            MirrorRoots({}).require_root("git")
+
+        result = article_command(scratch_vault, _article(), roots).execute()
+
+        assert result.success is False
+        assert result.error == str(expected.value)
+        assert (result.error or "").startswith("mirror root 'git' is not on this host")
+        assert list(scratch_vault[0].iterdir()) == []
+        assert list(tmp_path.rglob("T.md")) == []
+        assert _head(lab) is None
+
+    @pytest.mark.parametrize("dry_run", [False, True])
+    def test_article_root_outside_a_git_work_tree_fails_before_writing(
+        self, scratch_vault: ScratchVault, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, dry_run: bool
+    ) -> None:
+        scratch_mirror(monkeypatch, tmp_path)
+        monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+        plain = tmp_path / "plain"
+        plain.mkdir()
+
+        result = article_command(scratch_vault, _article(dry_run=dry_run), {"git": plain}).execute()
+
+        assert result.success is False
+        assert result.error == f"mirror root 'git' is not a git work tree: {plain}"
+        assert list(scratch_vault[0].iterdir()) == []
+        assert list(plain.iterdir()) == []
+
+    def test_create_note_takes_mirrors_not_path_articles(self) -> None:
+        parameters = inspect.signature(CommandCreateNote).parameters
+        assert "path_articles" not in parameters
+        assert parameters["mirrors"].default is None
+        assert parameters["mirror_articles_root"].default == "git"
+        assert parameters["mirrors"].kind is inspect.Parameter.KEYWORD_ONLY
 
     def test_article_source_strips_only_one_frontmatter_block(
-        self, scratch_vault: ScratchVault, tmp_path: Path
+        self, scratch_vault: ScratchVault, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
+        mirror = scratch_mirror(monkeypatch, tmp_path)
         source = scratch_vault[0].parent / "inbox" / "T.md"
         source.write_text("---\ntitle: ignored\n---\n---\nkeep: body\n---\nOriginal\n")
         cmd = article_command(
-            scratch_vault, tmp_path, CreateNoteParams(zettel_type="article", source=source, summary="Facts")
+            scratch_vault, CreateNoteParams(zettel_type="article", source=source, summary="Facts"), {"git": mirror}
         )
         result = cmd.execute()
         assert result.success

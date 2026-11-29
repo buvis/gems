@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from bim.commands.create_note.create_note import CommandCreateNote
 from bim.params.create_note import CreateNoteParams
+from bim.shared.mirrors import build_mirror_roots
 from buvis.pybase.zettel.domain.templates import Hook, Question
 from buvis.pybase.zettel.domain.templates.article import ArticleTemplate
 from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
@@ -150,9 +151,24 @@ def write_contact(notes: Path, slug: str, title: str) -> None:
     (notes / "contact" / f"{slug}.md").write_text(f"---\ntitle: {title}\ntype: contact\n---\n\n# {title}\n")
 
 
-def article_command(scratch_vault: ScratchVault, tmp_path: Path, params: CreateNoteParams) -> CommandCreateNote:
+def scratch_mirror(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, name: str = "git") -> Path:
+    """Isolate the env and ``git init`` a scratch mirror root at ``tmp_path/mirrors/<name>``; return its path."""
+    isolated_env(monkeypatch, tmp_path)
+    return git_repo(tmp_path / "mirrors" / name)
+
+
+def article_command(
+    scratch_vault: ScratchVault,
+    params: CreateNoteParams,
+    mirrors: dict[str, Path | None] | None,
+    mirror_articles_root: str = "git",
+) -> CommandCreateNote:
+    """An article ``CommandCreateNote``; ``mirrors=None`` leaves the ``mirrors`` argument at its default."""
     notes, repo, formatter = scratch_vault
-    (tmp_path / "archives").mkdir(exist_ok=True)
+    extra: dict[str, Any] = {}
+    if mirrors is not None:
+        roots = {key: None if value is None else str(value) for key, value in mirrors.items()}
+        extra["mirrors"] = build_mirror_roots(roots)
     return CommandCreateNote(
         params=params,
         path_zettelkasten=notes,
@@ -160,5 +176,6 @@ def article_command(scratch_vault: ScratchVault, tmp_path: Path, params: CreateN
         templates={"article": ArticleTemplate()},
         hook_runner=None,
         formatter=formatter,
-        path_articles=tmp_path / "archives" / "articles",
+        mirror_articles_root=mirror_articles_root,
+        **extra,
     )

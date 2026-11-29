@@ -14,6 +14,11 @@ from bim.shared.import_helpers import resolve_output_path
 from buvis.pybase.result import CommandResult
 
 
+def _mirrors(tmp_path: Path) -> dict[str, str]:
+    """Two mirror roots, so a test can tell the configured articles root from the other one."""
+    return {"lab": str(tmp_path / "mirror-lab"), "git": str(tmp_path / "mirror-git")}
+
+
 class TestDeleteCommand:
     def test_delete_with_force(self, runner, tmp_path):
         note = tmp_path / "note.md"
@@ -230,25 +235,8 @@ class TestImportInteractiveHelpers:
 
 class TestCreateCommand:
     def test_create_scripted(self, runner, tmp_path):
-        with (
-            patch("bim.note_write_cli.get_settings") as mock_settings,
-            patch("bim.commands.create_note.create_note.CommandCreateNote") as mock_cmd,
-            patch("bim.dependencies.get_repo") as mock_get_repo,
-            patch("bim.dependencies.get_templates") as mock_get_templates,
-            patch("bim.dependencies.get_hook_runner") as mock_get_hook_runner,
-        ):
-            mock_settings.return_value = MagicMock(
-                path_zettelkasten=str(tmp_path),
-                path_projects=str(tmp_path / "projects"),
-                path_daily=str(tmp_path / "daily"),
-                path_articles=str(tmp_path / "articles"),
-            )
-            mock_get_repo.return_value = MagicMock()
-            mock_get_templates.return_value = MagicMock()
-            mock_get_hook_runner.return_value = MagicMock()
+        with _scripted_create(tmp_path, CommandResult(success=True, output="Created note.md")) as mock_cmd:
             instance = mock_cmd.return_value
-            instance.execute.return_value = CommandResult(success=True, output="Created note.md")
-
             result = runner.invoke(
                 cli,
                 [
@@ -279,8 +267,10 @@ class TestCreateCommand:
                 hook_runner=ANY,
                 formatter=ANY,
                 path_daily=tmp_path / "daily",
-                path_articles=tmp_path / "articles",
+                mirrors=ANY,
+                mirror_articles_root="lab",
             )
+            assert mock_cmd.call_args.kwargs["mirrors"].names() == ("git", "lab")
             instance.execute.assert_called_once_with()
 
 
@@ -293,7 +283,8 @@ def _scripted_create(tmp_path: Path, result: CommandResult) -> Iterator[MagicMoc
                 path_zettelkasten=str(tmp_path),
                 path_projects=str(tmp_path / "projects"),
                 path_daily=str(tmp_path / "daily"),
-                path_articles=str(tmp_path / "articles"),
+                mirrors=_mirrors(tmp_path),
+                mirror_articles_root="lab",
             ),
         ),
         patch("bim.commands.create_note.create_note.CommandCreateNote") as mock_cmd,
@@ -381,6 +372,8 @@ class TestCreateScriptingContract:
         body.write_text("Original\n")
         summary = tmp_path / "s.md"
         summary.write_text("Facts\n")
+        (tmp_path / "mirror-git").mkdir()
+        (tmp_path / "mirror-lab").mkdir()
         args = ["create", "-t", "article", "--title", "T", "--body-file", str(body), "--summary-file", str(summary)]
         with _scripted_create(tmp_path, CommandResult(success=True, metadata={})) as mock_cmd:
             outcome = runner.invoke(cli, [*args, "--no-daily-log", "--no-link-contacts", "--json"])
@@ -397,7 +390,12 @@ class TestCreateScriptingContract:
             link_contacts=False,
         )
         assert kwargs["path_daily"] == tmp_path / "daily"
-        assert kwargs["path_articles"] == tmp_path / "articles"
+        assert "path_articles" not in kwargs
+        assert kwargs["mirror_articles_root"] == "lab"
+        mirrors = kwargs["mirrors"]
+        assert mirrors.names() == ("git", "lab")
+        assert mirrors.root_path("lab") == tmp_path / "mirror-lab"
+        assert mirrors.root_path("git") == tmp_path / "mirror-git"
 
     def test_list_with_json_is_rejected_as_json(self, runner):
         with patch("bim.dependencies.get_templates") as mock_templates:
