@@ -1592,3 +1592,5 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1795987405,"phase":"done","prd":"00225-zettel-extract-reference-split-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1795987432,"phase":"done","prd":"00225-zettel-extract-reference-split-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1795987450,"phase":"build","prd":"00225-zettel-extract-reference-split-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1795987465,"phase":"build","prd":"00226-python-filename-title-digits-v1.md"}
+{"kind":"handoff","site":"build","edge":"leave","at":1795987788,"phase":"review","prd":"00226-python-filename-title-digits-v1.md"}
