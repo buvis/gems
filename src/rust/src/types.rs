@@ -155,7 +155,6 @@ pub fn set_naive_timezone(name: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// The active naive zone.
 pub fn naive_timezone() -> Tz {
     *NAIVE_TZ.read().unwrap_or_else(|e| e.into_inner())
 }
