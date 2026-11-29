@@ -5,6 +5,11 @@ import re
 import sys
 from pathlib import Path
 
+# Tools whose console script is deliberately absent, keyed by [project.scripts] key (kebab-case).
+DEFERRED_SCRIPTS: dict[str, str] = {
+    "engram": "PRD 00174: script lands with the Engram cutover release (port Phase 4)",
+}
+
 
 def _to_kebab(snake: str) -> str:
     return snake.replace("_", "-")
@@ -75,7 +80,7 @@ def check(root: Path) -> list[str]:
         expected_script_key = kebab
         expected_package = f"src/tools/{snake}"
 
-        if expected_script_key not in scripts:
+        if expected_script_key not in scripts and expected_script_key not in DEFERRED_SCRIPTS:
             errors.append(
                 f'Missing [project.scripts] entry: {kebab} = "{snake}.cli:cli"'
             )

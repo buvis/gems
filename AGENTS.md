@@ -42,6 +42,7 @@ src/
     ├── bim/                    # BUVIS InfoMesh CLI (zettel integration)
     ├── braid/                  # agent skill composer (sources in buvis-braid.yaml -> ~/.agents, Claude, Kiro)
     ├── dot/                    # dotfiles manager
+    ├── engram/                 # agent memory index (port of buvis/engram; CLI deferred to cutover)
     ├── fctracker/              # foreign currency tracker
     ├── fren/                   # file renamer toolkit
     ├── morph/                  # file conversion toolkit
@@ -166,7 +167,9 @@ def create(ctx):
 - Recoverable: `console.failure(msg)` — prints, continues
 - Status: `console.success()`, `console.warning()`, `console.info()`
 - All user-facing output must route through `console`. No `print()`, `sys.stdout.write()`, `sys.stderr.write()`, `click.echo()`, `click.secho()`, or the Python logging module. Plain writes bypass the buvis prefix markers (`✘`, `✓`, etc.) and become indistinguishable from stray output, which is what makes a missed `console.panic` look like a print statement to the user.
-- Two sanctioned exceptions, both machine-read payloads that a console marker or Rich's wrapping would corrupt: the `dot filter` clean/smudge plumbing, which writes git's blob payload as raw bytes on stdout and at most one error line on stderr because git owns both streams (discovery R12), and `bim create --json`, which prints its one-line JSON object (or `{"error": ...}`) through `click.echo` (PRD 00118, scripting contract v1). A third is the `bim tx validate --json` and `bim tx export-claims` JSON payloads, written with `console.console.out(text, highlight=False)` (Rich's unwrapped, unmarked stream) while their warnings and errors go to stderr through `console.warning`/`console.failure` with `stderr=True` (PRD 00150).
+- Four sanctioned exceptions, all machine-read payloads that a console marker or Rich's wrapping would corrupt: the `dot filter` clean/smudge plumbing, which writes git's blob payload as raw bytes on stdout and at most one error line on stderr because git owns both streams (discovery R12), and `bim create --json`, which prints its one-line JSON object (or `{"error": ...}`) through `click.echo` (PRD 00118, scripting contract v1).
+- `engram` (third exception): Engram's machine-read surfaces (query, status, harvest, lookup, memory and pack stdout lines, nudge hook JSON, MCP stdio JSON-RPC, and the `not inside a registered repo` stderr line) keep the standalone byte-exact writes (port plan 00161 contract).
+- `bim tx` (fourth exception): the `bim tx validate --json` and `bim tx export-claims` JSON payloads, written with `console.console.out(text, highlight=False)` (Rich's unwrapped, unmarked stream) while their warnings and errors go to stderr through `console.warning`/`console.failure` with `stderr=True` (PRD 00150).
 - Never let raw exceptions (stack traces) reach the user.
 
 ## Invariants (evolution guardrails)
@@ -201,7 +204,7 @@ uv tool install buvis-gems[all]         # everything
 uv tool upgrade buvis-gems              # update
 ```
 
-Extras: `bim`, `bim-web`, `doc`, `dot`, `fren`, `morph`, `muc`, `pinger`, `postup`, `postup-web`, `readerctl`, `all`
+Extras: `bim`, `bim-web`, `doc`, `dot`, `engram`, `fren`, `morph`, `muc`, `pinger`, `postup`, `postup-web`, `readerctl`, `all`
 
 ## Release
 

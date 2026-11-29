@@ -47,6 +47,26 @@ Generated: 2026-11-29 (catchup: feature/merge-klyreon-to-bim, PRD 00152); prior 
 - Branch base `18429bfe`; 00150 is the first code on the branch (work range `dcae39be..d6d788f2`).
 
 Observations: 00150 converged at cycle 2; suite 8006 passed, 17 skipped at `d6d788f`. One deferred medium item (a plain `bim tx new` note with a multi-line title is written malformed) is in `autopilot/deferred/202611160850-deferred.json`; intake 00164 (UTC ids and the collision suffix in `bim tx`) is a separate open item. Sonnet reviewer lanes fail in sessions without `CLAUDE_CODE_OAUTH_TOKEN`.
+### feature/bim-utc-ids (batch 202611231043, then batch 202611242230)
+- [x] 00161-bim-utc-ids-v1.md (1 cycle): ids are UTC digits of `date`; same-second collisions take seconds `60`-`99`, no sleep. Python and Rust changed together; parity tests pin them.
+- [x] 00162-bim-migrate-ids-to-utc-v1.md (3 cycles, batch 202611242230; cycle 3 capped, R1/R2 fixed outside the cap, 24 findings deferred and 12 hold stubs 00166-00177 minted, several duplicates of each other): standalone script in `docs/dev/project-management/spikes/bim-migrate-ids/`, no bim import, no CHANGELOG; gate is `uv run pytest docs/dev/project-management/spikes/bim-migrate-ids`. It restates the 00161 UTC rule instead of importing it.
+- [ ] 00165 intake (Prague rule: naive dates read in a configured zone) carries verified findings R6/R7/R8 from the 00161 review ledger.
+- [ ] 00122, 00123, 00156-00160 in backlog (other features).
+
+Observations: the dot two-host pull tests error in the agent sandbox (fixture git commit exits 128); deferred in `deferred/202611231043-deferred.json`. Rebuild and sign the `_core` `.so` before parity tests.
+### feature/engram-port (worktree `~/git/src/worktrees/gems/engram-port`), batch 202611250726
+- [x] 00174-engram-port-core-library-v1 (1 cycle; 10 tasks; 1356 ported tests + Windows lock tests, coverage 96.65%). 3 deferred items in `autopilot/deferred/202611250726-deferred.json`; hold stub 00175 (rebuild test touches the live user store dir). Full suite needs `BUVIS_DEV_MODE=1` while this branch's version trails PyPI (auto-updater execvp's pytest).
+- Was: 00174 (port Phase 1: copy buvis/engram e413696 `src/engram` -> `src/tools/engram`, tests -> `tests/tools/engram`, `engram` extra with exact pins, deferred console script in `check_tool_wiring.py`). Behavior parity is the contract: no string/SQL/cache-key/default-path change; tree-sitter pinned 0.26.1 because chunk output keys the production cache.
+- Held QA PRDs 00185-00195 (renumbered from 00163-00173 on master, ac1d372e) change behavior on purpose and must NOT leak into this port.
+- Premise re-checked 2026-11-25: `git -C ~/git/src/github.com/buvis/engram diff --quiet e413696 HEAD -- src tests` exits 0.
+- Merged origin/master (0.21.0) into the branch on 2026-11-28 for PR #302.
+- No `engram` console script until Phase 4: a gems release would otherwise take `~/.local/bin/engram` from the standalone install.
+
+### Batch 202611250933 (feature/00177-update-fails-on-stale-uv-index worktree)
+- [x] 00177-update-fails-on-stale-uv-index-v1.md (1 cycle, fast-track lane): the updater runs `uv cache clean --force buvis-gems` before a uv-backed upgrade so a stale cached index no longer blocks the update. 4 findings deferred (1 HIGH pre-existing: 49 tests in `tests/lib/pybase/configuration/test_click_integration.py` reach the real updater, measured 2026-11-25; fixed by PR #297 with a root `tests/conftest.py` guard; stub 00178 closed, and 00169 cut down to backup `HOME` isolation there). PR #296.
+
+Observations: batch scoped to this worktree's one PRD; the deferred JSON records lacked `issue`/`reason` fields, so `render report` exited 12 until they were added.
+
 ### Batch 202611131903 (feature/config-local-layer-braid worktree, PR #275 open)
 - [x] 00136-sysup-plan-config-errors-raw-v1.md (1 cycle, lane full): sysup `load_config` now projects the merged layers onto its own plan keys before validation (shared keys like `debug` no longer trip `extra="forbid"`), rejects unknown keys only in `buvis-sysup*.yaml`, and renders validation/merge errors as one `FatalError` line naming the file and field, never a raw traceback or pydantic URL. backup confirmed on the same shared-key cases. Review cycle 1 converged (no CRITICAL/HIGH); tail sweep (tasks 4-5) caught `ConfigurationError` escaping `_merge_layer`'s load handler in both sysup and backup, and fixed sysup's error attribution to track by nested field path instead of last-writer-wins per entry.
 - 00137-yaml-auto-update-ignored-v1.md stalled at the rework cap (`site: cap_regression`, cycle 2 of 2): the cycle-1 rework introduced a regression (R1, `click_integration.py:210` - the global `BUVIS_AUTO_UPDATE` fallback flips the `enabled` decision but the settings object handed to `check_and_update` still carries `auto_update=False`, dead branch in production). Moved to `prds/hold/`; four unresolved findings recorded in the batch deferred JSON; three triage stubs minted (00141, 00142, 00143, also in `hold/`, never auto-selected). Per-PRD reset ran; a human must resolve it.
@@ -98,6 +118,16 @@ Observations: Batch drained; all four tasks completed, including the cycle-2 Tai
 2026-11-23 (topic "merge klyreon to bim" / "bim shared schema-checked LLM backends"): engram skipped by `autopilot catchup-probe`; no harvest, no query, no hits, no staleness stamp.
 
 2026-11-16 (topic "merge klyreon to bim" / "bim tiromex: format and foundation commands"): engram skipped by `autopilot catchup-probe`; no harvest, no query, no hits, no staleness stamp.
+2026-11-24: topic `bim migrate ids to utc one-off script`. Portfolio hits are the PRD itself (`prds/backlog/00162-bim-migrate-ids-to-utc-v1.md:6-21`, ~0.016) and the 00161 PRD (`:121-129`); no prior migration code exists. Repo index not run (worktree unregistered). GitHub: 2 open issues (#272, #273), PR #275 (config layer) open; master CI green 2026-11-24.
+
+2026-11-23: topic `bim utc ids note id collision suffix`. Portfolio hits are the PRD itself (`prds/backlog/00161-bim-utc-ids-v1.md:6`, `:38`, ~0.016) and transcripts of the feature/improve-bim-from-skill-experience sessions (PRD 00118, the local-time rule this PRD reverses). Repo-scope index and status were not run (worktree unregistered, as before).
+2026-11-25: topic `engram port core library`, portfolio query (repo scope not indexed for this worktree):
+- `gems/docs/dev/project-management/discovery/00161-engram-port-plan.md:179-189` — 0.0164, phase ordering of the port.
+- `engram/src/engram/cli.py:1-42` — 0.0164, the source CLI module context being ported.
+- `gems/docs/dev/project-management/prds/hold/00166-engram-bound-indexing-to-repositories-v1.md:74-80` (now 00188) — 0.0161, a held QA correction (do not apply here).
+- Two cellar transcript hits, unrelated.
+Staleness (`engram status --scope portfolio`, exit 1): memory stale=5; transcripts dead=9088; prd dead=56; code stale=23, skipped=2463, excluded=6459. Review harvest skipped (no new review files on this branch).
+
 2026-11-13: topic "config local layer braid / sysup crashes or dumps raw pydantic errors on valid-looking config". engram skipped per `autopilot catchup-probe` (skip list: engram); no query, no hits, no staleness stamp. Source evidence: `audit-results/agoge-2026-11-10-2.md` finding 8 and `agoge-2026-11-12.md`. Task restore: `no_tasks_dir`.
 
 2026-11-10: topic `muc tidy reporting`. Repo indexing/query and review harvest could not resolve this unregistered worktree. Portfolio hit: `gems/src/tools/muc/cli.py:60-86` — 0.0164, the existing tidy renderer. Other returned hits were unrelated. Portfolio status reported stale/dead rows (exit 1), including code stale=34/dead=133; results are not a fresh repo index. Task restore returned `no_project_data`.
@@ -116,6 +146,8 @@ Previous (2026-10-29): No topic this session: catchup ran on master with no `prd
 - 2026-11-24: issues #272/#273 open, PR #275 unreviewed. Renovate #292/#293 merged to master (latest master Test green). 28 unreleased master commits since `gems-v0.20.0`; master moved by dependency bumps only, nothing on bim paths.
 - 2026-11-23: issues #272/#273 still open, PR #275 still unreviewed. New Renovate PRs #292/#293 (svelte 5.58.1/5.59.0) both have a failing Test run; not on this branch's path. 26 unreleased master commits since `gems-v0.20.0`. This branch has no CI runs (pushes to non-master branches do not trigger test.yml).
 - 2026-11-16: 2 open issues (#272 braid config, #273 machine-local config layer), both closed by open PR #275 (`feature/config-local-layer-braid`, no reviews yet). Latest release `gems-v0.20.0`, 13 unreleased master commits. Latest master Test run green; no runs for this branch (test.yml runs only on master pushes and PRs to master).
+- 2026-11-23: 2 open issues (#272 braid config in buvis yaml, #273 config reads `~/.local/.config/buvis`), both covered by open PR #275 (`feature/config-local-layer-braid`, PRDs 00122-00135). Latest release `gems-v0.20.0` (2026-11-10), 26 unreleased master commits. Latest master Test run green; no failures on this branch. PR #275 brings parity test `test_id_cut_from_the_file_creation_time_is_local_wall_clock`, which 00161 must flip to UTC if it lands first.
+- 2026-11-25: 2 open issues (#272 braid config in buvis yaml, #273 loader reads `~/.local/.config/buvis`); 0 open PRs. Latest release `gems-v0.20.0` (2026-11-10), 29 unreleased master commits. Latest Test on master green. No runs on feature/engram-port.
 - 2026-11-13: 2 open issues (#272 braid config, #273 loader machine-local read path, both addressed on this branch). Open PR #275 (this branch -> master), no reviews; its Test run was queued at catchup. Latest release `gems-v0.20.0` (2026-11-10); 8 master commits since (Renovate frontend bumps #276-#278, muc #274). Master Test green. Remote branches: renovate/patch-all-non-major-dependencies, renovate/lock-file-maintenance, claude/python-3.15-wheels.
 - 2026-11-09: 0 open issues; 1 open PR, #267 (`renovate/jsdom-31.x`, jsdom 30.1.3 -> 31.0.0). All listed checks pass. It touches only postup frontend package manifests/lock, with no bim overlap.
 - Latest GitHub release: `gems-v0.19.2` (2026-11-08); two master commits follow it.

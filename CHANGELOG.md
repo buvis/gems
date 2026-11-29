@@ -9,14 +9,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **bim**: tiromex concept notes in `<path_zettelkasten>/<tiromex_folder>/` (default `notes/tiromex/`), with `bim tx new`, `bim tx validate` (`--json`), `bim tx export-claims` (`--out`) and `bim tx status`; agents may read and write that folder without asking
+- **bim**: shared `llm:` backend map (Ollama, llama.cpp, OpenAI-compatible, Claude, command) that `bim doc` uses through `doc.classifier.backend`/`fallback`
 - **bim**: named mirror roots: `mirrors` maps a stable root name to a path (declare names in `buvis-bim.yaml`, set this host's paths in `~/.local/.config/buvis/buvis-bim.yaml`), and `mirror_articles_root` (default `git`) names the root that holds article originals. A citation `mirror:<root>/<path>` resolves inside its root only; a root without a path on this host reads as not on this host.
 - **bim**: `bim migrate-articles [--from PATH] [--dry-run]` (and the `bim serve` action `migrate_articles`, which defaults to a dry run) moves old article originals from `path_articles` into the git mirror and repoints only the `- article::` backmatter lines of vault notes, with one commit per repository. It never overwrites, rechecks every file before acting, keeps any original that a note it could not repoint (or an archived note) still links to, and a dry run writes nothing. It skips a mirror destination it cannot read, keeps every original when vault or archive notes cannot be scanned, and matches paths exactly whatever Git pathspec options the caller sets. A rerun after a failure finishes the job.
 - **bim tx validate**: checks each concept note's `source::` citations against the configured mirror roots. A citation that escapes its root is an error (`source-escape`); a root not on this host prints an info line and a missing file prints a warning, and neither fails validation. `--json` lists them under `notices`.
-- **config**: a new machine-local config directory, `~/.local/.config/buvis`, layers between the shared `~/.config/buvis` directory and `$BUVIS_CONFIG_DIR`, so a machine-only override lives in its own untracked directory instead of a sibling file.
+- **engram**: engram extra with the ported Engram library; the engram command arrives with the cutover release
 
 ### Changed
 
 - **bim**: `bim create -t article` (CLI, TUI and the web UI) now stores the article original in the git mirror named by `mirror_articles_root`, under `articles/<YYYY>/<YYYYMM>00/<title>.md`, commits only that file as `bim <bim@localhost>` (never pushed), and cites it as `article:: mirror:<root>/<path>`. The mirror root must be a git work tree on this host. `path_articles` is no longer written; it is kept only so old configs load and the article migration can read it. If the commit fails, the note and the original are removed.
+- **bim**: `bim doc` LLM endpoints no longer follow HTTP redirects; configure the final URL
+- **bim**: `bim doc` LLM timeouts read `[timeout] <backend>: ...` in triage reasons
+- **bim**: note ids are the UTC digits of the note `date`, so they no longer depend on the time zone (this reverses the local-time ids of 0.20.0), and a note without a frontmatter `date` reads its file-name digits as UTC; notes created in the same UTC second get seconds `60` to `99`, and `bim create` never waits for a free id
+
+### Fixed
+
+- **bim serve**: a blank `path_archive` no longer stands for the server's working directory: the archive action refuses with `path_archive is not configured` instead of archiving notes there.
+- **bim**: an LLM command backend given by absolute path now runs when the launch directory was deleted (it failed with a raw traceback), and a backend given by bare name (such as `claude`) receives that name as its program name instead of the full path.
+- **bim**: a `doc.classifier` backend or fallback naming an `ollama` or `openai` `llm:` entry without `model` now fails at config load, instead of passing health and then failing every `bim doc` call.
+- **bim**: an LLM command backend that times out or exits on macOS no longer fails now and then with a raw `PermissionError` while bim cleans up its processes.
+- **braid**: save completed stale-link removals even when sync later refuses a changed path, and skip state writes on unchanged syncs.
+- **dot**: print `dot run` output with bracketed paths and emoji codes intact, without a Rich markup crash.
+- **updater**: right after a release, `--update` and the automatic update no longer fail with "no version of buvis-gems[all]==X" when installed with mise or `uv tool`; the updater clears uv's cached index for buvis-gems before it upgrades, also on uv older than 0.8.20.
+- **updater**: two tools started at the same time no longer upgrade buvis-gems in parallel; the second one skips the update, and `--update` reports that another update is running.
+
+## [0.21.0] - 2026-11-25
+
+**Upgrade notes.** This release makes config loading strict. Before you upgrade, do these steps:
+
+1. Move each `*.local.yaml` file to `~/.local/.config/buvis/` and remove `.local` from its name.
+2. Move each `config.yaml`, `buvis.yaml` or `buvis-<tool>.yaml` out of project directories into `~/.config/buvis/`.
+3. Run `chmod o-w` on each world-writable config file and config directory.
+4. Move braid sources from `~/.config/braid` to `sources` and `policies` in `~/.config/buvis/buvis-braid.yaml`.
+5. Run each tool once. An unknown key in a `buvis-<tool>.yaml` file now stops the tool and names the key. Remove or move that key.
+6. If you bind `bim serve` to a non-loopback address, connect through an SSH tunnel and sign in with the token file.
+
+Scripts that ran a failed command now see a non-zero exit code.
+
+### Added
+
+- **config**: a new machine-local config directory, `~/.local/.config/buvis`, layers between the shared `~/.config/buvis` directory and `$BUVIS_CONFIG_DIR`, so a machine-only override lives in its own untracked directory instead of a sibling file.
+
+### Changed
+
 - **BREAKING - bim serve**: non-loopback binds now authenticate every HTTP request, including note/query reads, health, events, and the browser bootstrap. Connect through an SSH tunnel with a loopback Host; arbitrary Hosts and direct LAN Host names are rejected. Sign in as `bim` using the per-process token from a private temporary file, or send `X-Buvis-Token` from API clients. Tokens are no longer printed at startup; access logging is disabled for every bind, loopback included. Browser requests and event streams reuse HTTP Basic credentials, with cross-origin mutation protection. Loopback authentication behavior is unchanged.
 - **BREAKING - config**: reject YAML before reading it when a directory that holds it, or holds any file or directory link on its path, is world-writable; discovered files, `--config FILE` and `--config-dir` are checked through their unresolved paths. On POSIX, a sticky directory is allowed only when both the directory and the entry in it are owned by root or the effective user. Remove other-user write permission from the named directory (`chmod o-w`) or move the config to a private directory. This applies to discovered and explicit files. A world-writable config file is now rejected too (it used to warn and load); fix it with `chmod o-w <file>`. Platforms without Unix permission semantics skip these checks.
 - **BREAKING - config**: a tool-specific config file (`buvis-<tool>.yaml` or an explicit `--config FILE`) with a key the tool does not know now stops the tool with `unknown configuration key(s): <key>` instead of silently ignoring it; misspelled directives and braid's removed `config_root` are caught too. A file named `config.yaml` or `buvis.yaml` counts as shared even when passed with `--config`. Delete the key, or move it: a setting every tool reads goes to `config.yaml` / `buvis.yaml`, another tool's value to that tool's own `buvis-<tool>.yaml`. Shared files and separately validated sysup/backup plan keys are unaffected.
@@ -30,11 +66,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **bim serve**: a blank `path_archive` no longer stands for the server's working directory: the archive action refuses with `path_archive is not configured` instead of archiving notes there.
 - **docs**: correct nested photo environment examples to join the prefix directly to the field (`BUVIS_PHOTO_DB__HOST`).
-- **bim**: an LLM command backend given by absolute path now runs when the launch directory was deleted (it failed with a raw traceback), and a backend given by bare name (such as `claude`) receives that name as its program name instead of the full path.
-- **bim**: a `doc.classifier` backend or fallback naming an `ollama` or `openai` `llm:` entry without `model` now fails at config load, instead of passing health and then failing every `bim doc` call.
-- **bim**: an LLM command backend that times out or exits on macOS no longer fails now and then with a raw `PermissionError` while bim cleans up its processes.
 
 - **config**: the automatic update check now honours `auto_update: false`/`true` from a YAML config file, not only the `BUVIS_AUTO_UPDATE` environment variable. It also honours `--config-dir` (for the check, an empty `--config-dir=` counts as absent instead of reading a config file from the working directory; the command itself then rejects it), and the global `BUVIS_AUTO_UPDATE` keeps working for tools with their own env prefix (the tool's own `<PREFIX>_AUTO_UPDATE` still wins).
 - **config**: an environment variable now beats a YAML value even when it sets the field's default, so `BUVIS_<TOOL>_AUTO_UPDATE=true` switches the update check back on over `auto_update: false`, and `BUVIS_<TOOL>_DEBUG=false` beats `debug: true`. Before, the YAML value won in exactly that case. A YAML value for a setting with a computed default (fctracker's `foreign_currencies`) now applies too; it used to be ignored without a word.
@@ -79,16 +111,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **muc**: `muc tidy` reports cleanup actions and recoverable failures through the standard console instead of losing log messages or aborting on individual filesystem errors. Warnings keep exit status 0.
 - **bim**: `bim --skill` no longer lets agents read the inbox or vault docs freely; agents read notes, tags and search results only when the user asked for that read or approved it
 - **console**: a CLI command whose failure is reported through `report_result` now exits non-zero, instead of always exiting 0 after printing a ` ✘ ` failure line. `muc tidy` is unchanged: it reports its cleanup results in step order, and recoverable filesystem problems stay warnings that keep exit status 0. The `bim doc` subcommands keep their own behaviour for pipeline failures too: `ingest` and `promote` exit non-zero only with `--strict`, and `triage --approve` exits 0. A failure before the pipeline starts (a missing file, a missing `doc` config section, an unreachable model server) exits non-zero. Scripts, hooks, or cron jobs that relied on the old exit-0-after-failure behavior will now see non-zero exits.
-
-### Added
-
-- **bim**: tiromex concept notes in `<path_zettelkasten>/<tiromex_folder>/` (default `notes/tiromex/`), with `bim tx new`, `bim tx validate` (`--json`), `bim tx export-claims` (`--out`) and `bim tx status`; agents may read and write that folder without asking
-- **bim**: shared `llm:` backend map (Ollama, llama.cpp, OpenAI-compatible, Claude, command) that `bim doc` uses through `doc.classifier.backend`/`fallback`
-
-### Changed
-
-- **bim**: `bim doc` LLM endpoints no longer follow HTTP redirects; configure the final URL
-- **bim**: `bim doc` LLM timeouts read `[timeout] <backend>: ...` in triage reasons
 
 ## [0.20.0] - 2026-11-10
 
@@ -799,7 +821,8 @@ Initial release.
 - **config**: Pydantic-based settings with Click option generation
 - **ci**: GitHub Actions with test matrix, coverage, ruff lint, mypy, dep audit, GitHub releases
 
-[Unreleased]: https://github.com/buvis/gems/compare/gems-v0.20.0...HEAD
+[Unreleased]: https://github.com/buvis/gems/compare/gems-v0.21.0...HEAD
+[0.21.0]: https://github.com/buvis/gems/compare/gems-v0.20.0...gems-v0.21.0
 [0.20.0]: https://github.com/buvis/gems/compare/gems-v0.19.2...gems-v0.20.0
 [0.19.2]: https://github.com/buvis/gems/compare/gems-v0.19.1...gems-v0.19.2
 [0.19.1]: https://github.com/buvis/gems/compare/gems-v0.19.0...gems-v0.19.1

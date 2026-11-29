@@ -1,0 +1,226 @@
+[
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "Ported test `test_stop_served_is_noop_for_unspawned_lease` has no assertion, so it only proves `stop_served` does not raise. Add an assertion on an observable effect, or record in the review that this verbatim-ported test is accepted",
+  "file": "tests/tools/engram/test_client.py:630",
+  "reason": "parity: PRD 00174 forbids changing ported assertions; the weakness is inherited from the source suite"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "Ported test `test_malformed_regex_in_error_patterns_raises_error_naming_pattern_and_config_key` uses `pytest.raises(Exception)`, which accepts any exception type. The later message asserts narrow it, but the raised type is unpinned",
+  "file": "tests/tools/engram/test_transcripts.py:590",
+  "reason": "parity: PRD 00174 forbids changing ported assertions; the weakness is inherited from the source suite"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "Ported test files exceed the 800-line limit: test_repo_memory.py 1413 lines, test_memory_migrate.py 1332, test_client.py 1262, test_indexer.py 884. Many ported test functions exceed 50 lines, and so do four library functions (indexer.py `index` at 106 lines, client.py `ensure_served` at 68, chunker.py `_heading_delimited_chunks` at 54, transcripts.py `chunk` at 56). The byte-for-byte parity contract mandates this, so a literal reading of R12 and R13 fails. This is a documented port waiver, not a rework item",
+  "file": "tests/tools/engram/test_repo_memory.py",
+  "reason": "parity: byte-copied source code; splitting is a refactor PRD 00174 forbids"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "`index()` exceeds the 50-line function limit. Splitting the copied function falls outside the permitted parity edits.",
+  "file": "src/tools/engram/indexer.py:22",
+  "reason": "parity: byte-copied source code; splitting is a refactor PRD 00174 forbids"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "The copied client test file is 1,262 lines, above the 800-line limit. Splitting it falls outside the test-port edit contract.",
+  "file": "tests/tools/engram/test_client.py:1",
+  "reason": "parity: byte-copied source code; splitting is a refactor PRD 00174 forbids"
+ },
+ {
+  "cycle": 1,
+  "disposition": "settled-deferral",
+  "severity": "⚪",
+  "issue": "`test_write_lock_windows.py` does a top-level `import fcntl` and uses `/dev/fd`. The class-level `skipif(sys.platform == \"win32\")` is unreachable on Windows, because collection fails first at the import. Harmless today (no Windows CI cell), but the skipif suggests Windows-safe intent that the module does not have",
+  "file": "tests/tools/engram/test_write_lock_windows.py:2",
+  "reason": "settled: matches the cycle-0 deferred decision (guard the fcntl import when a Windows CI cell is added)"
+ },
+ {
+  "cycle": 1,
+  "disposition": "settled-deferral",
+  "severity": "🟠",
+  "issue": "The rebuild failure test leaves `DEFAULT_DB_PATH` pointed at the live user store. It can delete the user's `.rebuild-tmp` file before the fake index raises. Redirect the database path to `tmp_path` in this test and the harvest tests that acquire the default lock.",
+  "file": "tests/tools/engram/test_cli_index_rebuild.py:278",
+  "reason": "verified at cli.py:255-320: the test touches ~/.local/share/engram (.lock and a stale .rebuild-tmp) but never the live DB; the write lock blocks it during a real rebuild, so no data-loss path; severity High refuted. The isolation gap is real but the test is a byte-copied source test PRD 00174 forbids editing; fix belongs with the cutover/test-isolation work"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "Ported test `test_migration_refuses_symlinked_destination_directory_and_changes_nothing` hedges with `assert \"symlink\" in message or \"resolves\" in message`. Either outcome passes, so the message wording is not pinned. Accept the hedge as source parity, or pin the message",
+  "file": "tests/tools/engram/test_memory_migrate_symlinks.py:238",
+  "reason": "parity: PRD 00174 forbids changing ported assertions; the weakness is inherited from the source suite"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "Simplification: `test_deferred_tool_needs_no_script` repeats `assert check(wired_repo) == []` twice in a row. The trailing `assert deferred == {...}` only checks that a local dict was not mutated and guards nothing. Drop the duplicate line and the dict assert",
+  "file": "tests/dev/test_check_tool_wiring.py:99",
+  "reason": "false positive: the second check() call and the dict assert are Devon's exploit guards against an implementation that pops or mutates DEFERRED_SCRIPTS (task 1 attempt log: 'mutating pop')"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "The Windows tests set `sys.platform` after importing `store`, so they pass on POSIX even if `fcntl` becomes an unconditional import. Add an isolated import test that selects `win32` before importing `engram.store` and rejects any `fcntl` import.",
+  "file": "tests/tools/engram/test_write_lock_windows.py:8",
+  "reason": "single-voice Medium"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "The deferred-script test calls `check()` twice with identical inputs, then checks the fixture dictionary again. Keep one result assertion. Check that the shipped map contains `engram` so a future deferral can coexist with it.",
+  "file": "tests/dev/test_check_tool_wiring.py:93",
+  "reason": "false positive: the second check() call and the dict assert are Devon's exploit guards against an implementation that pops or mutates DEFERRED_SCRIPTS (task 1 attempt log: 'mutating pop'); the shipped-map engram check exists in another test"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "`test_stop_served_is_noop_for_unspawned_lease` checks only that the call returns. It does not observe whether a process was signalled. The test-port contract preserves source assertions.",
+  "file": "tests/tools/engram/test_client.py:630",
+  "reason": "parity: PRD 00174 forbids changing ported assertions; the weakness is inherited from the source suite"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "The symlink refusal test accepts either of two message fragments, leaving the diagnostic weakly pinned. The test-port contract preserves source assertions.",
+  "file": "tests/tools/engram/test_memory_migrate_symlinks.py:238",
+  "reason": "parity: PRD 00174 forbids changing ported assertions; the weakness is inherited from the source suite"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "The malformed-regex test accepts any exception type if the message contains the expected fragments. It does not pin `ValueError`. The test-port contract preserves source assertions.",
+  "file": "tests/tools/engram/test_transcripts.py:590",
+  "reason": "parity: PRD 00174 forbids changing ported assertions; the weakness is inherited from the source suite"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "The public diff mapper passes `source_ref` to `git show` without rejecting option-like values. Direct library callers bypass the CLI check. Tightening this input boundary changes standalone behavior and falls outside the parity port.",
+  "file": "src/tools/engram/diffmap.py:224",
+  "reason": "parity: standalone behavior preserved by design; changing it is out of scope for the port"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "A rebuild publishes the replacement database even when the index report lists failed sources, then returns success. This can discard previously indexed rows. The parity port preserves the standalone rebuild behavior.",
+  "file": "src/tools/engram/cli.py:304",
+  "reason": "parity: standalone behavior preserved by design; changing it is out of scope for the port"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "test_migration_refuses_symlinked_destination_directory_and_changes_nothing hedges with or: either outcome satisfies it",
+  "file": "tests/tools/engram/test_memory_migrate_symlinks.py:238",
+  "reason": "parity: PRD 00174 forbids changing ported assertions; the weakness is inherited from the source suite"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "Function ensure_served exceeds 50-line limit (68 lines)",
+  "file": "src/tools/engram/client.py:426",
+  "reason": "parity: byte-copied source code; splitting is a refactor PRD 00174 forbids"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "Function chunk exceeds 50-line limit (56 lines)",
+  "file": "src/tools/engram/transcripts.py:83",
+  "reason": "parity: byte-copied source code; splitting is a refactor PRD 00174 forbids"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "Function _heading_delimited_chunks exceeds 50-line limit (54 lines)",
+  "file": "src/tools/engram/chunker.py:36",
+  "reason": "parity: byte-copied source code; splitting is a refactor PRD 00174 forbids"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "File size exceeds 800-line limit (1332 lines)",
+  "file": "tests/tools/engram/test_memory_migrate.py:1",
+  "reason": "parity: byte-copied source code; splitting is a refactor PRD 00174 forbids"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "File size exceeds 800-line limit (884 lines)",
+  "file": "tests/tools/engram/test_indexer.py:1",
+  "reason": "parity: byte-copied source code; splitting is a refactor PRD 00174 forbids"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "⚪",
+  "issue": "AGENTS.md now says \"Three sanctioned exceptions\" but the sentence still lists only two (dot filter, `bim create --json`). The third is named only in the next bullet. This matches the design's exact-text contract, but the wording is slightly awkward",
+  "file": "AGENTS.md:170",
+  "reason": "single-voice; the sentence is the design's exact-text contract"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "⚪",
+  "issue": "`_lock_nonblocking_windows` takes `(fd, lock_path)`. The PRD names the signature `_lock_nonblocking_windows(fd)`. The extra argument is needed for the unchanged busy message, and the tests are written against the two-argument form, so this is a harmless spec drift",
+  "file": "src/tools/engram/store.py:86",
+  "reason": "single-voice; two-argument form is the design contract, needed for the unchanged busy message"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "⚪",
+  "issue": "The Windows branch of `write_lock` also calls `msvcrt.locking(fd, LK_UNLCK, 1)` in a `finally` after the body. The PRD only specifies the `LK_NBLCK` call. The unlock is safe, and the tests pin it",
+  "file": "src/tools/engram/store.py:97",
+  "reason": "single-voice; unlock-in-finally is the design contract and is test-pinned"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "⚪",
+  "issue": "The PRD says \"Do not add lint-suppression comments\". The port instead adds about 18 `[tool.ruff.lint.per-file-ignores]` entries for the ported modules and tests (S310, S324, S608, PLR09xx, ARG001, RUF005, E501, RUF001). They are config, not comments, and they follow the precedent of existing entries, with a rationale comment. They still silence ruff rules, including the security rules S310, S324 and S608, so they are worth a human look",
+  "file": "pyproject.toml:194",
+  "reason": "single-voice; per-file ignores are config with a rationale comment, the design's sanctioned approach (PRD bans suppression comments only)"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "⚪",
+  "issue": "`test_backfill_empty_transition.py` and `test_repo_memory.py` also had their sibling-test imports rewritten, from `from test_backfill import` to `from tests.tools.engram.test_backfill import` and the same for `test_cli_index_status`. The PRD names only the four helper imports. importlib import mode requires this change, and no assertion changed",
+  "file": "tests/tools/engram/test_backfill_empty_transition.py:5",
+  "reason": "single-voice; recorded autonomous decision in cycle 0, importlib mode requires it, no assertion changed"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "⚪",
+  "issue": "The console exception adds a prefix to the verbatim bullet specified by Task 10. Use the specified sentence as the full bullet.",
+  "file": "AGENTS.md:171",
+  "reason": "single-voice; recorded autonomous decision in cycle 0 (backticked prefix satisfies the case-sensitive acceptance rg)"
+ }
+]

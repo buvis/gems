@@ -4,6 +4,7 @@ import importlib
 import json
 import os
 import shutil
+from copy import deepcopy
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
@@ -108,6 +109,7 @@ class _Pass:
     platform: str
     result: Result
     emit: Callable[[str], None]
+    record_removal: Callable[[tuple[str, ...], str], None] | None = None
 
 
 @dataclass(frozen=True)
@@ -122,6 +124,7 @@ class _Projection:
     preserve_real_sources: bool
     entry_suffix: str = ""
     file_links: bool = False
+    state_key: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -278,9 +281,9 @@ def _points_to(path: Path, target: Path, platform: str) -> bool:
     return False
 
 
-def _load_state(path: Path) -> State:
+def _load_state(path: Path) -> State | None:
     if not path.is_file():
-        return State.empty()
+        return None
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
@@ -316,10 +319,10 @@ def _load_state(path: Path) -> State:
     return State(union=dict(union), hosts=normalized_hosts, kiro=kiro, rules=rules)
 
 
-def _write_state(path: Path, state: State) -> None:
+def _write_state(path: Path, payload: dict[str, Any]) -> None:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        atomic_write_text(path, json.dumps(state.as_json(), indent=2, sort_keys=True) + "\n")
+        atomic_write_text(path, json.dumps(payload, indent=2, sort_keys=True) + "\n")
     except OSError as error:
         raise BraidError(f"cannot write Braid state {path}: {error}") from error
 
@@ -451,6 +454,8 @@ def _remove_stale_links(projection: _Projection, run_pass: _Pass) -> None:
             if mode is Mode.SYNC and projection.file_links:
                 result.drift += 1
                 _backup(destination, projection.backup_root, projection.backup_category, result, emit)
+                if run_pass.record_removal is not None:
+                    run_pass.record_removal(projection.state_key, name)
                 continue
             if mode is Mode.SYNC:
                 raise BraidError(f"refusing to clean changed managed path: {destination}")
@@ -463,21 +468,25 @@ def _remove_stale_links(projection: _Projection, run_pass: _Pass) -> None:
             emit(f"{verb} {destination}")
             continue
         _remove_owned_link(destination, old_target, platform)
+        if run_pass.record_removal is not None:
+            run_pass.record_removal(projection.state_key, name)
         result.removed += 1
         emit(f"REMOVE {destination}")
 
 
 def _project_host(
-    desired: dict[str, Path], previous: dict[str, str], host_root: Path, suffix: str, run_pass: _Pass
+    host: tuple[str, Path], desired: dict[str, Path], previous: dict[str, str], suffix: str, run_pass: _Pass
 ) -> dict[str, str]:
+    name, root = host
     return _sync_links(
         _Projection(
             desired=desired,
             previous=previous,
-            destination_root=host_root / "skills",
-            backup_root=host_root / "skills-backup" / suffix,
+            destination_root=root / "skills",
+            backup_root=root / "skills-backup" / suffix,
             backup_category="project",
             preserve_real_sources=False,
+            state_key=("hosts", name),
         ),
         run_pass,
     )
@@ -487,14 +496,20 @@ def _backup_suffix() -> str:
     return f"{datetime.now().strftime('%Y%m%d-%H%M%S-%f')}-{os.getpid()}"
 
 
-def _settle_state(mode: Mode, state_path: Path, previous_state: State, next_state: State, run_pass: _Pass) -> None:
-    """Count a state-only change as drift; write the state file under SYNC."""
+def _settle_state(
+    state_path: Path,
+    previous_state: State,
+    next_state: State,
+    persisted_payload: dict[str, Any] | None,
+    run_pass: _Pass,
+) -> None:
+    """Count state-only drift and persist any changes still pending."""
     if next_state != previous_state and run_pass.result.drift == 0:
         run_pass.result.drift += 1
-        if mode is not Mode.SYNC:
+        if run_pass.mode is not Mode.SYNC:
             run_pass.emit(f"MISMATCH STATE {state_path}")
-    if mode is Mode.SYNC:
-        _write_state(state_path, next_state)
+    if run_pass.mode is Mode.SYNC and (payload := next_state.as_json()) != persisted_payload:
+        _write_state(state_path, payload)
 
 
 def run(settings: Settings, emit: Callable[[str], None] = _discard) -> Result:
@@ -502,12 +517,23 @@ def run(settings: Settings, emit: Callable[[str], None] = _discard) -> Result:
     rule_inventory = discover_rules(settings.sources)  # before any write: a bad rule exits with nothing written
     ignored = read_ignored(settings.policy_files)
     state_path = settings.agents_root / ".braid-state.json"
-    previous_state = _load_state(state_path)
+    loaded_state = _load_state(state_path)
+    previous_state = loaded_state if loaded_state is not None else State.empty()
+    # Keep the saved snapshot separate from the state each projection started with.
+    persisted_payload = deepcopy(previous_state.as_json())
+
+    def record_removal(state_key: tuple[str, ...], name: str) -> None:
+        links = persisted_payload
+        for key in state_key:
+            links = links[key]
+        del links[name]
+        _write_state(state_path, persisted_payload)
+
     kiro = select_kiro(settings, previous_state.kiro)
     kiro_edits = prepare_kiro_agents(kiro, settings.agents_root) if kiro is not None and settings.project_kiro else ()
     suffix = _backup_suffix()
     result = Result()
-    run_pass = _Pass(mode=settings.mode, platform=settings.platform, result=result, emit=emit)
+    run_pass = _Pass(settings.mode, settings.platform, result, emit, record_removal=record_removal)
     union_root = settings.agents_root / "skills"
 
     union = _sync_links(
@@ -518,6 +544,7 @@ def run(settings: Settings, emit: Callable[[str], None] = _discard) -> Result:
             backup_root=settings.agents_root / "backups" / suffix,
             backup_category="compose",
             preserve_real_sources=True,
+            state_key=("union",),
         ),
         run_pass,
     )
@@ -527,22 +554,27 @@ def run(settings: Settings, emit: Callable[[str], None] = _discard) -> Result:
     if settings.project_claude:
         result.ignored += len(inventory) - len(eligible)
         previous = previous_state.hosts.get("claude", {})
-        hosts["claude"] = _project_host(eligible, previous, settings.claude_root, suffix, run_pass)
+        hosts["claude"] = _project_host(("claude", settings.claude_root), eligible, previous, suffix, run_pass)
 
     if kiro is not None and settings.project_kiro:
         # Claude's plugin-duplicate exclusions do not apply to Kiro.
         everything = {name: union_root / name for name in inventory}
-        hosts["kiro"] = _project_host(everything, previous_state.hosts.get("kiro", {}), kiro.root, suffix, run_pass)
+        previous = previous_state.hosts.get("kiro", {})
+        hosts["kiro"] = _project_host(("kiro", kiro.root), everything, previous, suffix, run_pass)
         for edit in kiro_edits:
             sync_kiro_agent(edit, kiro.root / "agent-backup" / suffix, settings.mode, result, emit)
 
     rule_settings = replace(settings, kiro_root=kiro.root if kiro is not None and settings.project_kiro else None)
-    rules_state = sync_rules(rule_settings, rule_inventory, ignored, previous_state.rules, result, emit=emit)
+    rules_state = sync_rules(
+        rule_settings, rule_inventory, ignored, previous_state.rules, result, emit=emit, record_removal=record_removal
+    )
 
     _report_orphans(settings, union_root, _OrphanScope(inventory, eligible, previous_state, kiro), result, emit)
 
     next_state = State(union=union, hosts=hosts, kiro=kiro, rules=rules_state)
-    _settle_state(settings.mode, state_path, previous_state, next_state, run_pass)
+    _settle_state(
+        state_path, previous_state, next_state, persisted_payload if loaded_state is not None else None, run_pass
+    )
     return result
 
 
