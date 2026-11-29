@@ -8,6 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 from engram import cli, store
+from engram.client import EmbeddingEntry, EngramConfig, Vector
+from engram.findings import FINDINGS_CORPUS
 from engram.settings import EngramSettings, EngramSettingsError
 
 from tests.tools.engram import conftest as tripwire
@@ -193,6 +195,17 @@ def test_open_store_without_argument_creates_db_in_data_dir(tmp_path, configured
     assert sorted(p.name for p in data_dir.iterdir() if p.name.endswith(".db")) == ["engram.db"]
 
 
+def test_open_store_without_argument_follows_a_data_dir_change_between_calls(tmp_path):
+    first = _set_data_dir(tmp_path / "store-a")
+    store.open_store().conn.close()
+    second = _set_data_dir(tmp_path / "store-b")
+    store.open_store().conn.close()
+
+    assert (first / "engram.db").is_file()
+    assert (second / "engram.db").is_file()
+    assert not _default_data_dir().exists()
+
+
 # --- harvest takes the lock and opens the store under data_dir ---
 
 
@@ -243,6 +256,14 @@ def test_harvest_without_config_locks_the_default_data_dir(monkeypatch):
 # --- rebuild stages, locks and replaces under data_dir ---
 
 
+def _read_rebuild_marker(db):
+    conn = sqlite3.connect(db)
+    try:
+        return conn.execute("SELECT tag FROM rebuild_marker").fetchall()
+    finally:
+        conn.close()
+
+
 @pytest.mark.parametrize("name", ["store-a", "store-b"])
 def test_rebuild_stages_locks_and_replaces_in_the_yaml_data_dir(tmp_path, monkeypatch, name):
     data_dir = _set_data_dir(tmp_path / name)
@@ -254,20 +275,68 @@ def test_rebuild_stages_locks_and_replaces_in_the_yaml_data_dir(tmp_path, monkey
     def fake_preserve(*args):
         preserved.append((args[1], args[2], staging.exists(), db.exists()))
 
+    def fake_index(indexed_store, *a, **k):
+        # Mark the store rebuild indexed, so the final db must be that very file.
+        indexed_store.conn.execute("CREATE TABLE rebuild_marker (tag TEXT)")
+        indexed_store.conn.execute("INSERT INTO rebuild_marker VALUES (?)", (name,))
+        indexed_store.conn.commit()
+        return SimpleNamespace(corpora_missing=[], failed_sources=[])
+
     monkeypatch.setattr("engram.cli.load_config", lambda *a, **k: config)
-    monkeypatch.setattr(
-        "engram.cli.index",
-        lambda *a, **k: SimpleNamespace(corpora_missing=[], failed_sources=[]),
-    )
+    monkeypatch.setattr("engram.cli.index", fake_index)
     monkeypatch.setattr("engram.cli._preserve_findings", fake_preserve)
 
     code = cli._run_rebuild()
 
     assert code == 0
     assert preserved == [(config, db, True, False)]
-    assert db.is_file()
+    assert _read_rebuild_marker(db) == [(name,)]
     assert not staging.exists()
     assert Path(str(db) + ".lock").exists()
+    assert not _default_data_dir().exists()
+
+
+def _seed_finding(db):
+    finding = store.Chunk(
+        corpus=FINDINGS_CORPUS,
+        repo="repoA",
+        doc_type="finding",
+        path="reviews/a.md",
+        heading="Finding A",
+        body="finding-a-body",
+        line_start=1,
+        line_end=1,
+        content_hash="ha",
+        chunk_ordinal=0,
+    )
+    seeded = store.open_store(db)
+    old_vector = Vector([0.1, 0.2, 0.3, 0.4], "old-model", 4)
+    seeded.upsert_chunks([store.ChunkWithVector(chunk=finding, vector=old_vector)])
+    seeded.conn.close()
+
+
+def test_preserve_findings_copies_from_the_given_db_not_the_default_data_dir(tmp_path, monkeypatch):
+    db = tmp_path / "custom-store" / "engram.db"
+    db.parent.mkdir()
+    _seed_finding(db)
+    staging = Path(str(db) + ".rebuild-tmp")
+    config = EngramConfig(
+        embeddings=[EmbeddingEntry(id="new-model", endpoint="http://127.0.0.1:8081")],
+        pinned_id="new-model",
+        config_path=tmp_path / "config.toml",
+    )
+    monkeypatch.setattr("engram.cli.embed", lambda texts, entry: [Vector([9.0] * 4, entry.id, 4) for _ in texts])
+
+    tmp_store = store.open_store(staging)
+    try:
+        cli._preserve_findings(tmp_store, config, db)
+    finally:
+        tmp_store.conn.close()
+
+    rebuilt = store.open_store(staging)
+    copied = rebuilt.chunks_for_corpus(FINDINGS_CORPUS)
+    rebuilt.conn.close()
+    assert [(c.heading, c.body, c.path) for c in copied] == [("Finding A", "finding-a-body", "reviews/a.md")]
     assert not _default_data_dir().exists()
 
 
