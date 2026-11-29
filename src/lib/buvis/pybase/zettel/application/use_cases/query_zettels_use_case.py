@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from buvis.pybase.zettel.domain.value_objects.query_spec import QueryColumn, QueryFilter
+from buvis.pybase.zettel.naive_timezone import to_naive_timezone
 
 if TYPE_CHECKING:
     from buvis.pybase.zettel.domain.entities.zettel.zettel import Zettel
@@ -234,6 +235,8 @@ def _project(
         label = col.label or col.field or col.expr or "?"
         if col.field:
             val = _get_field(zettel, col.field)
+            if isinstance(val, datetime):
+                val = to_naive_timezone(val)
             if col.format and isinstance(val, datetime):
                 val = val.strftime(col.format)
             row[label] = val
@@ -241,7 +244,10 @@ def _project(
             variables = _zettel_variables(zettel)
             if extra_variables:
                 variables.update(extra_variables)
-            row[label] = evaluator(col.expr, variables)
+            val = evaluator(col.expr, variables)
+            if isinstance(val, datetime):
+                val = to_naive_timezone(val)
+            row[label] = val
     return row
 
 

@@ -8,6 +8,7 @@ from typing import Any
 from buvis.pybase.result import CommandResult
 from buvis.pybase.zettel.application.use_cases.query_zettels_use_case import QueryZettelsUseCase
 from buvis.pybase.zettel.domain.value_objects.property_schema import BUILTIN_SCHEMA
+from buvis.pybase.zettel.naive_timezone import to_naive_timezone
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -77,7 +78,9 @@ def _run_query(spec: Any, directory: str) -> dict[str, Any]:
 def _serialize_row(row: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for k, v in row.items():
-        if isinstance(v, datetime | date):
+        if isinstance(v, datetime):
+            out[k] = to_naive_timezone(v).isoformat()
+        elif isinstance(v, date):
             out[k] = v.isoformat()
         elif hasattr(v, "plain"):
             out[k] = v.plain
@@ -89,7 +92,9 @@ def _serialize_row(row: dict[str, Any]) -> dict[str, Any]:
 def _serialize_dict(d: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for k, v in d.items():
-        if isinstance(v, datetime | date):
+        if isinstance(v, datetime):
+            out[k] = to_naive_timezone(v).isoformat()
+        elif isinstance(v, date):
             out[k] = v.isoformat()
         elif hasattr(v, "plain"):
             out[k] = v.plain
