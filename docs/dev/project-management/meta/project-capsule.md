@@ -28,8 +28,10 @@ Generated: 2026-11-29 (catchup: feature/merge-klyreon-to-bim, PRD 00152); prior 
 ## Active Work
 
 ### Batch 202611291200 (feature/merge-klyreon-to-bim, Tiromex continued)
-- [ ] 00152-bim-tiromex-mirrors-v1.md (in wip): named mirror roots (`src/tools/bim/shared/mirrors.py`), article originals into the git mirror, `migrate_articles` command. Its `eligibility` line asks for `86b758d9` as an ancestor, which can never hold: PR #275 was squash-merged as `c570e042` (in HEAD and master). The 00122 loader (`configuration/loader.py`, `~/.local/.config/buvis`) is present, so the premise is met in substance.
+- [x] 00152-bim-tiromex-mirrors-v1.md (2 cycles, done 2026-11-29; suite 9376 passed, 17 skipped at e803d802; nothing deferred): named mirror roots (`src/tools/bim/shared/mirrors.py`), article originals into the git mirror, `migrate_articles` command. Its `eligibility` line asks for `86b758d9` as an ancestor, which can never hold: PR #275 was squash-merged as `c570e042` (in HEAD and master). The 00122 loader (`configuration/loader.py`, `~/.local/.config/buvis`) is present, so the premise is met in substance.
+- [ ] 00153-bim-tiromex-ingest-v1.md, 00154-bim-tiromex-maintenance-v1.md, 00155-bim-tiromex-retirement-v1.md (backlog)
 - Same check is stale in 00153-00155 if they repeat it; pass the PRD filename explicitly.
+- Observations: codex cannot start under the Seatbelt profile (Bob ran as Claude fallback); `wip/` holds 00149-docs-show-dead-env-form-v1.md from master, so a bare `/autopilot:run-autopilot` selects it, not 00153.
 - Backlog also holds master-merged bug PRDs (00150-00169 with other slugs, e.g. `00152-archive-deletes-already-archived-note`); they belong to master, not this branch.
 
 ### Batch 202611160850 (feature/merge-klyreon-to-bim, Tiromex: klyreon into bim as `bim tx`)
