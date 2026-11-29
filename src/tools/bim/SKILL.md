@@ -117,13 +117,30 @@ JSON has `errors`, the note exists but a follow-up step (moving the source to
   sender's full name is known but was not linked, write it in full in the body.
 
 Articles (published prose to read and keep: a post, an announcement, a
-newsletter) are a pair: `-t article` archives the original (`--body-file` or
-`--source`, frontmatter dropped) under `path_articles` (default
-`~/Documents/reference/40-archives/articles/<YYYY>/<YYYYMM>00/<title>.md`)
-and writes a `note` with the `--summary-file` core facts whose backmatter has
-`article::` (a `file://` link) and `web::`. Keep the article's own title with
-its casing: it names the archive file. Leave the H1 out of both files. The JSON
-has `archive.path`; report it with the `wikilink`.
+newsletter) are a pair: `-t article` stores the original (`--body-file` or
+`--source`, frontmatter dropped) as `articles/<YYYY>/<YYYYMM>00/<title>.md` in
+the git mirror root named by `mirror_articles_root` (default `git`), commits
+only that file as `bim <bim@localhost>` (never pushed), and writes a `note`
+with the `--summary-file` core facts whose backmatter has
+`article:: mirror:<root>/articles/...` and `web::`. Keep the article's own
+title with its casing: it names the original's file. Leave the H1 out of both
+files. The JSON has `archive.path`, `archive.citation` and `archive.commit`
+(`content` instead of `commit` on a dry run); report the path with the
+`wikilink`. When the mirror root is not on this host the create fails with
+`set mirrors.<name> in ~/.local/.config/buvis/buvis-bim.yaml`: tell the user,
+do not set it yourself. When the commit fails, the note and the original are
+both removed. `path_articles` is legacy: only `bim migrate-articles` reads it.
+
+`bim migrate-articles --dry-run` reports how the originals in `path_articles`
+(or `--from PATH`) would move into the mirror and which `article::` lines
+would change; it writes nothing. Run the real `bim migrate-articles` only when
+the user asks: it commits in the mirror and the vault and deletes the
+originals it moved. It keeps an original, with a `kept <path>: <reason>`
+line, when anything may still link to it. Report the first output line and
+every `kept`, `skipped` and `unmatched` line to the user.
+
+Never write into the mirror folders `clippings/`, `pocket/`, `readwise/` or
+`readwise-unofficial/`: their exporters own them.
 
 Bundled templates and their answers:
 
@@ -224,6 +241,9 @@ bim tx status              # counts, links, prune candidates, git, maintenance
   An index note has `type: index`, a title that starts with `§ `, and at most
   one members block between `<!-- tx:members -->` and `<!-- /tx:members -->`.
 - `source` values start with `mirror:<root>/` and a relative path.
+  `bim tx validate` fails a source that escapes its root (`source-escape`) and
+  only notes a root that is not on this host or a missing file; those two
+  never fail the run.
 - A conflict between claims resolves into one of three shapes: aporia (neither
   side wins: `disagreement` doubts on both notes, optionally an `aporia` note),
   refine (the new claim qualifies the old one: `narrower-than`), or supersede

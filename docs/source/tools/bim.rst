@@ -32,10 +32,62 @@ Configuration
      - Daily notes; a new note is logged under today's ``## Log``
    * - ``path_articles``
      - ``~/Documents/reference/40-archives/articles/``
-     - Archive of article originals (``<YYYY>/<YYYYMM>00/<title>.md``)
+     - Legacy, read only by ``migrate-articles``: the old archive of article
+       originals (``<YYYY>/<YYYYMM>00/<title>.md``). bim no longer writes it.
+   * - ``mirrors``
+     - ``{}``
+     - Named mirror roots: root name to a directory on this host, or ``null``
+       to declare the name without a path
+   * - ``mirror_articles_root``
+     - ``git``
+     - Name of the mirror root that holds article originals; it must be a git
+       work tree
 
 Env vars: ``BUVIS_BIM_PATH_ZETTELKASTEN``, ``BUVIS_BIM_PATH_ARCHIVE``,
-``BUVIS_BIM_PATH_PROJECTS``, ``BUVIS_BIM_PATH_DAILY``, ``BUVIS_BIM_PATH_ARTICLES``.
+``BUVIS_BIM_PATH_PROJECTS``, ``BUVIS_BIM_PATH_DAILY``, ``BUVIS_BIM_PATH_ARTICLES``,
+``BUVIS_BIM_MIRRORS__<NAME>``, ``BUVIS_BIM_MIRROR_ARTICLES_ROOT``.
+
+Mirror roots
+~~~~~~~~~~~~
+
+A mirror root is a named directory that holds copies of source files, for
+example a git checkout of article originals. Notes cite a file in it as
+``mirror:<root>/<relative path>``, so the citation stays the same on every
+host. Declare the names in the shared ``buvis-bim.yaml`` and set this host's
+paths in the machine file ``~/.local/.config/buvis/buvis-bim.yaml``. The two
+files merge per key:
+
+.. code-block:: yaml
+
+    # ~/.config/buvis/buvis-bim.yaml (shared)
+    mirror_articles_root: git
+    mirrors:
+      git: null
+
+    # ~/.local/.config/buvis/buvis-bim.yaml (this host)
+    mirrors:
+      git: ~/git/src/gitlab.com/buvis/mirror
+      scans: ~/Scans
+
+- A root name starts with a letter or digit, holds only letters, digits,
+  ``-`` and ``_``, and does not end with ``-``. A path is absolute or starts
+  with ``~``. Anything else fails when the config loads.
+- An env var ``BUVIS_BIM_MIRRORS__<NAME>=/path`` replaces the whole
+  ``mirrors`` map, not one key: the roots from the config files are dropped.
+- A root counts only when its directory exists now. A root that is ``null``,
+  absent from the map, or not a directory is *not on this host*. Every bim
+  command still runs on such a host; only the commands that need the root
+  (article create, ``migrate-articles``) fail, with
+  ``set mirrors.<name> in ~/.local/.config/buvis/buvis-bim.yaml``.
+- ``mirror_articles_root`` is not checked against ``mirrors`` when the config
+  loads. It is checked when an article is created or migrated: the root must
+  be on this host and must be a git work tree.
+- A citation resolves inside its root only. A path with ``..``, an absolute
+  path, or a symlink that leads out of the root is refused.
+- The folders ``clippings``, ``pocket``, ``readwise`` and
+  ``readwise-unofficial`` at the top of a root belong to their exporters. bim
+  reads them but never writes there, also not through a symlink or a case
+  variant such as ``Readwise/``.
 
 Agent skill
 -----------
@@ -95,8 +147,8 @@ Options:
   ``<vault>/.trash/`` after the note is written. Mutually exclusive with
   ``--body-file``.
 - ``--summary-file PATH`` — ``article`` only: Markdown with the core facts for
-  the note; the body (``--body-file`` or ``--source``) is archived as the
-  original
+  the note; the body (``--body-file`` or ``--source``) is stored as the
+  original in the git mirror root ``mirror_articles_root``
 - ``--dry-run`` — render the note without writing anything: no file, no
   hooks, no move
 - ``--json`` — print one JSON object and nothing else
@@ -172,8 +224,9 @@ answers a template question; a missing required answer fails with
    * - ``article``
      - ``web`` (optional source URL); ``--summary-file`` plus the original via
        ``--body-file`` or ``--source``
-     - ``<id>.md``, ``type: note``; the original is archived and the note links
-       it (see "Daily log, contact links and articles" below).
+     - ``<id>.md``, ``type: note``; the original is committed to the git
+       mirror and the note cites it (see "Daily log, contact links and
+       articles" below).
 
 ``person`` and ``book`` are reserved for the contact and book templates so
 Auto Note Mover never relocates another note by accident: ``--tags person`` on
@@ -206,8 +259,9 @@ never linked; a contact note's own body is left alone. The links land in
 ``linked_contacts``. ``--no-link-contacts`` keeps the body verbatim, which is
 what an exact copy needs.
 
-``bim create -t article`` keeps the original outside the vault and writes a
-``note`` holding only the core facts:
+``bim create -t article`` keeps the original outside the vault, in the git
+mirror root named by ``mirror_articles_root`` (see "Mirror roots" above), and
+writes a ``note`` holding only the core facts:
 
 .. code-block:: bash
 
@@ -215,12 +269,25 @@ what an exact copy needs.
       -a web=https://example.com/post --body-file original.md --summary-file facts.md --json
 
 The original (``--body-file`` or ``--source``, frontmatter dropped) is written
-to ``<path_articles>/<YYYY>/<YYYYMM>00/<title>.md`` as ``# <title>``, the
-text and ``Source: <web>``. The note's body is the summary and its backmatter
-is ``article:: [<title>](file://...)`` plus ``web:: [<title>](<url>)``. The
-archive is written first with an exclusive open and removed again when the
-note cannot be written, so a half-done article leaves no orphan. ``archive``
-in the JSON holds the archive path, and its ``content`` on a dry run.
+to ``articles/<YYYY>/<YYYYMM>00/<title>.md`` under the mirror root as
+``# <title>``, the text and ``Source: <web>``. The note's body is the summary
+and its backmatter is ``article:: mirror:<root>/articles/<YYYY>/<YYYYMM>00/<title>.md``
+plus ``web:: [<title>](<url>)``. ``path_articles`` is not used.
+
+The mirror root must be on this host and must be a git work tree, otherwise the
+command fails before it writes anything, also on a dry run. The original is
+written first with an exclusive open, so an existing file is never
+overwritten. bim then writes the note and commits only the original, as
+``bim <bim@localhost>``, with the message
+``bim: add article original articles/...``. Other staged or changed files in
+the mirror stay out of the commit, and bim never pushes. When the note cannot
+be written, the original is removed. When the commit fails, bim unstages and
+removes the original and the note, so a half-done article leaves no orphan.
+
+``archive`` in the JSON holds ``path`` (the original on this host),
+``citation`` (the ``mirror:`` value) and ``commit`` (the commit hash). On a
+dry run it holds ``path``, ``citation`` and ``content`` (the original as it
+would be written) and nothing is committed.
 
 Scripting contract (v1)
 ^^^^^^^^^^^^^^^^^^^^^^^
@@ -237,8 +304,8 @@ of ``path_zettelkasten``. Extra keys appear when relevant: ``dry_run`` and
 ``content`` (the rendered note) on a dry run, ``trashed_source`` after an
 inbox file was moved, ``daily_log`` (status and entry of the daily-note log
 line), ``linked_contacts`` (the wikilinks added to the body), ``archive`` (the
-article's archive path), ``warnings`` (a list) when a template hook could not
-do all of its work (for example the ``path_projects`` root is missing), and
+article original: ``path``, ``citation`` and ``commit``), ``warnings`` (a
+list) when a template hook could not do all of its work (for example the ``path_projects`` root is missing), and
 ``errors`` (a list) when the note was written but a follow-up step such as
 that move or the daily log failed. On failure the output is
 ``{"error": "<message>"}`` and the exit code is 1. An error starting with
@@ -422,6 +489,91 @@ Synchronize a note with an external system (currently Jira).
     bim sync ~/bim/notes/project-note.md jira
 
 Arguments: ``PATH_TO_NOTE``, ``TARGET_SYSTEM``.
+
+bim migrate-articles
+~~~~~~~~~~~~~~~~~~~~
+
+Move the article originals of the old archive (``path_articles``) into the git
+mirror root ``mirror_articles_root`` and repoint the vault's ``article::``
+links to ``mirror:`` citations. Run it once per vault, after the mirror root is
+set on this host.
+
+.. code-block:: bash
+
+    bim migrate-articles --dry-run                # plan and report; write nothing
+    bim migrate-articles                          # migrate from path_articles
+    bim migrate-articles --from ~/old/articles    # migrate from another folder
+
+Options:
+
+- ``--from PATH`` - the legacy article archive (default: ``path_articles``).
+  When ``path_articles`` is empty and ``--from`` is absent, the command fails
+  with ``path_articles is not configured; pass --from``.
+- ``--dry-run`` - plan and report; write nothing and commit nothing
+
+The command refuses to start, and writes nothing, when the legacy archive does
+not exist, when the mirror root is not on this host or is not a git work tree,
+when the vault is not in a git work tree, when the mirror and the vault share
+one git repository, when the legacy archive is inside the mirror root, or when
+the mirror root or the vault is inside the legacy archive.
+
+A run has three phases:
+
+1. **Copy.** Each regular file ``<path_articles>/<rel>`` is copied to
+   ``articles/<rel>`` in the mirror root, never over an existing file. A
+   destination that already holds the same bytes counts as already in the
+   mirror. The copies go into one mirror commit as ``bim <bim@localhost>``.
+2. **Repoint.** In each note under ``path_zettelkasten`` that git tracks and
+   that has no uncommitted changes, every ``- article::`` backmatter line whose
+   ``file://`` link (Markdown or bare) points at a copied original becomes
+   ``- article:: mirror:<root>/articles/<rel>``. No other byte changes. The
+   notes go into one vault commit. A line that already holds a ``mirror:``
+   value is left alone.
+3. **Remove.** An original is deleted only when its copy is committed, every
+   vault link to it was repointed, and nothing else may still need it.
+
+Both commits hold only the paths this run wrote; other staged files stay out.
+Nothing is pushed. A phase that fails rolls back only what this run created or
+changed: when the mirror commit fails, the copies are removed and every
+original stays; when the vault commit fails, the notes are restored, the
+mirror commit stays and every original is kept. Run the command again to
+finish; it picks up the copies that are already in the mirror.
+
+Originals that stay in the legacy archive, with the reason in the report:
+
+- every original, when the legacy archive is inside a git work tree (remove
+  them with ``git rm``), or when ``path_archive`` is empty or is not a
+  directory (bim cannot rule out an archived note that links to them; the run
+  prints ``archive is not readable; every original is kept``)
+- an original that a note under ``path_archive`` links to: archived notes are
+  read, never edited
+- an original that a skipped note links to (a note that is not tracked, has
+  uncommitted changes, is a symlink, or is not UTF-8)
+- an original whose relative path ends an unmatched ``article::`` link, for
+  example a link written on another host
+- an original or destination that changed since the plan, or that could not
+  be removed
+
+Skipped files are not moved at all: symlinks, files in folders whose name
+starts with ``.``, ``.DS_Store``, ``._*``, ``.bim-*.tmp``, files that are
+not regular or cannot be read, and originals whose destination holds other bytes, has
+uncommitted changes or is ignored by git. A link that is not a ``file://``
+link, or that points at no original in the legacy archive, is reported as
+unmatched and left as it is.
+
+The first output line counts the work, for example ``moved 3 original(s), 1
+already in the mirror, repointed 4 link(s) in 4 note(s), removed 3
+original(s), 0 skipped, 1 unmatched``. Info lines follow: ``copied <source>
+-> mirror:...``, ``repointed <note>:<line> -> mirror:...``, ``removed
+<source>`` and ``kept <source>: <reason>``. Warnings list ``skipped <path>:
+<reason>`` and ``unmatched article link <note>:<line>: <value> (<reason>)``.
+A dry run prints the same lines with ``would copy``, ``would repoint`` and
+``would remove``. The command exits 1 when it fails.
+
+``bim serve`` exposes the same command as the action ``migrate_articles``.
+It reads ``path_articles``, ``path_archive``, ``mirrors`` and
+``mirror_articles_root`` from the settings and takes no path from the request.
+It runs as a dry run unless the request sets ``dry_run`` to ``false``.
 
 bim serve
 ~~~~~~~~~
@@ -1238,10 +1390,21 @@ line per error. With ``--json`` it prints, also when errors exist::
 
     {"clean": false, "error_count": 1,
      "errors": [{"line": null, "message": "...", "path": "notes/tiromex/...md",
-                 "rule": "orphan-concept"}]}
+                 "rule": "orphan-concept"}],
+     "notices": []}
 
 The keys are sorted and the JSON is indented. The rule ids and the note kinds
 they apply to are listed in the format specification.
+
+Source notices: every ``source::`` citation of a concept note is resolved
+through the mirror roots of this host (see "Mirror roots"). A citation that
+escapes its root is an error (``source-escape``). A root that is not on this
+host gives an info line ``source <value> is not on this host``
+(``source-not-on-host``), and a file missing from a present root gives a
+warning ``source <value> is missing from mirror root '<root>'``
+(``source-missing``). Notices never fail the run. With ``--json`` they are
+listed under ``notices``, with the same row shape as ``errors``, and the
+``notices`` key is always present.
 
 bim tx export-claims
 ~~~~~~~~~~~~~~~~~~~~
