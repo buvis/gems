@@ -17,6 +17,7 @@ from bim.commands.doc.shared.zettel_writer import (
 from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository import (
     MarkdownZettelRepository,
 )
+from buvis.pybase.zettel.naive_timezone import to_naive_timezone
 from pydantic import ValidationError
 
 SAMPLE_SHA = "3f4a8c2b91e7d5" + ("0" * (64 - len("3f4a8c2b91e7d5")))
@@ -289,7 +290,7 @@ class TestZettelWriter:
         assert meta["issuer"] == "ČEZ a.s."
         assert meta["doc-type"] == "invoice"
         assert meta["doc-number"] == 7102105594  # round-trip-safe int
-        assert str(meta["doc-date"]).startswith("2021-03-11")
+        assert to_naive_timezone(meta["doc-date"]).date() == date(2021, 3, 11)
         # file-path is now a double-quoted Markdown link wrapping an absolute URL.
         # The URL inside, decoded, points at an absolute filesystem path with no
         # legacy ``~/`` prefix. Legitimate iCloud tildes inside path components

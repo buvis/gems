@@ -4,6 +4,7 @@ import os
 import time
 from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import pytest
 from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
@@ -395,3 +396,18 @@ class TestNaiveDateOffset:
         set_naive_timezone("America/Chicago")
         assert _format_date(datetime(2026, 11, 17, 8, 37, 39)) == "date: 2026-11-17T15:37:39+01:00"
         assert _format_date(datetime(2026, 7, 1, 8, 0, 0)) == "date: 2026-07-01T15:00:00+02:00"
+
+    @pytest.mark.usefixtures("vault_timezone")
+    def test_date_only_value_stays_date_only_on_save(self) -> None:
+        note = "---\ntitle: Due note\ndate: 2026-11-17 08:37:39\ndue: 2026-12-01\n---\n\n# Due note\n"
+
+        lines = MarkdownZettelFormatter.format(MarkdownZettelFileParser.parse(note)).splitlines()
+
+        assert "due: 2026-12-01" in lines
+        assert "date: 2026-11-17T08:37:39+01:00" in lines
+        prague = ZoneInfo("Europe/Prague")
+        assert _format_date(datetime(2026, 12, 1, tzinfo=prague)) == "date: 2026-12-01"
+        assert _format_date(datetime(2026, 12, 1, 0, 0, 1, tzinfo=prague)) == "date: 2026-12-01T00:00:01+01:00"
+
+        set_naive_timezone("America/Chicago")
+        assert _format_date(datetime(2026, 12, 1, 6, 0, 0, tzinfo=timezone.utc)) == "date: 2026-12-01"

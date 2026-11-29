@@ -12,7 +12,7 @@ from itertools import count
 from typing import Any
 
 import yaml
-from buvis.pybase.zettel.naive_timezone import localize
+from buvis.pybase.zettel.naive_timezone import localize, to_naive_timezone
 
 
 def process_metadata(
@@ -48,6 +48,11 @@ def convert_datetimes(full_metadata: dict[str, Any]) -> list[str]:
     datetime_keys = [key for key in full_metadata if isinstance(full_metadata[key], datetime)]
 
     for key in datetime_keys:
+        # A date-only value reloads as local midnight in the same zone, so keep the note text clean.
+        local = to_naive_timezone(full_metadata[key])
+        if (local.hour, local.minute, local.second, local.microsecond) == (0, 0, 0, 0):
+            full_metadata[key] = local.date().isoformat()
+            continue
         value = localize(full_metadata[key]).astimezone().replace(microsecond=0)
         # PyYAML and the Rust core read no offset with seconds (LMT), so write those in UTC.
         offset = value.utcoffset()
