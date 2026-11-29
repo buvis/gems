@@ -32,7 +32,7 @@
 - Ivan: `GIT_OPTIONAL_LOCKS=0` also applies to `rev-parse` reads.
 - Ivan: `write_exclusive` does not fsync the parent directory after `os.link`.
 - Ivan: `create_note.py` keeps the old parent-directory check at the call site until the mirror cutover.
-- Ivan (open, for review): a caller env with `GIT_LITERAL_PATHSPECS=1` makes git read the `:(literal)` prefix as part of the name; the helper does not strip it.
+- Ivan (fixed): BIM's Git subprocesses ignore caller pathspec settings so exact matching works with `GIT_LITERAL_PATHSPECS=1` and other Git pathspec modes.
 - Ivan: `commit_paths` does not undo its own `add` on a failed commit; callers use `unstage_paths`.
 
 ## 4: Cut article creation over to the git mirror in every caller
@@ -59,9 +59,10 @@
 - Ivan: NB10 keeps a source when an unmatched link's decoded path ends with `/<path relative to legacy_root>`.
 - Ivan: a failed copy (ENOSPC) leaves empty folders it created; only full rollbacks remove created folders.
 - Ivan: an unstage error during rollback is suppressed and the commit error is reported.
-- Ivan: an unreadable note or file under the archive fails the whole run (a link from it cannot be ruled out).
+- Ivan (fixed): the migration reports unreadable notes and directories in the vault or archive, migrates readable entries, and keeps all originals when a link could not be ruled out.
 - Ivan: `__init__.py` has an empty `__all__`, not the design's `["CommandMigrateArticles", "MigrateArticlesServices"]`.
-- Pat LOW (not fixed): unguarded note restores in the vault rollback; empty folders left after a per-file copy failure; unguarded `destination.read_bytes()` and note reads in `build_plan` abort the run instead of skipping; duplicated `article_lines` resolution in `_linked_sources` and `_note_edits`; `_skip_note` needs no `self`; `_unmatched_kept` is O(links x sources).
+- Pat LOW (fixed): unreadable mirror destinations now skip only the affected article. Unreadable notes use the protection above.
+- Pat LOW (not fixed): unguarded note restores in the vault rollback; empty folders left after a per-file copy failure; duplicated `article_lines` resolution in `_linked_sources` and `_note_edits`; `_skip_note` needs no `self`; `_unmatched_kept` is O(links x sources).
 - Split hygiene: 3 UNUSED lines in `migrate_articles_helpers.py` are false positives (constants imported by sibling test files).
 
 ## 6: Wire bim migrate-articles through the CLI and the serve action registry
@@ -69,6 +70,6 @@
 - Orchestrator: serve handlers return `CommandResult.to_dict()`, like every existing handler; Tess's first tests expected a `CommandResult` object and were corrected before implementation.
 - Tess: the serve handler falls back to `"git"` for `mirror_name` and applies `expanduser()` (not `resolve()`) to `path_articles` from the app state.
 - Tess: the event-loop test is behavioral (`asyncio.gather` + `threading.Event`); `asyncio.to_thread` would also pass.
-- Ivan: `_archive_root(path_archive)` helper in `note_write_cli.py`; the serve handler duplicates the 3-line rule (no import between interfaces).
+- Ivan: the CLI and serve each resolved the archive path independently.
 - Orchestrator review fix (LOW, data safety): an empty `path_articles` without `--from` now refuses with "path_articles is not configured; pass --from" instead of planning the working directory as the legacy archive.
-- Pat LOW (not fixed): the archive rule is duplicated between the CLI helper and the serve handler.
+- Pat LOW (fixed): the CLI and serve use the same archive-path resolver.

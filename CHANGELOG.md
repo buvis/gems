@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **bim**: Git reads and commits keep exact path matching even when the caller sets Git pathspec options.
+- **bim**: article migration skips unreadable mirror destinations and keeps every original if vault or archive notes cannot be scanned.
 - **docs**: correct nested photo environment examples to join the prefix directly to the field (`BUVIS_PHOTO_DB__HOST`).
 - **bim**: an LLM command backend given by absolute path now runs when the launch directory was deleted (it failed with a raw traceback), and a backend given by bare name (such as `claude`) receives that name as its program name instead of the full path.
 - **bim**: a `doc.classifier` backend or fallback naming an `ollama` or `openai` `llm:` entry without `model` now fails at config load, instead of passing health and then failing every `bim doc` call.

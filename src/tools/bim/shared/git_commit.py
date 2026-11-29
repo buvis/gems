@@ -21,6 +21,9 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 GIT_TIMEOUT_SECONDS = 120
+GIT_PATHSPEC_ENV = frozenset(
+    {"GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS"}
+)
 
 # Variables that would point git at another repository than ``root``.
 _REDIRECT_VARS = frozenset(
@@ -60,7 +63,8 @@ def _run(
     while args[index] == "-c":
         index += 2
     sub = args[index]
-    env = {key: value for key, value in os.environ.items() if key not in _REDIRECT_VARS}
+    excluded = _REDIRECT_VARS | GIT_PATHSPEC_ENV
+    env = {key: value for key, value in os.environ.items() if key not in excluded}
     env["GIT_TERMINAL_PROMPT"] = "0"
     if sub in _READS:
         env["GIT_OPTIONAL_LOCKS"] = "0"
@@ -169,6 +173,7 @@ def unstage_paths(root: Path, paths: Sequence[Path]) -> None:
 
 __all__ = [
     "BIM_GIT_IDENTITY",
+    "GIT_PATHSPEC_ENV",
     "GIT_TIMEOUT_SECONDS",
     "GitCommitError",
     "GitIdentity",

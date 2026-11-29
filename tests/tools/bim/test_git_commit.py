@@ -91,6 +91,20 @@ def _subcommand(argv: list[str]) -> str:
 
 
 class TestContract:
+    @pytest.mark.parametrize("variable", ["GIT_LITERAL_PATHSPECS", "GIT_ICASE_PATHSPECS"])
+    def test_caller_pathspec_mode_cannot_change_exact_matching(
+        self, repo: Path, monkeypatch: pytest.MonkeyPatch, variable: str
+    ) -> None:
+        _seed(repo, "Example[x].md")
+        note = _write(repo / "Example[x].md", "changed\n")
+        monkeypatch.setenv(variable, "1")
+
+        assert tracked_paths(repo, [note]) == {note}
+        assert dirty_paths(repo, [note]) == {note}
+        assert not tracked_paths(repo, [repo / "example[x].md"])
+        sha = commit_paths(repo, [note], "update note", BIM_GIT_IDENTITY)
+        assert _commit_files(repo, sha) == ["Example[x].md"]
+
     def test_identity_timeout_and_error_type(self) -> None:
         assert GIT_TIMEOUT_SECONDS == 120
         assert BIM_GIT_IDENTITY == GitIdentity(name="bim", email="bim@localhost")

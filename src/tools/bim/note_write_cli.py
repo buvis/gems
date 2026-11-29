@@ -454,12 +454,6 @@ def delete_note(
     )
 
 
-def _archive_root(path_archive: str | None) -> Path | None:
-    """Return the resolved archive directory, or None when it is unset or not a directory."""
-    archive = Path(path_archive).expanduser() if path_archive else None
-    return archive.resolve() if archive is not None and archive.is_dir() else None
-
-
 @click.command(
     "migrate-articles", help="Move article originals from path_articles into the git mirror and repoint article:: links"
 )
@@ -468,7 +462,7 @@ def _archive_root(path_archive: str | None) -> Path | None:
 @click.pass_context
 def migrate_articles(ctx: click.Context, legacy_root: str | None, *, dry_run: bool) -> None:
     from bim.commands.migrate_articles.migrate_articles import CommandMigrateArticles
-    from bim.commands.migrate_articles.plan import MigrateArticlesServices
+    from bim.commands.migrate_articles.plan import MigrateArticlesServices, resolve_archive_root
     from bim.dependencies import get_mirror_roots
 
     settings = get_settings(ctx, BimSettings)
@@ -476,7 +470,7 @@ def migrate_articles(ctx: click.Context, legacy_root: str | None, *, dry_run: bo
     if not legacy:
         console.panic("path_articles is not configured; pass --from")
         return
-    archive = _archive_root(settings.path_archive)
+    archive = resolve_archive_root(settings.path_archive)
     services = MigrateArticlesServices(
         legacy_root=Path(legacy).expanduser(),
         zettelkasten=Path(settings.path_zettelkasten).expanduser().resolve(),

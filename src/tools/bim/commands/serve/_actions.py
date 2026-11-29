@@ -108,12 +108,10 @@ async def handle_migrate_articles(file_path: str, args: dict[str, Any], app_stat
     if not path_articles:
         return CommandResult(success=False, error="path_articles is not configured").to_dict()
     from bim.commands.migrate_articles.migrate_articles import CommandMigrateArticles
-    from bim.commands.migrate_articles.plan import MigrateArticlesServices
+    from bim.commands.migrate_articles.plan import MigrateArticlesServices, resolve_archive_root
     from bim.shared.mirrors import DEFAULT_ARTICLES_ROOT, build_mirror_roots
 
-    archive_directory = getattr(app_state, "archive_directory", None)
-    archive = Path(archive_directory).expanduser() if archive_directory else None
-    archive = archive.resolve() if archive is not None and archive.is_dir() else None
+    archive = resolve_archive_root(getattr(app_state, "archive_directory", None))
     services = MigrateArticlesServices(
         legacy_root=Path(path_articles).expanduser(),
         zettelkasten=Path(str(app_state.default_directory)).expanduser().resolve(),

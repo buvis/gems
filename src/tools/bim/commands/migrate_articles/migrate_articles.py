@@ -37,6 +37,7 @@ if TYPE_CHECKING:
 IN_GIT = "legacy archive is inside a git work tree; remove the originals with git rm"
 UNREADABLE = "archive is not readable"
 UNREADABLE_WARNING = "archive is not readable; every original is kept"
+INCOMPLETE_SCAN = "note scan is incomplete"
 SOURCE_CHANGED = "source changed since the plan"
 
 
@@ -99,6 +100,8 @@ def _keep_reasons(services: MigrateArticlesServices, plan: MigrationPlan) -> dic
         return dict.fromkeys((planned.source for planned in plan.sources), IN_GIT)
     if services.archive_unreadable:
         return dict.fromkeys((planned.source for planned in plan.sources), UNREADABLE)
+    if plan.note_scan_incomplete:
+        return dict.fromkeys((planned.source for planned in plan.sources), INCOMPLETE_SCAN)
     reasons: dict[Path, str] = {}
     for link in plan.kept_links:
         reasons.setdefault(link.source, link.reason)
@@ -303,6 +306,8 @@ class CommandMigrateArticles:
 
     def _warnings(self, plan: MigrationPlan, outcome: _Outcome) -> list[str]:
         warnings = [UNREADABLE_WARNING] if self._services.archive_unreadable else []
+        if plan.note_scan_incomplete:
+            warnings.append(f"{INCOMPLETE_SCAN}; every original is kept")
         warnings += [f"skipped {skip.path}: {skip.reason}" for skip in outcome.skipped]
         warnings += [f"unmatched article link {u.note}:{u.line}: {u.value} ({u.reason})" for u in plan.unmatched]
         return warnings

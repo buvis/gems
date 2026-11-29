@@ -545,6 +545,9 @@ Originals that stay in the legacy archive, with the reason in the report:
   them with ``git rm``), or when ``path_archive`` is empty or is not a
   directory (bim cannot rule out an archived note that links to them; the run
   prints ``archive is not readable; every original is kept``)
+- every original, when a note or directory in the vault or archive cannot be
+  read. The run reports the unreadable path, copies available originals, and
+  repoints readable vault notes.
 - an original that a note under ``path_archive`` links to: archived notes are
   read, never edited
 - an original that a skipped note links to (a note that is not tracked, has
@@ -556,8 +559,8 @@ Originals that stay in the legacy archive, with the reason in the report:
 
 Skipped files are not moved at all: symlinks, files in folders whose name
 starts with ``.``, ``.DS_Store``, ``._*``, ``.bim-*.tmp``, files that are
-not regular or cannot be read, and originals whose destination holds other bytes, has
-uncommitted changes or is ignored by git. A link that is not a ``file://``
+not regular or cannot be read, and originals whose destination is unreadable,
+holds other bytes, has uncommitted changes or is ignored by git. A link that is not a ``file://``
 link, or that points at no original in the legacy archive, is reported as
 unmatched and left as it is.
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import TYPE_CHECKING
 
 import pytest
@@ -35,6 +36,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from bim.commands.migrate_articles.plan import MigrateArticlesServices
+    from pytest_mock import MockerFixture
 
 SIMPLE = (f"{MONTH_A}/Alpha.md", f"{MONTH_A}/Beta.md", f"{MONTH_B}/Gamma.md")
 IN_GIT_REASON = "legacy archive is inside a git work tree; remove the originals with git rm"
@@ -201,6 +203,78 @@ def test_planning_time_git_failure_returns_failure_and_writes_nothing(
     assert result.success is False
     assert "index file" in (result.error or "")
     assert snapshot(tmp_path) == before
+
+
+@pytest.mark.parametrize("where", ["vault", "archive"])
+def test_unreadable_note_keeps_originals_and_migrates_readable_notes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, where: str
+) -> None:
+    s = make_simple(monkeypatch, tmp_path, SIMPLE)
+    root = s.vault if where == "vault" else s.archive
+    unreadable = write_file(root / "unreadable.md", b"unknown links\n")
+    _deny_read(monkeypatch, unreadable)
+
+    preview = run(s.services(), dry_run=True)
+    result = run(s.services())
+
+    for outcome in (preview, result):
+        assert outcome.success, outcome.error
+        assert "note scan is incomplete; every original is kept" in outcome.warnings
+        assert skipped(outcome)[str(unreadable)].startswith("cannot read note:")
+        assert removed(outcome) == set()
+        assert set(kept(outcome)) == {str(s.original(rel)) for rel in SIMPLE}
+    for rel in SIMPLE:
+        assert s.original(rel).is_file()
+        assert s.destination(rel).read_bytes() == s.original(rel).read_bytes()
+        assert s.citation(rel) in s.note(simple_note_name(rel)).read_text()
+
+
+def test_unreadable_destination_skips_only_its_article(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    s = make_simple(monkeypatch, tmp_path, SIMPLE)
+    blocked, *others = SIMPLE
+    destination = write_file(s.destination(blocked), s.original(blocked).read_bytes())
+    _deny_read(monkeypatch, destination)
+
+    result = run(s.services())
+
+    assert result.success, result.error
+    assert skipped(result)[str(s.original(blocked))].startswith("cannot read destination:")
+    assert s.original(blocked).is_file()
+    assert file_url(s.original(blocked)) in s.note(simple_note_name(blocked)).read_text()
+    assert removed(result) == {str(s.original(rel)) for rel in others}
+
+
+def test_unreadable_archive_directory_keeps_originals(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    s = make_simple(monkeypatch, tmp_path, SIMPLE)
+    directory = s.archive / "private"
+    directory.mkdir()
+    scandir = os.scandir
+
+    def scan(path: str) -> os.ScandirIterator[str]:
+        if path == str(directory):
+            raise PermissionError(13, "permission denied", path)
+        return scandir(path)
+
+    mocker.patch("os.scandir", side_effect=scan)
+    result = run(s.services(), dry_run=True)
+
+    assert result.success, result.error
+    assert skipped(result)[str(directory)].startswith("cannot scan notes:")
+    assert removed(result) == set()
+    assert set(kept(result)) == {str(s.original(rel)) for rel in SIMPLE}
+
+
+def _deny_read(monkeypatch: pytest.MonkeyPatch, unreadable: Path) -> None:
+    read_bytes = type(unreadable).read_bytes
+
+    def read(path: Path) -> bytes:
+        if path == unreadable:
+            raise PermissionError("permission denied")
+        return read_bytes(path)
+
+    monkeypatch.setattr(type(unreadable), "read_bytes", read)
 
 
 def test_identity_and_mirror_name_reach_both_commits_and_the_citations(

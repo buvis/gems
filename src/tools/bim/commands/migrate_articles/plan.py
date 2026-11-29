@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import stat
 import subprocess
 import unicodedata
 from dataclasses import dataclass
@@ -19,6 +20,7 @@ from urllib.parse import unquote
 
 from bim.shared.git_commit import (
     BIM_GIT_IDENTITY,
+    GIT_PATHSPEC_ENV,
     GIT_TIMEOUT_SECONDS,
     GitCommitError,
     GitIdentity,
@@ -113,10 +115,17 @@ class MigrationPlan:
     skipped: tuple[Skip, ...]
     unmatched: tuple[UnmatchedLink, ...]
     kept_links: tuple[KeptLink, ...]
+    note_scan_incomplete: bool = False
 
 
 class PremiseError(ValueError):
     """A layout the migration refuses; the whole run stops and nothing is written."""
+
+
+def resolve_archive_root(path_archive: str | None) -> Path | None:
+    """Return the resolved archive directory, or None when it is unset or not a directory."""
+    archive = Path(path_archive).expanduser() if path_archive else None
+    return archive.resolve() if archive is not None and archive.is_dir() else None
 
 
 def sha256_hex(data: bytes) -> str:
@@ -172,7 +181,8 @@ def path_key(path: Path) -> Path:
 
 
 def _git(root: Path, args: list[str], stdin: str | None = None) -> subprocess.CompletedProcess[str]:
-    env = {key: value for key, value in os.environ.items() if key not in _REDIRECT_VARS}
+    excluded = _REDIRECT_VARS | GIT_PATHSPEC_ENV
+    env = {key: value for key, value in os.environ.items() if key not in excluded}
     env["GIT_OPTIONAL_LOCKS"] = "0"
     return subprocess.run(
         ["git", "-C", str(root), *args],
@@ -278,7 +288,13 @@ def _destination_state(
     root: Path, destination: Path, digest: str, tracked: frozenset[Path], dirty: frozenset[Path]
 ) -> SourceState | str:
     """The state of an existing destination, or the skip reason."""
-    if destination.is_symlink() or not destination.is_file() or sha256_hex(destination.read_bytes()) != digest:
+    try:
+        matches = (
+            not destination.is_symlink() and destination.is_file() and sha256_hex(destination.read_bytes()) == digest
+        )
+    except OSError as exc:
+        return f"cannot read destination: {destination}: {exc}"
+    if not matches:
         return f"destination exists with different content: {destination}"
     if path_key(destination) not in tracked or not _in_head(root, destination):
         return SourceState.ADOPT
@@ -344,16 +360,30 @@ def _note_edits(
     return edits, unmatched
 
 
-def _linking_notes(root: Path) -> list[tuple[Path, bytes]]:
-    """Every ``*.md`` under ``root`` without a ``.``-prefixed part whose bytes hold ``article::``."""
+def _linking_notes(root: Path, failures: list[Skip], *, exclude: Path | None = None) -> list[tuple[Path, bytes]]:
+    """Read visible Markdown notes and record gaps that make removal unsafe."""
+    if exclude is not None and root.is_relative_to(exclude):
+        return []
+
+    def on_error(exc: OSError) -> None:
+        failures.append(Skip(Path(exc.filename) if exc.filename else root, f"cannot scan notes: {exc}"))
+
     found = []
-    for path in sorted(root.rglob("*.md")):
-        hidden = any(part.startswith(".") for part in path.relative_to(root).parts)
-        if not hidden and path.is_file():
-            data = path.read_bytes()
-            if b"article::" in data:
-                found.append((path, data))
-    return found
+    for directory, dirs, files in os.walk(root, onerror=on_error):
+        parent = Path(directory)
+        dirs[:] = sorted(name for name in dirs if not name.startswith(".") and parent / name != exclude)
+        for name in sorted(files):
+            path = parent / name
+            if name.startswith(".") or not path.match("*.md"):
+                continue
+            try:
+                if stat.S_ISREG(path.stat().st_mode):
+                    data = path.read_bytes()
+                    if b"article::" in data:
+                        found.append((path, data))
+            except OSError as exc:
+                failures.append(Skip(path, f"cannot read note: {exc}"))
+    return sorted(found)
 
 
 def _note_skip(path: Path, data: bytes, tracked: frozenset[Path], dirty: frozenset[Path]) -> str | None:
@@ -378,8 +408,10 @@ class _NoteScan:
     kept_links: tuple[KeptLink, ...]
 
 
-def _plan_notes(vault: Path, by_target: dict[Path, PlannedSource], blocked: frozenset[Path]) -> _NoteScan:
-    found = _linking_notes(vault)
+def _plan_notes(
+    vault: Path, by_target: dict[Path, PlannedSource], blocked: frozenset[Path], failures: list[Skip]
+) -> _NoteScan:
+    found = _linking_notes(vault, failures)
     regular = [path for path, _data in found if not path.is_symlink()]
     tracked, dirty = tracked_paths(vault, regular), dirty_paths(vault, regular)
     notes: list[PlannedNote] = []
@@ -400,15 +432,15 @@ def _plan_notes(vault: Path, by_target: dict[Path, PlannedSource], blocked: froz
     return _NoteScan(tuple(notes), tuple(skips), tuple(unmatched), tuple(kept))
 
 
-def _archive_kept(services: MigrateArticlesServices, by_target: dict[Path, PlannedSource]) -> list[KeptLink]:
+def _archive_kept(
+    services: MigrateArticlesServices, by_target: dict[Path, PlannedSource], failures: list[Skip]
+) -> list[KeptLink]:
     """Links from archived notes (never edited) to planned sources."""
     if services.archive is None:
         return []
     legacy = services.legacy_root.resolve()
     kept = []
-    for path, data in _linking_notes(services.archive):
-        if path.is_relative_to(legacy):
-            continue
+    for path, data in _linking_notes(services.archive, failures, exclude=legacy):
         for line, source in _linked_sources(data.decode("utf-8", "surrogateescape"), by_target):
             kept.append(KeptLink(source.source, path, line, f"linked from an archived note: {path}:{line}"))
     return kept
@@ -441,15 +473,17 @@ def build_plan(services: MigrateArticlesServices) -> MigrationPlan:
     sources, skips = _plan_sources(services, root)
     by_target = {source.source.resolve(): source for source in sources}
     blocked = frozenset(skip.path.resolve() for skip in skips)
-    scan = _plan_notes(services.zettelkasten, by_target, blocked)
-    kept = [*scan.kept_links, *_archive_kept(services, by_target)]
+    failures: list[Skip] = []
+    scan = _plan_notes(services.zettelkasten, by_target, blocked, failures)
+    kept = [*scan.kept_links, *_archive_kept(services, by_target, failures)]
     kept.extend(_unmatched_kept(services.legacy_root, sources, scan.unmatched))
     return MigrationPlan(
         mirror_root=root,
         legacy_in_git=legacy_in_git,
         sources=tuple(sources),
         notes=scan.notes,
-        skipped=(*skips, *scan.skipped),
+        skipped=(*skips, *scan.skipped, *failures),
         unmatched=scan.unmatched,
         kept_links=tuple(kept),
+        note_scan_incomplete=bool(failures),
     )
