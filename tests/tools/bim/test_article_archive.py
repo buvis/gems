@@ -18,6 +18,8 @@ from bim.shared.article_archive import (
 
 NOW = datetime(2026, 11, 9, 13, 49, 25, tzinfo=timezone(timedelta(hours=1)))
 LATER = datetime(2027, 1, 31, 8, 5, 0, tzinfo=timezone(timedelta(hours=1)))
+# Still January in UTC: the folder follows the fields of `now` as given.
+MONTH_START = datetime(2027, 2, 1, 0, 30, 0, tzinfo=timezone(timedelta(hours=1)))
 
 
 def _entries(folder: Path) -> list[str]:
@@ -30,6 +32,7 @@ class TestArchiveRelPath:
         [
             ("Why caches lie", NOW, "articles/2026/20261100/Why caches lie.md"),
             ("a/b: c", LATER, "articles/2027/20270100/a-b- c.md"),
+            ("Edge", MONTH_START, "articles/2027/20270200/Edge.md"),
         ],
     )
     def test_rel_path_is_articles_year_month00_title(self, title: str, now: datetime, expected: str) -> None:
@@ -57,12 +60,14 @@ class TestArchiveText:
 class TestWriteExclusive:
     @pytest.mark.parametrize(("name", "data"), [("one.md", b"first bytes\n"), ("Čaj [x].md", "žluť\n".encode())])
     def test_writes_exact_bytes_and_leaves_no_temp(self, tmp_path: Path, name: str, data: bytes) -> None:
-        target = tmp_path / name
+        target = tmp_path / "parent" / name
+        target.parent.mkdir()
 
         write_exclusive(target, data)
 
         assert target.read_bytes() == data
-        assert _entries(tmp_path) == [name]
+        assert _entries(target.parent) == [name]
+        assert _entries(tmp_path) == ["parent"]
 
     def test_refuses_existing_target_and_keeps_its_bytes(self, tmp_path: Path) -> None:
         target = tmp_path / "same.md"
@@ -79,13 +84,46 @@ class TestWriteExclusive:
         self, tmp_path: Path, mocker: Any, failing: str
     ) -> None:
         mocker.patch(f"os.{failing}", side_effect=OSError(f"{failing} failed"))
-        target = tmp_path / "crash.md"
+        target = tmp_path / "parent" / "crash.md"
+        target.parent.mkdir()
 
         with pytest.raises(OSError, match=f"{failing} failed"):
             write_exclusive(target, b"never visible")
 
         assert not target.exists()
-        assert _entries(tmp_path) == []
+        assert _entries(target.parent) == []
+        assert _entries(tmp_path) == ["parent"]
+
+    def test_file_data_is_fsynced_in_a_target_folder_temp_before_link(self, tmp_path: Path, mocker: Any) -> None:
+        real_fsync, real_link = os.fsync, os.link
+        events: list[str] = []
+        sources: list[Path] = []
+
+        def fsync(fd: Any) -> None:
+            number = fd if isinstance(fd, int) else fd.fileno()
+            events.append("fsync-file" if stat.S_ISREG(os.fstat(number).st_mode) else "fsync-other")
+            real_fsync(fd)
+
+        def link(src: Any, dst: Any, *args: Any, **kwargs: Any) -> None:
+            events.append("link")
+            sources.append(Path(src))
+            real_link(src, dst, *args, **kwargs)
+
+        mocker.patch("os.fsync", side_effect=fsync)
+        mocker.patch("os.link", side_effect=link)
+        target = tmp_path / "parent" / "synced.md"
+        target.parent.mkdir()
+
+        write_exclusive(target, b"durable bytes")
+
+        assert "link" in events
+        assert "fsync-file" in events[: events.index("link")]
+        assert len(sources) == 1
+        assert sources[0].parent == target.parent
+        assert sources[0].name.startswith(".bim-")
+        assert sources[0].name.endswith(".tmp")
+        assert target.read_bytes() == b"durable bytes"
+        assert _entries(target.parent) == ["synced.md"]
 
     @pytest.mark.parametrize("umask", [0o077, 0o000])
     def test_target_mode_is_0644_whatever_the_umask(self, tmp_path: Path, umask: int) -> None:
@@ -117,6 +155,7 @@ class TestArchiveOriginal:
         assert result is None
         assert target.read_bytes() == archive_text(title, original, web).encode("utf-8")
         assert _entries(target.parent) == [target.name]
+        assert _entries(target.parent.parent) == [target.parent.name]
 
     def test_refuses_existing_archive_and_keeps_first_text(self, tmp_path: Path) -> None:
         target = tmp_path / "mirror" / archive_rel_path("Same", NOW)
@@ -137,6 +176,7 @@ class TestArchiveOriginal:
 
         assert not target.exists()
         assert _entries(target.parent) == []
+        assert _entries(target.parent.parent) == [target.parent.name]
 
 
 class TestArchiveFileName:

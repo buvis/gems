@@ -144,6 +144,14 @@ class TestTrackedPaths:
         assert str(raised.value).startswith("git ls-files failed:")
         assert "elsewhere.md" in str(raised.value)
 
+    def test_staged_but_uncommitted_file_counts_as_tracked(self, repo: Path) -> None:
+        _seed(repo, "a.md")
+        new = _write(repo / "new.md")
+        loose = _write(repo / "loose.md")
+        git(repo, "add", "new.md")
+
+        assert tracked_paths(repo, [new, loose]) == frozenset({new})
+
 
 class TestDirtyPaths:
     def test_every_kind_of_change_counts_and_clean_files_do_not(self, repo: Path) -> None:
@@ -209,8 +217,9 @@ class TestCommitPaths:
         git(repo, "add", "base.md")
         _write(repo / "loose.md")
         before = _count(repo)
+        message = f"feat: archive for {identity.name}\n\nFirst body line.\nSecond body line.\n"
 
-        sha = commit_paths(repo, [target], f"feat: archive for {identity.name}", identity)
+        sha = commit_paths(repo, [target], message, identity)
 
         assert sha == _head(repo)
         assert _count(repo) == before + 1
@@ -218,6 +227,7 @@ class TestCommitPaths:
         assert _log(repo, "%an|%ae|%cn|%ce") == f"{identity.name}|{identity.email}|{identity.name}|{identity.email}"
         assert LEAKY_AUTHOR not in _log(repo, "%an %cn")
         assert _log(repo, "%s") == f"feat: archive for {identity.name}"
+        assert _log(repo, "%B") == message.strip()
         assert _status(repo) == {"base.md": "M ", "loose.md": "??"}
 
     def test_205_paths_make_exactly_one_commit(self, repo: Path) -> None:
@@ -297,24 +307,49 @@ class TestCommitPaths:
         assert not any(line.startswith(("GIT_LITERAL_PATHSPECS=", "GIT_OPTIONAL_LOCKS=")) for line in hook_env)
 
     def test_caller_repository_redirect_variables_are_ignored(
-        self, tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch, mocker: Any
     ) -> None:
         other = git_repo(tmp_path / "other")
         _seed(other, "o.md")
-        target = _write(repo / "t.md")
-        monkeypatch.setenv("GIT_DIR", str(other / ".git"))
-        monkeypatch.setenv("GIT_WORK_TREE", str(other))
-        monkeypatch.setenv("GIT_INDEX_FILE", str(other / ".git" / "index"))
+        other_head = _head(other)
+        _seed(repo, "a.md")
+        _write(repo / "a.md", "changed\n")
+        git(repo, "add", "a.md")
+        a, target = repo / "a.md", _write(repo / "t.md")
+        other_git = other / ".git"
+        redirect = {
+            "GIT_DIR": str(other_git),
+            "GIT_WORK_TREE": str(other),
+            "GIT_INDEX_FILE": str(other_git / "index"),
+            "GIT_COMMON_DIR": str(other_git),
+            "GIT_OBJECT_DIRECTORY": str(other_git / "objects"),
+            "GIT_ALTERNATE_OBJECT_DIRECTORIES": str(other_git / "objects"),
+            "GIT_NAMESPACE": "elsewhere",
+        }
+        for name, value in redirect.items():
+            monkeypatch.setenv(name, value)
+        spy = mocker.spy(subprocess, "run")
 
+        top = work_tree_top(repo)
+        dirty = dirty_paths(repo, [a, target])
         sha = commit_paths(repo, [target], "feat: first", BIM_GIT_IDENTITY)
-        tracked = tracked_paths(repo, [target])
+        tracked = tracked_paths(repo, [a, target])
+        unstage_paths(repo, [a])
+        calls = list(spy.call_args_list)
+        mocker.stopall()
 
-        for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+        for name in redirect:
             monkeypatch.delenv(name)
-        assert tracked == frozenset({target})
+        assert top == repo
+        assert dirty == frozenset({a, target})
+        assert tracked == frozenset({a, target})
         assert sha == _head(repo)
         assert _commit_files(repo, sha) == ["t.md"]
-        assert _count(other) == 1
+        assert _status(repo) == {"a.md": " M"}
+        assert (_head(other), _count(other), _status(other)) == (other_head, 1, {})
+        assert calls
+        for call in calls:
+            assert not set(redirect) & set(call.kwargs["env"])
 
     def test_rev_parse_failure_after_commit_returns_empty_sha(self, repo: Path, mocker: Any) -> None:
         _seed(repo, "a.md")
@@ -351,6 +386,26 @@ class TestUnstagePaths:
 
         assert _status(repo) == {"a.md": " M", "b.md": "M "}
         assert (repo / "a.md").read_text(encoding="utf-8") == "new a\n"
+
+    def test_with_head_a_bracket_name_never_unstages_its_glob_sibling(self, repo: Path) -> None:
+        _seed(repo, "[x].md", "x.md")
+        _write(repo / "[x].md", "new bracket\n")
+        _write(repo / "x.md", "new sibling\n")
+        git(repo, "add", "-A")
+
+        unstage_paths(repo, [repo / "[x].md"])
+
+        assert _status(repo) == {"[x].md": " M", "x.md": "M "}
+
+    def test_empty_paths_leave_the_index_unchanged(self, repo: Path) -> None:
+        _seed(repo, "a.md", "b.md")
+        _write(repo / "a.md", "new a\n")
+        _write(repo / "b.md", "new b\n")
+        git(repo, "add", "a.md", "b.md")
+
+        unstage_paths(repo, [])
+
+        assert _status(repo) == {"a.md": "M ", "b.md": "M "}
 
     def test_without_head_removes_the_given_paths_from_the_index(self, repo: Path) -> None:
         _write(repo / "a.md", "first a\n")
@@ -429,9 +484,22 @@ class TestFailureSignals:
 
         assert str(raised.value) == f"git {subcommand} timed out after 120s"
 
-    @pytest.mark.parametrize("subcommand", ["ls-files", "add"])
-    def test_missing_git_binary_is_reported(self, repo: Path, mocker: Any, subcommand: str) -> None:
+    @pytest.mark.parametrize(
+        ("call", "subcommand"),
+        [
+            ("tracked", "ls-files"),
+            ("dirty", "status"),
+            ("commit", "add"),
+            ("commit", "commit"),
+            ("unstage", "reset"),
+            ("unstage", "rm"),
+        ],
+    )
+    def test_missing_git_binary_is_reported(self, repo: Path, mocker: Any, call: str, subcommand: str) -> None:
+        if subcommand != "rm":  # `rm --cached` is the no-HEAD unstage branch
+            _seed(repo, "seed.md")
         target = _write(repo / "a.md")
+        git(repo, "add", "a.md")
         original = subprocess.run
 
         def fake_run(*args: Any, **kwargs: Any) -> Any:
@@ -441,9 +509,12 @@ class TestFailureSignals:
             return original(*args, **kwargs)
 
         mocker.patch.object(subprocess, "run", side_effect=fake_run)
+        actions = {
+            "tracked": lambda: tracked_paths(repo, [target]),
+            "dirty": lambda: dirty_paths(repo, [target]),
+            "commit": lambda: commit_paths(repo, [target], "feat: a", BIM_GIT_IDENTITY),
+            "unstage": lambda: unstage_paths(repo, [target]),
+        }
 
         with pytest.raises(GitCommitError, match=r"^git is not installed$"):
-            if subcommand == "ls-files":
-                tracked_paths(repo, [target])
-            else:
-                commit_paths(repo, [target], "feat: a", BIM_GIT_IDENTITY)
+            actions[call]()
