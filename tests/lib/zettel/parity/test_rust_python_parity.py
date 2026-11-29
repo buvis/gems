@@ -70,19 +70,8 @@ NAIVE_ID_CASES = [
     pytest.param("date: 2026-11-17 08:37:39", CHICAGO, 20261117143739, id="chicago-datetime"),
     pytest.param("date: 2026-12-01", CHICAGO, 20261201060000, id="chicago-date-only"),
     pytest.param("id: 20200101000000\ndate: 2026-11-17 08:37:39", PRAGUE, 20200101000000, id="stored-id-kept"),
-    pytest.param(
-        'date: "2026-1-5"',
-        PRAGUE,
-        None,
-        id="unpadded-string",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason=(
-                "Python keeps '2026-1-5' a str and set_default_id raises ValueError('Invalid date format'); "
-                "Rust parses it to 2026-01-04 23:00 UTC with id 20260104230000"
-            ),
-        ),
-    ),
+    # A stored id keeps the id fixer away from the string date in both runtimes.
+    pytest.param('id: 20200101000000\ndate: "2026-1-5"', PRAGUE, None, id="unpadded-string"),
 ]
 
 

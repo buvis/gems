@@ -98,10 +98,6 @@ impl From<serde_yml::Value> for YamlValue {
 /// Shared conversion: naive date strings are read in `tz`, or as UTC when `None`.
 /// `None` means back-matter semantics: UTC and legacy `trim_end_matches('T')` truncation.
 fn yaml_value_from(v: serde_yml::Value, tz: Option<Tz>) -> YamlValue {
-    let resolve = |naive: chrono::NaiveDateTime| match tz {
-        Some(tz) => localize_naive(naive, tz),
-        None => chrono::TimeZone::from_utc_datetime(&chrono::Utc, &naive).fixed_offset(),
-    };
     match v {
         serde_yml::Value::Null => YamlValue::Null,
         serde_yml::Value::Bool(b) => YamlValue::Bool(b),
@@ -112,33 +108,7 @@ fn yaml_value_from(v: serde_yml::Value, tz: Option<Tz>) -> YamlValue {
                 YamlValue::Float(n.as_f64())
             }
         }
-        serde_yml::Value::String(s) => {
-            // Handle truncated ISO format: "2025-01-30T". Front matter accepts
-            // exactly one trailing 'T'; back matter keeps trimming them all.
-            let truncated = match tz {
-                Some(_) => s.strip_suffix('T'),
-                None => Some(s.trim_end_matches('T')),
-            };
-            // Try parsing as datetime (serde_yml returns dates as strings)
-            if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(&s) {
-                YamlValue::DateTime(dt)
-            } else if let Ok(dt) = chrono::DateTime::parse_from_str(&s, "%Y-%m-%d %H:%M:%S %z") {
-                YamlValue::DateTime(dt)
-            } else if let Ok(dt) = chrono::DateTime::parse_from_str(&s, "%Y-%m-%d %H:%M:%S%z") {
-                YamlValue::DateTime(dt)
-            } else if let Ok(dt) = chrono::NaiveDateTime::parse_from_str(&s, "%Y-%m-%d %H:%M:%S")
-            {
-                YamlValue::DateTime(resolve(dt))
-            } else if let Ok(dt) = chrono::NaiveDate::parse_from_str(&s, "%Y-%m-%d") {
-                YamlValue::DateTime(resolve(dt.and_hms_opt(0, 0, 0).unwrap()))
-            } else if let Some(dt) =
-                truncated.and_then(|t| chrono::NaiveDate::parse_from_str(t, "%Y-%m-%d").ok())
-            {
-                YamlValue::DateTime(resolve(dt.and_hms_opt(0, 0, 0).unwrap()))
-            } else {
-                YamlValue::String(s)
-            }
-        }
+        serde_yml::Value::String(s) => string_to_yaml_value(s, tz),
         serde_yml::Value::Sequence(seq) => YamlValue::List(
             seq.into_iter()
                 .map(|item| yaml_value_from(item, tz))
@@ -152,6 +122,54 @@ fn yaml_value_from(v: serde_yml::Value, tz: Option<Tz>) -> YamlValue {
             YamlValue::Dict(map)
         }
         serde_yml::Value::Tagged(tagged) => yaml_value_from(tagged.value().clone(), tz),
+    }
+}
+
+/// True when `s` has exactly the shape of `pattern`, where `d` is an ASCII digit.
+fn has_shape(s: &str, pattern: &str) -> bool {
+    s.len() == pattern.len()
+        && s.bytes()
+            .zip(pattern.bytes())
+            .all(|(c, p)| if p == b'd' { c.is_ascii_digit() } else { c == p })
+}
+
+/// Parse a scalar string as a date when it has a supported form.
+/// Front matter (`tz` is `Some`) reads only the zero-padded naive forms Python
+/// reads, so an unpadded "2026-1-5" stays a string in both runtimes.
+fn string_to_yaml_value(s: String, tz: Option<Tz>) -> YamlValue {
+    let resolve = |naive: chrono::NaiveDateTime| match tz {
+        Some(tz) => localize_naive(naive, tz),
+        None => chrono::TimeZone::from_utc_datetime(&chrono::Utc, &naive).fixed_offset(),
+    };
+    let naive_datetime = |t: &str| {
+        (tz.is_none() || has_shape(t, "dddd-dd-dd dd:dd:dd"))
+            .then(|| chrono::NaiveDateTime::parse_from_str(t, "%Y-%m-%d %H:%M:%S").ok())
+            .flatten()
+    };
+    let naive_date = |t: &str| {
+        (tz.is_none() || has_shape(t, "dddd-dd-dd"))
+            .then(|| chrono::NaiveDate::parse_from_str(t, "%Y-%m-%d").ok())
+            .flatten()
+    };
+    // Handle truncated ISO format: "2025-01-30T". Front matter accepts
+    // exactly one trailing 'T'; back matter keeps trimming them all.
+    let truncated = match tz {
+        Some(_) => s.strip_suffix('T'),
+        None => Some(s.trim_end_matches('T')),
+    };
+    // Try parsing as datetime (serde_yml returns dates as strings)
+    if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(&s) {
+        YamlValue::DateTime(dt)
+    } else if let Ok(dt) = chrono::DateTime::parse_from_str(&s, "%Y-%m-%d %H:%M:%S %z") {
+        YamlValue::DateTime(dt)
+    } else if let Ok(dt) = chrono::DateTime::parse_from_str(&s, "%Y-%m-%d %H:%M:%S%z") {
+        YamlValue::DateTime(dt)
+    } else if let Some(dt) = naive_datetime(&s) {
+        YamlValue::DateTime(resolve(dt))
+    } else if let Some(dt) = naive_date(&s).or_else(|| truncated.and_then(naive_date)) {
+        YamlValue::DateTime(resolve(dt.and_hms_opt(0, 0, 0).unwrap()))
+    } else {
+        YamlValue::String(s)
     }
 }
 
