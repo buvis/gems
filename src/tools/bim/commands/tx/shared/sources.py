@@ -131,6 +131,14 @@ def _is_missing(mirrors: MirrorRoots, citation: str) -> bool:
         return False
 
 
+def _move_candidates(
+    file: MirrorFile, scan: Scan, records: dict[str, SourceRecord], mirrors: MirrorRoots
+) -> tuple[list[str], int]:
+    """Return the missing same-hash record citations and the count of scanned same-hash files."""
+    candidates = [old for old, rec in records.items() if rec.sha256 == file.sha256 and _is_missing(mirrors, old)]
+    return candidates, sum(1 for other in scan.files if other.sha256 == file.sha256)
+
+
 def select_sources(
     scan: Scan,
     records: dict[str, SourceRecord],
@@ -143,12 +151,10 @@ def select_sources(
 ) -> Selection:
     """Classify every scanned file; the one pending predicate, shared by ingest and status.
 
-    ``cited`` holds every citation in a ``source::`` value of a parseable tiromex note.
-    A file inside the settle window is only settling. A recorded file is pending when its
-    hash changed; an unrecorded cited one is pending. An unrecorded, uncited file is a move
-    when exactly one missing record in a present root has its hash and no other scanned
-    file shares it, ambiguous when there are other candidates or peers, else pending.
-    Pending is cut at ``max_sources``; the rest is deferred. Moves are not capped.
+    ``cited`` holds every ``source::`` citation of a parseable tiromex note. Settling wins;
+    a changed recorded hash or an unrecorded cited file is pending; an unrecorded, uncited
+    file is a move (one missing same-hash record, no peer), ambiguous, or pending. Pending
+    is cut at ``max_sources`` (the rest is deferred); moves are not capped.
     """
     pending: list[MirrorFile] = []
     settling: list[str] = []
@@ -167,9 +173,8 @@ def select_sources(
         if citation in cited:
             pending.append(file)
             continue
-        candidates = [old for old, rec in records.items() if rec.sha256 == file.sha256 and _is_missing(mirrors, old)]
-        peers = [other for other in scan.files if other.sha256 == file.sha256]
-        if len(candidates) == 1 and len(peers) == 1:
+        candidates, peers = _move_candidates(file, scan, records, mirrors)
+        if len(candidates) == 1 and peers == 1:
             moves.append(Move(old=candidates[0], new=file))
         elif candidates:
             ambiguous.append(citation)
