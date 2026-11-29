@@ -1506,3 +1506,13 @@
 {"id":"43cfe529","kind":"pat","task":"13","queued_at":1795959051,"prompt_bytes":16999}
 {"id":"43cfe529","ended_at":1795959500,"elapsed_s":449,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1795960579,"phase":"review","prd":"00165-bim-naive-timezone-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1795961999,"phase":"review","prd":"00165-bim-naive-timezone-v1.md"}
+{"id":"e03380bb","kind":"bob","task":"review-00165c2","queued_at":1795962303,"prompt_bytes":21240}
+{"id":"1a34a241","kind":"carl","task":"review-00165c2","queued_at":1795962303,"prompt_bytes":14241}
+{"id":"1a34a241","ended_at":1795962617,"elapsed_s":314,"outcome":"ok","detail":null}
+{"id":"e03380bb","ended_at":1795962848,"elapsed_s":545,"outcome":"ok","detail":null}
+{"id":"e03380bb","ended_at":1795962976,"elapsed_s":673,"outcome":"ok","detail":null}
+{"id":"1a34a241","ended_at":1795962976,"elapsed_s":673,"outcome":"ok","detail":null}
+{"id":"b289c646","kind":"pat","task":"14","queued_at":1795963069,"prompt_bytes":5472}
+{"id":"b289c646","ended_at":1795963078,"elapsed_s":9,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1795963279,"phase":"done","prd":"00165-bim-naive-timezone-v1.md"}

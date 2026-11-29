@@ -118,5 +118,61 @@
     "issue": "The existing `extract_reference` function is 52 lines. This PRD leaves its back-matter logic outside scope.",
     "file": "src/lib/buvis/pybase/zettel/infrastructure/persistence/file_parsers/parsers/markdown/helpers.py:94",
     "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "Python and Rust disagree on naive timestamp forms outside the three specified ones. PyYAML turns `2026-11-17T08:37:39`, `2026-1-5 08:00:00`, `2026-11-17 8:37:39` and `...39.5` into naive datetimes, and `localize_front_matter` then reads them in the configured zone. Rust (`has_shape` in `string_to_yaml_value`) leaves them as plain strings. The three listed forms and both DST edges do agree, and the parity tests cover only those, so the gap sits outside the stated success metric. Notes using the ISO `T` form can still get different default IDs per runtime.",
+    "file": "src/rust/src/types.rs:139",
+    "reason": "outside the PRD's three specified forms; fix needs a design call on the Python YAML timestamp resolver; deferred to batch end"
+  },
+  {
+    "cycle": 2,
+    "disposition": "settled-deferral",
+    "severity": "high",
+    "issue": "The rework extends the midnight offset loss to nested datetimes. A nested `2026-11-30T23:00:00Z` previously kept its instant on save. It now becomes bare `2026-12-01` under Prague and reloads as `06:00Z` under Chicago, seven hours later.",
+    "file": "src/lib/buvis/pybase/zettel/infrastructure/formatting/markdown_zettel_formatter/helpers.py:82",
+    "reason": "same midnight date-only rule as the cycle-1 deferred R2; owner decision covers top-level and nested values"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Nested datetimes now lose fractional seconds on save. The previous YAML path preserved them, while the new path applies the top-level `.replace(microsecond=0)` rule to nested values. The new aware-datetime test uses only whole seconds.",
+    "file": "src/lib/buvis/pybase/zettel/infrastructure/formatting/markdown_zettel_formatter/helpers.py:65",
+    "reason": "single-voice; matches the top-level microsecond=0 contract"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The unpadded parity case now runs in both runtimes, but its assertions only require agreement. Both parsers could coerce the input to the same datetime and the case would pass. Assert that both return the original string.",
+    "file": "tests/lib/zettel/parity/test_rust_python_parity.py:201",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "[MECH] `test_nested_aware_datetimes_keep_their_instant` and `test_formatting_nested_datetimes_leaves_the_input_metadata_unchanged` both pass against the pre-change formatter. Their assertions protect existing behavior and leave the new serialization path unpinned.",
+    "file": "tests/lib/zettel/infrastructure/formatting/markdown/test_markdown_zettel_formatter.py:475",
+    "reason": "single-voice; the tests guard instant and input integrity, which the rework must not break"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "No Rust unit test pins the new fixed-shape gate (`has_shape`, front matter only). Only the Python parity case `unpadded-string` covers it, so a plain `cargo test` would not catch a regression. A small test in `src/rust/src/types.rs` would close that: `from_front_matter` of \"2026-1-5\" stays a String, and the back-matter `From` still parses unpadded dates as before.",
+    "file": "src/rust/src/types.rs:129",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The CHANGELOG entry sits under Fixed and says ids, saved dates and query output \"keep the intended instant\". It does not say that generated IDs for offset-free dates change. The PRD asks the entry to mention changed generated IDs, offset-bearing saves and local query display. The docs section \"Dates and ids\" covers the semantics.",
+    "file": "CHANGELOG.md:20",
+    "reason": "single-voice"
   }
 ]
