@@ -1,0 +1,122 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "high",
+    "issue": "Saved midnight values lose the explicit offset the spec requires. `convert_datetimes` writes any value whose configured-zone time is exactly 00:00:00 as a bare date (`2026-12-01`), including values that were aware with an explicit offset. The spec says a saved date has \"an explicit offset that reloads to the same instant\". A bare date reloads as midnight in whatever zone is configured at that time. After a later zone change, an originally aware value silently moves to a different instant. This is a deliberate deviation (commit d61610f4, docs/source/tools/bim.rst:52-54), but it is not in the PRD.",
+    "file": "src/lib/buvis/pybase/zettel/infrastructure/formatting/markdown_zettel_formatter/helpers.py:51",
+    "reason": "PRD explicit-offset rule conflicts with pinned date-only round trips; deferred for owner decision and follow-up PRD"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "[MECH] `test_body_truncation_when_ocr_text_max_chars_set` hedges with `or`",
+    "file": "tests/tools/bim/doc/test_zettel_writer.py:252",
+    "reason": "hedged assertions predate PRD 00165; out of scope"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`yaml_value_from` is about 65 lines (src/rust/src/types.rs:100 to 164), over the 50-line limit. The refactor moved the old `From` body into one function and added the `tz` and `truncated` handling. Behaviour-preserving simplification: move the `serde_yml::Value::String` arm (the rfc3339/%z/naive/date/truncated chain) into a helper such as `fn string_to_yaml_value(s: String, tz: Option<Tz>) -> YamlValue`. `yaml_value_from` then only dispatches on the variant.",
+    "file": "src/rust/src/types.rs:100",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The fallback parser rebuilds every YAML list and mapping without tracking aliases. Shared values lose their identity and a recursive alias raises `RecursionError`.",
+    "file": "src/lib/buvis/pybase/zettel/infrastructure/persistence/file_parsers/parsers/markdown/helpers.py:74",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "An unlocked first read can overwrite a concurrent setter’s Python zone with the old default after Rust has switched. Display also reads the zone twice for naive input and can interpret and display the value in different zones.",
+    "file": "src/lib/buvis/pybase/zettel/naive_timezone.py:70",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`_load_core_setter` treats every `ImportError` as an absent extension. A broken installed extension silently passes CLI startup, contrary to the task’s missing-module-only contract.",
+    "file": "src/lib/buvis/pybase/zettel/naive_timezone.py:28",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The CLI calendar-date test calls the use case directly with prebuilt datetimes. It leaves CLI startup, note parsing, table rendering, and CSV or JSON rendering outside the check.",
+    "file": "tests/tools/bim/test_query.py:239",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "An unconditional `_core` import in the CLI test module makes collection fail on a Python-only install, including for help and settings-validation cases that can run without Rust.",
+    "file": "tests/tools/bim/test_cli.py:12",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`_project` duplicates datetime conversion for field and expression columns. Resolve the value once, convert it in one place, and retain field-only formatting.",
+    "file": "src/lib/buvis/pybase/zettel/application/use_cases/query_zettels_use_case.py:235",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "date-widget.test.mjs is not wired into frontend package.json test script or CI workflow",
+    "file": "src/tools/bim/commands/serve/frontend/src/lib/components/widgets/date-widget.test.mjs:1",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "_serialize_dict duplicates _serialize_row identically; replace with alias or single helper",
+    "file": "src/tools/bim/commands/serve/_routes.py:92",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`pytest.importorskip` on the real core would turn the cache-zone tests into silent skips if `_core` is not built. The PRD exit criterion is that the runtime parity and cache tests run without skips. Prefer a hard import (or an explicit `HAS_RUST` assert) so a missing extension fails the gate. The same pattern is in `test_real_core_accepts_valid_zone_and_python_rejects_unknown` at tests/lib/zettel/test_naive_timezone.py:140 (line approximate).",
+    "file": "tests/lib/zettel/parity/test_cache_zone.py:15",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The refresh child discards stderr and does not check that `set_naive_timezone` succeeded. If the core rejects the zone or is stale in the child, the child exits and the refresh silently produces no output. The parent reads that as \"no changes\". The failure is not surfaced.",
+    "file": "src/tools/bim/shared/query_presentation.py:209",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Cache writes use a bare `fs::write` (truncate, then write). The parent query path and the refresh child can write the same cache file concurrently. A torn read falls back to a cold rebuild, so there is no wrong data, but the write is not atomic. This predates the PRD.",
+    "file": "src/rust/src/scanner.rs:166",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The existing `extract_reference` function is 52 lines. This PRD leaves its back-matter logic outside scope.",
+    "file": "src/lib/buvis/pybase/zettel/infrastructure/persistence/file_parsers/parsers/markdown/helpers.py:94",
+    "reason": "single-voice"
+  }
+]

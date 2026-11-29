@@ -1,0 +1,23 @@
+{
+  "batch_id": "202611290950",
+  "items": [
+    {
+      "type": "requirements-ambiguity",
+      "issue": "R2: formatter collapses local-midnight datetimes to a bare date, but the PRD requires a saved date with an explicit offset that reloads to the same instant. The collapse was added (d61610f4) to keep the pre-existing zettel-writer and book-template round trips date-only, because the parser turns date-only values into aware datetimes and loses the distinction. Fixing it needs the parser to keep date-only origin (data-model change).",
+      "severity": "high",
+      "consensus": "2/4",
+      "file": "src/lib/buvis/pybase/zettel/infrastructure/formatting/markdown_zettel_formatter/helpers.py:51",
+      "reason": "PRD text conflicts with pinned date-only round-trip tests; needs an owner decision and a follow-up PRD",
+      "prd": "00165-bim-naive-timezone-v1.md"
+    },
+    {
+      "type": "out-of-scope",
+      "issue": "R4: five pre-existing tests in tests/tools/bim/doc/test_zettel_writer.py (lines 252, 530, 660, 665, 670) hedge with or, so either outcome passes",
+      "severity": "medium",
+      "consensus": "2/4",
+      "file": "tests/tools/bim/doc/test_zettel_writer.py:252",
+      "reason": "hedged assertions predate PRD 00165; tightening them is outside this PRD",
+      "prd": "00165-bim-naive-timezone-v1.md"
+    }
+  ]
+}

@@ -55,3 +55,14 @@
 - Design refinement (Devon): the CLI catches `ValueError` AND `RuntimeError` (stale core) from the setter and reports via `console.panic`, never a traceback.
 - Tess: the refresh-child test runs the real `python -c` child with a fake `_core` injected through `sitecustomize.py` (the loupe hook blocked `exec`/`runpy`).
 - Ivan found 2 bim-suite regressions caused by task 6 (date-only values become datetimes): the zettel-writer round trip and the book template round trip. Handled as a separate fix after task 9 (see below).
+
+## 12: [D1] review cycle 1 R1: Rust reads only zero-padded naive front-matter dates
+
+- Orchestrator (micro lane): back matter (`tz = None`) keeps its lenient chrono parsing; only front matter gets the fixed-shape gate. The parity case gains a stored id so the Python id fixer does not raise on the string date before the comparison.
+
+## 13: [D1] review cycle 1 R3: nested naive datetimes written with an offset
+
+- Tess: a nested date-only value reloads as a datetime at local midnight in the configured zone, not as a `date`.
+- Tess: nested text uses the same `T` isoformat as top-level values.
+- Ivan: only `list` and `dict` are searched for nested datetimes; tuples and sets are left as they were.
+- Ivan: nested datetimes take the same rules as top-level ones, including date-only output for local midnight.
