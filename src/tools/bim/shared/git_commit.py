@@ -1,0 +1,180 @@
+"""Exact-path git commits under an explicit identity, rollback helpers and lock-free reads.
+
+Every call is ``git -C <root> -c core.fsmonitor=false <args>``. Writes (``add``,
+``commit``, ``reset``, ``rm --cached``) take every path in one call through
+``--pathspec-from-file=- --pathspec-file-nul``; reads (``ls-files``, ``status``)
+pass argv pathspecs in chunks. Every pathspec carries the ``:(literal)`` magic,
+so a title like ``What is [x]?`` never globs. No push, no ``git config`` writes,
+no ``--no-verify``: repo hooks run, and a failing hook is a commit failure.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import unicodedata
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+GIT_TIMEOUT_SECONDS = 120
+
+# Variables that would point git at another repository than ``root``.
+_REDIRECT_VARS = frozenset(
+    {
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_COMMON_DIR",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_NAMESPACE",
+    }
+)
+# Read-only subcommands: they run with GIT_OPTIONAL_LOCKS=0 so they never rewrite the index.
+_READS = frozenset({"ls-files", "status", "rev-parse"})
+_READ_CHUNK = 200
+_FROM_STDIN = ["--pathspec-from-file=-", "--pathspec-file-nul"]
+
+
+@dataclass(frozen=True, slots=True)
+class GitIdentity:
+    name: str
+    email: str
+
+
+BIM_GIT_IDENTITY = GitIdentity(name="bim", email="bim@localhost")
+
+
+class GitCommitError(RuntimeError):
+    """A git subprocess failed, timed out, or git is missing."""
+
+
+def _run(
+    root: Path, args: list[str], *, extra_env: dict[str, str] | None = None, stdin: str | None = None
+) -> subprocess.CompletedProcess[str]:
+    index = 0
+    while args[index] == "-c":
+        index += 2
+    sub = args[index]
+    env = {key: value for key, value in os.environ.items() if key not in _REDIRECT_VARS}
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    if sub in _READS:
+        env["GIT_OPTIONAL_LOCKS"] = "0"
+    env.update(extra_env or {})
+    try:
+        completed = subprocess.run(
+            ["git", "-C", str(root), "-c", "core.fsmonitor=false", *args],
+            input=stdin,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            # A commit runs repo hooks, which may take as long as they need.
+            timeout=None if sub == "commit" else GIT_TIMEOUT_SECONDS,
+            env=env,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise GitCommitError(f"git {sub} timed out after {GIT_TIMEOUT_SECONDS}s") from exc
+    except FileNotFoundError as exc:
+        raise GitCommitError("git is not installed") from exc
+    if completed.returncode != 0:
+        raise GitCommitError(f"git {sub} failed: {completed.stderr.strip()}")
+    return completed
+
+
+def _nfc(path: Path) -> Path:
+    return Path(unicodedata.normalize("NFC", str(path)))
+
+
+def _pathspecs(paths: Sequence[Path]) -> list[str]:
+    return [f":(literal){_nfc(Path(path).resolve())}" for path in paths]
+
+
+def _toplevel(root: Path) -> Path:
+    return Path(_run(root, ["rev-parse", "--show-toplevel"]).stdout.strip()).resolve()
+
+
+def work_tree_top(path: Path) -> Path | None:
+    """The resolved top of the work tree holding ``path``; ``None`` when there is none or git fails."""
+    try:
+        return _toplevel(path)
+    except GitCommitError:
+        return None
+
+
+def _read_paths(root: Path, args: list[str], paths: Sequence[Path], start: int) -> frozenset[Path]:
+    """Run a read command per chunk of argv pathspecs; map each top-relative entry to an absolute path."""
+    specs = _pathspecs(paths)
+    names: list[str] = []
+    for offset in range(0, len(specs), _READ_CHUNK):
+        out = _run(root, [*args, "--", *specs[offset : offset + _READ_CHUNK]]).stdout
+        names.extend(entry[start:] for entry in out.split("\0") if entry)
+    if not names:
+        return frozenset()
+    top = _toplevel(root)
+    return frozenset(_nfc(top / name) for name in names)
+
+
+def tracked_paths(root: Path, paths: Sequence[Path]) -> frozenset[Path]:
+    """The given paths that are in the index (committed or staged)."""
+    return _read_paths(root, ["ls-files", "--full-name", "-z"], paths, 0)
+
+
+def dirty_paths(root: Path, paths: Sequence[Path]) -> frozenset[Path]:
+    """The given paths with any staged, modified, deleted or untracked change."""
+    args = ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"]
+    return _read_paths(root, args, paths, 3)
+
+
+def commit_paths(root: Path, paths: Sequence[Path], message: str, identity: GitIdentity) -> str:
+    """Stage and commit exactly ``paths`` in one commit under ``identity``; return the new HEAD.
+
+    Returns ``""`` when reading HEAD fails after a successful commit.
+    """
+    if not paths:
+        raise GitCommitError("commit requires at least one path")
+    spec = "\0".join(_pathspecs(paths))
+    _run(root, ["add", *_FROM_STDIN], stdin=spec)
+    user = ["-c", f"user.name={identity.name}", "-c", f"user.email={identity.email}", "-c", "commit.gpgsign=false"]
+    # GIT_AUTHOR_*/GIT_COMMITTER_* in the caller's env outrank -c user.*.
+    names = {
+        "GIT_AUTHOR_NAME": identity.name,
+        "GIT_AUTHOR_EMAIL": identity.email,
+        "GIT_COMMITTER_NAME": identity.name,
+        "GIT_COMMITTER_EMAIL": identity.email,
+    }
+    _run(root, [*user, "commit", "--quiet", "-m", message, *_FROM_STDIN], extra_env=names, stdin=spec)
+    try:
+        return _run(root, ["rev-parse", "HEAD"]).stdout.strip()
+    except GitCommitError:
+        return ""
+
+
+def unstage_paths(root: Path, paths: Sequence[Path]) -> None:
+    """Drop ``paths`` from the index back to HEAD, or out of the index when there is no HEAD yet."""
+    if not paths:
+        return
+    try:
+        _run(root, ["rev-parse", "--verify", "-q", "HEAD"])
+        args = ["reset", "-q", *_FROM_STDIN]
+    except GitCommitError:
+        args = ["rm", "--cached", "-q", "--ignore-unmatch", *_FROM_STDIN]
+    _run(root, args, stdin="\0".join(_pathspecs(paths)))
+
+
+__all__ = [
+    "BIM_GIT_IDENTITY",
+    "GIT_TIMEOUT_SECONDS",
+    "GitCommitError",
+    "GitIdentity",
+    "commit_paths",
+    "dirty_paths",
+    "tracked_paths",
+    "unstage_paths",
+    "work_tree_top",
+]

@@ -1,10 +1,14 @@
-"""Archive an article's original text outside the vault, dated like the vault's ``articles`` tree."""
+"""Archive an article's original text, dated like the vault's ``articles`` tree."""
 
 from __future__ import annotations
 
+import os
 import re
+import tempfile
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+
+ARTICLES_FOLDER = "articles"
 
 
 def archive_file_name(title: str) -> str:
@@ -20,31 +24,49 @@ def archive_path(path_articles: Path, title: str, now: datetime) -> Path:
     return path_articles.expanduser() / f"{now:%Y}" / f"{now:%Y%m}00" / f"{archive_file_name(title)}.md"
 
 
+def archive_rel_path(title: str, now: datetime) -> PurePosixPath:
+    """``articles/<YYYY>/<YYYYMM>00/<title>.md``, relative to the mirror root."""
+    return PurePosixPath(ARTICLES_FOLDER, f"{now:%Y}", f"{now:%Y%m}00", f"{archive_file_name(title)}.md")
+
+
 def archive_text(title: str, original: str, web: str) -> str:
     return f"# {title}\n\n{original}\n" + (f"\n---\n\nSource: {web}\n" if web else "")
 
 
-def archive_original(path_articles: Path, title: str, original: str, web: str, now: datetime) -> Path:
-    """Write the original text to the archive with an exclusive open; return the path.
+def write_exclusive(target: Path, data: bytes) -> None:
+    """Write ``data`` to a fsynced temp beside ``target``, then hard-link it into place.
 
     Raises:
-        ValueError: When the parent of ``path_articles`` does not exist or the title
-            cannot name a file.
-        FileExistsError: When the target already exists; nothing is overwritten.
+        FileExistsError: When ``target`` exists; it is never replaced.
     """
-    root = path_articles.expanduser()
-    if not root.parent.is_dir():
-        raise ValueError(f"{root.parent} does not exist; set path_articles")
-    target = archive_path(root, title, now)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    handle = target.open("xb")
+    fd, tmp = tempfile.mkstemp(prefix=".bim-", suffix=".tmp", dir=target.parent)
     try:
-        with handle:
-            handle.write(archive_text(title, original, web).encode("utf-8"))
-    except BaseException:
-        target.unlink(missing_ok=True)
-        raise
-    return target
+        with os.fdopen(fd, "wb") as handle:
+            os.fchmod(handle.fileno(), 0o644)
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.link(tmp, target)
+    finally:
+        os.unlink(tmp)
 
 
-__all__ = ["archive_file_name", "archive_original", "archive_path", "archive_text"]
+def archive_original(target: Path, title: str, original: str, web: str) -> None:
+    """Write the archive text to ``target``, creating its folders; never overwrite.
+
+    Raises:
+        FileExistsError: When ``target`` already exists.
+    """
+    target.parent.mkdir(parents=True, exist_ok=True)
+    write_exclusive(target, archive_text(title, original, web).encode("utf-8"))
+
+
+__all__ = [
+    "ARTICLES_FOLDER",
+    "archive_file_name",
+    "archive_original",
+    "archive_path",
+    "archive_rel_path",
+    "archive_text",
+    "write_exclusive",
+]

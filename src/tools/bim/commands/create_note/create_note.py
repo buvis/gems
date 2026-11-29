@@ -113,7 +113,11 @@ class CommandCreateNote:
 
     def _create(self, use_case: CreateZettelUseCase, plan: _Plan) -> CommandResult:
         if plan.archive is not None:
-            archive_original(self._articles_root(), plan.title, plan.original, plan.web, plan.now)
+            root = self._articles_root().expanduser()
+            if not root.parent.is_dir():
+                raise ValueError(f"{root.parent} does not exist; set path_articles")
+            target = archive_path(root, plan.title, plan.now)
+            archive_original(target, plan.title, plan.original, plan.web)
         try:
             path = use_case.execute(plan.template, plan.answers, body=plan.body)
         except BaseException:
