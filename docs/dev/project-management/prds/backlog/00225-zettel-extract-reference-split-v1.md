@@ -1,12 +1,11 @@
 ---
-eligibility: test -f src/lib/buvis/pybase/zettel/naive_timezone.py
 design: skip
 default_model: opus
 model_tier_rationale: equivalence obligation - the split must keep extract_reference behavior identical, so the escalator row applies even though the exact code is given
 ---
 # Split extract_reference under the function size limit
 
-Source: follow-up of PRD 00165-bim-naive-timezone-v1 (assumptions ledger docs/dev/project-management/meta/assumptions.md, task 6: style gate flags the pre-existing 52-line `extract_reference`). Ship gate: branch feature/bim-naive-timezone does not ship until this PRD is done.
+Source: follow-up of PRD 00165-bim-naive-timezone-v1 (assumptions ledger docs/dev/project-management/meta/assumptions.md, task 6: style gate flags the pre-existing 52-line `extract_reference`). Pre-existing and not about time zones, so it runs from master and does not gate that branch.
 
 ## Problem
 

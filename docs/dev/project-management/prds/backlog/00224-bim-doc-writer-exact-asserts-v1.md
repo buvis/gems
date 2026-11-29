@@ -1,5 +1,4 @@
 ---
-eligibility: test -f src/lib/buvis/pybase/zettel/naive_timezone.py
 design: skip
 default_model: sonnet
 model_tier_rationale: test-only edits with every new assertion given verbatim; the risk is weakening existing tests, so each rewrite is pinned by an rg -c premise
@@ -7,7 +6,7 @@ model_tier_rationale: test-only edits with every new assertion given verbatim; t
 
 # bim doc writer tests assert one exact outcome
 
-Source: follow-up of PRD 00165-bim-naive-timezone-v1 (review 1 finding R4, deferred as out of scope and pre-existing, `docs/dev/project-management/reviews/00165-bim-naive-timezone-v1-review-1.md`; mechanical tautology check lines 252, 530, 660, 665, 670). Ship gate: branch feature/bim-naive-timezone does not ship until this PRD is done.
+Source: follow-up of PRD 00165-bim-naive-timezone-v1 (review 1 finding R4, deferred as out of scope and pre-existing, `docs/dev/project-management/reviews/00165-bim-naive-timezone-v1-review-1.md`; mechanical tautology check lines 252, 530, 660, 665, 670). Pre-existing and not about time zones, so it runs from master and does not gate that branch. Line numbers were measured on feature/bim-naive-timezone, where an added import shifts them down by one; on master subtract one.
 
 ## Problem
 
