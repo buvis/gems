@@ -73,3 +73,10 @@
 - Ivan: the CLI and serve each resolved the archive path independently.
 - Orchestrator review fix (LOW, data safety): an empty `path_articles` without `--from` now refuses with "path_articles is not configured; pass --from" instead of planning the working directory as the legacy archive.
 - Pat LOW (fixed): the CLI and serve use the same archive-path resolver.
+
+## 8: [D1] serve treats blank path_articles/path_archive as unset; migration reports a hidden legacy directory once
+
+- Orchestrator: the micro lane overran (34 net lines, 5 files) and was reverted; the task ran the normal lane.
+- Orchestrator: `handle_archive` also refuses a None `archive_directory` ("path_archive is not configured"), because `serve_cli` now passes None for a blank `path_archive` and the old code would have archived into a path named `None`.
+- Tess: `.trashcan.md` (a regular dot-leading file) is not junk and migrates, like `.NET internals.md`.
+- Ivan: the archive refusal runs before `confine_path`; a symlinked hidden directory keeps "symbolic link; not moved"; a junk-named directory such as `._x/` now reads "hidden directory; not moved".
