@@ -1562,3 +1562,5 @@
 {"kind":"handoff","site":"build","edge":"leave","at":1795985130,"phase":"done","prd":"00223-bim-frontend-tests-in-ci-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1795985555,"phase":"done","prd":"00223-bim-frontend-tests-in-ci-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1795985587,"phase":"build","prd":"00223-bim-frontend-tests-in-ci-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1795985609,"phase":"build","prd":"00224-bim-doc-writer-exact-asserts-v1.md"}
+{"kind":"handoff","site":"build","edge":"leave","at":1795985893,"phase":"review","prd":"00224-bim-doc-writer-exact-asserts-v1.md"}
