@@ -1582,3 +1582,11 @@
 {"id":"ee043576","kind":"pat","task":"2","queued_at":1795986794,"prompt_bytes":7807}
 {"id":"ee043576","ended_at":1795986809,"elapsed_s":15,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1795987009,"phase":"review","prd":"00225-zettel-extract-reference-split-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1795987032,"phase":"review","prd":"00225-zettel-extract-reference-split-v1.md"}
+{"id":"54fa3fbf","kind":"bob","task":"review-00225-c1-20261129","queued_at":1795987078,"prompt_bytes":13705}
+{"id":"92d6d66f","kind":"carl","task":"review-00225-c1-20261129","queued_at":1795987078,"prompt_bytes":6642}
+{"id":"54fa3fbf","ended_at":1795987118,"elapsed_s":40,"outcome":"error","detail":"exit 3: refusing nested dispatch (already inside a CLI agent)"}
+{"id":"92d6d66f","ended_at":1795987119,"elapsed_s":41,"outcome":"error","detail":"exit 3: refusing nested dispatch (already inside a CLI agent)"}
+{"id":"54fa3fbf","ended_at":1795987364,"elapsed_s":286,"outcome":"ok","detail":null}
+{"id":"92d6d66f","ended_at":1795987364,"elapsed_s":286,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1795987405,"phase":"done","prd":"00225-zettel-extract-reference-split-v1.md"}
