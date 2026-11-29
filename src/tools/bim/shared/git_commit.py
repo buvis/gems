@@ -11,6 +11,7 @@ no ``--no-verify``: repo hooks run, and a failing hook is a commit failure.
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import unicodedata
 from dataclasses import dataclass
@@ -38,7 +39,7 @@ _REDIRECT_VARS = frozenset(
     }
 )
 # Read-only subcommands: they run with GIT_OPTIONAL_LOCKS=0 so they never rewrite the index.
-_READS = frozenset({"ls-files", "status", "rev-parse"})
+_READS = frozenset({"ls-files", "status", "rev-parse", "log"})
 _READ_CHUNK = 200
 _FROM_STDIN = ["--pathspec-from-file=-", "--pathspec-file-nul"]
 
@@ -136,6 +137,39 @@ def dirty_paths(root: Path, paths: Sequence[Path]) -> frozenset[Path]:
     return _read_paths(root, args, paths, 3)
 
 
+def index_blobs(root: Path, paths: Sequence[Path]) -> dict[Path, str]:
+    """Index blob id per path, keyed by resolved NFC path; paths not in the index are absent."""
+    specs = _pathspecs(paths)
+    entries: list[str] = []
+    for offset in range(0, len(specs), _READ_CHUNK):
+        args = ["ls-files", "-s", "-z", "--full-name", "--", *specs[offset : offset + _READ_CHUNK]]
+        entries.extend(entry for entry in _run(root, args).stdout.split("\0") if entry)
+    if not entries:
+        return {}
+    top = _toplevel(root)
+    blobs: dict[Path, str] = {}
+    for entry in entries:
+        meta, name = entry.split("\t", 1)  # "<mode> <blob> <stage>\t<path>"
+        blobs[_nfc(top / name)] = meta.split(" ")[1]
+    return blobs
+
+
+def landed_commit(root: Path, since: str, needle: str) -> str | None:
+    """The newest commit in ``since..HEAD`` (all of HEAD when ``since`` is "") with a line equal to ``needle``.
+
+    Returns None when there is no such commit or HEAD is unborn.
+    """
+    _toplevel(root)  # outside a work tree this raises, unlike the unborn-HEAD check below
+    try:
+        _run(root, ["rev-parse", "--verify", "-q", "HEAD"])
+    except GitCommitError:
+        return None
+    revision = f"{since}..HEAD" if since else "HEAD"
+    grep = f"--grep=^{re.escape(needle)}$"
+    out = _run(root, ["log", "--format=%H", "-E", grep, revision, "--"]).stdout.split()
+    return out[0] if out else None
+
+
 def commit_paths(root: Path, paths: Sequence[Path], message: str, identity: GitIdentity) -> str:
     """Stage and commit exactly ``paths`` in one commit under ``identity``; return the new HEAD.
 
@@ -180,6 +214,8 @@ __all__ = [
     "GitIdentity",
     "commit_paths",
     "dirty_paths",
+    "index_blobs",
+    "landed_commit",
     "tracked_paths",
     "unstage_paths",
     "work_tree_top",
