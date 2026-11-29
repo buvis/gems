@@ -5,6 +5,7 @@ from unittest.mock import patch
 import pytest
 from buvis.pybase.zettel.infrastructure.persistence.file_parsers.zettel_file_parser import (
     _get_date_from_file,
+    _get_title_from_filename,
 )
 
 READER = "buvis.pybase.zettel.infrastructure.persistence.file_parsers.zettel_file_parser.FileMetadataReader"
@@ -248,3 +249,18 @@ class TestGetDateFromFile:
         assert f"{result:%Y%m%d%H%M%S}" == f"{EARLIER_FILE_SYSTEM_DATE:%Y%m%d%H%M%S}"
         mock_reader.get_creation_datetime.assert_called_once_with(f)
         mock_reader.get_first_commit_datetime.assert_called_once_with(f)
+
+
+@pytest.mark.parametrize(
+    ("stem", "expected"),
+    [
+        ("my-note-202401151430", "My note 202401151430"),
+        ("note-202401151430-and-202401151431-x", "Note 202401151430 and 202401151431 x"),
+        ("x20240115143022", "X20240115143022"),
+        ("abc-12345678901234", "Abc 12345678901234"),
+        ("20240115143022-my-note", "My note"),
+        ("2024011514302-note", "2 note"),
+    ],
+)
+def test_title_keeps_digits_after_the_start(stem: str, expected: str) -> None:
+    assert _get_title_from_filename(stem) == expected
