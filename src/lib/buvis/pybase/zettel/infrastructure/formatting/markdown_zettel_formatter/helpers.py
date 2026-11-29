@@ -45,11 +45,12 @@ def convert_datetimes(full_metadata: dict[str, Any]) -> list[str]:
     Returns:
         List of keys for which the datetime values were converted.
     """
-    datetime_keys = [key for key in full_metadata if isinstance(full_metadata[key], datetime)]
+    datetime_keys: list[str] = []
     memo: dict[int, Any] = {}
 
     for key, value in full_metadata.items():
-        if key in datetime_keys:
+        if isinstance(value, datetime):
+            datetime_keys.append(key)
             full_metadata[key] = _datetime_text(value)
         else:
             full_metadata[key] = _convert_nested(value, memo)
