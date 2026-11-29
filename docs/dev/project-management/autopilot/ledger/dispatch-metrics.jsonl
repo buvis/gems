@@ -1389,3 +1389,50 @@
 {"kind":"handoff","site":"build","edge":"leave","at":1795597693,"phase":"done","prd":"00177-update-fails-on-stale-uv-index-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1795638384,"phase":"done","prd":"00177-update-fails-on-stale-uv-index-v1.md"}
 {"kind":"handoff","site":"build","edge":"resume","at":1795943346,"phase":"build","prd":"00196-engram-port-settings-v1.md"}
+{"id":"c418abb7","kind":"tess","task":"1","queued_at":1795945322,"prompt_bytes":26345}
+{"id":"c418abb7","ended_at":1795945576,"elapsed_s":254,"outcome":"ok","detail":null}
+{"id":"7f4a0866","kind":"devon","task":"1","queued_at":1795945606,"prompt_bytes":3917}
+{"id":"7f4a0866","ended_at":1795945904,"elapsed_s":298,"outcome":"ok","detail":"broke tests: 8 weak points, 2 defects"}
+{"id":"f2bcef39","kind":"tess","task":"1","queued_at":1795945921,"prompt_bytes":21731}
+{"id":"f2bcef39","ended_at":1795946032,"elapsed_s":111,"outcome":"ok","detail":null}
+{"id":"e1856233","kind":"ivan","task":"1","queued_at":1795946084,"prompt_bytes":32822}
+{"id":"e1856233","ended_at":1795946190,"elapsed_s":106,"outcome":"ok","detail":null}
+{"id":"285103fb","kind":"pat","task":"1","queued_at":1795946212,"prompt_bytes":52475}
+{"id":"bcc7afbe","kind":"pat","task":"1","queued_at":1795946221,"prompt_bytes":51115}
+{"id":"eec42986","kind":"pat","task":"1","queued_at":1795946230,"prompt_bytes":49969}
+{"id":"285103fb","ended_at":1795946233,"elapsed_s":21,"outcome":"killed","detail":"oversize render, not dispatched"}
+{"id":"bcc7afbe","ended_at":1795946234,"elapsed_s":13,"outcome":"killed","detail":"oversize render, not dispatched"}
+{"id":"eec42986","ended_at":1795946266,"elapsed_s":36,"outcome":"ok","detail":"sonnet-run oauth expired; native autopilot:pat used"}
+{"id":"4428bc07","kind":"tess","task":"2","queued_at":1795946333,"prompt_bytes":31444}
+{"id":"4428bc07","ended_at":1795946574,"elapsed_s":241,"outcome":"ok","detail":null}
+{"id":"57770f8b","kind":"devon","task":"2","queued_at":1795946610,"prompt_bytes":3223}
+{"id":"57770f8b","ended_at":1795946848,"elapsed_s":238,"outcome":"ok","detail":"broke tests: 8 weak points"}
+{"id":"321ebdc5","kind":"tess","task":"2","queued_at":1795946868,"prompt_bytes":15384}
+{"id":"321ebdc5","ended_at":1795946975,"elapsed_s":107,"outcome":"ok","detail":null}
+{"id":"24501795","kind":"ivan","task":"2","queued_at":1795947009,"prompt_bytes":20074}
+{"id":"24501795","ended_at":1795947128,"elapsed_s":119,"outcome":"ok","detail":"4 findings_store failures: Store.status reads real config.toml"}
+{"id":"971b86ab","kind":"pat","task":"2","queued_at":1795947312,"prompt_bytes":46851}
+{"id":"971b86ab","ended_at":1795947330,"elapsed_s":18,"outcome":"ok","detail":null}
+{"id":"6bec4d20","kind":"tess","task":"3","queued_at":1795947378,"prompt_bytes":22152}
+{"id":"6bec4d20","ended_at":1795947506,"elapsed_s":128,"outcome":"ok","detail":null}
+{"id":"81c94587","kind":"devon","task":"3","queued_at":1795947525,"prompt_bytes":3221}
+{"id":"81c94587","ended_at":1795947784,"elapsed_s":259,"outcome":"ok","detail":"broke tests: 8 weak points"}
+{"id":"7b0c2656","kind":"tess","task":"3","queued_at":1795947804,"prompt_bytes":12541}
+{"id":"7b0c2656","ended_at":1795947925,"elapsed_s":121,"outcome":"ok","detail":null}
+{"id":"3beeb5cd","kind":"ivan","task":"3","queued_at":1795947961,"prompt_bytes":22077}
+{"id":"3beeb5cd","ended_at":1795948203,"elapsed_s":242,"outcome":"ok","detail":null}
+{"id":"3814e6bd","kind":"pat","task":"3","queued_at":1795948263,"prompt_bytes":41154}
+{"id":"3814e6bd","ended_at":1795948284,"elapsed_s":21,"outcome":"ok","detail":null}
+{"id":"ad5b1e85","kind":"tess","task":"4","queued_at":1795948339,"prompt_bytes":27196}
+{"id":"ad5b1e85","ended_at":1795948654,"elapsed_s":315,"outcome":"ok","detail":null}
+{"id":"4e7d2f06","kind":"devon","task":"4","queued_at":1795948666,"prompt_bytes":3041}
+{"id":"4e7d2f06","ended_at":1795948830,"elapsed_s":164,"outcome":"ok","detail":"broke tests: 8 weak points"}
+{"id":"560e9953","kind":"tess","task":"4","queued_at":1795948847,"prompt_bytes":17177}
+{"id":"560e9953","ended_at":1795949019,"elapsed_s":172,"outcome":"ok","detail":null}
+{"id":"90f7f8d4","kind":"ivan","task":"4","queued_at":1795949057,"prompt_bytes":34439}
+{"id":"90f7f8d4","ended_at":1795949255,"elapsed_s":198,"outcome":"ok","detail":null}
+{"id":"26979967","kind":"deslop","task":"4","queued_at":1795958374,"prompt_bytes":15338}
+{"id":"26979967","ended_at":1795958478,"elapsed_s":104,"outcome":"ok","detail":null}
+{"id":"f31b4ad3","kind":"pat","task":"4","queued_at":1795958490,"prompt_bytes":21916}
+{"id":"f31b4ad3","ended_at":1795958510,"elapsed_s":20,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1795959221,"phase":"review","prd":"00196-engram-port-settings-v1.md"}
