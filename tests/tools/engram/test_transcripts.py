@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from engram import transcripts
 from engram.corpora import CorpusFile
+from engram.settings import EngramSettingsError
 from engram.store import Chunk
 
 # --- turn filter + chunking: happy path ---
@@ -591,7 +592,7 @@ def test_malformed_regex_in_error_patterns_raises_error_naming_pattern_and_confi
 
     # A bad pattern must raise at load, naming the pattern and the config key,
     # not surface later as a bare re.error from deep inside _has_error_match().
-    with pytest.raises(Exception) as exc_info:
+    with pytest.raises(EngramSettingsError) as exc_info:
         transcripts._load_error_patterns()
 
     message = str(exc_info.value)
