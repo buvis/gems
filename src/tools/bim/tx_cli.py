@@ -171,21 +171,16 @@ def tx_ingest(
         except LLMConfigError as exc:
             console.panic(escape(str(exc)))
             return
+    tx_settings = settings.tx
     limits = IngestLimits(
-        max_sources=max_sources or settings.tx.max_sources_per_run,
-        timeout_seconds=timeout or settings.tx.source_timeout_seconds,
-        max_body_lines=settings.tx.max_zettel_body_lines,
-        settle_minutes=settings.tx.mirror_settle_minutes,
+        max_sources or tx_settings.max_sources_per_run,
+        timeout or tx_settings.source_timeout_seconds,
+        tx_settings.max_zettel_body_lines,
+        tx_settings.mirror_settle_minutes,
     )
-    result = CommandTxIngest(
-        paths,
-        get_mirror_roots(settings),
-        backend=backend,
-        identity=tx_identity(settings.tx),
-        limits=limits,
-        path=path,
-        dry_run=dry_run,
-    ).execute()
+    identity, mirrors = tx_identity(tx_settings), get_mirror_roots(settings)
+    run = CommandTxIngest(paths, mirrors, backend=backend, identity=identity, limits=limits, path=path, dry_run=dry_run)
+    result = run.execute()
     _warn_stderr(result.warnings)
     if not result.success and result.output:
         _out(result.output)
