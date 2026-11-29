@@ -9,7 +9,7 @@ from bim.commands.migrate_articles.plan import PremiseError, build_plan
 from bim.shared.git_commit import GitIdentity
 from bim.shared.mirrors import build_mirror_roots
 
-from tests.tools.bim.create_note_helpers import git, git_repo, isolated_env
+from tests.tools.bim.create_note_helpers import create_symlink, git, git_repo, isolated_env
 from tests.tools.bim.migrate_articles_helpers import (
     MONTH_A,
     MONTH_B,
@@ -25,6 +25,7 @@ from tests.tools.bim.migrate_articles_helpers import (
     removed,
     run,
     simple_note_name,
+    skipped,
     snapshot,
     write_file,
 )
@@ -115,6 +116,31 @@ def test_refused_layout_stops_the_whole_run_with_its_pinned_message_and_writes_n
     assert result.success is False
     assert result.error == message
     assert snapshot(tmp_path) == before
+
+
+@pytest.mark.parametrize("target", ["exporter-folder", "outside-the-root"])
+def test_articles_folder_linked_out_of_the_mirror_gets_no_write_and_keeps_every_original(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, target: str
+) -> None:
+    s = make_simple(monkeypatch, tmp_path, SIMPLE)
+    outside = write_file(tmp_path / "elsewhere" / "keep.md", b"keep\n").parent
+    linked = s.mirror / "readwise" if target == "exporter-folder" else outside
+    create_symlink(s.mirror / "articles", linked)
+    linked_before = snapshot(linked)
+    originals = {rel: s.original(rel).read_bytes() for rel in SIMPLE}
+    notes = {rel: s.note(simple_note_name(rel)).read_bytes() for rel in SIMPLE}
+    mirror_count = commit_count(s.mirror)
+
+    result = run(s.services())
+
+    assert snapshot(linked) == linked_before
+    assert commit_count(s.mirror) == mirror_count
+    for rel, data in originals.items():
+        assert s.original(rel).read_bytes() == data
+        assert s.note(simple_note_name(rel)).read_bytes() == notes[rel]
+    if result.success:
+        assert removed(result) == set()
+        assert set(skipped(result)) >= {str(s.original(rel)) for rel in SIMPLE}
 
 
 def test_legacy_root_inside_git_copies_and_repoints_but_keeps_every_original(

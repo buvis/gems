@@ -16,11 +16,13 @@ from tests.tools.bim.migrate_articles_helpers import (
     FULL_JUNK,
     FULL_ORIGINALS,
     FULL_REMOVED,
+    LINKED_DIR,
     MIRROR_STAGED,
     MONTH_A,
     NOT_REPOINTED,
     NOT_REPOINTED_REASON,
     NOTES_DIR,
+    OUTSIDE_FILE,
     VAULT_STAGED,
     Full,
     build_full,
@@ -166,6 +168,23 @@ class TestRealRun:
         assert reasons[str(shortcut)] == "symbolic link; not moved"
         assert reasons[str(s.original(".DS_Store"))] == "hidden file; not moved"
         assert reasons[str(s.original(f"{MONTH_A}/._Alpha.md"))] == "hidden file; not moved"
+
+    def test_symlinked_legacy_directory_is_skipped_and_its_target_is_neither_copied_nor_removed(
+        self, migrated: Migrated
+    ) -> None:
+        s = migrated.full.scratch
+        linked = s.original(LINKED_DIR)
+        outside = s.root / OUTSIDE_FILE
+        listed = [str(item["source"]) for key in ("moved", "already") for item in migrated.result.metadata[key]]
+
+        assert linked.is_symlink()
+        assert outside.read_bytes() == b"# Outside\n"
+        assert skipped(migrated.result)[str(linked)] == "symbolic link; not moved"
+        assert not [source for source in listed if source.startswith(str(linked))]
+        assert not [path for path in removed(migrated.result) if "Outside.md" in path]
+        assert not s.destination(LINKED_DIR).exists()
+        assert not s.destination(LINKED_DIR).is_symlink()
+        assert f"articles/{LINKED_DIR}/Outside.md" not in head_files(s.mirror)
 
     def test_mirror_commit_holds_exactly_the_destinations_under_the_bim_identity(self, migrated: Migrated) -> None:
         s = migrated.full.scratch

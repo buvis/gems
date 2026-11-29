@@ -83,6 +83,9 @@ class TestArticleLines:
 
         assert article_lines(text) == [(9, "late")]
 
+    def test_crlf_note_has_backmatter_and_values_without_carriage_returns(self) -> None:
+        assert article_lines("---\r\nt: x\r\n---\r\n\r\n---\r\n- article:: v\r\n") == [(6, "v")]
+
 
 class TestLinkTarget:
     @pytest.mark.parametrize(
@@ -136,6 +139,15 @@ class TestRewriteLines:
         data = b"one\n- article:: file:///a.md\n"
 
         assert rewrite_lines(data, []) == data
+
+    def test_raises_when_an_edit_does_not_match_the_line_it_names(self) -> None:
+        data = b"one\n- article:: file:///a.md\n"
+        edit = LinkEdit(
+            line=2, old="- article:: file:///b.md", new="- article:: mirror:git/b.md", source=Path("/l/b.md")
+        )
+
+        with pytest.raises(ValueError):
+            rewrite_lines(data, [edit])
 
 
 class TestBuildPlanOnFullFixture:
@@ -310,6 +322,30 @@ class TestLinkScope:
         assert [(u.note, u.line, u.value, u.reason) for u in elsewhere.unmatched] == [
             (s.note("tilde.md"), 13, tilde, "no original at this path in the legacy archive")
         ]
+
+    def test_crlf_note_is_repointed_and_keeps_crlf_line_endings(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        legacy = tmp_path / "legacy"
+        old = f"- article:: {file_url(legacy / ALPHA)}"
+        data = note_text("Crlf", [file_url(legacy / ALPHA)]).replace("\n", "\r\n").encode()
+        s = make_scratch(monkeypatch, tmp_path, {ALPHA: b"# Alpha\n"}, {"crlf.md": data}, legacy=legacy)
+
+        result = run(s.services())
+
+        after = s.note("crlf.md").read_bytes()
+        before_lines, after_lines = data.split(b"\r\n"), after.split(b"\r\n")
+        assert result.success, result.error
+        assert after.count(b"\n") == after.count(b"\r\n") == data.count(b"\r\n")
+        assert len(after_lines) == len(before_lines)
+        changed = [i + 1 for i, (a, b) in enumerate(zip(before_lines, after_lines, strict=True)) if a != b]
+        assert changed == [13]
+        assert after_lines[12].startswith(b"- article:: ")
+        assert s.citation(ALPHA).encode() in after_lines[12]
+        assert [(str(i["note"]), i["line"], i["old"]) for i in result.metadata["repointed"]] == [
+            (str(s.note("crlf.md")), 13, old)
+        ]
+        assert removed(result) == {str(s.original(ALPHA))}
 
     def test_gitignored_untracked_note_is_skipped_and_keeps_its_original(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path

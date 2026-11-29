@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import errno
 import os
+import shlex
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -72,6 +73,27 @@ def patch_link(monkeypatch: pytest.MonkeyPatch, fail: Callable[[Path, int], Base
 
     monkeypatch.setattr(os, "link", link)
     return targets
+
+
+def worktree(repo: Path) -> dict[str, tuple[str, str]]:
+    """``snapshot(repo)`` without the ``.git`` directory."""
+    return {rel: entry for rel, entry in snapshot(repo).items() if rel != ".git" and not rel.startswith(".git/")}
+
+
+def install_post_commit_copy(repo: Path, src: Path, dst: Path) -> None:
+    """A post-commit hook that overwrites ``dst`` with ``src`` right after the commit lands."""
+    hook = repo / ".git" / "hooks" / "post-commit"
+    hook.parent.mkdir(parents=True, exist_ok=True)
+    hook.write_text(f"#!/bin/sh\ncp {shlex.quote(str(src))} {shlex.quote(str(dst))}\n")
+    hook.chmod(0o755)
+
+
+def same_length_edit(data: bytes) -> bytes:
+    """Different bytes of the same length, so only a content hash tells them apart."""
+    edited = data.replace(b"original", b"ORIGINAL")
+    assert edited != data
+    assert len(edited) == len(data)
+    return edited
 
 
 class TestExistingDestinations:
@@ -160,6 +182,7 @@ class TestCommitFailures:
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
         s = make_simple(monkeypatch, tmp_path, THREE)
+        adopted = write_file(s.destination(BETA), s.original(BETA).read_bytes())
         install_failing_hook(s.mirror)
         originals = {rel: s.original(rel).read_bytes() for rel in THREE}
         vault_before = snapshot(s.vault_repo)
@@ -171,8 +194,11 @@ class TestCommitFailures:
         assert (result.error or "").startswith("mirror commit failed: ")
         assert (result.error or "").endswith("; the copies were removed and every original is untouched")
         for rel, data in originals.items():
-            assert not s.destination(rel).exists()
             assert s.original(rel).read_bytes() == data
+        assert not s.destination(ALPHA).exists()
+        assert not s.destination(GAMMA).exists()
+        assert adopted.read_bytes() == originals[BETA]
+        assert git(s.mirror, "ls-files", "--", f"articles/{BETA}").stdout == ""
         assert snapshot(s.vault_repo) == vault_before
         assert commit_count(s.mirror) == mirror_count
         assert staged(s.mirror) == {MIRROR_STAGED}
@@ -251,8 +277,13 @@ class TestCopyFailures:
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
         s = make_simple(monkeypatch, tmp_path, THREE)
+        unrelated = [
+            write_file(s.destination(f"{month}/Unrelated.md"), f"kept in {month}\n") for month in (MONTH_A, MONTH_B)
+        ]
+        commit_only(s.mirror, *unrelated)
         originals = {rel: s.original(rel).read_bytes() for rel in THREE}
         vault_before = snapshot(s.vault_repo)
+        mirror_before = worktree(s.mirror)
         mirror_head = head(s.mirror)
         targets = patch_link(monkeypatch, lambda _target, n: KeyboardInterrupt() if n == 2 else None)
 
@@ -266,10 +297,16 @@ class TestCopyFailures:
         assert head(s.mirror) == mirror_head
         assert staged(s.mirror) == {MIRROR_STAGED}
         assert snapshot(s.vault_repo) == vault_before
+        assert worktree(s.mirror) == mirror_before
+        for path in unrelated:
+            assert path.read_text() == f"kept in {path.parent.relative_to(s.mirror / 'articles').as_posix()}\n"
+
+
+ALPHA_EDITED = same_length_edit(f"# Alpha\n\noriginal of {ALPHA}\n".encode())
 
 
 def _edit_source(s: Scratch) -> None:
-    write_file(s.original(ALPHA), b"edited after the plan\n")
+    write_file(s.original(ALPHA), same_length_edit(s.original(ALPHA).read_bytes()))
 
 
 def _create_destination(s: Scratch) -> None:
@@ -279,6 +316,11 @@ def _create_destination(s: Scratch) -> None:
 def _commit_owner_edit(s: Scratch) -> None:
     note = s.note(simple_note_name(ALPHA))
     commit_only(s.vault_repo, write_file(note, note.read_bytes().replace(b"Body text.", b"Owner edit.")))
+
+
+def _commit_same_length_owner_edit(s: Scratch) -> None:
+    note = s.note(simple_note_name(ALPHA))
+    commit_only(s.vault_repo, write_file(note, note.read_bytes().replace(b"Body text.", b"Body TEXT.")))
 
 
 def _dirty_with_planned_bytes(s: Scratch) -> None:
@@ -307,7 +349,7 @@ class TestPremiseDrift:
 
         assert result.success, result.error
         assert skipped(result)[str(s.original(ALPHA))] == "source changed since the plan"
-        assert s.original(ALPHA).read_bytes() == b"edited after the plan\n"
+        assert s.original(ALPHA).read_bytes() == ALPHA_EDITED
         assert not s.destination(ALPHA).exists()
         assert head_files(s.mirror) == {f"articles/{BETA}"}
         assert head_files(s.vault_repo) == {note_path(BETA)}
@@ -329,12 +371,12 @@ class TestPremiseDrift:
     def test_note_edited_and_committed_after_planning_is_skipped_and_its_original_kept(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        s, result = self._drift(monkeypatch, tmp_path, _commit_owner_edit)
+        s, result = self._drift(monkeypatch, tmp_path, _commit_same_length_owner_edit)
 
         note = s.note(simple_note_name(ALPHA))
         assert result.success, result.error
         assert skipped(result)[str(note)] == "note changed since the plan"
-        assert "Owner edit." in note.read_text()
+        assert "Body TEXT." in note.read_text()
         assert s.citation(ALPHA) not in note.read_text()
         assert kept(result) == {str(s.original(ALPHA)): NOT_REPOINTED_REASON}
         assert head_files(s.mirror) == {f"articles/{ALPHA}", f"articles/{BETA}"}
@@ -352,6 +394,25 @@ class TestPremiseDrift:
         assert s.citation(ALPHA) not in note.read_text()
         assert kept(result) == {str(s.original(ALPHA)): NOT_REPOINTED_REASON}
         assert s.original(ALPHA).is_file()
+
+    def test_original_edited_after_both_commits_is_kept_with_its_new_bytes(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        s = make_simple(monkeypatch, tmp_path, (ALPHA, BETA))
+        planned = s.original(ALPHA).read_bytes()
+        edited = write_file(tmp_path / "edited-alpha", same_length_edit(planned))
+        install_post_commit_copy(s.vault_repo, edited, s.original(ALPHA))
+
+        result = run(s.services())
+
+        assert result.success, result.error
+        assert result.metadata["vault_commit"] == head(s.vault_repo)
+        assert head_files(s.vault_repo) == {note_path(ALPHA), note_path(BETA)}
+        assert kept(result) == {str(s.original(ALPHA)): "source changed since the plan"}
+        assert s.original(ALPHA).read_bytes() == edited.read_bytes()
+        assert s.destination(ALPHA).read_bytes() == planned
+        assert removed(result) == {str(s.original(BETA))}
+        assert not s.original(BETA).exists()
 
 
 def test_205_originals_and_205_linking_notes_make_one_commit_per_repository(

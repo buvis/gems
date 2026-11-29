@@ -181,6 +181,8 @@ FULL_JUNK = {
     f"{MONTH_A}/._Alpha.md": b"resource fork junk",
     f".trash/{MONTH_A}/Trashed.md": b"# Trashed\n",
 }
+LINKED_DIR = "2025/linked"  # a symlink to a directory outside the legacy archive
+OUTSIDE_FILE = "outside-dir/Outside.md"  # under tmp_path; the file LINKED_DIR exposes
 FULL_REMOVED = (ALPHA, DOTNET, DATA, BETA)
 NOT_REPOINTED = (GAMMA, ZETA, ETA, THETA)
 NOT_REPOINTED_REASON = "a note that links to it was not repointed"
@@ -235,6 +237,8 @@ def build_full(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Full:
         legacy=legacy,
     )
     create_symlink(legacy / MONTH_A / "Shortcut.md", Path("Alpha.md"))
+    _write(tmp_path / OUTSIDE_FILE, b"# Outside\n")
+    create_symlink(legacy / LINKED_DIR, (tmp_path / OUTSIDE_FILE).parent)
     dirty = scratch.note("dirty.md")
     dirty.write_text(dirty.read_text().replace("Body text.", "Body text, edited locally."))
     scratch.note("untracked.md").write_text(note_text("Untracked", [file_url(legacy / THETA)]))
