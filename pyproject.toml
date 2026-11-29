@@ -218,6 +218,7 @@ combine-as-imports = true
 "src/tools/bim/commands/tx/status.py" = ["PLR0913"]
 "src/tools/bim/commands/tx/shared/staging.py" = ["PLR0913"]
 "src/tools/bim/commands/tx/shared/render.py" = ["PLR0913"]
+"src/tools/bim/commands/tx/shared/conflicts.py" = ["PLR0913"]
 # Engram port (PRD 00174): parity forbids the code changes these rules ask for. sha1 is the git blob
 # hash that keys stored chunks (S324); SQL text and signatures are the standalone contract (S608,
 # PLR0913, PLR0917); branch shapes stay byte-for-byte (PLR0911/0912/0915); pack.py's unused id_ is a
