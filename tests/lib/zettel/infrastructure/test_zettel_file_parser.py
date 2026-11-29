@@ -12,6 +12,56 @@ EARLIER_FILE_SYSTEM_DATE = datetime(2001, 2, 3, 4, 5, 6, tzinfo=timezone.utc)
 INDIA = timezone(timedelta(hours=5, minutes=30))
 # ASCII digits -> fullwidth digits (U+FF10..U+FF19), Unicode decimal digits that str.isdigit() accepts.
 FULLWIDTH = str.maketrans("0123456789", "".join(chr(0xFF10 + digit) for digit in range(10)))
+# ASCII digits -> Arabic-Indic digits (U+0660..U+0669).
+ARABIC_INDIC = str.maketrans("0123456789", "".join(chr(0x0660 + digit) for digit in range(10)))
+
+
+def _at_2024_01_15_14_30(second: int) -> datetime:
+    return datetime(2024, 1, 15, 14, 30, second, tzinfo=timezone.utc)
+
+
+UNICODE_DIGIT_CASES = [
+    (f"202401151430{'22'.translate(FULLWIDTH)} note.md", _at_2024_01_15_14_30(22)),
+    (f"202401151430{'05'.translate(FULLWIDTH)}.md", _at_2024_01_15_14_30(5)),
+    (f"202401151430{'00'.translate(FULLWIDTH)}.md", _at_2024_01_15_14_30(0)),
+    (f"202401151430{'45'.translate(FULLWIDTH)} note.md", _at_2024_01_15_14_30(45)),
+    (f"202401151430{'58'.translate(FULLWIDTH)} note.md", _at_2024_01_15_14_30(58)),
+    (f"202401151430{'59'.translate(FULLWIDTH)} note.md", _at_2024_01_15_14_30(59)),
+    (f"202401151430{'60'.translate(FULLWIDTH)} note.md", _at_2024_01_15_14_30(59)),
+    (f"202401151430{'75'.translate(FULLWIDTH)} note.md", _at_2024_01_15_14_30(59)),
+    (f"202401151430{'80'.translate(FULLWIDTH)} note.md", _at_2024_01_15_14_30(59)),
+    (f"202401151430{'99'.translate(FULLWIDTH)}.md", _at_2024_01_15_14_30(59)),
+    (f"202401151430{'22'.translate(ARABIC_INDIC)} note.md", _at_2024_01_15_14_30(22)),
+    (f"202401151430{'2'.translate(FULLWIDTH)}2 note.md", _at_2024_01_15_14_30(22)),
+    (f"2024011514306{'0'.translate(FULLWIDTH)} note.md", _at_2024_01_15_14_30(59)),
+    (f"{'20240115143022'.translate(FULLWIDTH)} note.md", _at_2024_01_15_14_30(22)),
+    (f"{'20230704235901'.translate(FULLWIDTH)}.md", datetime(2023, 7, 4, 23, 59, 1, tzinfo=timezone.utc)),
+    (f"{'202401151430'.translate(FULLWIDTH)} note.md", _at_2024_01_15_14_30(0)),
+]
+UNICODE_DIGIT_IDS = [
+    "fullwidth-22-stays",
+    "fullwidth-05-stays",
+    "fullwidth-00-stays",
+    "fullwidth-45-stays",
+    "fullwidth-58-stays",
+    "fullwidth-59-stays",
+    "fullwidth-60-to-59",
+    "fullwidth-75-to-59",
+    "fullwidth-80-to-59",
+    "fullwidth-99-to-59",
+    "arabic-indic-22-stays",
+    "mixed-fullwidth-ascii-22-stays",
+    "mixed-ascii-fullwidth-60-to-59",
+    "all-fullwidth",
+    "all-fullwidth-other-date",
+    "all-fullwidth-12-digits",
+]
+UNICODE_FALLBACK_FILE_NAMES = [
+    f"{'20241315143022'.translate(FULLWIDTH)} note.md",
+    f"{'20240230143022'.translate(FULLWIDTH)} note.md",
+    f"{'202413151430'.translate(FULLWIDTH)} note.md",
+]
+UNICODE_FALLBACK_FILE_NAME_IDS = ["fullwidth-14-month-13", "fullwidth-14-february-30", "fullwidth-12-month-13"]
 
 SUFFIX_CASES = [
     (f"202401151430{second} note.md", datetime(2024, 1, 15, 14, 30, 59, tzinfo=timezone.utc))
@@ -164,26 +214,7 @@ class TestGetDateFromFile:
         mock_reader.get_creation_datetime.assert_called_once_with(f)
         mock_reader.get_first_commit_datetime.assert_called_once_with(f)
 
-    @pytest.mark.parametrize(
-        ("file_name", "expected"),
-        [
-            (
-                f"202401151430{'22'.translate(FULLWIDTH)} note.md",
-                datetime(2024, 1, 15, 14, 30, 22, tzinfo=timezone.utc),
-            ),
-            (f"202401151430{'05'.translate(FULLWIDTH)}.md", datetime(2024, 1, 15, 14, 30, 5, tzinfo=timezone.utc)),
-            (
-                f"202401151430{'60'.translate(FULLWIDTH)} note.md",
-                datetime(2024, 1, 15, 14, 30, 59, tzinfo=timezone.utc),
-            ),
-            (f"202401151430{'99'.translate(FULLWIDTH)}.md", datetime(2024, 1, 15, 14, 30, 59, tzinfo=timezone.utc)),
-            (
-                f"{'20240115143022'.translate(FULLWIDTH)} note.md",
-                datetime(2024, 1, 15, 14, 30, 22, tzinfo=timezone.utc),
-            ),
-        ],
-        ids=["fullwidth-22-stays", "fullwidth-05-stays", "fullwidth-60-to-59", "fullwidth-99-to-59", "all-fullwidth"],
-    )
+    @pytest.mark.parametrize(("file_name", "expected"), UNICODE_DIGIT_CASES, ids=UNICODE_DIGIT_IDS)
     @patch(READER)
     def test_filename_seconds_suffix_is_numeric(
         self, mock_reader, tmp_path, file_name: str, expected: datetime
@@ -201,3 +232,19 @@ class TestGetDateFromFile:
         assert f"{result:%Y%m%d%H%M%S}" == f"{expected:%Y%m%d%H%M%S}"
         mock_reader.get_creation_datetime.assert_not_called()
         mock_reader.get_first_commit_datetime.assert_not_called()
+
+    @pytest.mark.parametrize("file_name", UNICODE_FALLBACK_FILE_NAMES, ids=UNICODE_FALLBACK_FILE_NAME_IDS)
+    @patch(READER)
+    def test_invalid_unicode_digit_date_falls_back_to_file_date(self, mock_reader, tmp_path, file_name: str) -> None:
+        mock_reader.get_creation_datetime.return_value = EARLIER_FILE_SYSTEM_DATE
+        mock_reader.get_first_commit_datetime.return_value = datetime(2023, 5, 2, 10, tzinfo=timezone.utc)
+        assert not file_name.isascii()
+        f = tmp_path / file_name
+        f.touch()
+
+        result = _get_date_from_file(f)
+
+        assert result == EARLIER_FILE_SYSTEM_DATE
+        assert f"{result:%Y%m%d%H%M%S}" == f"{EARLIER_FILE_SYSTEM_DATE:%Y%m%d%H%M%S}"
+        mock_reader.get_creation_datetime.assert_called_once_with(f)
+        mock_reader.get_first_commit_datetime.assert_called_once_with(f)
