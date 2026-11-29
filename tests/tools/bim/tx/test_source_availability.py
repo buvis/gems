@@ -57,6 +57,11 @@ def _triples(diagnostics: Iterable[Diagnostic]) -> list[tuple[str, str, str]]:
     return sorted((d.path, d.rule, d.message) for d in diagnostics)
 
 
+def _row(path: str, rule: str, message: str, line: int | None = None) -> dict[str, object]:
+    """One JSON row; ``line`` is ``None`` like the validator's own ``source-shape`` rows."""
+    return {"path": path, "rule": rule, "message": message, "line": line}
+
+
 def _write_pair(tx_notes: TxNoteBuilder, a_sources: str | None, b_sources: str | None = None) -> None:
     """Write an index and two concept notes; each ``*_sources`` is one ``source::`` value or no line."""
     tx_notes.write(tx_notes.index(members=[(A_ID, A_TITLE), (B_ID, B_TITLE)]), INDEX_ID)
@@ -88,7 +93,7 @@ def paths(tx_vault: TxVault) -> TiromexPaths:
 
 @pytest.fixture
 def git_root(tmp_path: Path) -> Path:
-    """A ``git`` mirror root with a file, a directory, an inside symlink and two escaping symlinks."""
+    """A ``git`` mirror root with files, a directory, an inside symlink and three escaping symlinks."""
     base = tmp_path.resolve()
     outside = base / "outside"
     outside.mkdir()
@@ -96,6 +101,8 @@ def git_root(tmp_path: Path) -> Path:
     root = base / "m-git"
     (root / "papers" / "drafts").mkdir(parents=True)
     (root / "papers" / "gettier.pdf").write_bytes(b"gettier")
+    (root / "papers" / "ref.pdf").symlink_to(outside / "secret.pdf")
+    (root / "out-ok.pdf").write_bytes(b"ok")
     (root / "inside.pdf").symlink_to(Path("papers") / "gettier.pdf")
     (root / "out-file.pdf").symlink_to(outside / "secret.pdf")
     (root / "out-dir").symlink_to(outside, target_is_directory=True)
@@ -132,12 +139,16 @@ class TestSourceAvailability:
     def test_found_sources_in_each_root_give_nothing(
         self, paths: TiromexPaths, tx_notes: TxNoteBuilder, roots: MirrorRoots
     ) -> None:
-        _write_pair(tx_notes, "mirror:git/papers/gettier.pdf, mirror:git/inside.pdf", "mirror:scans/2026/receipt.pdf")
+        _write_pair(
+            tx_notes,
+            "mirror:git/papers/gettier.pdf, mirror:git/inside.pdf, mirror:git/out-ok.pdf",
+            "mirror:scans/2026/receipt.pdf",
+        )
 
         assert validate_tiromex(paths) == []
         assert source_availability(paths, roots) == ([], [])
 
-    @pytest.mark.parametrize("root", ["books", "gone", "gitx", "scan", "papers"])
+    @pytest.mark.parametrize("root", ["books", "gone", "gitx", "scan", "papers", "GIT"])
     def test_root_not_on_this_host_is_a_not_on_host_notice(
         self, paths: TiromexPaths, tx_notes: TxNoteBuilder, roots: MirrorRoots, root: str
     ) -> None:
@@ -171,7 +182,9 @@ class TestSourceAvailability:
         assert errors == []
         assert _triples(notices) == [(B_PATH, MISSING, _missing(value, root))]
 
-    @pytest.mark.parametrize("value", ["mirror:git/out-file.pdf", "mirror:git/out-dir/secret.pdf"])
+    @pytest.mark.parametrize(
+        "value", ["mirror:git/out-file.pdf", "mirror:git/out-dir/secret.pdf", "mirror:git/papers/ref.pdf"]
+    )
     def test_symlink_that_leaves_the_root_is_an_escape_error(
         self, paths: TiromexPaths, tx_notes: TxNoteBuilder, roots: MirrorRoots, value: str
     ) -> None:
@@ -187,34 +200,49 @@ class TestSourceAvailability:
     ) -> None:
         _write_pair(
             tx_notes,
-            "mirror:git/lost.pdf, mirror:books/plato.pdf, mirror:git/papers/gettier.pdf",
-            "mirror:scans/2026/receipt.pdf, mirror:scans/lost.pdf, mirror:gone/x.pdf, mirror:git/out-file.pdf",
+            "mirror:git/lost.pdf, mirror:books/plato.pdf, mirror:git/papers/gettier.pdf, mirror:git/out-file.pdf",
+            "mirror:scans/2026/receipt.pdf, mirror:scans/lost.pdf, mirror:gone/x.pdf, mirror:git/out-file.pdf, "
+            "mirror:git/lost.pdf, mirror:books/plato.pdf",
         )
 
         errors, notices = source_availability(paths, roots)
 
-        assert _triples(errors) == [(B_PATH, ESCAPE, _escape("mirror:git/out-file.pdf", "git"))]
+        assert _triples(errors) == [
+            (A_PATH, ESCAPE, _escape("mirror:git/out-file.pdf", "git")),
+            (B_PATH, ESCAPE, _escape("mirror:git/out-file.pdf", "git")),
+        ]
         assert _triples(notices) == sorted(
             [
                 (A_PATH, MISSING, _missing("mirror:git/lost.pdf", "git")),
                 (A_PATH, NOT_ON_HOST, _not_on_host("mirror:books/plato.pdf")),
                 (B_PATH, MISSING, _missing("mirror:scans/lost.pdf", "scans")),
                 (B_PATH, NOT_ON_HOST, _not_on_host("mirror:gone/x.pdf")),
+                (B_PATH, MISSING, _missing("mirror:git/lost.pdf", "git")),
+                (B_PATH, NOT_ON_HOST, _not_on_host("mirror:books/plato.pdf")),
             ]
         )
 
-    def test_skips_bad_shapes_index_notes_and_unparseable_notes(
+    def test_skips_bad_shapes_index_notes_and_unparseable_notes_but_checks_good_sources_beside_them(
         self, tx_vault: TxVault, paths: TiromexPaths, tx_notes: TxNoteBuilder, roots: MirrorRoots
     ) -> None:
-        _write_pair(tx_notes, "mirror:books/../plato.pdf, mirror:/gone/x.pdf", "mirror:git")
+        _write_pair(
+            tx_notes,
+            "mirror:books/../plato.pdf, mirror:/gone/x.pdf, mirror:git/lost.pdf",
+            "mirror:git, mirror:git/., mirror:books/plato.pdf",
+        )
         index = tx_vault.folder / f"{INDEX_ID}.md"
         index.write_text(index.read_text(encoding="utf-8") + "\n---\n\n- source:: mirror:books/plato.pdf\n")
         (tx_vault.folder / "broken.md").write_text("no front matter here\n", encoding="utf-8")
 
         rules = {(d.path, d.rule) for d in validate_tiromex(paths)}
+        errors, notices = source_availability(paths, roots)
 
         assert {(A_PATH, "source-shape"), (B_PATH, "source-shape")} <= rules
-        assert source_availability(paths, roots) == ([], [])
+        assert errors == []
+        assert _triples(notices) == [
+            (A_PATH, MISSING, _missing("mirror:git/lost.pdf", "git")),
+            (B_PATH, NOT_ON_HOST, _not_on_host("mirror:books/plato.pdf")),
+        ]
 
     def test_result_follows_the_given_mirror_roots(
         self, paths: TiromexPaths, tx_notes: TxNoteBuilder, git_root: Path
@@ -250,10 +278,14 @@ class TestCommandTxValidateMirrors:
             f"{B_PATH}: {_missing('mirror:scans/lost.pdf', 'scans')}",
         ]
 
-    def test_text_escape_joins_the_errors_and_fails(
+    def test_text_escape_joins_the_errors_and_fails_and_keeps_the_notices(
         self, paths: TiromexPaths, tx_notes: TxNoteBuilder, roots: MirrorRoots
     ) -> None:
-        _write_pair(tx_notes, "mirror:git/out-dir/secret.pdf", "mirror:books/../plato.pdf")
+        _write_pair(
+            tx_notes,
+            "mirror:git/out-dir/secret.pdf, mirror:git/lost.pdf",
+            "mirror:books/../plato.pdf, mirror:books/plato.pdf",
+        )
         shape = [f"{d.path}: [{d.rule}] {d.message}" for d in validate_tiromex(paths)]
         escape = f"{A_PATH}: [{ESCAPE}] {_escape('mirror:git/out-dir/secret.pdf', 'git')}"
 
@@ -266,6 +298,8 @@ class TestCommandTxValidateMirrors:
         assert header == "2 validation error(s):"
         assert sorted(lines) == sorted([*shape, escape])
         assert result.metadata == {"error_count": 2}
+        assert result.info == [f"{B_PATH}: {_not_on_host('mirror:books/plato.pdf')}"]
+        assert result.warnings == [f"{A_PATH}: {_missing('mirror:git/lost.pdf', 'git')}"]
 
     def test_json_notices_stay_in_the_payload_and_keep_it_clean(
         self, paths: TiromexPaths, tx_notes: TxNoteBuilder, roots: MirrorRoots
@@ -277,32 +311,31 @@ class TestCommandTxValidateMirrors:
         payload = json.loads(result.output or "")
         assert result.success is True
         assert (payload["clean"], payload["error_count"], payload["errors"]) == (True, 0, [])
-        assert all(set(notice) == {"path", "rule", "message", "line"} for notice in payload["notices"])
-        assert sorted((n["path"], n["rule"], n["message"]) for n in payload["notices"]) == [
-            (A_PATH, MISSING, _missing("mirror:git/lost.pdf", "git")),
-            (A_PATH, NOT_ON_HOST, _not_on_host("mirror:books/plato.pdf")),
+        assert sorted(payload["notices"], key=lambda n: (n["path"], n["rule"])) == [
+            _row(A_PATH, MISSING, _missing("mirror:git/lost.pdf", "git")),
+            _row(A_PATH, NOT_ON_HOST, _not_on_host("mirror:books/plato.pdf")),
         ]
         assert result.info == []
         assert result.warnings == []
 
-    def test_json_escape_is_an_error_beside_the_notices(
+    def test_json_escape_is_an_error_beside_the_validator_errors_and_the_notices(
         self, paths: TiromexPaths, tx_notes: TxNoteBuilder, roots: MirrorRoots
     ) -> None:
-        _write_pair(tx_notes, "mirror:git/out-file.pdf", "mirror:gone/x.pdf")
+        _write_pair(tx_notes, "mirror:git/out-file.pdf", "mirror:gone/x.pdf, mirror:books/../plato.pdf")
+        (shape,) = validate_tiromex(paths)
 
         result = CommandTxValidate(paths, as_json=True, mirrors=roots).execute()
 
         payload = json.loads(result.output or "")
         assert result.success is False
         assert payload["clean"] is False
-        assert payload["error_count"] == 1
-        assert [(e["path"], e["rule"], e["message"]) for e in payload["errors"]] == [
-            (A_PATH, ESCAPE, _escape("mirror:git/out-file.pdf", "git"))
+        assert payload["error_count"] == 2
+        assert sorted(payload["errors"], key=lambda e: (e["path"], e["rule"])) == [
+            _row(A_PATH, ESCAPE, _escape("mirror:git/out-file.pdf", "git")),
+            _row(B_PATH, "source-shape", shape.message, shape.line),
         ]
-        assert [(n["path"], n["rule"], n["message"]) for n in payload["notices"]] == [
-            (B_PATH, NOT_ON_HOST, _not_on_host("mirror:gone/x.pdf"))
-        ]
-        assert result.metadata == {"error_count": 1}
+        assert payload["notices"] == [_row(B_PATH, NOT_ON_HOST, _not_on_host("mirror:gone/x.pdf"))]
+        assert result.metadata == {"error_count": 2}
 
     @pytest.mark.parametrize("as_json", [False, True])
     def test_no_mirrors_keeps_todays_output(self, paths: TiromexPaths, tx_notes: TxNoteBuilder, as_json: bool) -> None:
@@ -322,23 +355,31 @@ class TestCommandTxValidateMirrors:
 
 class TestTxValidateCliMirrors:
     @pytest.mark.parametrize("configured", [True, False])
-    def test_text_reports_notices_from_the_configured_roots_and_exits_0(
-        self, tx_notes: TxNoteBuilder, git_root: Path, monkeypatch: pytest.MonkeyPatch, configured: bool
+    def test_text_reports_notices_from_the_config_file_roots_and_exits_0(
+        self, tx_vault: TxVault, tx_notes: TxNoteBuilder, git_root: Path, scans_root: Path, configured: bool
     ) -> None:
         if configured:
-            monkeypatch.setenv("BUVIS_BIM_MIRRORS__GIT", str(git_root))
-        _write_pair(tx_notes, "mirror:git/lost.pdf", "mirror:scans/2026/receipt.pdf")
+            (tx_vault.config_dir / "buvis-bim.yaml").write_text(
+                f"mirrors:\n  git: {git_root}\n  scans: {scans_root}\n", encoding="utf-8"
+            )
+        _write_pair(tx_notes, "mirror:git/lost.pdf", "mirror:scans/2026/receipt.pdf, mirror:scans/lost.pdf")
 
         result = _invoke("tx", "validate")
 
         output = _flat(result.output)
         assert result.exit_code == 0
-        assert _flat(f"{B_PATH}: {_not_on_host('mirror:scans/2026/receipt.pdf')}") in output
         if configured:
             assert _flat(f"{A_PATH}: {_missing('mirror:git/lost.pdf', 'git')}") in output
-            assert _flat(_not_on_host("mirror:git/lost.pdf")) not in output
+            assert _flat(f"{B_PATH}: {_missing('mirror:scans/lost.pdf', 'scans')}") in output
+            assert "isnotonthishost" not in output
+            assert "receipt.pdf" not in output
         else:
-            assert _flat(f"{A_PATH}: {_not_on_host('mirror:git/lost.pdf')}") in output
+            for path, value in (
+                (A_PATH, "mirror:git/lost.pdf"),
+                (B_PATH, "mirror:scans/2026/receipt.pdf"),
+                (B_PATH, "mirror:scans/lost.pdf"),
+            ):
+                assert _flat(f"{path}: {_not_on_host(value)}") in output
             assert "ismissingfrommirrorroot" not in output
 
     def test_json_puts_notices_only_in_the_payload(
