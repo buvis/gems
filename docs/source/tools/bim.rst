@@ -1180,7 +1180,7 @@ The top-level ``llm:`` map in the bim config names the LLM backends that bim
 can use. Each entry has a ``kind``. ``bim doc`` picks entries by name with
 ``doc.classifier.backend`` (primary) and ``doc.classifier.fallback``. When
 ``fallback`` is not set, the fallback is the primary entry. ``tx.backend``
-also names an entry; later ``bim tx`` work uses it.
+also names an entry; ``bim tx ingest`` uses it (see `bim tx ingest`_).
 
 .. code-block:: yaml
 
@@ -1264,15 +1264,16 @@ bim tx
 ------
 
 Tiromex: concept notes kept in one folder of the zettelkasten. Each note holds
-one idea, with structured claims, doubts and relations. The four ``bim tx``
-commands create, check, export and summarize these notes. The note format is
+one idea, with structured claims, doubts and relations. The ``bim tx``
+commands create, check, export and summarize these notes, and ``bim tx
+ingest`` writes new ones from mirror files through an LLM. The note format is
 defined in ``docs/reference/bim/tiromex/zettel-format-specification.md``.
 
 The tiromex folder is ``<path_zettelkasten>/<tiromex_folder>/``, by default
 ``~/bim/notes/tiromex/``. ``tiromex_folder`` must be one plain folder name. A
 folder that is a symlink, or that resolves anywhere else, is refused and the
-command exits 1. tx reads every ``*.md`` file under the folder and nothing
-outside it.
+command exits 1. tx reads every ``*.md`` file under the folder. ``bim tx
+ingest`` and ``bim tx status`` also scan the mirror roots.
 
 Settings live in the bim config: ``tiromex_folder`` at the top level and the
 ``tx`` block below it.
@@ -1296,13 +1297,18 @@ Settings live in the bim config: ``tiromex_folder`` at the top level and the
      - Folder under ``path_zettelkasten`` that holds the tiromex notes
    * - ``tx.backend``
      - ``claude``
-     - Reserved for tx runs; none of the four commands reads it
+     - The ``llm:`` entry that ``bim tx ingest`` uses
    * - ``tx.max_sources_per_run``
      - ``5``
-     - Reserved for tx runs; none of the four commands reads it
+     - Most sources one ``bim tx ingest`` run takes; the rest wait for the
+       next run
    * - ``tx.source_timeout_seconds``
      - ``900``
-     - Reserved for tx runs; none of the four commands reads it
+     - Seconds the backend gets for each source in ``bim tx ingest``
+   * - ``tx.mirror_settle_minutes``
+     - ``10``
+     - ``bim tx ingest`` and ``bim tx status`` leave a mirror file alone
+       until it is unchanged for this many minutes (``0`` turns this off)
    * - ``tx.max_zettel_body_lines``
      - ``60``
      - Most non-blank body lines (H1 included) a concept or index note may
@@ -1319,10 +1325,10 @@ Settings live in the bim config: ``tiromex_folder`` at the top level and the
        concept note is a prune candidate
    * - ``tx.git_identity_name``
      - ``bim-tx``
-     - Reserved for tx runs; none of the four commands reads it
+     - Git name that ``bim tx ingest`` commits as
    * - ``tx.git_identity_email``
      - ``bim-tx@localhost``
-     - Reserved for tx runs; none of the four commands reads it
+     - Git email that ``bim tx ingest`` commits as
 
 Env vars: ``BUVIS_BIM_TIROMEX_FOLDER``, and one ``BUVIS_BIM_TX__<KEY>`` per
 ``tx`` key, with a double underscore between ``TX`` and the key, for example
@@ -1336,7 +1342,7 @@ is unreadable, or when the last run is older than
 ``tx.maintenance_window_days``. ``status`` shows the same fact in its own
 output. The state is the ``last_maintain`` value in
 ``$XDG_STATE_HOME/bim/tx/state.json`` (else
-``~/.local/state/bim/tx/state.json``). None of the four commands writes it.
+``~/.local/state/bim/tx/state.json``). No ``bim tx`` command writes it.
 
 Machine output (``validate --json``, ``export-claims`` without ``--out``) goes
 to stdout with no console markers and no wrapping. Warnings and errors of
@@ -1431,6 +1437,113 @@ concept note, in note-path order, then claim order. Each row holds
 strings. Rejected notes are included. Each note that cannot be parsed is
 skipped with one warning on stderr.
 
+bim tx ingest
+~~~~~~~~~~~~~
+
+Turn mirror files into concept notes through an LLM backend, with one git
+commit for each source file.
+
+.. code-block:: bash
+
+    bim tx ingest
+    bim tx ingest --dry-run
+    bim tx ingest ~/git/notes/articles/2026/retries.md
+    bim tx ingest --backend local --max-sources 2 --timeout 300
+
+Options:
+
+- ``PATH`` - ingest this one file only. It must be a file under a mirror root
+  of this host (see "Mirror roots"), else the command exits 1. bim reads the
+  file in place and never copies it. ``PATH`` skips the settle window and the
+  source cap. When the file is unchanged since its last ingest, the command
+  warns ``unchanged, nothing to ingest: <citation>`` and does nothing.
+- ``--backend NAME`` - the ``llm:`` entry to use (default: ``tx.backend``)
+- ``--max-sources N`` - most sources to ingest in this run (default:
+  ``tx.max_sources_per_run``)
+- ``--timeout SECONDS`` - seconds the backend gets for each source (default:
+  ``tx.source_timeout_seconds``)
+- ``--dry-run`` - list what a run would do and write nothing. A dry run calls
+  no backend and does not take the lock.
+
+``--max-sources`` and ``--timeout`` must be at least 1. The vault root must be
+a git work tree, else the command exits 1.
+
+Selection: ingest scans every ``*.md`` file in the mirror roots of this host,
+sorted by root name, then path. It skips names that start with ``.`` and
+files over 1 MiB (with a warning). A root with no path on this host gives the
+warning ``mirror root not on this host: <name>``. Each file lands in one group:
+
+- settling: the file changed in the last ``tx.mirror_settle_minutes`` minutes
+  (default 10). Ingest leaves it alone until it settles.
+- pending: the file is new, its content changed since its last ingest, or a
+  concept note cites it but bim has no record of it.
+- deferred: pending files past the cap (``--max-sources``, else
+  ``tx.max_sources_per_run``). A later run takes them.
+- move: a new path holds the same content as a file that is gone from its
+  recorded path. Ingest repoints the ``source::`` citations of the notes that
+  cite the old path, with no LLM call, in its own commit
+  ``tx ingest: move <old> -> <new>``.
+- ambiguous: the content matches a gone file, but not one to one. Ingest
+  skips the file and lists it. Run ``bim tx ingest PATH`` to ingest it as a
+  new source.
+
+A file that is unchanged since its last ingest is in no group.
+
+What a run does:
+
+1. It takes the vault lock. When another run holds it, the command warns
+   ``another bim tx run holds the lock: <path>``, prints ``nothing done``,
+   writes nothing and exits 0.
+2. It runs the moves.
+3. It sends each pending source, in order, to the backend, with the notes that
+   already cite that source and the claims of the other concept notes. A
+   changed source edits only its own notes (the notes that cite it). It can
+   also add new notes, links, conflict doubts and index note members.
+4. It commits each source on its own, as ``tx ingest: <citation>``, under the
+   tx git identity (``tx.git_identity_name``, ``tx.git_identity_email``). The
+   commit holds only the notes the source wrote and the run journal.
+
+When another writer changed a note (uncommitted changes, or a change during
+the backend call), ingest does not touch it. The journal gets the line
+``skipped changed file: <path> (<why>)``, and the rest of the source still
+lands. When the skipped note is one of the source's own notes, the source
+stays pending and the next run tries it again.
+
+A source fails when bim cannot read it, when it changes during the run, or
+when the backend fails or returns a reply that bim cannot use. The run goes on
+with the next source. At the end the command exits 1 with
+``<n> source(s) failed``.
+
+Journal: each run that commits, moves, skips or fails something writes one
+``tx-run`` note under ``<tiromex>/runs/``. It lists the sources committed,
+failed, moved, deferred and ambiguous, the notes created and edited, the
+conflicts and the skipped files.
+
+Output: one line per item, ``committed: <citation>``,
+``failed: <citation>: <reason>``, ``moved: <old> -> <new>``,
+``deferred: <citation>``,
+``settling: <citation>`` or ``ambiguous: <citation>``, or
+``nothing to ingest``. A dry run prints ``would ingest: <citation>``,
+``move: <old> -> <new>``, ``settling:``, ``deferred:`` and ``ambiguous:``
+lines, or ``nothing to ingest``.
+
+Backend: ``--backend``, else ``tx.backend`` (default ``claude``), names an
+entry of the ``llm:`` map (see `Shared LLM backends`_). ``claude`` works
+without an entry. Ingest runs as an unattended run, so a ``command`` backend
+needs ``unattended: true``. An unknown name, or a ``command`` backend without
+that flag, stops the command with exit 1.
+
+State: ingest records the content hash of each source it committed in
+``$XDG_STATE_HOME/bim/tx/sources-<digest>.json`` (else
+``~/.local/state/bim/tx/sources-<digest>.json``). ``<digest>`` names the vault,
+so each vault has its own file. The lock file ``<digest>.lock`` sits beside
+it. When the state file cannot be read, ingest stops with exit 1.
+
+To rebuild a lost or broken state file, delete it and run ``bim tx ingest``.
+Each source that a concept note cites counts as changed, so ingest runs it
+again and edits its own notes. No duplicate notes appear; the cost is one
+backend call per cited source.
+
 bim tx status
 ~~~~~~~~~~~~~
 
@@ -1455,6 +1568,18 @@ No options. The output lines, in order:
    ``maintenance: last_maintain unparseable (stale)``,
    ``maintenance: last run <d>d ago (stale, window <w>d)`` or
    ``maintenance: last run <d>d ago (fresh)``
+
+After the ``git:`` line, status also prints one ``sources:`` line. It uses
+the same selection as ``bim tx ingest``:
+
+- ``sources: <p> pending, <s> settling, <m> moves, <a> ambiguous``, where
+  ``<p>`` counts deferred files too. ``(not on host: <names>)`` follows when
+  mirror roots are not on this host.
+- ``sources: no mirror roots configured`` when ``mirrors`` is empty.
+- ``sources: state unreadable``, with a warning, when the ingest state file
+  cannot be read.
+
+Status writes nothing.
 
 Each note that cannot be parsed is skipped with one warning on stderr.
 

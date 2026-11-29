@@ -215,7 +215,40 @@ bim tx new --title "Knowledge is justified belief" --concept-type thesis   # pri
 bim tx validate            # exit 1 with "<path>: [rule] message" lines; --json for a report
 bim tx export-claims       # claim index as JSON on stdout; --out FILE writes it outside the vault
 bim tx status              # counts, links, prune candidates, git, maintenance
+bim tx ingest [PATH] [--backend NAME] [--max-sources N] [--timeout SECONDS] [--dry-run]
 ```
+
+- `bim tx ingest` turns mirror files (`*.md` under the `mirrors` roots of this
+  host) into concept notes through an LLM backend. It takes files sorted by
+  root, then path. It leaves a file alone until it is unchanged for
+  `tx.mirror_settle_minutes` (default 10), and takes at most
+  `tx.max_sources_per_run` files (`--max-sources`); the rest wait for the next
+  run. `--timeout` sets the backend seconds per source
+  (`tx.source_timeout_seconds`).
+- An explicit `PATH` must be a file under a configured mirror root, else exit
+  1. bim reads it in place and never copies it. `PATH` skips the settle window
+  and the cap.
+- A file whose content moved to a new path is a move: bim repoints the
+  `source::` citations by hash, with no LLM call. A changed source edits only
+  its own notes (the notes that cite it). Each source gets one commit under
+  the tx git identity (`tx.git_identity_name`, `tx.git_identity_email`).
+- bim never edits a note that another writer changed. It skips it and
+  journals `skipped changed file: <path> (<why>)`.
+- Each run with work writes one `tx-run` journal note under
+  `<tiromex>/runs/`. A failed source exits 1 with `<n> source(s) failed`.
+- `--dry-run` lists `would ingest`, `move`, `settling`, `deferred` and
+  `ambiguous` lines and writes nothing. Use it first.
+- One run at a time per vault: a second run warns
+  `another bim tx run holds the lock: <path>`, does nothing and exits 0.
+- Backend: `--backend`, else `tx.backend` (default `claude`). Other names come
+  from the `llm:` map. A `command` backend needs `unattended: true`.
+- State: `$XDG_STATE_HOME/bim/tx/sources-<digest>.json` (else
+  `~/.local/state/bim/tx/`) holds the hash of each ingested file. To restore
+  it, delete it and run `bim tx ingest`: cited sources re-ingest as changed
+  and edit their own notes, with no duplicate notes.
+- `bim tx status` adds a line
+  `sources: <p> pending, <s> settling, <m> moves, <a> ambiguous`
+  (or `sources: no mirror roots configured`).
 
 - `bim tx new` takes `--type` (`note`, `definition`, `procedure`, `cheatsheet`,
   `snippet`, `course`, `ai-prompt`; default `note`) and `--concept-type`. It
