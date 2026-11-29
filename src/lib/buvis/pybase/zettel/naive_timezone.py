@@ -45,7 +45,6 @@ def _load_core_setter() -> Callable[[str], None] | None:
 def set_naive_timezone(name: str) -> None:
     """Make ``name`` the zone for naive datetimes in Python and the Rust core.
 
-    Validate with ZoneInfo, forward to the core when it imports, then publish.
     On any error the previous zone stays active.
 
     Args:
