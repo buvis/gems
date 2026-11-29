@@ -1473,12 +1473,12 @@ sorted by root name, then path. It skips names that start with ``.`` and
 files over 1 MiB (with a warning). A root with no path on this host gives the
 warning ``mirror root not on this host: <name>``. Each file lands in one group:
 
-- settling: the file changed in the last ``tx.mirror_settle_minutes`` minutes
-  (default 10). Ingest leaves it alone until it settles.
+- settling: the file changed in the last ``tx.mirror_settle_minutes`` minutes.
+  Ingest leaves it alone until it settles.
 - pending: the file is new, its content changed since its last ingest, or a
   concept note cites it but bim has no record of it.
-- deferred: pending files past the cap (``--max-sources``, else
-  ``tx.max_sources_per_run``). A later run takes them.
+- deferred: pending files past the ``--max-sources`` cap. A later run takes
+  them.
 - move: a new path holds the same content as a file that is gone from its
   recorded path. Ingest repoints the ``source::`` citations of the notes that
   cite the old path, with no LLM call, in its own commit
