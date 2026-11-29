@@ -112,7 +112,7 @@ pub fn load_filtered(
 
 // ── Metadata cache ──────────────────────────────────────────────────────
 
-const CACHE_VERSION: u8 = 5;
+const CACHE_VERSION: u8 = 6;
 
 #[derive(Serialize, Deserialize)]
 struct CacheEntry {
@@ -124,7 +124,21 @@ struct CacheEntry {
 
 type Cache = HashMap<String, CacheEntry>;
 
-fn load_cache(path: &Path) -> Cache {
+/// Cache file body: the naive zone the entries were parsed in, then the entries.
+#[derive(Serialize, Deserialize)]
+struct CacheFile {
+    zone: String,
+    entries: Cache,
+}
+
+/// Borrowed form of `CacheFile`, so saving does not clone the cache.
+#[derive(Serialize)]
+struct CacheFileRef<'a> {
+    zone: &'a str,
+    entries: &'a Cache,
+}
+
+fn load_cache(path: &Path, zone: Tz) -> Cache {
     let bytes = match fs::read(path) {
         Ok(b) => b,
         Err(_) => return Cache::new(),
@@ -132,15 +146,22 @@ fn load_cache(path: &Path) -> Cache {
     if bytes.is_empty() || bytes[0] != CACHE_VERSION {
         return Cache::new();
     }
-    rmp_serde::from_slice(&bytes[1..]).unwrap_or_default()
+    match rmp_serde::from_slice::<CacheFile>(&bytes[1..]) {
+        Ok(file) if file.zone == zone.name() => file.entries,
+        _ => Cache::new(),
+    }
 }
 
-fn save_cache(path: &Path, cache: &Cache) {
+fn save_cache(path: &Path, cache: &Cache, zone: Tz) {
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
     }
     let mut bytes = vec![CACHE_VERSION];
-    if let Ok(encoded) = rmp_serde::to_vec(cache) {
+    let file = CacheFileRef {
+        zone: zone.name(),
+        entries: cache,
+    };
+    if let Ok(encoded) = rmp_serde::to_vec(&file) {
         bytes.extend(encoded);
         let _ = fs::write(path, bytes);
     }
@@ -166,7 +187,7 @@ pub fn load_cached(
 ) -> ScanResult {
     let tz = naive_timezone();
     let cp = Path::new(cache_path);
-    let cache = load_cache(cp);
+    let cache = load_cache(cp, tz);
 
     if cache.is_empty() {
         return load_cached_cold(directory, extensions, conditions, cp, tz);
@@ -251,7 +272,7 @@ fn load_cached_cold(
         }
     }
 
-    save_cache(cache_path, &cache);
+    save_cache(cache_path, &cache, tz);
     Ok((results, errors))
 }
 
@@ -264,7 +285,7 @@ pub fn refresh_cache(
 ) -> Result<String, String> {
     let tz = naive_timezone();
     let cp = Path::new(cache_path);
-    let old_cache = load_cache(cp);
+    let old_cache = load_cache(cp, tz);
     let files = collect_files(directory, extensions)?;
 
     let old_keys: std::collections::HashSet<&str> = old_cache.keys().map(|k| k.as_str()).collect();
@@ -337,7 +358,7 @@ pub fn refresh_cache(
     }
     // Remove deleted
     cache.retain(|k, _| new_keys.contains(k));
-    save_cache(cp, &cache);
+    save_cache(cp, &cache, tz);
 
     // Build summary
     let mut parts = Vec::new();
