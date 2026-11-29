@@ -1,0 +1,223 @@
+"""Mirror scan, the one pending predicate and explicit PATH lookup for ``bim tx``."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+from typing import TYPE_CHECKING
+
+from bim.shared.mirrors import (
+    LOCAL_CONFIG_HINT,
+    MirrorCitation,
+    MirrorCitationError,
+    MirrorStatus,
+    parse_citation,
+)
+
+if TYPE_CHECKING:
+    import datetime as dt
+
+    from bim.commands.tx.shared.state import SourceRecord
+    from bim.shared.mirrors import MirrorRoots
+
+SOURCE_SUFFIX = ".md"
+MAX_SOURCE_BYTES = 1_048_576  # larger files are skipped with a warning, never read whole
+
+
+class SourcePathError(ValueError):
+    """Explicit PATH is missing, not a regular file, or under no registered present root."""
+
+
+@dataclass(frozen=True, slots=True)
+class MirrorFile:
+    """One source file in a mirror root."""
+
+    root: str
+    rel: PurePosixPath
+    path: Path  # root path / rel (unresolved)
+    sha256: str
+    mtime: float  # st_mtime
+
+    @property
+    def citation(self) -> str:
+        """Return ``mirror:<root>/<rel>``."""
+        return str(MirrorCitation(self.root, self.rel))
+
+
+@dataclass(frozen=True, slots=True)
+class Move:
+    """A recorded source found again, by hash, at a new path."""
+
+    old: str  # citation of the gone record
+    new: MirrorFile
+
+
+@dataclass(frozen=True, slots=True)
+class Selection:
+    """What one run does with every scanned file."""
+
+    pending: list[MirrorFile]  # taken this run, <= max_sources, sorted (root, rel)
+    deferred: list[MirrorFile]  # pending beyond the cap
+    settling: list[str]  # citations inside the settle window
+    moves: list[Move]  # all detected moves (not capped)
+    ambiguous: list[str]  # citations skipped as ambiguous move candidates
+    absent_roots: list[str]  # configured roots not on this host
+    warnings: list[str]  # scan warnings (oversize, unreadable), carried from the scan
+
+
+@dataclass(frozen=True, slots=True)
+class Scan:
+    """Every source file found in the present mirror roots."""
+
+    files: list[MirrorFile]
+    absent_roots: list[str]
+    warnings: list[str]  # "skipped <path>: larger than 1048576 bytes" / "unreadable: <err>"
+
+
+def _hash(path: Path) -> str:
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest()
+
+
+def _scan_root(name: str, root: Path, files: list[MirrorFile], warnings: list[str]) -> None:
+    resolved_root = root.resolve()
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [entry for entry in dirnames if not entry.startswith(".")]
+        for filename in filenames:
+            if filename.startswith(".") or not filename.endswith(SOURCE_SUFFIX):
+                continue
+            rel = PurePosixPath((Path(dirpath) / filename).relative_to(root).as_posix())
+            path = root / rel
+            try:
+                if not path.is_file() or not path.resolve().is_relative_to(resolved_root):
+                    continue
+                stat = path.stat()
+                if stat.st_size > MAX_SOURCE_BYTES:
+                    warnings.append(f"skipped {path}: larger than {MAX_SOURCE_BYTES} bytes")
+                    continue
+                files.append(MirrorFile(name, rel, path, _hash(path), stat.st_mtime))
+            except (OSError, RuntimeError) as exc:  # RuntimeError: a symlink loop on Python 3.11/3.12
+                warnings.append(f"unreadable: {exc}")
+
+
+def scan_mirrors(mirrors: MirrorRoots) -> Scan:
+    """Walk every present root in ``mirrors.names()`` order.
+
+    Takes regular ``*.md`` files whose rel path has no part starting with "." and
+    whose resolved path stays under the resolved root, sorted by (root, rel). A file
+    over MAX_SOURCE_BYTES or an unreadable file is skipped with a warning.
+    """
+    # ponytail: hashes every file each run; cache by (size, mtime_ns) in state if mirrors grow large.
+    files: list[MirrorFile] = []
+    absent: list[str] = []
+    warnings: list[str] = []
+    for name in mirrors.names():
+        root = mirrors.root_path(name)
+        if root is None:
+            absent.append(name)
+            continue
+        _scan_root(name, root, files, warnings)
+    files.sort(key=lambda file: (file.root, file.rel.as_posix()))
+    return Scan(files=files, absent_roots=absent, warnings=warnings)
+
+
+def _is_missing(mirrors: MirrorRoots, citation: str) -> bool:
+    """Return whether ``citation`` names a missing file in a present root."""
+    try:
+        parsed = parse_citation(citation)
+        if mirrors.root_path(parsed.root) is None:
+            return False
+        return mirrors.resolve(parsed).status is MirrorStatus.MISSING
+    except MirrorCitationError:
+        return False
+
+
+def select_sources(
+    scan: Scan,
+    records: dict[str, SourceRecord],
+    *,
+    cited: frozenset[str],
+    mirrors: MirrorRoots,
+    now: dt.datetime,
+    settle_minutes: int,
+    max_sources: int,
+) -> Selection:
+    """Classify every scanned file; the one pending predicate, shared by ingest and status.
+
+    ``cited`` holds every citation in a ``source::`` value of a parseable tiromex note.
+    A file inside the settle window is only settling. A recorded file is pending when its
+    hash changed; an unrecorded cited one is pending. An unrecorded, uncited file is a move
+    when exactly one missing record in a present root has its hash and no other scanned
+    file shares it, ambiguous when there are other candidates or peers, else pending.
+    Pending is cut at ``max_sources``; the rest is deferred. Moves are not capped.
+    """
+    pending: list[MirrorFile] = []
+    settling: list[str] = []
+    moves: list[Move] = []
+    ambiguous: list[str] = []
+    for file in scan.files:
+        citation = file.citation
+        if now.timestamp() - file.mtime < settle_minutes * 60:
+            settling.append(citation)
+            continue
+        record = records.get(citation)
+        if record is not None:
+            if record.sha256 != file.sha256:
+                pending.append(file)
+            continue
+        if citation in cited:
+            pending.append(file)
+            continue
+        candidates = [old for old, rec in records.items() if rec.sha256 == file.sha256 and _is_missing(mirrors, old)]
+        peers = [other for other in scan.files if other.sha256 == file.sha256]
+        if len(candidates) == 1 and len(peers) == 1:
+            moves.append(Move(old=candidates[0], new=file))
+        elif candidates:
+            ambiguous.append(citation)
+        else:
+            pending.append(file)
+    return Selection(
+        pending=pending[:max_sources],
+        deferred=pending[max_sources:],
+        settling=settling,
+        moves=moves,
+        ambiguous=ambiguous,
+        absent_roots=list(scan.absent_roots),
+        warnings=list(scan.warnings),
+    )
+
+
+def file_for_path(mirrors: MirrorRoots, path: Path) -> MirrorFile:
+    """Map an explicit PATH to its mirror file, in place, no copy.
+
+    The root whose resolved path contains the resolved file wins; ties take the
+    longest root path.
+
+    Raises:
+        SourcePathError: The path is missing or not a regular file, or is under
+            no present root.
+    """
+    if not path.is_file():
+        msg = f"source not found: {path}"
+        raise SourcePathError(msg)
+    resolved = path.resolve()
+    best: tuple[str, Path, Path] | None = None
+    for name in mirrors.names():
+        root = mirrors.root_path(name)
+        if root is None:
+            continue
+        resolved_root = root.resolve()
+        if resolved.is_relative_to(resolved_root) and (best is None or len(resolved_root.parts) > len(best[2].parts)):
+            best = (name, root, resolved_root)
+    if best is None:
+        msg = (
+            f"{path} is under no mirror root on this host; register its parent directory "
+            f"under mirrors in {LOCAL_CONFIG_HINT} first"
+        )
+        raise SourcePathError(msg)
+    name, root, resolved_root = best
+    rel = PurePosixPath(resolved.relative_to(resolved_root).as_posix())
+    target = root / rel
+    return MirrorFile(name, rel, target, _hash(target), target.stat().st_mtime)

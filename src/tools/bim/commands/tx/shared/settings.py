@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class TxSettings(BaseModel):
@@ -19,3 +19,4 @@ class TxSettings(BaseModel):
     prune_window_days: int = 365
     git_identity_name: str = "bim-tx"
     git_identity_email: str = "bim-tx@localhost"
+    mirror_settle_minutes: int = Field(default=10, ge=0)

@@ -213,6 +213,9 @@ combine-as-imports = true
 "src/tools/bim/tui/create_note.py" = ["PLR0913", "PLR0917"]
 # LLMRegistry.invoke takes name, request, schema plus keyword-only timeout/model/unattended (PRD 00151 design).
 "src/tools/bim/shared/llm/registry.py" = ["PLR0913"]
+# tx ingest selection and status take one keyword per run limit (PRD 00153 design contract).
+"src/tools/bim/commands/tx/shared/sources.py" = ["PLR0913"]
+"src/tools/bim/commands/tx/status.py" = ["PLR0913"]
 # Engram port (PRD 00174): parity forbids the code changes these rules ask for. sha1 is the git blob
 # hash that keys stored chunks (S324); SQL text and signatures are the standalone contract (S608,
 # PLR0913, PLR0917); branch shapes stay byte-for-byte (PLR0911/0912/0915); pack.py's unused id_ is a
