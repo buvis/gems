@@ -208,6 +208,10 @@ class TestIngestPayload:
             lambda d: d["notes"][1]["doubts"][0].update(rationale=""),
             lambda d: d["edits"][0].update(target=""),
             lambda d: d["conflicts"][0]["target"].update(to=""),
+            lambda d: d["notes"][0]["claims"][0].update(statement=""),
+            lambda d: d["notes"][1]["doubts"][0]["target"].update(to=""),
+            lambda d: d["edits"][0].update(title=""),
+            lambda d: d["edits"][0].update(body=""),
         ],
         ids=[
             "top-extra",
@@ -227,6 +231,10 @@ class TestIngestPayload:
             "empty-rationale",
             "empty-edit-target",
             "empty-link-target",
+            "empty-claim-statement",
+            "empty-doubt-target",
+            "empty-edit-title",
+            "empty-edit-body",
         ],
     )
     def test_extra_keys_and_empty_required_values_are_rejected(self, mutate: Any) -> None:
@@ -256,7 +264,28 @@ class TestIngestPayload:
         with pytest.raises(ValidationError):
             IngestPayload.model_validate({"notes": [], key: entries})
 
-    @pytest.mark.parametrize(("targets", "valid"), [(["h-1", "h-11"], True), (["h-1", "h-1"], False), ([], True)])
+    @pytest.mark.parametrize("key", ["conflicts", "corroborations"])
+    @pytest.mark.parametrize(
+        ("note_count", "index", "valid"), [(1, 1, False), (1, 0, True), (3, 2, True), (3, 3, False)]
+    )
+    def test_new_note_bound_follows_the_number_of_notes(
+        self, key: str, note_count: int, index: int, valid: bool
+    ) -> None:
+        data = self._data()
+        note = data["notes"][0]
+        data["notes"] = [{**copy.deepcopy(note), "title": f"Note {number}"} for number in range(note_count)]
+        data[key][0]["new-note"] = index
+
+        if valid:
+            assert getattr(IngestPayload.model_validate(data), key)[0].new_note == index
+        else:
+            with pytest.raises(ValidationError):
+                IngestPayload.model_validate(data)
+
+    @pytest.mark.parametrize(
+        ("targets", "valid"),
+        [(["h-1", "h-11"], True), (["h-1", "h-1"], False), (["h-1", "h-2", "h-1"], False), ([], True)],
+    )
     def test_edit_targets_must_be_unique(self, targets: list[str], valid: bool) -> None:
         data = self._data()
         data["edits"] = [{**copy.deepcopy(data["edits"][0]), "target": target} for target in targets]
@@ -321,6 +350,17 @@ class TestIdAllocator:
         (other_zettelkasten / "tiromex").mkdir(parents=True)
         other = resolve_tiromex(other_zettelkasten, "tiromex")
         assert IdAllocator(other, START).next()[0] == "20261129143000"
+
+    def test_consecutive_existing_ids_bump_until_a_free_second(self, tx_vault: TxVault, paths: TiromexPaths) -> None:
+        for stem in ("20261129143000", "20261129143001", "20261129143003"):
+            (tx_vault.folder / f"{stem}.md").write_text("x", encoding="utf-8")
+        allocator = IdAllocator(paths, START)
+
+        first, created = allocator.next()
+        second, _ = allocator.next()
+
+        assert (first, second) == ("20261129143002", "20261129143004")
+        assert created == dt.datetime(2026, 11, 29, 14, 30, 2, tzinfo=dt.UTC)
 
 
 class TestLinkFor:
@@ -432,9 +472,10 @@ class TestRenderDraft:
         warnings: list[str] = []
 
         rendered = _render(paths, _draft({"tags": []}), warnings=warnings)
-        _render(paths, _draft({"tags": ["books"]}), warnings=warnings)
+        rendered_books = _render(paths, _draft({"tags": ["books"]}), warnings=warnings)
 
         assert rendered.data.metadata.get("tags", []) == []
+        assert rendered_books.data.metadata["tags"] == ["books"]
         assert warnings == []
 
     def test_the_id_comes_from_the_passed_allocator(self, paths: TiromexPaths) -> None:
@@ -581,6 +622,7 @@ class TestRenderEdit:
             "calm",
         )
         assert rendered.data.reference == original.data.reference
+        assert rendered.data.sections == [(f"# {edit.title}", edit.body)]
         note = _clean(rendered)
         assert h1_titles(note.body) == [edit.title]
         assert edit.body.splitlines()[0] in note.body
@@ -591,6 +633,7 @@ class TestRenderEdit:
         [
             ({"c2"}, ["c1", "c3"], False),
             ({"c1", "c2"}, ["c2"], False),
+            ({"c1", "c2"}, ["c1", "c3"], False),
             ({"c22", "c3"}, ["c1", "c3"], True),
             ({"c1", "c2"}, ["c1", "c2"], True),
             (set(), ["c1"], True),
@@ -612,6 +655,15 @@ class TestRenderEdit:
         else:
             with pytest.raises(RenderError):
                 run()
+
+    def test_edit_drops_forbidden_and_colon_tags(self, tx_notes: TxNoteBuilder) -> None:
+        edit = _edit({"tags": ["epistemology", "person", "area:work", "booking", "book", "personal"]})
+        now = dt.datetime(2026, 11, 29, 16, 45, 0, tzinfo=PLUS_1)
+
+        rendered = render_edit(edit, _existing(tx_notes), now=now, max_body_lines=60, referenced_claims=frozenset())
+
+        assert rendered.data.metadata["tags"] == ["epistemology", "booking", "personal"]
+        _clean(rendered)
 
     @pytest.mark.parametrize(
         ("rule", "overrides", "max_body_lines"),
@@ -670,5 +722,29 @@ class TestValidateFinal:
 
         with pytest.raises(RenderError) as caught:
             validate_final(text, f"{tx_notes.prefix}/{stem}.md", max_body_lines=max_body_lines)
+
+        assert rule in str(caught.value)
+
+    @pytest.mark.parametrize(
+        ("rule", "old", "new"),
+        [
+            ("h1-title-mismatch", "\n# Knowledge is justified belief\n", "\n# Knowledge is mere belief\n"),
+            ("publish-true", "publish: false\n", "publish: true\n"),
+            ("forbidden-tag", "tags: []\n", "tags: [person]\n"),
+            ("orphan-concept", "- parent:: [[{prefix}/20260411140000|§ Epistemology]]\n", ""),
+            ("source-shape", "- source:: mirror:git/a.md", "- source:: not-a-citation"),
+        ],
+    )
+    def test_a_final_text_breaking_a_note_rule_raises_naming_the_rule(
+        self, tx_notes: TxNoteBuilder, rule: str, old: str, new: str
+    ) -> None:
+        path = f"{tx_notes.prefix}/{EXISTING_ID}.md"
+        text = tx_notes.concept(backmatter=["- source:: mirror:git/a.md"])
+        validate_final(text, path, max_body_lines=60)
+        old = old.format(prefix=tx_notes.prefix)
+        assert old in text
+
+        with pytest.raises(RenderError) as caught:
+            validate_final(text.replace(old, new), path, max_body_lines=60)
 
         assert rule in str(caught.value)
