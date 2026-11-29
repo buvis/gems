@@ -1564,3 +1564,11 @@
 {"kind":"handoff","site":"done","edge":"leave","at":1795985587,"phase":"build","prd":"00223-bim-frontend-tests-in-ci-v1.md"}
 {"kind":"handoff","site":"build","edge":"resume","at":1795985609,"phase":"build","prd":"00224-bim-doc-writer-exact-asserts-v1.md"}
 {"kind":"handoff","site":"build","edge":"leave","at":1795985893,"phase":"review","prd":"00224-bim-doc-writer-exact-asserts-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1795985918,"phase":"review","prd":"00224-bim-doc-writer-exact-asserts-v1.md"}
+{"id":"df018fa0","kind":"bob","task":"review-00224-c1-20261129","queued_at":1795986144,"prompt_bytes":13179}
+{"id":"f2c3a839","kind":"carl","task":"review-00224-c1-20261129","queued_at":1795986144,"prompt_bytes":6642}
+{"id":"df018fa0","ended_at":1795986252,"elapsed_s":108,"outcome":"error","detail":"exit 3: refusing nested dispatch (CODEX_SESSION_ID set); Claude fallback dispatched"}
+{"id":"f2c3a839","ended_at":1795986253,"elapsed_s":109,"outcome":"error","detail":"exit 3: refusing nested dispatch (CODEX_SESSION_ID set)"}
+{"id":"df018fa0","ended_at":1795986419,"elapsed_s":275,"outcome":"ok","detail":null}
+{"id":"f2c3a839","ended_at":1795986419,"elapsed_s":275,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1795986483,"phase":"done","prd":"00224-bim-doc-writer-exact-asserts-v1.md"}
