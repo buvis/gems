@@ -741,16 +741,17 @@ class TestCli:
         assert _tree(tmp_path) == before
         _assert_no_work(tmp_path, tx_vault, bed, base)
 
+    @pytest.mark.parametrize("dry_run", [[], ["--dry-run"]], ids=["run", "dry-run"])
     @pytest.mark.parametrize("where", ["missing", "outside"])
     def test_cli_missing_or_unregistered_path_errors_before_any_work(
-        self, tmp_path: Path, tx_vault: TxVault, bed: IngestBed, where: str
+        self, tmp_path: Path, tx_vault: TxVault, bed: IngestBed, where: str, dry_run: list[str]
     ) -> None:
         base = _cli_bed(tmp_path, tx_vault, bed)
         path = bed.mirror / "nope.md" if where == "missing" else tmp_path.resolve() / "loose.md"
         if where == "outside":
             path.write_text("Loose text.\n", encoding="utf-8")
 
-        result = invoke("tx", "ingest", "--backend", "stub", str(path))
+        result = invoke("tx", "ingest", "--backend", "stub", *dry_run, str(path))
 
         assert result.exit_code == 1
         assert "Usage:" not in result.output

@@ -17,11 +17,14 @@ from typing import TYPE_CHECKING, Any
 import pytest
 import requests
 from bim.cli import cli
+from bim.commands.tx.shared.lock import tx_lock
 from bim.commands.tx.shared.paths import resolve_tiromex
 from bim.commands.tx.shared.payload import IngestPayload
 from bim.commands.tx.shared.state import load_records
 from bim.commands.tx.shared.validator import validate_tiromex
+from bim.settings import BimSettings
 from bim.shared.llm.base import wire_schema
+from bim.shared.llm.claude import ClaudeBackend
 from click.testing import CliRunner, Result
 
 from tests.tools.bim.tx.fixtures.ingest import (
@@ -227,21 +230,67 @@ class TestIngestCliBackend:
             assert _titles(bed, citation) == ["Opted in"]
 
     @pytest.mark.parametrize(
-        ("args", "known"), [([], True), (["--backend", "claude"], True), (["--backend", "codex"], False)]
+        ("args", "pinned", "known"),
+        [
+            ([], False, True),
+            (["--backend", "claude"], False, True),
+            (["--backend", "claude"], True, True),
+            ([], True, True),
+            (["--backend", "codex"], False, False),
+        ],
     )
     def test_cli_claude_needs_no_llm_entry_but_other_names_do(
-        self, tx_vault: TxVault, bed: IngestBed, args: list[str], known: bool
+        self,
+        tmp_path: Path,
+        tx_vault: TxVault,
+        bed: IngestBed,
+        monkeypatch: pytest.MonkeyPatch,
+        args: list[str],
+        pinned: bool,
+        known: bool,
     ) -> None:
-        configure(tx_vault, bed)  # no llm entries; the mirror is empty, so no backend call happens
+        seen: list[tuple[str, list[str]]] = []
+
+        def fake_complete(
+            backend: ClaudeBackend, request: Any, schema: Any, *, timeout: float, model: str | None = None
+        ) -> Any:
+            seen.append((backend.name, backend.argv(schema, model)))
+            return schema.model_validate(_reply("Drafted by claude"))
+
+        monkeypatch.setattr(ClaudeBackend, "complete", fake_complete)
+        llm = {"stub": stub_backend(tmp_path, "stub", _reply("Drafted by stub"))}
+        if pinned:
+            llm["claude"] = {"kind": "claude", "model": "claude-pinned-model"}
+        configure(tx_vault, bed, llm)
+        citation = settled(bed, "a.md", "Alpha source.\n")
 
         result = invoke("tx", "ingest", *args)
 
-        if known:
-            assert result.exit_code == 0, result.output
-            assert "nothing to ingest" in result.output
-        else:
+        assert backend_calls(tmp_path, "stub") == []
+        if not known:
             assert result.exit_code == 1
             assert flat("unknown LLM backend 'codex'") in flat(result.output)
+            assert seen == []
+            return
+        assert result.exit_code == 0, result.output
+        ((name, argv),) = seen
+        assert name == "claude"
+        model = argv[argv.index("--model") + 1] if "--model" in argv else None
+        assert model == ("claude-pinned-model" if pinned else None)
+        assert _titles(bed, citation) == ["Drafted by claude"]
+
+    @pytest.mark.parametrize("setting", ["alpha", "beta"])
+    def test_cli_get_tx_backend_defaults_to_the_tx_backend_setting_and_a_name_overrides_it(
+        self, tmp_path: Path, tx_vault: TxVault, setting: str
+    ) -> None:
+        from bim.dependencies import get_tx_backend
+
+        llm = {name: stub_backend(tmp_path, name, {"notes": []}) for name in ("alpha", "beta")}
+        settings = BimSettings(llm=llm, tx={"backend": setting})
+        other = "beta" if setting == "alpha" else "alpha"
+
+        assert get_tx_backend(settings).name == setting
+        assert get_tx_backend(settings, other).name == other
 
 
 class TestIngestCliLimits:
@@ -345,7 +394,69 @@ class TestIngestCliPathAndResult:
             assert result.exit_code == 1
             assert flat("2 source(s) failed") in output
             assert flat(f"failed: {alpha}") in output
+            assert flat(f"failed: {beta}") in output
             assert load_records(bed.paths) == {}
+
+    def test_cli_held_lock_is_reported_as_a_warning_and_does_no_work(
+        self, tmp_path: Path, tx_vault: TxVault, bed: IngestBed
+    ) -> None:
+        configure(tx_vault, bed, {"stub": stub_backend(tmp_path, "stub", _reply("Never drafted"))})
+        settled(bed, "a.md", "Alpha source.\n")
+        base = head(bed.top)
+
+        with tx_lock(bed.paths):
+            result = invoke("tx", "ingest", "--backend", "stub")
+
+        assert result.exit_code == 0, result.output
+        assert flat("another bim tx run holds the lock") in flat(result.output)
+        assert backend_calls(tmp_path, "stub") == []
+        assert head(bed.top) == base
+        assert state_files(tx_vault) == []
+
+    def test_cli_dry_run_with_a_path_lists_only_that_source(
+        self, tmp_path: Path, tx_vault: TxVault, bed: IngestBed
+    ) -> None:
+        configure(tx_vault, bed, {"stub": stub_backend(tmp_path, "stub", _reply("Never drafted"))})
+        alpha = settled(bed, "a.md", "Alpha source.\n")
+        beta = settled(bed, "b.md", "Beta source.\n")
+
+        result = invoke("tx", "ingest", "--dry-run", str(bed.mirror / "b.md"))
+
+        assert result.exit_code == 0, result.output
+        output = flat(result.stdout)
+        assert flat(f"would ingest: {beta}") in output
+        assert flat(alpha) not in output
+        assert backend_calls(tmp_path, "stub") == []
+        assert state_files(tx_vault) == []
+
+    @pytest.mark.parametrize(
+        ("settle", "ingested", "settling"),
+        [(None, ["a.md"], ["fresh.md"]), ("0", ["a.md", "fresh.md"], []), ("120", [], ["a.md", "fresh.md"])],
+    )
+    def test_cli_dry_run_follows_the_settle_window_setting(
+        self,
+        tmp_path: Path,
+        tx_vault: TxVault,
+        bed: IngestBed,
+        monkeypatch: pytest.MonkeyPatch,
+        settle: str | None,
+        ingested: list[str],
+        settling: list[str],
+    ) -> None:
+        configure(tx_vault, bed, {"stub": stub_backend(tmp_path, "stub", _reply("Never drafted"))})
+        if settle is not None:
+            monkeypatch.setenv("BUVIS_BIM_TX__MIRROR_SETTLE_MINUTES", settle)
+        settled(bed, "a.md", "Alpha source.\n")
+        settled(bed, "fresh.md", "Fresh source.\n", age=60)
+
+        result = invoke("tx", "ingest", "--dry-run")
+
+        assert result.exit_code == 0, result.output
+        output = flat(result.stdout)
+        for rel in ("a.md", "fresh.md"):
+            assert (flat(f"would ingest: mirror:git/{rel}") in output) is (rel in ingested)
+            assert (flat(f"settling: mirror:git/{rel}") in output) is (rel in settling)
+        assert backend_calls(tmp_path, "stub") == []
 
 
 class TestIngestCliAdapterSmoke:
@@ -398,6 +509,30 @@ class TestIngestCliAdapterSmoke:
         else:
             assert body["format"] == "json"
         assert _titles(bed, citation) == [f"Drafted over {kind}"]
+
+    @pytest.mark.parametrize(("limit", "fits"), [("1", False), ("40", True)])
+    def test_cli_max_zettel_body_lines_setting_bounds_the_drafted_body(
+        self, tmp_path: Path, tx_vault: TxVault, bed: IngestBed, monkeypatch: pytest.MonkeyPatch, limit: str, fits: bool
+    ) -> None:
+        long_body = {**draft("Long bodies need room", "Bodies can run long."), "body": "One.\n\nTwo.\n\nThree.\n"}
+        configure(tx_vault, bed, {"stub": stub_backend(tmp_path, "stub", {"notes": [long_body]})})
+        monkeypatch.setenv("BUVIS_BIM_TX__MAX_ZETTEL_BODY_LINES", limit)
+        citation = settled(bed, "a.md", "Alpha source.\n")
+
+        result = invoke("tx", "ingest", "--backend", "stub")
+
+        assert backend_calls(tmp_path, "stub") != []
+        output = flat(result.output)
+        if fits:
+            assert result.exit_code == 0, result.output
+            assert flat(f"committed: {citation}") in output
+            assert _titles(bed, citation) == ["Long bodies need room"]
+            return
+        assert result.exit_code == 1
+        assert flat(f"failed: {citation}") in output
+        assert flat("exceeds max") in output
+        assert citing(bed.paths, citation) == {}
+        assert load_records(bed.paths) == {}
 
 
 class TestStatusCliSources:
