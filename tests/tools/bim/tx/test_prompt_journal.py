@@ -90,6 +90,17 @@ def _journal(created: dt.datetime = CREATED, **lists: list[str]) -> RunJournal:
     return RunJournal(note_id=note_id, created=created, path=f"{FOLDER_REL}/{RUNS_DIR}/{note_id}.md", **values)
 
 
+def _sections(body: str) -> list[tuple[str, list[str]]]:
+    """Split a journal body into (H2 heading, stripped non-blank lines under it) pairs, in order."""
+    sections: list[tuple[str, list[str]]] = []
+    for line in body.splitlines():
+        if line.startswith("## "):
+            sections.append((line[3:].strip(), []))
+        elif sections and line.strip():
+            sections[-1][1].append(line.strip())
+    return sections
+
+
 class TestTemplate:
     def test_template_ships_in_the_package_with_exactly_the_seven_placeholders(self) -> None:
         template = resources.files("bim.commands.tx.prompts").joinpath("ingest.md").read_text(encoding="utf-8")
@@ -99,6 +110,8 @@ class TestTemplate:
         assert fields == PLACEHOLDERS
         for word in ("tiromex", "mocs", "edits", "aporia", "thesis", "argument", "observation", "person", "book"):
             assert word in template
+        lines = [line.lower() for line in template.splitlines()]
+        assert any("person" in line and "book" in line and "emit" in line for line in lines)
 
 
 class TestAssemblePrompt:
@@ -114,23 +127,27 @@ class TestAssemblePrompt:
         prompt = _prompt(given, lines)
 
         for key, value in given.items():
-            assert value in prompt
+            assert prompt.count(value) == 1, key
             assert unused[key] not in prompt
         assert str(lines) in prompt
         assert str(other_lines) not in prompt
-        assert json.dumps(wire_schema(IngestPayload)) in prompt
+        assert prompt.count(json.dumps(wire_schema(IngestPayload))) == 1
         for name in PLACEHOLDERS:
             assert "{" + name + "}" not in prompt
 
-    def test_braces_in_source_text_and_voice_survive_verbatim(self) -> None:
-        source = "def f():\n    return {'a': {x}} {voice} {{double}} {0} }{ {citation}\n"
-        voice = "Use {curly} sparingly, never {}."
+    def test_braces_in_every_input_survive_verbatim(self) -> None:
+        texts = {
+            "source_text": "def f():\n    return {'a': {x}} {voice} {{double}} {0} }{ {citation} {own_notes}\n",
+            "voice": "Use {curly} sparingly, never {}. Quote {source_text} and {claim_set} as is.",
+            "citation": "mirror:git/{voice}/{source_text}.md",
+            "claim_set": json.dumps({"claims": [{"note": "n-1", "id": "c1", "statement": "{own_notes} {citation}"}]}),
+            "own_notes": json.dumps([{"note": "n-2", "title": "{voice}", "claims": [], "body": "{source_text} {{x}}"}]),
+        }
 
-        prompt = _prompt({**_texts("alpha"), "source_text": source, "voice": voice})
+        prompt = _prompt(texts)
 
-        assert source in prompt
-        assert voice in prompt
-        assert "mirror:git/alpha/source.md" in prompt
+        for key, value in texts.items():
+            assert prompt.count(value) == 1, key
 
     @pytest.mark.parametrize("char", ["a", "é"], ids=["ascii", "two-byte"])
     def test_prompt_at_the_byte_limit_passes_and_one_char_over_raises(self, char: str) -> None:
@@ -144,6 +161,7 @@ class TestAssemblePrompt:
             _prompt({**texts, "source_text": char * (fit + 1)})
 
         assert MAX_PROMPT_BYTES == 2_000_000
+        assert step == len(char.encode("utf-8"))
         assert MAX_PROMPT_BYTES - step < len(at_limit.encode("utf-8")) <= MAX_PROMPT_BYTES
         assert issubclass(PromptTooLargeError, ValueError)
 
@@ -165,8 +183,8 @@ class TestLoadVoice:
     @pytest.mark.parametrize(
         ("heading", "body"),
         [
-            ("House voice", "Short sentences. Name the claim first.\nCite sparingly."),
-            ("Tone", "Dry, exact, second person."),
+            ("House voice", "Short sentences. Name the claim first.\n\n## Citing\n\nCite sparingly."),
+            ("Tone", "Dry, exact, second person.\n\n## Rhythm\n\nVary sentence length."),
         ],
     )
     def test_front_matter_voice_uses_the_body_without_its_h1(
@@ -180,6 +198,15 @@ class TestLoadVoice:
         assert f"# {heading}" not in voice
         assert "title:" not in voice
         assert warning is None
+
+    def test_missing_voice_file_falls_back_to_the_default_with_a_warning(self, paths: TiromexPaths) -> None:
+        (paths.folder / "voice.md").unlink(missing_ok=True)
+
+        voice, warning = load_voice(paths)
+
+        assert voice == DEFAULT_VOICE
+        assert isinstance(warning, str)
+        assert warning.strip()
 
     @pytest.mark.parametrize(
         "text",
@@ -265,24 +292,21 @@ class TestRunJournal:
         body = parse_note(journal.text(), journal.path).body
 
         assert "run: ingest" in [line.strip() for line in body.splitlines()]
-        sections = body.split("\n## ")[1:]
-        assert len(sections) == len(LISTS)
-        homes: set[int] = set()
-        for items in filled.values():
-            holding = [number for number, section in enumerate(sections) if any(item in section for item in items)]
-            assert len(holding) == 1
-            assert all(item in sections[holding[0]] for item in items)
-            assert "_none_" not in sections[holding[0]]
-            homes.add(holding[0])
-        assert len(homes) == len(filled)
-        assert sum("_none_" in section for section in sections) == len(LISTS) - len(filled)
+        sections = _sections(body)
+        assert [heading for heading, _ in sections] == [name.replace("_", " ").capitalize() for name in LISTS]
+        for name, (_, lines) in zip(LISTS, sections, strict=True):
+            items = filled.get(name, [])
+            assert [line for line in lines if line.startswith("- ")] == [f"- {item}" for item in items], name
+            assert ("_none_" in lines) == (not items), name
 
     @pytest.mark.parametrize("name", WORK_LISTS)
     def test_has_work_when_a_source_was_handled(self, name: str) -> None:
-        assert _journal(**{name: ["mirror:git/a.md", "mirror:git/b.md"]}).has_work() is True
+        assert _journal(**{name: ["mirror:git/a.md"]}).has_work() is True
 
-    @pytest.mark.parametrize("name", [None, *(name for name in LISTS if name not in WORK_LISTS)])
+    @pytest.mark.parametrize("name", [None, "all", *(name for name in LISTS if name not in WORK_LISTS)])
     def test_has_no_work_when_empty_or_only_report_lists_hold_entries(self, name: str | None) -> None:
-        lists = {} if name is None else {name: ["mirror:git/a.md"]}
+        every_report_list = [list_name for list_name in LISTS if list_name not in WORK_LISTS]
+        report = every_report_list if name == "all" else [name] if name else []
+        lists = {list_name: ["mirror:git/a.md", "mirror:git/b.md", "mirror:git/c.md"] for list_name in report}
 
         assert _journal(**lists).has_work() is False
