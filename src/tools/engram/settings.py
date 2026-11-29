@@ -89,7 +89,7 @@ class TranscriptSettings(BaseModel):
         for pattern in value or ():
             try:
                 re.compile(pattern)
-            except re.error as exc:
+            except (re.error, OverflowError) as exc:  # OverflowError: a repeat count such as a{10**20}
                 raise ValueError(f"invalid regex in transcripts.error_patterns: {pattern!r} ({exc})") from exc
         return value
 
@@ -163,6 +163,9 @@ class EngramSettings(GlobalSettings):
         # Path.home(), not expanduser(): expanduser reads $HOME.
         if value.parts and value.parts[0] == "~":
             return Path.home().joinpath(*value.parts[1:])
+        if not value.is_absolute():
+            # A relative or empty value would put the store in the current directory.
+            raise ValueError("data_dir must be an absolute path")
         return value
 
     @model_validator(mode="after")
@@ -199,7 +202,10 @@ def resolve_settings(config_path: Path | None = None) -> tuple[EngramSettings, b
     try:
         settings = resolver.resolve(EngramSettings, config_path=config_path)
     except ConfigurationError as err:
-        raise EngramSettingsError("; ".join(s.strip() for s in str(err).splitlines() if s.strip())) from err
+        lines = [s.strip() for s in str(err).splitlines() if s.strip()]
+        if len(lines) > 1 and lines[0] == "Configuration validation failed:":
+            lines = lines[1:]
+        raise EngramSettingsError("; ".join(lines)) from err
     finally:
         _defer_pin_check.reset(token)
     pin_error = _pin_error(settings.pinned_id, settings.embedding)
@@ -293,13 +299,15 @@ def legacy_yaml(path: Path) -> str:
     """
     try:
         raw = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (tomllib.TOMLDecodeError, OSError) as err:
+    except (tomllib.TOMLDecodeError, OSError, UnicodeDecodeError) as err:
         raise _invalid_legacy(path, err) from err
     data = _legacy_mapping(path, raw)
     # unicode_escape keeps a quoted TOML key with a newline inside the comment line.
     unknown = [key.encode("unicode_escape").decode("ascii") for key in raw if key not in LEGACY_TABLES]
     comment = f"# not carried over (unknown to engram): {', '.join(unknown)}\n" if unknown else ""
-    return comment + yaml.safe_dump(_escape_dollar_brace(data), sort_keys=False, allow_unicode=True)
+    return comment.replace("${", "$${") + yaml.safe_dump(
+        _escape_dollar_brace(data), sort_keys=False, allow_unicode=True
+    )
 
 
 def legacy_preview(config_path: Path | None = None) -> tuple[Path, str] | None:

@@ -379,20 +379,12 @@ def test_unknown_key_inside_pinned_is_named_not_dropped():
     toml_path = write_legacy(SHORTLIST_A + '\n[pinned]\nid = "m/a"\nnote = 1\n')
     prefix = f"{toml_path}: invalid legacy config: "
 
-    try:
-        text = settings.legacy_yaml(toml_path)
-    except EngramSettingsError as exc:
-        message = one_line_message(exc)
-        assert message.startswith(prefix)
-        assert "note" in message.removeprefix(prefix)
-        return
+    with pytest.raises(EngramSettingsError) as exc_info:
+        settings.legacy_yaml(toml_path)
 
-    head, _, body = text.partition("\n")
-    assert head == "# not carried over (unknown to engram): pinned.note"
-    assert yaml.safe_load(body) == {
-        "embedding": [{"id": "m/a", "endpoint": "http://127.0.0.1:9201/v1"}],
-        "pinned_id": "m/a",
-    }
+    message = one_line_message(exc_info.value)
+    assert message.startswith(prefix)
+    assert "note" in message.removeprefix(prefix)
 
 
 EMPTY_MAPPINGS = [

@@ -224,6 +224,10 @@ instead:
     export BUVIS_ENGRAM_PACK='{"hard_cap_tokens": 5000}'
     export BUVIS_ENGRAM_DATA_DIR=/srv/engram
 
+``data_dir`` must be an absolute path (a leading ``~`` is expanded). Engram
+validates the settings as a whole: an invalid value in any section stops every
+command, also a command that reads only ``code`` and ``transcripts``.
+
 Keep Engram keys in ``buvis-engram.yaml`` only. A key such as ``code`` in the
 shared ``config.yaml`` collides with other tools. Engram never writes a
 config file, also when no config exists.
@@ -233,9 +237,11 @@ directory. When that file is the only Engram config, the operator commands
 (``query``, ``index``, ``lookup``, ``status``, ``harvest``, ``pack``,
 ``memory``) print the equivalent YAML on stdout and exit 1. Save that output
 as ``~/.config/buvis/buvis-engram.yaml``. ``nudge`` and ``mcp`` keep their
-normal output contracts and print no YAML. When an Engram YAML value also
-exists, the YAML wins and ``config.toml`` is ignored. Engram never changes
-the old file.
+normal output contracts and print no YAML. When at least one Engram key takes
+its value from YAML, the YAML wins and ``config.toml`` is ignored. A key that
+an environment variable overrides does not count: if the environment overrides
+every Engram key the YAML sets, the preview still appears. Engram never
+changes the old file.
 
 Quick Start
 -----------

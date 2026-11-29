@@ -39,6 +39,20 @@ def _default_data_dir():
 
 # --- tripwire: blocks and records access to the real store ---
 
+
+@pytest.fixture
+def synthetic_store(tmp_path, monkeypatch):
+    """Aim the tripwire at a temp directory, so its own tests never touch the real store."""
+    store_dir = tmp_path / "watched-store"
+    store_dir.mkdir()
+    monkeypatch.setattr(tripwire, "REAL_ENGRAM_DIR", os.path.realpath(store_dir))
+
+
+def test_tripwire_watches_the_real_store_of_the_real_home():
+    # expanduser reads $HOME, which the autouse fixture leaves alone.
+    assert tripwire.REAL_ENGRAM_DIR == os.path.realpath(os.path.expanduser("~/.local/share/engram"))
+
+
 _BLOCKED_OPS = {
     "open-str": ("open", lambda: open(_live(_MISSING))),
     "open-bytes": ("open", lambda: open(os.fsencode(_live(_MISSING)))),
@@ -50,6 +64,7 @@ _BLOCKED_OPS = {
 }
 
 
+@pytest.mark.usefixtures("synthetic_store")
 @pytest.mark.parametrize("event,op", list(_BLOCKED_OPS.values()), ids=list(_BLOCKED_OPS))
 def test_tripwire_blocks_and_records_access_under_the_real_store(event, op):
     try:
@@ -62,6 +77,7 @@ def test_tripwire_blocks_and_records_access_under_the_real_store(event, op):
         tripwire._violations.clear()
 
 
+@pytest.mark.usefixtures("synthetic_store")
 def test_tripwire_blocks_a_rename_whose_destination_is_in_the_real_store(tmp_path):
     source = tmp_path / "staging.db"
     source.write_text("x")
@@ -75,6 +91,7 @@ def test_tripwire_blocks_a_rename_whose_destination_is_in_the_real_store(tmp_pat
         tripwire._violations.clear()
 
 
+@pytest.mark.usefixtures("synthetic_store")
 def test_tripwire_ignores_a_path_that_only_shares_the_store_prefix():
     near_miss = tripwire.REAL_ENGRAM_DIR + "-other/x"
 
@@ -84,6 +101,7 @@ def test_tripwire_ignores_a_path_that_only_shares_the_store_prefix():
     assert tripwire._violations == []
 
 
+@pytest.mark.usefixtures("synthetic_store")
 def test_tripwire_records_access_even_when_the_error_is_swallowed():
     target = _live(_MISSING)
     try:
@@ -96,6 +114,7 @@ def test_tripwire_records_access_even_when_the_error_is_swallowed():
         tripwire._violations.clear()
 
 
+@pytest.mark.usefixtures("synthetic_store")
 def test_tripwire_is_inert_while_disarmed():
     tripwire._armed = False
     try:
