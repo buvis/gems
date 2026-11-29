@@ -230,6 +230,26 @@ class TestParseFileParity:
         expected_id = int(expected_date.strftime("%Y%m%d%H%M%S"))
         assert py_meta["id"] == rust_meta["id"] == expected_id
 
+    @pytest.mark.parametrize(
+        ("stem", "expected_title"),
+        [
+            ("my-note-202401151430", "My note 202401151430"),
+            ("note-202401151430-and-202401151431-x", "Note 202401151430 and 202401151431 x"),
+            ("x20240115143022", "X20240115143022"),
+            ("abc-12345678901234", "Abc 12345678901234"),
+            ("20240115143022-my-note", "My note"),
+            ("2024011514302-note", "2 note"),
+        ],
+    )
+    def test_rust_python_title_from_filename_parity(self, tmp_path: Path, stem: str, expected_title: str):
+        note = tmp_path / f"{stem}.md"
+        note.write_text("---\ndate: 2026-11-17 08:37:39\n---\n\nbody\n", encoding="utf-8")
+
+        py_title = ZettelFileParser.from_file(note).metadata["title"]
+        rust_title = parse_file(str(note))["metadata"]["title"]
+
+        assert py_title == rust_title == expected_title
+
     def test_id_cut_from_the_file_creation_time_is_utc_digits(self, tmp_path: Path):
         """A note with no date anywhere takes the file's creation time, and its id is the UTC digits.
 
