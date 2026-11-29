@@ -179,6 +179,38 @@ def _front_matter(body: str) -> dict:
     return MarkdownZettelFileParser.parse(f"---\n{body}\n---\n\n## Body\n\nText.\n").metadata
 
 
+NESTED_NOTE = """\
+---
+title: Nested
+date: 2026-11-17 08:37:39
+log:
+  - 2026-11-17 08:37:39
+  - "2026-07-01 08:00:00"
+  - 2026-12-01
+meta:
+  inner:
+    at: 2026-11-17 08:37:39
+    quoted: "2026-07-01 08:00:00"
+    day: 2026-12-01
+  aware: 2026-11-17T08:37:39+05:30
+  aware-utc: 2026-11-17T08:37:39Z
+---
+
+## Body
+
+Text.
+
+---
+- seen:: 2026-11-17 08:37:39
+"""
+
+
+def _nested_instants(metadata: dict) -> list[datetime]:
+    """UTC instants of the three log items, then inner ``at``, ``quoted`` and ``day``."""
+    inner = metadata["meta"]["inner"]
+    return [_utc_instant(value) for value in (*metadata["log"], inner["at"], inner["quoted"], inner["day"])]
+
+
 class TestNaiveFrontMatter:
     def test_naive_date_read_in_configured_zone(self) -> None:
         unquoted = _front_matter("date: 2026-11-17 08:37:39")["date"]
@@ -192,6 +224,10 @@ class TestNaiveFrontMatter:
         assert quoted.utcoffset() == timedelta(hours=1)
         assert _utc_instant(summer) == datetime(2026, 7, 1, 6, 0, 0, tzinfo=timezone.utc)
         assert summer.utcoffset() == timedelta(hours=2)
+        other_year = _front_matter('date: "2019-03-04 10:00:00"')["date"]
+        other_year_day = _front_matter('date: "2019-03-04"')["date"]
+        assert _utc_instant(other_year) == datetime(2019, 3, 4, 9, 0, 0, tzinfo=timezone.utc)
+        assert _utc_instant(other_year_day) == datetime(2019, 3, 3, 23, 0, 0, tzinfo=timezone.utc)
 
         set_naive_timezone("America/Chicago")
         chicago_unquoted = _front_matter("date: 2026-11-17 08:37:39")["date"]
@@ -239,42 +275,38 @@ class TestNaiveFrontMatter:
         assert _utc_instant(quoted) == datetime(2026, 3, 29, 1, 30, 0, tzinfo=timezone.utc)
 
     def test_nested_naive_front_matter_preserves_reference_parsing(self) -> None:
-        content = """\
----
-title: Nested
-date: 2026-11-17 08:37:39
-log:
-  - 2026-11-17 08:37:39
-  - "2026-07-01 08:00:00"
-  - 2026-12-01
-meta:
-  inner:
-    at: 2026-11-17 08:37:39
-  aware: 2026-11-17T08:37:39+05:30
-  aware-utc: 2026-11-17T08:37:39Z
----
-
-## Body
-
-Text.
-
----
-- seen:: 2026-11-17 08:37:39
-"""
-        parsed = MarkdownZettelFileParser.parse(content)
+        parsed = MarkdownZettelFileParser.parse(NESTED_NOTE)
         log = parsed.metadata["log"]
         meta = parsed.metadata["meta"]
 
         assert len(log) == 3
-        assert _utc_instant(log[0]) == datetime(2026, 11, 17, 7, 37, 39, tzinfo=timezone.utc)
-        assert _utc_instant(log[1]) == datetime(2026, 7, 1, 6, 0, 0, tzinfo=timezone.utc)
-        assert _utc_instant(log[2]) == datetime(2026, 11, 30, 23, 0, 0, tzinfo=timezone.utc)
-        assert _utc_instant(meta["inner"]["at"]) == datetime(2026, 11, 17, 7, 37, 39, tzinfo=timezone.utc)
+        assert _nested_instants(parsed.metadata) == [
+            datetime(2026, 11, 17, 7, 37, 39, tzinfo=timezone.utc),
+            datetime(2026, 7, 1, 6, 0, 0, tzinfo=timezone.utc),
+            datetime(2026, 11, 30, 23, 0, 0, tzinfo=timezone.utc),
+            datetime(2026, 11, 17, 7, 37, 39, tzinfo=timezone.utc),
+            datetime(2026, 7, 1, 6, 0, 0, tzinfo=timezone.utc),
+            datetime(2026, 11, 30, 23, 0, 0, tzinfo=timezone.utc),
+        ]
         assert meta["aware"] == datetime(2026, 11, 17, 8, 37, 39, tzinfo=timezone(timedelta(hours=5, minutes=30)))
         assert meta["aware"].utcoffset() == timedelta(hours=5, minutes=30)
         assert meta["aware-utc"] == datetime(2026, 11, 17, 8, 37, 39, tzinfo=timezone.utc)
         assert meta["aware-utc"].utcoffset() == timedelta(0)
         assert parsed.reference == {"seen": "2026-11-17 08:37:39"}
+
+        set_naive_timezone("America/Chicago")
+        chicago = MarkdownZettelFileParser.parse(NESTED_NOTE)
+
+        assert _nested_instants(chicago.metadata) == [
+            datetime(2026, 11, 17, 14, 37, 39, tzinfo=timezone.utc),
+            datetime(2026, 7, 1, 13, 0, 0, tzinfo=timezone.utc),
+            datetime(2026, 12, 1, 6, 0, 0, tzinfo=timezone.utc),
+            datetime(2026, 11, 17, 14, 37, 39, tzinfo=timezone.utc),
+            datetime(2026, 7, 1, 13, 0, 0, tzinfo=timezone.utc),
+            datetime(2026, 12, 1, 6, 0, 0, tzinfo=timezone.utc),
+        ]
+        assert chicago.metadata["meta"]["aware"].utcoffset() == timedelta(hours=5, minutes=30)
+        assert chicago.reference == {"seen": "2026-11-17 08:37:39"}
 
     def test_non_matching_front_matter_values_stay_unchanged(self) -> None:
         metadata = _front_matter(

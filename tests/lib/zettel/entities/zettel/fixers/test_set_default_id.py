@@ -76,6 +76,9 @@ class TestSetDefaultId:
             ("Europe/Prague", datetime(2022, 3, 4, 23, 6, 7, 987654), 20220304220607),
             ("America/Chicago", datetime(2026, 11, 17, 8, 37, 39), 20261117143739),
             ("America/Chicago", datetime(2026, 7, 1, 8, 0, 0), 20260701130000),
+            ("Europe/Prague", datetime(2026, 10, 25, 2, 30), 20261025003000),
+            ("Europe/Prague", datetime(2026, 3, 29, 2, 30), 20260329013000),
+            ("Asia/Kolkata", datetime(2026, 11, 17, 8, 37, 39), 20261117030739),
         ],
         ids=[
             "prague-winter",
@@ -84,6 +87,9 @@ class TestSetDefaultId:
             "prague-microseconds-truncated",
             "chicago-winter",
             "chicago-summer",
+            "prague-dst-overlap-first-occurrence",
+            "prague-dst-gap-offset-before-gap",
+            "kolkata",
         ],
     )
     def test_naive_date_read_in_configured_zone(

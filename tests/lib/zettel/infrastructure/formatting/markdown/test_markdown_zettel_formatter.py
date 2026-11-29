@@ -354,7 +354,12 @@ class TestNaiveDateOffset:
         assert reparsed.metadata["date"].utcoffset() == timedelta(0)
 
         assert _format_date(datetime(2026, 7, 1, 8, 0, 0, 123456)) == "date: 2026-07-01T06:00:00+00:00"
+        assert _format_date(datetime(2026, 7, 1, 8, 0, 0, 999999)) == "date: 2026-07-01T06:00:00+00:00"
         assert _format_date(datetime(2026, 11, 17, 8, 37, 39)) == "date: 2026-11-17T07:37:39+00:00"
+        other_key = MarkdownZettelFormatter.format(
+            ZettelData(metadata={"title": "Probe", "modified": datetime(2026, 11, 17, 8, 37, 39)}, sections=[])
+        )
+        assert "modified: 2026-11-17T07:37:39+00:00" in other_key.splitlines()
         assert _format_date(datetime(2026, 11, 17, 8, 37, 39, tzinfo=timezone(timedelta(hours=5, minutes=30)))) == (
             "date: 2026-11-17T03:07:39+00:00"
         )
@@ -386,3 +391,7 @@ class TestNaiveDateOffset:
         assert reparsed == datetime(1880, 1, 1, 11, 2, 16, tzinfo=timezone.utc)
         assert _format_date(datetime(2026, 11, 17, 8, 37, 39)) == "date: 2026-11-17T08:37:39+01:00"
         assert _format_date(datetime(2026, 7, 1, 8, 0, 0)) == "date: 2026-07-01T08:00:00+02:00"
+
+        set_naive_timezone("America/Chicago")
+        assert _format_date(datetime(2026, 11, 17, 8, 37, 39)) == "date: 2026-11-17T15:37:39+01:00"
+        assert _format_date(datetime(2026, 7, 1, 8, 0, 0)) == "date: 2026-07-01T15:00:00+02:00"
