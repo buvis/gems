@@ -45,3 +45,12 @@
 - Ivan: `date`/`updated` are aware datetimes; `RenderedNote.text()` rewrites each aware top-level datetime line with its own offset because `serialize` writes local time.
 - Ivan: `render_edit` drops forbidden and colon tags without a warning (no `warnings` parameter); it removes `claims` when the edit has none.
 - Open LOW notes from Pat on task 4 (not fixed): `NewNoteType` can drift from `NEW_NOTE_TYPES`; the datetime regex rewrite in `text()` is fragile; dropped-tag warnings are appended before validation can still fail; edits drop tags silently.
+
+## 5: bim tx: MOC resolution and member blocks, conflict shapes, corroborations and note handles
+
+- Ivan: only conflicts drop on a rejected target; corroborations of a rejected note still get a `supports` link (design Q1 left open; klyreon behavior kept).
+- Ivan: `apply_links` resolves draft doubt targets first (`resolve_target` + `require_claim`) and writes the target's vault path into the rendered doubt.
+- Ivan/Tess: `note_handle` raises a plain `ValueError` for a path outside the folder; journal lines name vault-relative paths.
+- Tess: conflict doubts append after existing doubts on both sides; a member counts as linked when the block already links its target.
+- Orchestrator: split hygiene flags `CONFLICT_CASE_NAMES` as unused; kept for the task 10 qualification runner.
+- Open LOW notes from Pat on task 5 (not fixed): rejected-target check reads the original note, not an earlier supersede in the same payload; duplicate aporia doubts are not deduped; `_apply_conflict` could split per shape; `_edit_index` assumes the body is a byte suffix of the raw text.
