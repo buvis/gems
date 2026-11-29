@@ -102,6 +102,32 @@ async def handle_create_note(file_path: str, args: dict[str, Any], app_state: Ap
     return result.to_dict()
 
 
+async def handle_migrate_articles(file_path: str, args: dict[str, Any], app_state: AppState) -> dict[str, Any]:
+    """Migrate article originals into the git mirror; ``file_path`` and request paths are ignored."""
+    path_articles = getattr(app_state, "path_articles", None)
+    if not path_articles:
+        return CommandResult(success=False, error="path_articles is not configured").to_dict()
+    from bim.commands.migrate_articles.migrate_articles import CommandMigrateArticles
+    from bim.commands.migrate_articles.plan import MigrateArticlesServices
+    from bim.shared.mirrors import DEFAULT_ARTICLES_ROOT, build_mirror_roots
+
+    archive_directory = getattr(app_state, "archive_directory", None)
+    archive = Path(archive_directory).expanduser() if archive_directory else None
+    archive = archive.resolve() if archive is not None and archive.is_dir() else None
+    services = MigrateArticlesServices(
+        legacy_root=Path(path_articles).expanduser(),
+        zettelkasten=Path(str(app_state.default_directory)).expanduser().resolve(),
+        archive=archive,
+        archive_unreadable=archive is None,
+        mirrors=build_mirror_roots(getattr(app_state, "mirrors", None) or {}),
+        mirror_name=getattr(app_state, "mirror_articles_root", None) or DEFAULT_ARTICLES_ROOT,
+    )
+    cmd = CommandMigrateArticles(services, dry_run=bool(args.get("dry_run", True)))
+    # Migration copies files and runs git; keep it off the event loop.
+    result = await run_in_threadpool(cmd.execute)
+    return result.to_dict()
+
+
 async def handle_archive(file_path: str, args: dict[str, Any], app_state: AppState) -> dict[str, Any]:
     fp = confine_path(file_path, app_state)
     from bim.commands.archive_note.archive_note import CommandArchiveNote
@@ -228,6 +254,7 @@ ACTION_HANDLERS: dict[str, ActionHandler] = {
     "patch": handle_patch,
     "sync_note": handle_sync_note,
     "create_note": handle_create_note,
+    "migrate_articles": handle_migrate_articles,
     "archive": handle_archive,
     "open": handle_open,
     "delete": handle_delete,

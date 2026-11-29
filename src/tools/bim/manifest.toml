@@ -15,6 +15,7 @@ web = true
 show_note = "Display zettel content"
 format_note = "Format a note"
 create_note = "Create a new zettel from template"
+migrate_articles = "Move article originals into the git mirror"
 edit_note = "Edit zettel metadata"
 query = "Query zettels with YAML filter"
 import_note = "Import a note to zettelkasten"
