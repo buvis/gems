@@ -73,10 +73,19 @@ class TestBimIdNaiveTimezone:
         monkeypatch.setenv("BUVIS_BIM_ID_NAIVE_TIMEZONE", "Australia/Sydney")
         assert BimSettings().id_naive_timezone == "Australia/Sydney"
 
+    def test_explicit_id_naive_timezone_beats_env_override(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _isolate_settings_env(tmp_path, monkeypatch)
+
+        monkeypatch.setenv("BUVIS_BIM_ID_NAIVE_TIMEZONE", "America/Chicago")
+        assert BimSettings(id_naive_timezone="Asia/Tokyo").id_naive_timezone == "Asia/Tokyo"
+
     def test_unknown_zone_name_is_refused(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         _isolate_settings_env(tmp_path, monkeypatch)
 
-        assert BimSettings(id_naive_timezone="Asia/Tokyo").id_naive_timezone == "Asia/Tokyo"
+        for good in ("Asia/Tokyo", "Europe/London", "UTC", "Pacific/Chatham"):
+            assert BimSettings(id_naive_timezone=good).id_naive_timezone == good
         for bad in ("Mars/Base", "", "Europe", "Europe/Pragu"):
             with pytest.raises(ValidationError) as exc_info:
                 BimSettings(id_naive_timezone=bad)
