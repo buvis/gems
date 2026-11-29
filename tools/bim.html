@@ -370,9 +370,10 @@ that move or the daily log failed. On failure the output is
 <code class="docutils literal notranslate"><span class="pre">note</span> <span class="pre">saved</span> <span class="pre">at</span></code> means the file exists: do not retry the create. The keys and their types
 are stable: later versions only add keys, so consumers must ignore unknown
 ones.</p>
-<p>Ids follow local time: <code class="docutils literal notranslate"><span class="pre">id</span></code> equals the digits of the note’s <code class="docutils literal notranslate"><span class="pre">date</span></code> in the
-machine’s timezone, the same as the vault’s Templater notes. Two creates in
-the same second do not collide; the second waits for the next free id.</p>
+<p><code class="docutils literal notranslate"><span class="pre">id</span></code> equals the UTC digits of the note’s <code class="docutils literal notranslate"><span class="pre">date</span></code>, so it does not depend on
+the machine’s time zone. A second create in the same UTC second gets seconds
+<code class="docutils literal notranslate"><span class="pre">60</span></code>, then <code class="docutils literal notranslate"><span class="pre">61</span></code>, up to <code class="docutils literal notranslate"><span class="pre">99</span></code>. A create never waits; when all of them are
+taken it fails with <code class="docutils literal notranslate"><span class="pre">Zettel</span> <span class="pre">already</span> <span class="pre">exists</span></code>.</p>
 </section>
 <section id="exit-codes">
 <h4>Exit codes<a class="headerlink" href="#exit-codes" title="Link to this heading"></a></h4>
