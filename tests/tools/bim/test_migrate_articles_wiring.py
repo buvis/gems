@@ -175,6 +175,13 @@ class TestMigrateArticlesCli:
         assert outcome.exit_code == 1
         assert "cannot copy [draft] note.md" in outcome.output
 
+    def test_empty_path_articles_without_from_refuses_instead_of_using_cwd(self, runner: CliRunner, home: Path) -> None:
+        outcome, mock_command = _invoke(runner, _settings(home, path_articles=""), [], CommandResult(success=True))
+
+        assert outcome.exit_code == 1
+        assert "path_articles is not configured; pass --from" in outcome.output
+        mock_command.assert_not_called()
+
 
 class TestLegacyConfigReachability:
     def _write_legacy_config(self, tmp_path: Path) -> None:

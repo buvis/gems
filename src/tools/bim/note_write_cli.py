@@ -472,9 +472,13 @@ def migrate_articles(ctx: click.Context, legacy_root: str | None, *, dry_run: bo
     from bim.dependencies import get_mirror_roots
 
     settings = get_settings(ctx, BimSettings)
+    legacy = legacy_root or settings.path_articles
+    if not legacy:
+        console.panic("path_articles is not configured; pass --from")
+        return
     archive = _archive_root(settings.path_archive)
     services = MigrateArticlesServices(
-        legacy_root=Path(legacy_root or settings.path_articles).expanduser(),
+        legacy_root=Path(legacy).expanduser(),
         zettelkasten=Path(settings.path_zettelkasten).expanduser().resolve(),
         archive=archive,
         archive_unreadable=archive is None,
