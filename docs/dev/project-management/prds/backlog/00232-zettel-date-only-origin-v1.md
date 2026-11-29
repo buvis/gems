@@ -22,6 +22,8 @@ PRD 00165 says a saved date has "an explicit offset that reloads to the same ins
 
 Production reads go through Rust (`find_by_location` calls `_core.parse_file`), and the bridge hands every datetime to Python in UTC, so an origin mark must cross the bridge.
 
+Owner confirmed this decision on 2026-11-29 over always writing an offset, accepting the current rule, and splitting top-level from nested values. It also covers the nested values that 00165 review 2 (R2) found.
+
 Decision: only a value that was date-only text in the note stays date-only on save. The parser marks it with a new `datetime` subclass, `CalendarDate`, set to local midnight in the active zone. Every other datetime, at midnight or not, is written with an explicit offset. Because `CalendarDate` is a `datetime`, sorting, filters, `set_default_id`, query display and serve output keep working unchanged.
 
 Rejected: keeping date-only values as `datetime.date`. `_make_comparator` compares field values with `<`, and `datetime < date` raises `TypeError`, so `bim query --sort date` would crash on a vault that mixes date-only and datetime values (measured on Python 3.15). Rejected: documenting the rule and changing the PRD wording; it keeps the moving-instant defect for aware values.
