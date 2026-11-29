@@ -1,7 +1,7 @@
 # Engram port backlog review, 2026-11-29
 
 Scope: Gems PRDs 00196–00199 at `26e18227`, buvis/engram PRD 00028 at `ddae2e3`,
-against the [port plan](../discovery/00161-engram-port-plan.md), the
+against the [port plan](../discovery/00163-engram-port-plan.md), the
 [QA handoff](../discovery/00161-engram-qa-handoff.md) and PRD 00174 with its review.
 This was an independent read-only review. The PRD changes listed in the dispositions below came afterwards.
 

@@ -6,7 +6,7 @@ eligibility: "sha=$(git log -1 --first-parent --format=%H origin/master -- docs/
 
 # Engram port Phase 3: Click CLI and consumer contracts
 
-Source: [Engram port plan](../../discovery/00161-engram-port-plan.md#phases-dependency-order) (Phase 3) and [Phase 2](../wip/00196-engram-port-settings-v1.md).
+Source: [Engram port plan](../../discovery/00163-engram-port-plan.md#phases-dependency-order) (Phase 3) and [Phase 2](../wip/00196-engram-port-settings-v1.md).
 
 ## Overview
 

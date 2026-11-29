@@ -1,0 +1,16 @@
+{
+  "batch_id": "202611290908",
+  "items": [
+    {
+      "type": "deferred_decision",
+      "status": "resolved",
+      "resolution": "2026-11-29: links rewritten to 00163-engram-port-plan.md in 20 docs on feature/engram-port-settings (autopilot ledgers keep the old name as history)",
+      "severity": "low",
+      "cycle": 0,
+      "issue": "origin/master renamed discovery/00161-engram-port-plan.md to discovery/00163-engram-port-plan.md (merged into this branch at 03dad818); about 20 PRDs, reviews and the capsule still link the old 00161 name, including PRD 00196 itself",
+      "action": "rewrite the links to 00163-engram-port-plan.md in one docs commit on master",
+      "reason": "outside PRD 00196 scope; the rename came from master",
+      "prd": "00196-engram-port-settings-v1.md"
+    }
+  ]
+}

@@ -108,7 +108,7 @@ Staleness (`engram status --scope portfolio`, exit 1): memory stale=5; transcrip
 2026-11-23: topic `bim utc ids note id collision suffix`. Portfolio hits are the PRD itself (`prds/backlog/00161-bim-utc-ids-v1.md:6`, `:38`, ~0.016) and transcripts of the feature/improve-bim-from-skill-experience sessions (PRD 00118, the local-time rule this PRD reverses). Repo-scope index and status were not run (worktree unregistered, as before).
 
 2026-11-25: topic `engram port core library`, portfolio query (repo scope not indexed for this worktree):
-- `gems/docs/dev/project-management/discovery/00161-engram-port-plan.md:179-189` — 0.0164, phase ordering of the port.
+- `gems/docs/dev/project-management/discovery/00163-engram-port-plan.md:179-189` — 0.0164, phase ordering of the port.
 - `engram/src/engram/cli.py:1-42` — 0.0164, the source CLI module context being ported.
 - `gems/docs/dev/project-management/prds/hold/00166-engram-bound-indexing-to-repositories-v1.md:74-80` (now 00188) — 0.0161, a held QA correction (do not apply here).
 - Two cellar transcript hits, unrelated.
