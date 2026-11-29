@@ -529,6 +529,7 @@ class TestStatusOutput:
         assert meta["open_disagreements"] == 3
         assert meta["prune_candidates"] == 1
         assert meta["pruning_enabled"] is False
+        assert meta["pending_sources"] == 0
         assert result.output.splitlines()[6] == "prune candidates: 1 (deletion report-only)"
         assert result.output.splitlines()[8] == "maintenance: last run 10d ago (stale, window 7d)"
 

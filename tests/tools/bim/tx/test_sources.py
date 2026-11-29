@@ -1,4 +1,6 @@
-"""Tests for the tx source state, the mirror scan, the pending predicate and the status sources line (PRD 00153).
+"""Tests for the mirror scan, the pending predicate and the status sources line (PRD 00153).
+
+The source state file tests live in ``test_source_state.py``.
 
 Every mirror root is a scratch directory under ``tmp_path``; the vault and the state home
 come from ``conftest.py``. No test reads the private vault or a real mirror, and every
@@ -9,7 +11,6 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
-import json
 import os
 import subprocess
 from pathlib import Path, PurePosixPath
@@ -32,12 +33,9 @@ from bim.commands.tx.shared.sources import (
 )
 from bim.commands.tx.shared.state import (
     SourceRecord,
-    StateError,
     load_records,
-    move_record,
     save_record,
     state_file,
-    vault_digest,
 )
 from bim.commands.tx.status import CommandTxStatus
 from bim.settings import BimSettings
@@ -51,7 +49,6 @@ if TYPE_CHECKING:
 
 NOW = dt.datetime(2027, 6, 1, 12, 0, tzinfo=dt.UTC)
 STAMP = "2027-05-01T10:00:00+00:00"
-LATER = "2027-05-20T08:30:00+02:00"
 OTHER_SHA = "0" * 64
 ABSENT = " (not on host: books, gone)"
 A_ID = "20260411145300"
@@ -163,12 +160,6 @@ def _select(
     )
 
 
-def _other_paths(tmp_path: Path) -> TiromexPaths:
-    zettelkasten = tmp_path.resolve() / "vault2" / "notes"
-    (zettelkasten / "tiromex").mkdir(parents=True)
-    return resolve_tiromex(zettelkasten, "tiromex")
-
-
 def _state_files(vault: TxVault) -> list[Path]:
     return sorted(path for path in vault.state_home.rglob("*") if path.is_file())
 
@@ -212,116 +203,6 @@ class TestSettleSetting:
         assert BimSettings().tx.mirror_settle_minutes == int(value)
 
 
-class TestState:
-    def test_state_file_is_named_by_the_vault_digest_and_differs_per_vault(
-        self, tmp_path: Path, tx_vault: TxVault, paths: TiromexPaths
-    ) -> None:
-        other = _other_paths(tmp_path)
-        digest = hashlib.sha256(str(paths.vault_root.resolve()).encode()).hexdigest()[:12]
-
-        assert vault_digest(paths) == digest
-        assert vault_digest(other) != digest
-        assert state_file(paths) == tx_vault.state_home / "bim" / "tx" / f"sources-{digest}.json"
-        assert state_file(other) == tx_vault.state_home / "bim" / "tx" / f"sources-{vault_digest(other)}.json"
-        assert _state_files(tx_vault) == []
-
-    def test_missing_file_gives_no_records_and_creates_nothing(self, tx_vault: TxVault, paths: TiromexPaths) -> None:
-        assert load_records(paths) == {}
-        assert list(tx_vault.state_home.iterdir()) == []
-
-    def test_saved_records_round_trip_in_the_versioned_shape(self, tmp_path: Path, paths: TiromexPaths) -> None:
-        save_record(paths, "mirror:git/a.md", _rec(b"a"))
-        save_record(paths, "mirror:scans/2026/b.md", _rec(b"b", LATER))
-
-        assert load_records(paths) == {
-            "mirror:git/a.md": _rec(b"a"),
-            "mirror:scans/2026/b.md": _rec(b"b", LATER),
-        }
-        assert json.loads(state_file(paths).read_text(encoding="utf-8")) == {
-            "version": 1,
-            "sources": {
-                "mirror:git/a.md": {"sha256": _sha(b"a"), "ingested_at": STAMP},
-                "mirror:scans/2026/b.md": {"sha256": _sha(b"b"), "ingested_at": LATER},
-            },
-        }
-        assert load_records(_other_paths(tmp_path)) == {}
-
-    def test_saving_a_known_citation_replaces_its_record(self, paths: TiromexPaths) -> None:
-        save_record(paths, "mirror:git/a.md", _rec(b"a"))
-        save_record(paths, "mirror:git/ab.md", _rec(b"ab"))
-        save_record(paths, "mirror:git/a.md", _rec(b"a2", LATER))
-
-        assert load_records(paths) == {"mirror:git/a.md": _rec(b"a2", LATER), "mirror:git/ab.md": _rec(b"ab")}
-
-    def test_move_record_drops_the_old_citation_and_keeps_the_others(self, paths: TiromexPaths) -> None:
-        save_record(paths, "mirror:git/old.md", _rec(b"x"))
-        save_record(paths, "mirror:git/old.md.keep", _rec(b"keep"))
-
-        move_record(paths, "mirror:git/old.md", "mirror:scans/new.md", _rec(b"x", LATER))
-
-        assert load_records(paths) == {
-            "mirror:scans/new.md": _rec(b"x", LATER),
-            "mirror:git/old.md.keep": _rec(b"keep"),
-        }
-
-    def test_hand_written_valid_file_loads(self, paths: TiromexPaths) -> None:
-        target = state_file(paths)
-        target.parent.mkdir(parents=True)
-        payload = {"version": 1, "sources": {"mirror:git/a.md": {"sha256": _sha(b"a"), "ingested_at": LATER}}}
-        target.write_text(json.dumps(payload), encoding="utf-8")
-
-        assert load_records(paths) == {"mirror:git/a.md": _rec(b"a", LATER)}
-
-    @pytest.mark.parametrize(
-        "content",
-        [
-            b"{not json",
-            b"\xff\xfe{",
-            b"[]",
-            b'{"version": 2, "sources": {}}',
-            b'{"sources": {}}',
-            b'{"version": 1}',
-            b'{"version": 1, "sources": []}',
-            b'{"version": 1, "sources": {"mirror:git/a.md": "abc"}}',
-            b'{"version": 1, "sources": {"mirror:git/a.md": {"sha256": "abc"}}}',
-            b'{"version": 1, "sources": {"mirror:git/a.md": {"sha256": 1, "ingested_at": "x"}}}',
-            b'{"version": 1, "sources": {"mirror:git/a.md": {"sha256": "abc", "ingested_at": 5}}}',
-        ],
-        ids=[
-            "junk",
-            "bad-bytes",
-            "list",
-            "version-2",
-            "no-version",
-            "no-sources",
-            "sources-list",
-            "record-string",
-            "no-ingested-at",
-            "sha-int",
-            "stamp-int",
-        ],
-    )
-    def test_bad_file_raises_state_error(self, paths: TiromexPaths, content: bytes) -> None:
-        target = state_file(paths)
-        target.parent.mkdir(parents=True)
-        target.write_bytes(content)
-
-        with pytest.raises(StateError):
-            load_records(paths)
-        assert target.read_bytes() == content
-
-    @pytest.mark.skipif(os.geteuid() == 0, reason="root reads any file")
-    def test_unreadable_file_raises_state_error(self, paths: TiromexPaths) -> None:
-        save_record(paths, "mirror:git/a.md", _rec(b"a"))
-        target = state_file(paths)
-        target.chmod(0)
-        try:
-            with pytest.raises(StateError):
-                load_records(paths)
-        finally:
-            target.chmod(0o644)
-
-
 class TestScan:
     def test_takes_markdown_files_sorted_and_skips_hidden_parts_and_other_names(
         self, mirror: Mirror, roots: MirrorRoots
@@ -350,9 +231,23 @@ class TestScan:
     def test_no_present_root_gives_no_files(self, mirrors: dict[str, str | None], absent: list[str]) -> None:
         assert scan_mirrors(build_mirror_roots(mirrors)) == Scan(files=[], absent_roots=absent, warnings=[])
 
+    def test_a_root_below_a_dot_directory_is_scanned(self, tmp_path: Path) -> None:
+        base = tmp_path.resolve() / ".local" / "share"
+        base.mkdir(parents=True)
+        hidden = Mirror(base)
+        hidden.write("dot", "a.md", b"a")
+        hidden.write("dot", "sub/b.md", b"b")
+
+        scan = scan_mirrors(build_mirror_roots({"dot": str(hidden.root("dot"))}))
+
+        assert scan.files == [hidden.file("dot", "a.md"), hidden.file("dot", "sub/b.md")]
+        hidden.check()
+
     def test_skips_symlinks_that_leave_the_root(self, mirror: Mirror, roots: MirrorRoots, outside: Path) -> None:
         mirror.write("git", "real.md", b"real")
+        sibling = mirror.write("gitx", "secret.md", b"sibling")
         (mirror.root("git") / "out-file.md").symlink_to(outside / "secret.md")
+        (mirror.root("git") / "sibling.md").symlink_to(sibling)
 
         scan = scan_mirrors(roots)
 
@@ -439,10 +334,21 @@ class TestSelect:
 
     @pytest.mark.parametrize(
         ("age", "settle", "settling"),
-        [(9, 10, True), (10, 10, False), (11, 10, False), (4, 5, True), (6, 5, False), (0, 0, False)],
+        [
+            (9, 10, True),
+            (9.5, 10, True),
+            (9.99, 10, True),
+            (10, 10, False),
+            (10.5, 10, False),
+            (11, 10, False),
+            (4, 5, True),
+            (4.5, 5, True),
+            (6, 5, False),
+            (0, 0, False),
+        ],
     )
     def test_settle_window_follows_mtime_and_minutes(
-        self, mirror: Mirror, roots: MirrorRoots, age: int, settle: int, settling: bool
+        self, mirror: Mirror, roots: MirrorRoots, age: float, settle: int, settling: bool
     ) -> None:
         mirror.write("git", "a.md", b"a", age=age)
 
@@ -455,6 +361,8 @@ class TestSelect:
         mirror.write("git", "a.md", b"a", age=9)
 
         assert _select(roots, {}).settling == ["mirror:git/a.md"]
+        assert _select(roots, {}, now=NOW + dt.timedelta(seconds=30)).settling == ["mirror:git/a.md"]
+        assert _select(roots, {}, now=NOW + dt.timedelta(seconds=59)).settling == ["mirror:git/a.md"]
         assert _select(roots, {}, now=NOW + dt.timedelta(minutes=2)).settling == []
 
     def test_settling_file_is_not_pending_even_when_its_hash_changed(self, mirror: Mirror, roots: MirrorRoots) -> None:
@@ -556,9 +464,12 @@ class TestSelect:
 
 
 class TestAmbiguous:
-    def test_two_missing_candidates_make_the_file_ambiguous(self, mirror: Mirror, roots: MirrorRoots) -> None:
+    @pytest.mark.parametrize("second", ["mirror:scans/old2.md", "mirror:git/old2.md"], ids=["two-roots", "one-root"])
+    def test_two_missing_candidates_make_the_file_ambiguous(
+        self, mirror: Mirror, roots: MirrorRoots, second: str
+    ) -> None:
         mirror.write("git", "new.md", b"body")
-        records = {"mirror:git/old1.md": _rec(b"body"), "mirror:scans/old2.md": _rec(b"body")}
+        records = {"mirror:git/old1.md": _rec(b"body"), second: _rec(b"body")}
 
         selection = _select(roots, records)
 
@@ -651,6 +562,14 @@ class TestFileForPath:
         )
         assert target.read_bytes() == b"a"
 
+    def test_path_that_resolves_outside_every_root_is_rejected(
+        self, mirror: Mirror, roots: MirrorRoots, outside: Path
+    ) -> None:
+        with pytest.raises(SourcePathError):
+            file_for_path(roots, mirror.root("git") / "out-dir" / "secret.md")
+
+        assert (outside / "secret.md").read_bytes() == b"secret"
+
 
 @pytest.mark.usefixtures("no_git")
 class TestStatusSources:
@@ -712,6 +631,7 @@ class TestStatusSources:
         assert result.success is True
         assert len(lines) == 10
         assert lines[9] == line
+        assert result.metadata["pending_sources"] == 0
 
     @pytest.mark.parametrize(
         ("content", "line"),
@@ -734,6 +654,7 @@ class TestStatusSources:
         assert result.success is True
         assert result.output.splitlines()[9] == line
         assert bool(result.warnings) is (line == "sources: state unreadable")
+        assert result.metadata["pending_sources"] == (0 if line == "sources: state unreadable" else 1)
         assert target.read_bytes() == content
 
     def test_status_is_read_only_and_reports_scan_warnings(
