@@ -34,4 +34,14 @@
 - Ivan: a malformed manifest raises `ApplyError` naming it and keeps it; a `GitCommitError` from `landed_commit` during the unwind becomes `RecoveryRequiredError`.
 - Ivan: blob ids are SHA-1 of the raw bytes; clean filters or sha256 repos leave targets staged after an unwind.
 - Orchestrator: the `git show --name-only` target-set check was not added (Tx-Id whole-line match is unique per transaction); `head_sha` added to git_commit.py to replace a private HEAD reader.
-- Open LOW notes from Pat (not fixed): `_undo` takes a precomputed flag; two inline byte-compare loops could share a helper; the error-class selection reads awkwardly; `RecordPendingError` after a landed commit replaces an original `KeyboardInterrupt`.
+- Open LOW notes from Pat on task 3 (not fixed): `_undo` takes a precomputed flag; two inline byte-compare loops could share a helper; the error-class selection reads awkwardly; `RecordPendingError` after a landed commit replaces an original `KeyboardInterrupt`.
+
+## 4: bim tx: strict ingest payload and note rendering (ids, drafts, edits, final validation)
+
+- Tess: the closed vocabularies may be enforced by the payload or the render step (both raise `ValueError`).
+- Tess: a doubt without a claim renders `claim: None`; the handle in `target.to` passes through render unchanged (the pipeline maps it to a path).
+- Orchestrator: one test case was self-contradicting (the other list kept index 1); fixed in the test.
+- Ivan: `concept_type` and doubt `mode` are the str-Enums `ConceptType`/`DoubtMode`; `NewNoteType` is a Literal copied from `NEW_NOTE_TYPES`.
+- Ivan: `date`/`updated` are aware datetimes; `RenderedNote.text()` rewrites each aware top-level datetime line with its own offset because `serialize` writes local time.
+- Ivan: `render_edit` drops forbidden and colon tags without a warning (no `warnings` parameter); it removes `claims` when the edit has none.
+- Open LOW notes from Pat on task 4 (not fixed): `NewNoteType` can drift from `NEW_NOTE_TYPES`; the datetime regex rewrite in `text()` is fragile; dropped-tag warnings are appended before validation can still fail; edits drop tags silently.
