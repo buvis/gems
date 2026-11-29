@@ -1237,3 +1237,14 @@
 {"id":"8a3be74f","ended_at":1795597612,"elapsed_s":816,"outcome":"ok","detail":"prior HIGH resolved"}
 {"kind":"handoff","site":"build","edge":"leave","at":1795597693,"phase":"done","prd":"00177-update-fails-on-stale-uv-index-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1795638384,"phase":"done","prd":"00177-update-fails-on-stale-uv-index-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1795959928,"phase":"build","prd":"00158-empty-path-setting-uses-cwd-v1.md"}
+{"id":"3f55aa77","kind":"tess","task":"1","queued_at":1795960085,"prompt_bytes":13066}
+{"id":"3f55aa77","ended_at":1795960180,"elapsed_s":95,"outcome":"ok","detail":null}
+{"id":"1d7ea609","kind":"ivan","task":"1","queued_at":1795960239,"prompt_bytes":10989}
+{"id":"1d7ea609","ended_at":1795960298,"elapsed_s":59,"outcome":"ok","detail":null}
+{"id":"154084f3","kind":"pat","task":"1","queued_at":1795960332,"prompt_bytes":14542}
+{"id":"154084f3","ended_at":1795960435,"elapsed_s":103,"outcome":"error","detail":"sonnet-run.sh: OAuth session expired; retry via native autopilot:pat"}
+{"id":"154084f3","ended_at":1795960444,"elapsed_s":112,"outcome":"ok","detail":"native autopilot:pat retry"}
+{"id":"537da265","kind":"ivan","task":"2","queued_at":1795960480,"prompt_bytes":5667}
+{"id":"537da265","ended_at":1795960496,"elapsed_s":16,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1795961240,"phase":"review","prd":"00158-empty-path-setting-uses-cwd-v1.md"}
