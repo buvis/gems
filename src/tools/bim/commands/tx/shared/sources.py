@@ -126,10 +126,7 @@ def scan_mirrors(mirrors: MirrorRoots) -> Scan:
 def _is_missing(mirrors: MirrorRoots, citation: str) -> bool:
     """Return whether ``citation`` names a missing file in a present root."""
     try:
-        parsed = parse_citation(citation)
-        if mirrors.root_path(parsed.root) is None:
-            return False
-        return mirrors.resolve(parsed).status is MirrorStatus.MISSING
+        return mirrors.resolve(parse_citation(citation)).status is MirrorStatus.MISSING
     except MirrorCitationError:
         return False
 
