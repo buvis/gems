@@ -1,10 +1,4 @@
-"""The tiromex ingest prompt ships inside the package and loads via importlib.resources.
-
-``assemble_prompt`` fills the ``ingest.md`` template with the source, the voice,
-the split rule ceiling, the claim set, the own notes and the response schema.
-``load_voice`` reads ``voice.md`` from the tiromex folder and returns a warning
-instead of printing it, keeping this module console-free.
-"""
+"""The tiromex ingest prompt ships inside the package and loads via importlib.resources."""
 
 from __future__ import annotations
 
@@ -29,7 +23,6 @@ __all__ = [
     "load_voice",
 ]
 
-#: Built-in voice used when the tiromex folder has no usable ``voice.md``.
 DEFAULT_VOICE = (
     "Write in clear, direct, declarative prose. Paraphrase the source into the "
     "vault's own voice; never copy its wording. Prefer short sentences and "
