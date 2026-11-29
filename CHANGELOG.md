@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **bim**: named mirror roots: `mirrors` maps a stable root name to a path (declare names in `buvis-bim.yaml`, set this host's paths in `~/.local/.config/buvis/buvis-bim.yaml`), and `mirror_articles_root` (default `git`) names the root that holds article originals. A citation `mirror:<root>/<path>` resolves inside its root only; a root without a path on this host reads as not on this host.
-- **bim**: `bim migrate-articles [--from PATH] [--dry-run]` (and the `bim serve` action `migrate_articles`, which defaults to a dry run) moves old article originals from `path_articles` into the git mirror and repoints only the `- article::` backmatter lines of vault notes, with one commit per repository. It never overwrites, rechecks every file before acting, keeps any original that a note it could not repoint (or an archived note) still links to, and a dry run writes nothing. A rerun after a failure finishes the job.
+- **bim**: `bim migrate-articles [--from PATH] [--dry-run]` (and the `bim serve` action `migrate_articles`, which defaults to a dry run) moves old article originals from `path_articles` into the git mirror and repoints only the `- article::` backmatter lines of vault notes, with one commit per repository. It never overwrites, rechecks every file before acting, keeps any original that a note it could not repoint (or an archived note) still links to, and a dry run writes nothing. It skips a mirror destination it cannot read, keeps every original when vault or archive notes cannot be scanned, and matches paths exactly whatever Git pathspec options the caller sets. A rerun after a failure finishes the job.
 - **bim tx validate**: checks each concept note's `source::` citations against the configured mirror roots. A citation that escapes its root is an error (`source-escape`); a root not on this host prints an info line and a missing file prints a warning, and neither fails validation. `--json` lists them under `notices`.
 - **config**: a new machine-local config directory, `~/.local/.config/buvis`, layers between the shared `~/.config/buvis` directory and `$BUVIS_CONFIG_DIR`, so a machine-only override lives in its own untracked directory instead of a sibling file.
 
@@ -30,8 +30,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **bim**: Git reads and commits keep exact path matching even when the caller sets Git pathspec options.
-- **bim**: article migration skips unreadable mirror destinations and keeps every original if vault or archive notes cannot be scanned.
 - **bim serve**: a blank `path_archive` no longer stands for the server's working directory: the archive action refuses with `path_archive is not configured` instead of archiving notes there.
 - **docs**: correct nested photo environment examples to join the prefix directly to the field (`BUVIS_PHOTO_DB__HOST`).
 - **bim**: an LLM command backend given by absolute path now runs when the launch directory was deleted (it failed with a raw traceback), and a backend given by bare name (such as `claude`) receives that name as its program name instead of the full path.
