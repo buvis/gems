@@ -612,6 +612,23 @@ class TestRecoverInterrupted:
         assert load_records(paths) == {}
         assert not _manifest(paths).exists()
 
+    def test_git_failure_during_recovery_raises_recovery_required_and_keeps_the_manifest(
+        self, top: Path, paths: TiromexPaths
+    ) -> None:
+        _land_without_record(top, paths)
+        manifest = _manifest(paths)
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        data["head_before"] = "0" * 40  # an object git does not have, so the landed-commit search fails
+        manifest.write_text(json.dumps(data), encoding="utf-8")
+        kept = manifest.read_bytes()
+
+        with pytest.raises(RecoveryRequiredError) as raised:
+            recover_interrupted(paths, top)
+
+        assert manifest.name in str(raised.value)
+        assert manifest.read_bytes() == kept
+        assert load_records(paths) == {}
+
     @pytest.mark.parametrize("bad", list(TAMPERED))
     def test_manifest_path_outside_the_folder_is_refused_and_kept(
         self, tmp_path: Path, top: Path, paths: TiromexPaths, bad: str

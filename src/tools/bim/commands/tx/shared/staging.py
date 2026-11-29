@@ -336,6 +336,7 @@ def recover_interrupted(paths: TiromexPaths, top: Path) -> list[str]:
     Raises:
         ApplyError: A manifest is unreadable or names a path ``confine_write`` refuses; it is kept.
         RecordPendingError: A landed commit's record could not be stored; its manifest is kept.
+        RecoveryRequiredError: Git or the restore failed; the manifest is kept.
     """
     folder = manifest_dir(paths)
     if not folder.is_dir():
@@ -344,12 +345,17 @@ def recover_interrupted(paths: TiromexPaths, top: Path) -> list[str]:
     for manifest in sorted(folder.glob("*.json")):
         journal = _load_manifest(paths, manifest)
         lines.append(f"recovered interrupted apply: {journal.subject}")
-        landed = landed_commit(top, journal.head_before, f"Tx-Id: {journal.tx_id}")
+        try:
+            landed = landed_commit(top, journal.head_before, f"Tx-Id: {journal.tx_id}")
+            if landed is None:
+                lines.extend(_undo_journal(top, journal))
+        except (GitCommitError, OSError) as exc:
+            msg = f"recovery of {manifest} failed, manifest kept: {exc}"
+            raise RecoveryRequiredError(msg) from exc
         if landed is not None:
             _finish(paths, journal.record, manifest, landed)
             lines.append(f"kept landed commit {landed}")
             continue
-        lines.extend(_undo_journal(top, journal))
         manifest.unlink()
     return lines
 
