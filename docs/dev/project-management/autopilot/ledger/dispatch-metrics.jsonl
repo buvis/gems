@@ -1538,3 +1538,4 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1795958477,"phase":"done","prd":"00152-bim-tiromex-mirrors-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1795958791,"phase":"done","prd":"00152-bim-tiromex-mirrors-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1795958826,"phase":"build","prd":"00152-bim-tiromex-mirrors-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1795959014,"phase":"build","prd":"00153-bim-tiromex-ingest-v1.md"}

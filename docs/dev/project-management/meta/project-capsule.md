@@ -29,7 +29,9 @@ Generated: 2026-11-29 (catchup: feature/merge-klyreon-to-bim, PRD 00152); prior 
 
 ### Batch 202611291200 (feature/merge-klyreon-to-bim, Tiromex continued)
 - [x] 00152-bim-tiromex-mirrors-v1.md (2 cycles, done 2026-11-29; suite 9376 passed, 17 skipped at e803d802; nothing deferred): named mirror roots (`src/tools/bim/shared/mirrors.py`), article originals into the git mirror, `migrate_articles` command. Its `eligibility` line asks for `86b758d9` as an ancestor, which can never hold: PR #275 was squash-merged as `c570e042` (in HEAD and master). The 00122 loader (`configuration/loader.py`, `~/.local/.config/buvis`) is present, so the premise is met in substance.
-- [ ] 00153-bim-tiromex-ingest-v1.md, 00154-bim-tiromex-maintenance-v1.md, 00155-bim-tiromex-retirement-v1.md (backlog)
+- [ ] 00153-bim-tiromex-ingest-v1.md (wip, started 2026-11-29 13:30Z): mirror ingestion, provenance, scoped git apply/rollback, conflict port, live qualification. The llama.cpp server on 127.0.0.1:8080 was DOWN at start (curl exit 7); its live-qualification task cannot pass until it runs.
+- [ ] 00154-bim-tiromex-maintenance-v1.md, 00155-bim-tiromex-retirement-v1.md (backlog)
+- 00158 (empty path setting uses cwd) belongs to master, not this branch (user, 2026-11-29). A peer session selected it here by mistake and reverted it.
 - Same check is stale in 00153-00155 if they repeat it; pass the PRD filename explicitly.
 - Observations: codex cannot start under the Seatbelt profile (Bob ran as Claude fallback); `wip/` holds 00149-docs-show-dead-env-form-v1.md from master, so a bare `/autopilot:run-autopilot` selects it, not 00153.
 - Backlog also holds master-merged bug PRDs (00150-00169 with other slugs, e.g. `00152-archive-deletes-already-archived-note`); they belong to master, not this branch.
@@ -87,6 +89,8 @@ Observations: Batch drained; all four tasks completed, including the cycle-2 Tai
 
 ## Related context
 
+2026-11-29 13:3xZ (topic "merge klyreon to bim mirror ingestion and conflict handling"): repo hits are the klyreon port references only, from the master checkout index: `klyreon/commands/ingest.py:31-56` 0.0164, `klyreon/ingest/conflicts.py:145-194` (`_resolve_one`) 0.0161 and `:107-142` (`apply_conflicts`) 0.0159, `klyreon/backends/base.py:164-178` (`ConflictEntry`) 0.0154. Portfolio query and status not run.
+
 2026-11-29 (topic "merge klyreon to bim mirror roots and article migration"): repo query hit only the klyreon port reference (`src/tools/klyreon/commands/maintain.py:27-44` 0.0164, `ingest.py:31-56` 0.0156), indexed from the master checkout; no hit on mirrors or article archive. Portfolio query and status not run. Note #308: bim source-frontmatter tests fail on master, so a red bim test may be pre-existing.
 
 2026-11-24 (topic "merge klyreon to bim" / "bim shared schema-checked LLM backends"): engram skipped by `autopilot catchup-probe`; no harvest, no query, no hits, no staleness stamp.
@@ -107,6 +111,7 @@ Observations: Batch drained; all four tasks completed, including the cycle-2 Tai
 Previous (2026-10-29): No topic this session: catchup ran on master with no `prds/wip/` directory, so no engram query was made. Review harvest ran: 13 review files upserted, the rest (audits, task logs, backlog reviews, `docs/dev/tmp` scratch) rejected for missing or incomplete frontmatter, which is expected for those formats. `engram status --scope portfolio` (exit 1, 2026-10-29): memory 192/stale 24/dead 1; prd 11485/dead 3063; discovery 554/dead 50; transcripts 17713/dead 17604; code 62674/stale 69/dead 1466, skipped 5840; findings 49747; decision 29. The dead rows are the staleness stamp any later portfolio hit should be read against.
 
 ## GitHub State
+- 2026-11-29 13:3xZ: open issue #308 only (#300 closed). No open PRs. `gems-v0.21.0` latest, 20 unreleased master commits. Master Test green at last completed run; no runs on this branch.
 - 2026-11-29: issues #300 (braid refusal loses removal) and #308 (three bim tests fail: source frontmatter, missing notes dir; pre-existing at `992d60e1`) open. PRs #306 (bim UTC ids) and #309 (backup test isolation) open, no reviews. #275 merged. Latest release `gems-v0.21.0`, 13 unreleased master commits. Last master Test failure 2026-11-25 (`34e2c33f`, tools matrix); no runs on this branch.
 - 2026-11-24: issues #272/#273 open, PR #275 unreviewed. Renovate #292/#293 merged to master (latest master Test green). 28 unreleased master commits since `gems-v0.20.0`; master moved by dependency bumps only, nothing on bim paths.
 - 2026-11-23: issues #272/#273 still open, PR #275 still unreviewed. New Renovate PRs #292/#293 (svelte 5.58.1/5.59.0) both have a failing Test run; not on this branch's path. 26 unreleased master commits since `gems-v0.20.0`. This branch has no CI runs (pushes to non-master branches do not trigger test.yml).
