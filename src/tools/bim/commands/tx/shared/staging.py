@@ -10,8 +10,6 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
-import os
-import subprocess
 import unicodedata
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -24,10 +22,10 @@ from bim.commands.tx.shared.format import parse_note
 from bim.commands.tx.shared.paths import iter_note_files, to_vault_rel, tx_state_dir
 from bim.commands.tx.shared.state import SourceRecord, StateError, move_record, save_record, vault_digest
 from bim.shared.git_commit import (
-    GIT_TIMEOUT_SECONDS,
     GitCommitError,
     commit_paths,
     dirty_paths,
+    head_sha,
     index_blobs,
     landed_commit,
     unstage_paths,
@@ -39,8 +37,6 @@ if TYPE_CHECKING:
     from bim.shared.git_commit import GitIdentity
 
 LEFT_IN_PLACE = "left in place, changed by another writer: {}"
-# Variables that would point git at another repository than the work-tree top.
-_GIT_REDIRECT_VARS = frozenset({"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY"})
 
 
 class ApplyError(RuntimeError):
@@ -181,25 +177,6 @@ def _unstage_ours(top: Path, blobs: dict[Path, str]) -> None:
     unstage_paths(top, ours)
 
 
-def _head(top: Path) -> str:
-    """The HEAD sha of ``top``; "" when there is none."""
-    env = {key: value for key, value in os.environ.items() if key not in _GIT_REDIRECT_VARS}
-    env["GIT_OPTIONAL_LOCKS"] = "0"
-    try:
-        done = subprocess.run(
-            ["git", "-C", str(top), "rev-parse", "--verify", "-q", "HEAD"],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            timeout=GIT_TIMEOUT_SECONDS,
-            env=env,
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise ApplyError(f"cannot read HEAD of {top}: {exc}") from exc
-    return done.stdout.strip() if done.returncode == 0 else ""
-
-
 def _finish(paths: TiromexPaths, record: RecordUpdate | None, manifest: Path, sha: str) -> None:
     """Store the record of a landed commit, then drop its manifest; keep the manifest when the store fails."""
     if record is not None:
@@ -274,7 +251,7 @@ def apply_and_commit(
     """
     top, targets = write_set.top, sorted(write_set.writes)
     _check_plan(write_set, targets)
-    head_before = _head(top)
+    head_before = head_sha(top)
     header: dict[str, object] = {
         "tx_id": tx_id,
         "subject": subject,

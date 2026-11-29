@@ -154,6 +154,14 @@ def index_blobs(root: Path, paths: Sequence[Path]) -> dict[Path, str]:
     return blobs
 
 
+def head_sha(root: Path) -> str:
+    """The HEAD sha of the repository holding ``root``; "" when HEAD is unborn or ``root`` is no repository."""
+    try:
+        return _run(root, ["rev-parse", "--verify", "-q", "HEAD"]).stdout.strip()
+    except GitCommitError:
+        return ""
+
+
 def landed_commit(root: Path, since: str, needle: str) -> str | None:
     """The newest commit in ``since..HEAD`` (all of HEAD when ``since`` is "") with a line equal to ``needle``.
 
@@ -214,6 +222,7 @@ __all__ = [
     "GitIdentity",
     "commit_paths",
     "dirty_paths",
+    "head_sha",
     "index_blobs",
     "landed_commit",
     "tracked_paths",
