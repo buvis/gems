@@ -92,7 +92,7 @@ def _nfc(path: Path) -> Path:
 
 
 def _pathspecs(paths: Sequence[Path]) -> list[str]:
-    return [f":(literal){_nfc(Path(path).resolve())}" for path in paths]
+    return [f":(literal){_nfc(path.resolve())}" for path in paths]
 
 
 def _toplevel(root: Path) -> Path:
