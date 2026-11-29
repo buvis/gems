@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
+from buvis.pybase.zettel.naive_timezone import localize
 
 
 def set_default_id(zettel_data: ZettelData) -> None:
@@ -23,8 +24,7 @@ def set_default_id(zettel_data: ZettelData) -> None:
     if not isinstance(date, datetime):
         raise ValueError("Invalid date format")
 
-    if date.tzinfo is not None:
-        date = date.astimezone(timezone.utc)
+    date = localize(date).astimezone(timezone.utc)
 
     try:
         zettel_data.metadata["id"] = int(date.strftime("%Y%m%d%H%M%S"))

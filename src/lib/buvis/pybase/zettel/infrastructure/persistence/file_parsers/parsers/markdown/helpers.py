@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import re
+from datetime import date, datetime, time
 from typing import Any, cast
 
 import yaml
 from buvis.pybase.formatting import StringOperator
+from buvis.pybase.zettel.naive_timezone import localize
 
 from .back_matter_preprocessor import (
     ZettelParserMarkdownBackMatterPreprocessor as BMPreprocessor,
@@ -43,6 +45,8 @@ _ZettelSafeLoader.yaml_implicit_resolvers = {
 METADATA_SECTION_REGEX = r"---\n(.*?)\n---"
 REFERENCE_SECTION_REGEX = r"\n---\n(.*)$"
 HEADING_REGEX = r"(#{1,6} .+?)\n"
+NAIVE_DATETIME_REGEX = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}")
+NAIVE_DATE_REGEX = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T?")
 
 
 def extract_metadata(content: str) -> tuple[dict[str, Any] | None, str]:
@@ -64,7 +68,35 @@ def extract_metadata(content: str) -> tuple[dict[str, Any] | None, str]:
 
     content_without_front_matter = content.replace(match.group(0), "", 1)
 
-    return metadata, content_without_front_matter
+    return localize_front_matter(metadata), content_without_front_matter
+
+
+def localize_front_matter(value: Any) -> Any:
+    """Read naive front matter dates in the configured zone, recursing into dicts and lists.
+
+    Args:
+        value: A parsed front matter value.
+
+    Returns:
+        The value with naive datetimes, dates and naive date strings made aware.
+        Containers are rebuilt; anything else is returned unchanged.
+    """
+    if isinstance(value, dict):
+        return {key: localize_front_matter(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [localize_front_matter(item) for item in value]
+    parsed = value
+    if isinstance(value, date) and not isinstance(value, datetime):
+        parsed = datetime.combine(value, time())
+    elif isinstance(value, str):
+        try:
+            if NAIVE_DATETIME_REGEX.fullmatch(value):
+                parsed = datetime.strptime(value, "%Y-%m-%d %H:%M:%S")
+            elif NAIVE_DATE_REGEX.fullmatch(value):
+                parsed = datetime.strptime(value.rstrip("T"), "%Y-%m-%d")
+        except ValueError:
+            return value
+    return localize(parsed) if isinstance(parsed, datetime) else value
 
 
 def extract_reference(content: str) -> tuple[dict[str, Any] | None, str]:
