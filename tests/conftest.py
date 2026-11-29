@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import sys
+from collections.abc import Iterator
 
 import pytest
 
@@ -50,3 +51,12 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 
         if not canonical and "snapshot" in item.keywords:
             item.add_marker(skip_snapshot)
+
+
+@pytest.fixture(autouse=True)
+def restore_naive_timezone() -> Iterator[None]:
+    """Reset the process-wide naive zone (Python and Rust) after every test."""
+    yield
+    from buvis.pybase.zettel.naive_timezone import DEFAULT_NAIVE_TIMEZONE, set_naive_timezone
+
+    set_naive_timezone(DEFAULT_NAIVE_TIMEZONE)
