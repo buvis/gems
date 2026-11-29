@@ -1,0 +1,170 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The new removed-constant test puts `DEFAULT_DB_PATH` back under `tests`, so the required zero-match source check fails",
+    "file": "tests/tools/engram/test_data_dir_routing.py:347",
+    "reason": "single-voice; the PRD has no zero-match rule for tests, and the test pins the PRD rule that no monkeypatched name may survive unread"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Two error-pattern ordering tests exercise the same rule, and the import-identity tests constrain wiring already covered by the CLI and MCP behavior tests",
+    "file": "tests/tools/engram/test_settings_consumers.py:80",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The moved redirect fixture is 82 lines and exceeds the 50-line limit",
+    "file": "tests/tools/engram/test_client_redirect.py:28",
+    "reason": "single-voice; the fixture moved unchanged in the test_client.py split, and Bob filed it as KNOWN (out of scope for the settings port)"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The unspawned-lease test only checks that `stop_served` returns. It would miss an unexpected process operation that succeeds",
+    "file": "tests/tools/engram/test_client.py:567",
+    "reason": "single-voice; a ported test that predates this change (same row as PRD 00174 review 1), Bob filed it as KNOWN"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The model-mismatch cleanup test passes against the base revision and covers existing process cleanup",
+    "file": "tests/tools/engram/test_client.py:736",
+    "reason": "single-voice; the test is unchanged and covers preserved behavior, so a pass at base is expected"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The redirect test passes against the base revision and covers the existing allowlist",
+    "file": "tests/tools/engram/test_client_redirect.py:112",
+    "reason": "single-voice; the test moved without a behavior change, so a pass at base is expected"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The tripwire patches `Path.home` to a fresh temp home and arms a `sys.addaudithook`. It blocks only audit events. CPython has no audit event for stat, so `Path.exists()` and `is_file()` on the real store go undetected",
+    "file": "tests/tools/engram/conftest.py",
+    "reason": "single-voice; a stat reads no content and changes nothing, CPython offers no hook for it, and the patched Path.home keeps defaults off the real store"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "A legacy TOML whose only content is `[pinned] id=\"\"` (or nothing carriable) gives the one-line error \"no Engram setting to carry over\" with exit 1, not a YAML preview",
+    "file": "src/tools/engram/settings.py:247",
+    "reason": "single-voice; deliberate (design review NB11: never print an empty preview)"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`load_config` sets `EngramConfig.config_path` from `canonical_config_path()`, which ignores `BUVIS_CONFIG_DIR`. The field is only informational",
+    "file": "src/tools/engram/settings.py:215",
+    "reason": "single-voice; nothing in the library reads config_path (design contract)"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`_run_nudge` silences the `buvis.pybase.configuration` logger so config warnings cannot add stderr lines. This is not literally in the spec, but it enforces \"at most one stderr line\" for nudge. It is tested",
+    "file": "src/tools/engram/cli.py:636",
+    "reason": "single-voice; deliberate (design review NB12) and it enforces the PRD nudge contract"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Settings are re-resolved from disk on each `load_settings` call. One operator command does this several times. The cost is small and there is no correctness impact",
+    "file": "src/tools/engram/cli.py:649",
+    "reason": "single-voice; no correctness impact"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The required post-push Engram CI matrix has no result in the review record",
+    "file": "N/A",
+    "reason": "single-voice; the matrix can run only after a push, which follows the review; it is listed as an open item in the final report"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "`test_unknown_key_inside_pinned_is_named_not_dropped` hedges between two outcomes (try/except with an early return, plus an else branch). The code deterministically raises for `pinned.note`, so the else branch is dead and the test can pass on either path. Replace it with `pytest.raises(EngramSettingsError)` and assert the one-line message names `note`",
+    "file": "tests/tools/engram/test_settings_migration.py:378",
+    "reason": "single-voice, so review-close refuses a task; the gate judged it a real defect and deferred it to batch end"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "Corpus-only paths now validate the whole settings model. `load_corpus_settings` calls `load_settings`, which runs the embedding and pin validators. `Store.status` (src/tools/engram/store.py:630) and `symbols.enumerate` (src/tools/engram/symbols.py:78) therefore fail on an invalid `embedding` or `pinned_id` block, although they read only `code` and `transcripts`. A missing embedding block works because the defaults fill in. An invalid block does not. Design question Q1 was recorded but never resolved or tested. Either add a test and document the behavior, or read the corpus sections without embedding validation",
+    "file": "src/tools/engram/settings.py:221",
+    "reason": "single-voice, so review-close refuses a task; the gate judged it a real defect and deferred it to batch end"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "Invalid UTF-8 in `config.toml` raises an uncaught `UnicodeDecodeError` instead of the one-line migration error",
+    "file": "src/tools/engram/settings.py:277",
+    "reason": "single-voice, so review-close refuses a task; the gate judged it a real defect and deferred it to batch end"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "A regex with an oversized repetition count raises `OverflowError` outside settings validation and can escape the operator gate",
+    "file": "src/tools/engram/settings.py:80",
+    "reason": "single-voice, so review-close refuses a task; the gate judged it a real defect and deferred it to batch end"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "The disarmed tripwire test attempts an actual open inside the real store. The near-miss test also depends on the real home directory",
+    "file": "tests/tools/engram/test_data_dir_routing.py:78",
+    "reason": "single-voice, so review-close refuses a task; the gate judged it a real defect and deferred it to batch end"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "The migration docs say any Engram YAML value stops the preview. The accepted source rule keeps the preview active when environment variables override every Engram YAML field",
+    "file": "docs/source/configuration.rst:188",
+    "reason": "single-voice, so review-close refuses a task; the gate judged it a real defect and deferred it to batch end"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "low",
+    "issue": "An empty `data_dir` (`BUVIS_ENGRAM_DATA_DIR=\"\"` or `data_dir: \"\"`) or a relative one makes the DB, lock and rebuild staging paths depend on the current directory. An empty value resolves to `engram.db` in the cwd. Design question Q3 was recorded but not acted on. Require an absolute path after the `~` expansion",
+    "file": "src/tools/engram/settings.py:128",
+    "reason": "single-voice, so review-close refuses a task; the gate judged it a real defect and deferred it to batch end"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "low",
+    "issue": "`resolve_settings` keeps the \"Configuration validation failed:;\" header, so the one-line message starts with a stray `;`. The design allowed dropping the header. Strip it so operator, nudge and mcp messages read cleanly",
+    "file": "src/tools/engram/settings.py:190",
+    "reason": "single-voice, so review-close refuses a task; the gate judged it a real defect and deferred it to batch end"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "low",
+    "issue": "The `${...}` escape covers values only. The leading \"not carried over\" comment in `legacy_yaml` names unknown TOML keys unescaped, and the gems loader substitutes `${VAR}` over the whole file text including comments. A key such as `${FOO}` could make the saved preview fail to load. Apply `_escape_dollar_brace` to the comment text as well",
+    "file": "src/tools/engram/settings.py:278",
+    "reason": "single-voice, so review-close refuses a task; the gate judged it a real defect and deferred it to batch end"
+  }
+]

@@ -1436,3 +1436,15 @@
 {"id":"f31b4ad3","kind":"pat","task":"4","queued_at":1795958490,"prompt_bytes":21916}
 {"id":"f31b4ad3","ended_at":1795958510,"elapsed_s":20,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1795959221,"phase":"review","prd":"00196-engram-port-settings-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1795961713,"phase":"review","prd":"00196-engram-port-settings-v1.md"}
+{"id":"b652d6dd","kind":"bob","task":"review-00196c1","queued_at":1795962054,"prompt_bytes":9512}
+{"id":"a5b3686c","kind":"carl","task":"review-00196c1","queued_at":1795962054,"prompt_bytes":6537}
+{"id":"b652d6dd","ended_at":1795962595,"elapsed_s":541,"outcome":"ok","detail":null}
+{"id":"a5b3686c","ended_at":1795962596,"elapsed_s":542,"outcome":"ok","detail":null}
+{"id":"b652d6dd","ended_at":1795962758,"elapsed_s":704,"outcome":"ok","detail":null}
+{"id":"a5b3686c","ended_at":1795962759,"elapsed_s":705,"outcome":"ok","detail":null}
+{"id":"4a45e69a","kind":"pat","task":"5","queued_at":1795962924,"prompt_bytes":9410}
+{"id":"4a45e69a","ended_at":1795962946,"elapsed_s":22,"outcome":"ok","detail":null}
+{"id":"7825e222","kind":"pat","task":"6","queued_at":1795962980,"prompt_bytes":5306}
+{"id":"7825e222","ended_at":1795962997,"elapsed_s":17,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1795963201,"phase":"review","prd":"00196-engram-port-settings-v1.md"}
