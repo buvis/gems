@@ -649,3 +649,15 @@ class TestNaiveDateOffset:
         assert metadata["events"] is events
         assert events[0].tzinfo is None
         assert events[1]["at"].tzinfo is None
+
+    @pytest.mark.usefixtures("vault_timezone")
+    def test_plain_datetime_on_the_first_day_of_year_one_is_saved_without_error(self) -> None:
+        noon = datetime(1, 1, 1, 12, 0, tzinfo=timezone.utc)
+        evening = datetime(1, 1, 1, 23, 0, tzinfo=timezone.utc)
+
+        set_naive_timezone("Europe/Prague")
+        assert _format_date(noon) == "date: 0001-01-01T12:00:00+00:00"
+        assert _format_date(evening) == "date: 0001-01-01T23:00:00+00:00"
+
+        set_naive_timezone("Asia/Tokyo")
+        assert _format_date(noon) == "date: 0001-01-01T12:00:00+00:00"
