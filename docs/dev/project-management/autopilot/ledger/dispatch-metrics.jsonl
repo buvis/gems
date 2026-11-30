@@ -1681,3 +1681,4 @@
 {"id":"a31dca1a","ended_at":1796041849,"elapsed_s":44,"outcome":"ok","detail":null}
 {"id":"43a4c9bc","kind":"ivan","task":"8","queued_at":1796041874,"prompt_bytes":19620}
 {"id":"43a4c9bc","ended_at":1796041898,"elapsed_s":24,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1796042096,"phase":"review","prd":"00229-zettel-date-text-parity-v1.md"}
