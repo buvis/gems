@@ -15,13 +15,17 @@ from buvis.pybase.zettel.application.use_cases.update_zettel_use_case import Upd
 from buvis.pybase.zettel.domain.entities.zettel.zettel import Zettel
 from buvis.pybase.zettel.domain.services.zettel_factory import ZettelFactory
 from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
+from buvis.pybase.zettel.infrastructure.formatting.markdown_zettel_formatter.markdown_zettel_formatter import (
+    MarkdownZettelFormatter,
+)
 from buvis.pybase.zettel.infrastructure.persistence.file_parsers.zettel_file_parser import (
     ZettelFileParser,
 )
 from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.markdown_zettel_repository import (
     MarkdownZettelRepository,
+    _rust_dict_to_zettel_data as repository_rust_dict_to_zettel_data,
 )
-from buvis.pybase.zettel.naive_timezone import set_naive_timezone
+from buvis.pybase.zettel.naive_timezone import CalendarDate, set_naive_timezone
 
 try:
     from buvis.pybase.zettel._core import load_all, parse_file
@@ -432,6 +436,31 @@ class TestDateTextParity:
 
         assert py_reference == rust_reference
         assert py_reference == {"seen": "2026-11-17 08:37:39", "day": "2026-11-17", "count": 7}
+
+    def test_aware_midnight_keeps_its_offset_through_rust_read_and_save(self, tmp_path: Path, utc_host_zone: None):
+        set_naive_timezone(PRAGUE)
+        note = tmp_path / "note.md"
+        note.write_text(
+            "---\ntitle: x\ndue: 2026-12-01\nstart: 2026-12-01T00:00:00+01:00\n---\n\n# x\n",
+            encoding="utf-8",
+        )
+        midnight_utc = datetime(2026, 11, 30, 23, tzinfo=timezone.utc)
+
+        py_meta = ZettelFileParser.from_file(note).metadata
+        rust_data = repository_rust_dict_to_zettel_data(parse_file(str(note)))
+        for meta in (py_meta, rust_data.metadata):
+            assert type(meta["due"]) is CalendarDate, f"due={meta['due']!r}"
+            assert type(meta["start"]) is datetime, f"start={meta['start']!r}"
+            assert meta["due"].astimezone(timezone.utc) == midnight_utc
+            assert meta["start"].astimezone(timezone.utc) == midnight_utc
+
+        lines = MarkdownZettelFormatter.format(rust_data).splitlines()
+        assert "due: 2026-12-01" in lines
+        start_lines = [line for line in lines if line.startswith("start: ")]
+        assert len(start_lines) == 1, lines
+        saved_start = datetime.fromisoformat(start_lines[0].removeprefix("start: "))
+        assert saved_start.tzinfo is not None, start_lines[0]
+        assert saved_start.astimezone(timezone.utc) == midnight_utc
 
 
 class TestStringDateWithoutIdParity:
