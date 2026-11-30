@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
+from buvis.pybase.zettel.infrastructure.formatting.markdown_zettel_formatter.helpers import format_reference
 from buvis.pybase.zettel.infrastructure.persistence.file_parsers.parsers.markdown.back_matter_preprocessor import (
     ZettelParserMarkdownBackMatterPreprocessor,
 )
@@ -350,3 +351,108 @@ class TestNaiveFrontMatter:
 
         assert value == raw.strip("\"'")
         assert not isinstance(value, (date, datetime))
+
+
+def _utc(year: int, month: int, day: int, hour: int = 0, minute: int = 0, second: int = 0) -> datetime:
+    return datetime(year, month, day, hour, minute, second, tzinfo=timezone.utc)
+
+
+WINTER = timedelta(hours=1)
+SUMMER = timedelta(hours=2)
+IST = timedelta(hours=5, minutes=30)
+
+# Shared date-text rule, mirrored from the Rust tests (zone Europe/Prague):
+# (text, UTC instant, offset the parsed value carries).
+DATE_TEXT_ACCEPTS: list[tuple[str, datetime, timedelta]] = [
+    ("2026-12-01", _utc(2026, 11, 30, 23), WINTER),
+    ("2026-12-01T", _utc(2026, 11, 30, 23), WINTER),
+    ("2026-11-17 08:37:39", _utc(2026, 11, 17, 7, 37, 39), WINTER),
+    ("2026-07-01 08:00:00", _utc(2026, 7, 1, 6), SUMMER),
+    ("2024-02-29", _utc(2024, 2, 28, 23), WINTER),
+    ("2026-11-17T08:37:39+05:30", _utc(2026, 11, 17, 3, 7, 39), IST),
+    ("2026-11-17t08:37:39z", _utc(2026, 11, 17, 8, 37, 39), timedelta(0)),
+    ("2026-11-17 08:37:39+05:30", _utc(2026, 11, 17, 3, 7, 39), IST),
+    ("2026-11-17 08:37:39 +0530", _utc(2026, 11, 17, 3, 7, 39), IST),
+    ("2026-11-17T08:37:39.750+01:00", _utc(2026, 11, 17, 7, 37, 39), WINTER),
+    ("2026-11-17 08:37:39Z", _utc(2026, 11, 17, 8, 37, 39), timedelta(0)),
+    ("2026-11-17 08:37:39.5+01:00", _utc(2026, 11, 17, 7, 37, 39), WINTER),
+    ("2026-11-17 08:37:39+0530", _utc(2026, 11, 17, 3, 7, 39), IST),
+    ("2026-11-17 08:37:39 +05:30", _utc(2026, 11, 17, 3, 7, 39), IST),
+    ("2026-11-17T08:37:39-05:00", _utc(2026, 11, 17, 13, 37, 39), timedelta(hours=-5)),
+    ("2026-11-17T08:37:39-00:00", _utc(2026, 11, 17, 8, 37, 39), timedelta(0)),
+    ("2026-11-17T08:37:39.1234567890123+01:00", _utc(2026, 11, 17, 7, 37, 39), WINTER),
+    ("0001-01-01T00:00:00Z", _utc(1, 1, 1), timedelta(0)),
+    ("0001-06-01T12:00:00+05:00", _utc(1, 6, 1, 7), timedelta(hours=5)),
+    ("9999-01-01T00:00:00-05:00", _utc(9999, 1, 1, 5), timedelta(hours=-5)),
+    ("9999-12-31T23:59:59Z", _utc(9999, 12, 31, 23, 59, 59), timedelta(0)),
+    ("9999-12-31", _utc(9999, 12, 30, 23), WINTER),
+]
+
+# Texts the shared rule rejects; each must stay the exact input string.
+DATE_TEXT_REJECTS: list[str] = [
+    "2026-1-5",
+    "2026-1-5 08:37:39",
+    "2026-11-17 8:37:39",
+    "2026-1-5 8:7:9 +05:30",
+    "2026-11-17T08:37:39",
+    "2026-11-17 08:37:39.750",
+    "2026-11-17  08:37:39",
+    "2026-12-01TT",
+    "2026-02-30",
+    "2026-02-29",
+    "0000-01-01",
+    "2026-11-17T08:37:60Z",
+    "2026-11-17T24:00:00Z",
+    "2026-11-17T08:37:39+24:00",
+    "2026-11-17T08:37:39+0530",
+    "2026-11-17T08:37:39+05:60",
+    "2026-11-17 08:37:39+0560",
+    "2026-11-17 08:37:39 CET",
+    "2026-11-17 08:37:39abc",
+    "2026-12-01x",
+    "x2026-12-01",
+    "2026/12/01",
+    "2026.11.17 08:37:39",
+    "0001-01-01",
+    "0001-01-01T00:00:00+05:00",
+    "9999-12-31T23:00:00-05:00",
+]
+
+DATE_TEXT_CASES: list[tuple[str, tuple[datetime, timedelta] | None]] = [
+    *((text, (instant, offset)) for text, instant, offset in DATE_TEXT_ACCEPTS),
+    *((text, None) for text in DATE_TEXT_REJECTS),
+]
+
+BACK_MATTER_NOTE = "---\ntitle: x\n---\n\n## Body\n\nText.\n\n---\n- seen:: 2026-11-17 08:37:39\n- day:: 2026-11-17\n"
+
+
+class TestDateTextRule:
+    @pytest.mark.parametrize("quote", ['"', ""], ids=["quoted", "unquoted"])
+    @pytest.mark.parametrize(("text", "expected"), DATE_TEXT_CASES, ids=[text for text, _ in DATE_TEXT_CASES])
+    def test_date_text_forms_match_rust(
+        self, text: str, expected: tuple[datetime, timedelta] | None, quote: str
+    ) -> None:
+        metadata = _front_matter(f"title: Dates\nwhen: {quote}{text}{quote}\ncount: 7")
+
+        assert metadata["title"] == "Dates"
+        assert metadata["count"] == 7
+        value = metadata["when"]
+        if expected is None:
+            assert isinstance(value, str)
+            assert value == text
+            return
+        instant, offset = expected
+        assert _utc_instant(value) == instant
+        assert value.utcoffset() == offset
+        assert value.microsecond == 0
+
+    def test_back_matter_values_keep_their_text(self) -> None:
+        parsed = MarkdownZettelFileParser.parse(BACK_MATTER_NOTE)
+
+        assert parsed.reference == {"seen": "2026-11-17 08:37:39", "day": "2026-11-17"}
+        assert isinstance(parsed.reference["seen"], str)
+        assert isinstance(parsed.reference["day"], str)
+        written = format_reference(parsed.reference).splitlines()
+        assert "- seen:: 2026-11-17 08:37:39" in written
+        assert "- day:: 2026-11-17" in written
+        assert written.index("- seen:: 2026-11-17 08:37:39") < written.index("- day:: 2026-11-17")
