@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **bim**: read offset-free note dates in a configurable zone (default Europe/Prague), so generated ids, saved dates and query output keep the intended instant and local calendar date
 - **bim**: save note dates in the configured zone (id_naive_timezone) instead of the host zone, so the saved calendar date matches query and serve output on every machine
+- **bim**: date the meeting-minutes title and the project log line in the configured zone (id_naive_timezone) instead of the host zone, so they match the saved note date
 - **bim**: read note dates by the same strict rule in the Rust and Python parsers, and save back-matter values such as `seen::` exactly as written
 - **bim**: pick the daily note and stamp the create log line in the configured zone (id_naive_timezone) instead of the host zone, so bim serve on a UTC host logs to the right day
 - **bim**: query expressions and nested note values (lists and maps of dates) show dates in the configured zone, as top-level dates already do
