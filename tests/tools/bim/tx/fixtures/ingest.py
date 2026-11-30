@@ -355,10 +355,10 @@ CONFLICT_SOURCES: dict[str, str] = {
         "2026-05-02T09:10:00+02:00",
         "C. Three",
         "supersede",
-        "Enough converging evidence makes a claim certain. The earlier framing that\n"
-        "tied certainty to a bare count of sources was wrong: it is the independence of\n"
-        "the lines, not their number, that does the work. This replaces the thesis that\n"
-        "certainty is reachable by sufficient evidence outright.",
+        "The thesis that enough converging evidence makes a claim certain is wrong and\n"
+        "should be withdrawn. Convergence alone never confers certainty; what confers it\n"
+        "is the independence of the evidential lines. This new claim replaces the old\n"
+        "thesis outright: the old thesis should no longer be held.",
     ),
     "conflict-rejected-target": _mirror_source(
         "conflict-rejected-target",

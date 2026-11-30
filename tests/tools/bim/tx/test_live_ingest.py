@@ -187,7 +187,7 @@ class TestRunCase:
         [
             ("conflict-refine", "conflict-supersede"),
             ("conflict-supersede", "conflict-refine"),
-            ("conflict-rejected-target", "conflict-aporia-doubt"),
+            ("conflict-aporia-doubt", "conflict-rejected-target"),
         ],
     )
     def test_reply_of_another_shape_fails_naming_observed_and_expected(
