@@ -1,6 +1,6 @@
 ---
 catchup: force
-eligibility: test -f docs/dev/project-management/prds/done/00156-sysup-herdr-clone-audit-v1.md && test -f docs/dev/project-management/prds/done/00157-sysup-herdr-bridge-v1.md && test -f docs/dev/project-management/prds/done/00158-sysup-herdr-snapshots-v1.md
+eligibility: test -f docs/dev/project-management/prds/done/00217-sysup-herdr-clone-audit-v1.md && test -f docs/dev/project-management/prds/done/00218-sysup-herdr-bridge-v1.md && test -f docs/dev/project-management/prds/done/00219-sysup-herdr-snapshots-v1.md
 default_model: opus
 model_tier_rationale: Three-way tree semantics, review-bound mutations, crash recovery and provenance updates require design judgment.
 ---
@@ -8,7 +8,7 @@ model_tier_rationale: Three-way tree semantics, review-bound mutations, crash re
 # sysup reviewed Herdr clone ports
 
 Source: `docs/dev/project-management/intake/processed/00157-sysup-herdr-update-orchestration/discovery.md` and sibling decisions.md.
-Depends on PRDs 00156 (audit), 00157 (commands) and 00158 (store/lock).
+Depends on PRDs 00217 (audit), 00218 (commands) and 00219 (store/lock).
 No dependency on update orchestration; current snapshots may be captured explicitly.
 
 ## Overview
@@ -35,19 +35,30 @@ Separate historical evidence, comparison inputs and editable output.
 
 #### Feature: Three-way workspace
 - **Description**: Prepare one personal mod/layout port outside its live home.
-- **Inputs**: Kind/name, accepted baseline from PRD 00158, selected new source snapshot with the
+- **Inputs**: Kind/name, accepted baseline from PRD 00219, selected new source snapshot with the
   same source identity, current local clone.
 - **Outputs**: Private bounded workspace, operation manifest, immutable raw old/new/local inputs,
   transformed comparison inputs, editable candidate, conflict report and agent-neutral task naming
   the exact editable directory.
 - **Behavior**: Under the home lock, validate all identities/digests and pin inputs before
-  publication. Refuse shipped/community-owned destinations, unknown ancestry, changed source
+  publication. A destination is eligible only when it is absent from installed.json for its kind,
+  has a valid cloned_from and has an accepted baseline; this refuses shipped and community mods
+  without reading hmod records. Refuse shipped/community-owned destinations, unknown ancestry, changed source
   identity, absent required source snapshots and invalid metadata; explain how baseline adoption
   enables future ports even when the original parent is gone. Never infer a base from a tag.
   Preserve raw bytes.
   Reproduce documented clone transformations on comparison copies: mod asset prefixes/self-overlay
-  names map source name to clone name; layout JSON is compared structurally with cloned_from treated
-  as provenance, not user content. Preserve the local cloned_from field; acceptance lives in the
+  names map source name to clone name; layout JSON and a mod's mod.json are compared structurally
+  with cloned_from treated as provenance, not user content.
+  Exact Herdr 0.1.16 clone rules (upstream file src/mods.rs, function clone_mod_at, commit 034f8b85, read
+  2026-11-17), with FROM the source name and TO the clone name: every file whose whole content is
+  valid UTF-8 gets these plain substring replacements, in this order, with no regex, no word
+  boundary and no extension filter: `mods/FROM/` to `mods/TO/`; `"mods/FROM"` to `"mods/TO"`;
+  `'mods/FROM'` to `'mods/TO'`; then, for each key `mod`, `"mod"`, `'mod'`, each of no space or one
+  space after the colon, and each quote `"` or `'`: `KEY:` + space + quoted FROM to the same text
+  with TO (for example `mod: "tabs"` to `mod: "my-tabs"`). Other files are copied unchanged, hidden
+  files included; file names do not change. mod.json is then written again as pretty JSON with
+  `cloned_from: {name: FROM, version: APP_VERSION}`. Preserve the local cloned_from field; acceptance lives in the
   ledger. Layout click-state files remain outside the port. For each path: identical sides win;
   local==old selects new; new==old selects local; two different text edits use three-way merge;
   differing binary changes, delete/edit and type conflicts require explicit resolution. Treat
@@ -63,8 +74,9 @@ Separate historical evidence, comparison inputs and editable output.
   review record, static validation report and external-validation record.
 - **Behavior**: Recheck immutable inputs and paths; reject symlinks, special files, traversal,
   altered raw inputs and unregistered files outside the candidate. Hash all candidate content/modes;
-  enforce PRD 00158 accounting on import. Static validation checks JSON object/manifest shape,
-  required main.js for mods, layout structure and unresolved conflict records/markers. Every
+  enforce PRD 00219 accounting on import. Static validation checks JSON object/manifest shape,
+  required main.js for mods, layout structure (one JSON object; cloned_from, when present, has the
+  PRD 00217 shape; no deeper layout schema in v1) and unresolved conflict records/markers. Every
   recorded conflict requires an explicit resolution; a marker scan alone is insufficient. No agent
   or arbitrary validation command is launched. The operator uses their existing authorized isolated
   runtime to check a mod and test visual/async behavior; layouts require isolated visual validation.
@@ -89,8 +101,13 @@ Apply explicit reviewed content without silently overwriting subsequent edits.
   stop concurrent editing. Stage the complete output on the destination filesystem, durably journal
   paths/digests and old provenance, then rename old asset to a confined unique backup and staged
   asset into place. For a layout replace only its JSON file; for a mod replace its directory. Never
-  write live files one by one or overwrite an existing backup. Fsync appropriate files/directories
-  at durability boundaries. Publish new accepted provenance only after installed bytes verify
+  write live files one by one or overwrite an existing backup. Staging and backup are dot-prefixed
+  siblings in the same parent directory as the asset, so each rename stays on one filesystem and
+  the PRD 00217 inventory ignores them; count their bytes against the PRD 00219 budget. Fsync
+  appropriate files/directories at durability boundaries. The library `atomic_write_*` helpers do
+  not fsync the parent directory: journal and ledger publication use a helper local to
+  `sysup/herdr/` (temporary file, fsync file, `os.replace`, fsync directory) with injectable rename
+  and fsync, so tests can interrupt each boundary. Publish new accepted provenance only after installed bytes verify
   against reviewed digest. Journal recovery chooses forward completion only when installed/new and
   required inputs match; otherwise restore verified old bytes/provenance. Unexpected edits or
   ambiguous filesystem state stop for manual recovery. Recovery is idempotent; no deletion of the
@@ -109,7 +126,9 @@ Keep unresolved work visible without using metadata edits to silence it.
 - **Inputs**: Explicit operation IDs/digests; existing attention/audit lifecycle.
 - **Outputs**: CommandResult and updated read-only audit findings.
 - **Behavior**: All interfaces call the same services. No automatic agent launch or application from
-  normal sysup. Extend PRD 00156 audit to consult accepted baseline records without executing code:
+  normal sysup. Extend PRD 00217 audit to consult accepted baseline records without executing code.
+  The audit finds the store from the resolved Herdr home and XDG_STATE_HOME only; it needs no budget
+  or config context and works whether or not PRD 00220 is done. Rule:
   suppress a raw version-only mismatch only when current source content matches accepted source and
   live clone content matches its last reviewed/applied digest. Otherwise retain the warning and
   describe accepted baseline separately. Missing/corrupt ledger inputs must not produce all-clear.
@@ -123,9 +142,9 @@ Keep unresolved work visible without using metadata edits to silence it.
 ```text
 src/tools/sysup/herdr/port.py                   # prepare/review/validation services
 src/tools/sysup/herdr/apply.py                  # journal/apply/recover/rollback
-src/tools/sysup/herdr/store.py                  # extend references from 00158
-src/tools/sysup/commands/herdr.py               # extend shared facade from 00157
-src/tools/sysup/capabilities/herdr.py           # extend audit from 00156
+src/tools/sysup/herdr/store.py                  # extend references from 00219
+src/tools/sysup/commands/herdr.py               # extend shared facade from 00218
+src/tools/sysup/capabilities/herdr.py           # extend audit from 00217
 src/tools/sysup/cli.py                          # lazy port command adapters
 tests/tools/sysup/test_herdr_port.py            # tree merges and review records
 tests/tools/sysup/test_herdr_apply.py           # interruption/recovery matrix
@@ -156,13 +175,13 @@ CHANGELOG.md                                   # unreleased entry
 ## Dependency Graph
 
 ### Foundation Layer (Phase 0)
-- **Port preparation**: Depends on [PRD 00158 store/lock/baseline, PRD 00157 facade].
+- **Port preparation**: Depends on [PRD 00219 store/lock/baseline, PRD 00218 facade].
 
 ### Core Layer (Phase 1)
-- **Application**: Depends on [Port preparation, PRD 00158 references].
+- **Application**: Depends on [Port preparation, PRD 00219 references].
 
 ### Integration Layer (Phase 2)
-- **Workflow adapters**: Depends on [Application, Port preparation, PRD 00156 audit].
+- **Workflow adapters**: Depends on [Application, Port preparation, PRD 00217 audit].
 
 ## Implementation Phases
 
@@ -170,7 +189,7 @@ CHANGELOG.md                                   # unreleased entry
 **Goal**: Prepare reviewable output without touching live clones.
 
 **Tasks**:
-- [ ] Implement comparison transformations and three-way workspace preparation (depends on: PRDs 00157, 00158). Acceptance: `uv run pytest tests/tools/sysup/test_herdr_port.py` covers mod/layout transformations, additions/deletions, binary and delete/edit conflicts, missing ancestry and byte-identical live inputs.
+- [ ] Implement comparison transformations and three-way workspace preparation (depends on: PRDs 00218, 00219). Acceptance: `uv run pytest tests/tools/sysup/test_herdr_port.py` covers mod/layout transformations, additions/deletions, binary and delete/edit conflicts, missing ancestry and byte-identical live inputs.
 - [ ] Implement review, static validation and external-attestation records (depends on: previous task). Acceptance: the same focused tests reject changed candidates, incomplete conflict resolution, altered immutable inputs and absent/wrong-digest evidence; no executable candidate code runs.
 
 **Exit Criteria**: Every applicable candidate has exact reviewed and validated content.
@@ -187,7 +206,7 @@ CHANGELOG.md                                   # unreleased entry
 **Goal**: Expose the attended workflow and keep audit honest.
 
 **Tasks**:
-- [ ] Extend facade/CLI and read-only audit (depends on: Phase 1, PRD 00156). Acceptance: `uv run pytest tests/tools/sysup/test_herdr_commands.py tests/tools/sysup/test_herdr.py` proves parity, explicit mutation gates and baseline-aware warnings.
+- [ ] Extend facade/CLI and read-only audit (depends on: Phase 1, PRD 00217). Acceptance: `uv run pytest tests/tools/sysup/test_herdr_commands.py tests/tools/sysup/test_herdr.py` proves parity, explicit mutation gates and baseline-aware warnings.
 - [ ] Document prepare → isolated validation → review → apply → optional rollback in safe execution order; include unknown-ancestry adoption and external-editor limits; add changelog (depends on: previous task). Acceptance: `uv run sphinx-build -b html docs/source docs/build/html` succeeds.
 
 **Exit Criteria**: `uv run pytest` and `uv run mypy src/lib/ src/tools/` pass with normal platform snapshot skips; no human or live Herdr is required during implementation tests.
@@ -205,5 +224,6 @@ CHANGELOG.md                                   # unreleased entry
 
 - **External validation trust**: Operator attestations are explicit trust inputs; sysup cannot prove another process was isolated or visually correct.
 - **Renaming behavior**: Pin transformation fixtures to inspected Herdr behavior; changed upstream semantics require review rather than guessed rewrites.
-- **Hand-written merge**: A custom diff3 is a defect source. Reuse `git merge-file` without a shell, or an installed dependency; add no new dependency. Missing git fails preparation with a diagnostic.
+- **Hand-written merge**: A custom diff3 is a defect source. Reuse `git merge-file -p --diff3 LOCAL OLD NEW` without a shell; add no new dependency (no merge library is installed). Missing git fails preparation with a diagnostic.
+- **Shared test files**: `test_herdr_commands.py` and `test_herdr.py` already hold the tests of PRDs 00217 to 00219. A file that nears 800 lines may be split into siblings (for example `test_herdr_port_commands.py`); the acceptance command then names each file.
 - **Concurrent/live reload**: The home lock coordinates sysup only; stop editors during apply and document the brief rename gap.

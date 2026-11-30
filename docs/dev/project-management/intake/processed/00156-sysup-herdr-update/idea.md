@@ -5,7 +5,7 @@ Status: processed, specced as PRD 00156 (clone audit); remaining orchestration a
 ## Processing outcome (2026-11-15)
 
 The shipped hmod updater owns community mods. PRD
-`../../../prds/backlog/00156-sysup-herdr-clone-audit-v1.md` adds a read-only
+`../../../prds/backlog/00217-sysup-herdr-clone-audit-v1.md` adds a read-only
 personal-clone audit with persistent attention. It has not been implemented.
 See `discovery.md`, `evidence.md`, and `review.md` beside this file.
 

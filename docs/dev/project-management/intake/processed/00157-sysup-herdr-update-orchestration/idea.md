@@ -45,10 +45,10 @@ Source: `../00156-sysup-herdr-update/idea.md` and its sibling
 
 ## PRD map
 
-- [00157 — observation bridge](../../../prds/backlog/00157-sysup-herdr-bridge-v1.md): explicit installation/loading and fresh bounded samples.
-- [00158 — snapshots and provenance](../../../prds/backlog/00158-sysup-herdr-snapshots-v1.md): immutable content, explicit adoption, bounded retention and home lock.
-- [00159 — observable updates](../../../prds/backlog/00159-sysup-herdr-updates-v1.md): opt-in orchestration, restart off by default, verified targets and preserved sources.
-- [00160 — reviewed clone ports](../../../prds/backlog/00160-sysup-herdr-clone-porting-v1.md): candidates, digest-bound review/validation, recoverable apply and rollback.
+- [00218 — observation bridge](../../../prds/backlog/00218-sysup-herdr-bridge-v1.md): explicit installation/loading and fresh bounded samples.
+- [00219 — snapshots and provenance](../../../prds/backlog/00219-sysup-herdr-snapshots-v1.md): immutable content, explicit adoption, bounded retention and home lock.
+- [00220 — observable updates](../../../prds/backlog/00220-sysup-herdr-updates-v1.md): opt-in orchestration, restart off by default, verified targets and preserved sources.
+- [00221 — reviewed clone ports](../../../prds/backlog/00221-sysup-herdr-clone-porting-v1.md): candidates, digest-bound review/validation, recoverable apply and rollback.
 
 Build dependencies: 00157 → 00158 → 00159; 00160 depends on 00156, 00157 and
 00158, independently of 00159. Unresolved questions: none blocking specification.

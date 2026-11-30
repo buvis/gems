@@ -1,6 +1,6 @@
 ---
 catchup: force
-eligibility: test -f docs/dev/project-management/prds/done/00158-sysup-herdr-snapshots-v1.md
+eligibility: test -f docs/dev/project-management/prds/done/00219-sysup-herdr-snapshots-v1.md
 default_model: opus
 model_tier_rationale: Async update ordering, deadlines, restart recovery and no-retry mutation rules require concurrency reasoning.
 ---
@@ -8,7 +8,7 @@ model_tier_rationale: Async update ordering, deadlines, restart recovery and no-
 # sysup observable Herdr updates
 
 Source: `docs/dev/project-management/intake/processed/00157-sysup-herdr-update-orchestration/discovery.md` and sibling decisions.md.
-Depends on PRDs 00157 (observation) and 00158 (snapshots/lock).
+Depends on PRDs 00218 (observation) and 00219 (snapshots/lock).
 Reference: `docs/dev/project-management/spikes/herdr-update-bridge/RESULTS.md`.
 
 ## Overview
@@ -36,9 +36,11 @@ Drive supported actions using one shared service with explicit outcomes.
 - **Description**: Check for updates and optionally update a Herdr-owned core.
 - **Inputs**: Selected home, fresh observation client, snapshot store/home lock;
   update_core=true, restart=false, timeout_seconds=120 defaults on the opt-in entry.
+  These are `with:` inputs of the capability; the entry-level `timeout` field
+  is not used by `use:` entries.
 - **Outputs**: Operation report distinguishing unchanged, requested, running,
   completed, deferred, failed and unavailable; adapters return existing results.
-- **Behavior**: Acquire the PRD 00158 home lock before observing or mutating;
+- **Behavior**: Acquire the PRD 00219 home lock before observing or mutating;
   hold through the operation, release on every exit. Use one monotonic operation
   deadline; clamp each subprocess/probe to remaining time. Never launch a closed
   app. Require a fresh initial sample. If checks=false, report unsupported.
@@ -105,15 +107,23 @@ Preserve the runner and attention lifecycle.
 - **Outputs**: StepResult values; shared CommandHerdr update returns CommandResult.
 - **Behavior**: Register a macOS-only default entry at order 77, enabled=false;
   preserve hmod at 78 and clone audit at 79. Validate boolean policies strictly
-  and finite positive timeout. Report completed/unchanged as ok; deferred as
-  success=True/status=warned; unavailable as success=False/status=unknown;
+  and finite positive timeout; an invalid input gives one failed StepResult
+  before any observation, with no fallback to a default. Report
+  completed/unchanged and "no ready update" as ok; deferred and unsupported
+  (checks=false) as success=True/status=warned; unavailable, requested or
+  running at the deadline, and an unexpected version after restart as
+  success=False/status=unknown;
   failed as success=False/status=failed. Mixed results retain failures.
-  Dry-run performs no observation/capture/dispatch. Normal runs launch no agents
+  Dry-run performs no observation/capture/dispatch. The group option --dry-run
+  does not reach subcommands today: pass it to `sysup herdr update`, which then
+  only reports what it would do. Normal runs launch no agents
   or clone checks and install no bridge. Expose sysup herdr update through the
   same service with restart default off, never reimplement logic per interface.
-  Both adapters receive the resolved herdr.budget_bytes from PRD 00158 through
+  Both adapters receive the resolved herdr.budget_bytes from PRD 00219 through
   the selected configuration context. Wire the runner to supply that context;
   do not reload default config inside the capability or lose --config overrides.
+  Existing capabilities keep receiving only their `with:` inputs
+  (`test_use_passes_with_inputs` in `tests/tools/sysup/test_runner.py` stays green).
 
 ## Structural Decomposition
 
@@ -124,7 +134,7 @@ src/tools/sysup/herdr/update.py                # shared state machine
 src/tools/sysup/capabilities/herdr_update.py   # StepResult adapter
 src/tools/sysup/capabilities/__init__.py       # registry
 src/tools/sysup/runner.py                      # resolved configuration context
-src/tools/sysup/commands/herdr.py              # shared facade from 00157
+src/tools/sysup/commands/herdr.py              # shared facade from 00218
 src/tools/sysup/cli.py                         # lazy command adapter
 src/tools/sysup/default.yaml                   # disabled opt-in entry
 tests/tools/sysup/test_herdr_update.py          # fake clock/process state cases
@@ -144,18 +154,18 @@ CHANGELOG.md                                  # unreleased entry
 - **Maps to capability**: sysup integration
 - **Responsibility**: Share service semantics across capability and command interfaces.
 - **Exports**: HerdrUpdate capability; existing CommandHerdr facade.
-- New symbols: `HerdrUpdate`, `src/tools/sysup/capabilities/herdr_update.py`, `tests/tools/sysup/test_herdr_update_integration.py`, `src/tools/sysup/commands/herdr.py` (from PRD 00157).
+- New symbols: `HerdrUpdate`, `src/tools/sysup/capabilities/herdr_update.py`, `tests/tools/sysup/test_herdr_update_integration.py`, `src/tools/sysup/commands/herdr.py` (from PRD 00218).
 
 ## Dependency Graph
 
 ### Foundation Layer (Phase 0)
-- **Update service**: Depends on [PRD 00157 observation, PRD 00158 store and lock].
+- **Update service**: Depends on [PRD 00218 observation, PRD 00219 store and lock].
 
 ### Core Layer (Phase 1)
 - **sysup adapters**: Depends on [Update service].
 
 ### Integration Layer (Phase 2)
-- **sysup adapters** (default entry and reference docs): Depends on [Update service]; preserve PRD 00156 audit if present.
+- **sysup adapters** (default entry and reference docs): Depends on [Update service]; preserve PRD 00217 audit if present.
 
 ## Implementation Phases
 
@@ -163,7 +173,7 @@ CHANGELOG.md                                  # unreleased entry
 **Goal**: Make completion an observed fact.
 
 **Tasks**:
-- [ ] Implement checks/core state machine with injected processes, storage and clocks (depends on: PRDs 00157, 00158). Acceptance: `uv run pytest tests/tools/sysup/test_herdr_update.py` proves check freshness, managed-core refusal, captured targets, pre-mutation capture and no duplicate dispatch.
+- [ ] Implement checks/core state machine with injected processes, storage and clocks (depends on: PRDs 00218, 00219). Acceptance: `uv run pytest tests/tools/sysup/test_herdr_update.py` proves check freshness, managed-core refusal, captured targets, pre-mutation capture and no duplicate dispatch.
 - [ ] Add opt-in app restart/recovery (depends on: previous task). Acceptance: the same focused test command covers disconnect, target equality, changed targets, deadline exhaustion and failed post-capture with truthful partial outcomes.
 
 **Exit Criteria**: No completed outcome is inferred from an action's exit code.
