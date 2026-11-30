@@ -713,4 +713,39 @@ mod cache_zone_tests {
         assert!(garbage.is_empty());
         assert!(header_only.is_empty());
     }
+
+    #[test]
+    fn cache_saved_with_another_tzdb_release_is_empty() {
+        let path = temp_cache_path();
+        let cache = two_entry_cache();
+        let old = CacheFileRef {
+            zone: "Europe/Prague",
+            tzdb: "1970a",
+            entries: &cache,
+        };
+        let mut bytes = vec![CACHE_VERSION];
+        bytes.extend(rmp_serde::to_vec(&old).expect("encode old release cache"));
+        std::fs::write(&path, bytes).expect("write old release cache");
+        let stale = load_cache(&path, chrono_tz::Europe::Prague);
+        save_cache(&path, &cache, chrono_tz::Europe::Prague);
+        let fresh = load_cache(&path, chrono_tz::Europe::Prague);
+        let saved = std::fs::read(&path).expect("cache file is written");
+        let _ = std::fs::remove_file(&path);
+        assert!(stale.is_empty());
+        assert_two_entries(&fresh);
+        let release = chrono_tz::IANA_TZDB_VERSION.as_bytes();
+        assert!(saved.windows(release.len()).any(|w| w == release));
+    }
+
+    #[test]
+    fn cache_file_without_a_tzdb_release_is_empty() {
+        let path = temp_cache_path();
+        let cache = two_entry_cache();
+        let mut bytes = vec![CACHE_VERSION];
+        bytes.extend(rmp_serde::to_vec(&("Europe/Prague", &cache)).expect("encode two-field cache"));
+        std::fs::write(&path, bytes).expect("write two-field cache");
+        let loaded = load_cache(&path, chrono_tz::Europe::Prague);
+        let _ = std::fs::remove_file(&path);
+        assert!(loaded.is_empty());
+    }
 }
