@@ -234,9 +234,7 @@ def _project(
     for col in columns:
         label = col.label or col.field or col.expr or "?"
         if col.field:
-            val = _get_field(zettel, col.field)
-            if isinstance(val, datetime):
-                val = to_naive_timezone(val)
+            val = _show_in_zone(_get_field(zettel, col.field))
             if col.format and isinstance(val, datetime):
                 val = val.strftime(col.format)
             row[label] = val
@@ -244,11 +242,22 @@ def _project(
             variables = _zettel_variables(zettel)
             if extra_variables:
                 variables.update(extra_variables)
-            val = evaluator(col.expr, variables)
-            if isinstance(val, datetime):
-                val = to_naive_timezone(val)
-            row[label] = val
+            val = evaluator(col.expr, {key: _show_in_zone(item) for key, item in variables.items()})
+            row[label] = _show_in_zone(val)
     return row
+
+
+def _show_in_zone(value: Any) -> Any:
+    """Return value with every datetime, at any depth of lists, tuples and dicts, in the configured zone."""
+    if isinstance(value, datetime):
+        return to_naive_timezone(value)
+    if isinstance(value, list):
+        return [_show_in_zone(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_show_in_zone(item) for item in value)
+    if isinstance(value, dict):
+        return {key: _show_in_zone(item) for key, item in value.items()}
+    return value
 
 
 def _zettel_variables(zettel: Zettel) -> dict[str, Any]:

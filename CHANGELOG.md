@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: read offset-free note dates in a configurable zone (default Europe/Prague), so generated ids, saved dates and query output keep the intended instant and local calendar date
 - **bim**: save note dates in the configured zone (id_naive_timezone) instead of the host zone, so the saved calendar date matches query and serve output on every machine
 - **bim**: read note dates by the same strict rule in the Rust and Python parsers, and save back-matter values such as `seen::` exactly as written
+- **bim**: query expressions and nested note values (lists and maps of dates) show dates in the configured zone, as top-level dates already do
 - **bim**: a note file name whose id uses non-ASCII digits (for example fullwidth) reads its date and its seconds suffix by value, so seconds below 60 are no longer turned into 59
 - **bim**: keep digits that appear later in a note's file name in the title derived from it (only a leading date is removed)
 - **bim**: keep a note's front matter when its last line is an empty field such as `tags:`; the Rust parser dropped all of it

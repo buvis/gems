@@ -75,32 +75,26 @@ def _run_query(spec: Any, directory: str) -> dict[str, Any]:
     }
 
 
+def _serialize_value(v: Any) -> Any:
+    if isinstance(v, datetime):
+        return to_naive_timezone(v).isoformat()
+    if isinstance(v, date):
+        return v.isoformat()
+    if hasattr(v, "plain"):
+        return v.plain
+    if isinstance(v, (list, tuple)):
+        return [_serialize_value(i) for i in v]
+    if isinstance(v, dict):
+        return {k: _serialize_value(i) for k, i in v.items()}
+    return v
+
+
 def _serialize_row(row: dict[str, Any]) -> dict[str, Any]:
-    out: dict[str, Any] = {}
-    for k, v in row.items():
-        if isinstance(v, datetime):
-            out[k] = to_naive_timezone(v).isoformat()
-        elif isinstance(v, date):
-            out[k] = v.isoformat()
-        elif hasattr(v, "plain"):
-            out[k] = v.plain
-        else:
-            out[k] = v
-    return out
+    return {k: _serialize_value(v) for k, v in row.items()}
 
 
 def _serialize_dict(d: dict[str, Any]) -> dict[str, Any]:
-    out: dict[str, Any] = {}
-    for k, v in d.items():
-        if isinstance(v, datetime):
-            out[k] = to_naive_timezone(v).isoformat()
-        elif isinstance(v, date):
-            out[k] = v.isoformat()
-        elif hasattr(v, "plain"):
-            out[k] = v.plain
-        else:
-            out[k] = v
-    return out
+    return {k: _serialize_value(v) for k, v in d.items()}
 
 
 @router.get("/health")
