@@ -97,6 +97,11 @@ class TestExtractReference:
         with pytest.raises(ValueError, match="Failed to parse reference: expected a mapping, got str"):
             extract_reference(content)
 
+    def test_non_string_key_raises(self):
+        content = "## Content\n\nBody.\n\n---\n- 1: x"
+        with pytest.raises(ValueError, match="Failed to parse reference: expected a string key, got int"):
+            extract_reference(content)
+
 
 class TestNormalizeDictKeys:
     def test_converts_keys(self):
