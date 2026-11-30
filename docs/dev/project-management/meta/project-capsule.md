@@ -28,7 +28,7 @@ Generated: 2026-11-29 (catchup: feature/engram-port-settings, autopilot batch 20
 ## Active Work
 
 ### feature/engram-port-settings (worktree `~/git/src/worktrees/gems/engram-port`), batch 202611290908
-- [ ] 00196-engram-port-settings-v1 (port Phase 2): `EngramSettings(GlobalSettings)` replaces `config.toml` reads; legacy-only TOML prints YAML and exits 1 for operator commands only (`nudge`/`mcp` keep their contracts); autouse conftest tripwire keeps every engram test off the real `~/.local/share/engram` and closes hold stub 00175 (R7). Phase 1 (00174) merged to master as #302 (4ab0e4f8).
+- [x] 00196-engram-port-settings-v1 (2 cycles; 9 single-voice medium/low findings deferred to `autopilot/deferred/202611290908-deferred.json`, follow-up PRDs gate the PR) (port Phase 2): `EngramSettings(GlobalSettings)` replaces `config.toml` reads; legacy-only TOML prints YAML and exits 1 for operator commands only (`nudge`/`mcp` keep their contracts); autouse conftest tripwire keeps every engram test off the real `~/.local/share/engram` and closes hold stub 00175 (R7). Phase 1 (00174) merged to master as #302 (4ab0e4f8).
 - Branch is master + the PRD-start and catchup commits; origin/master a4724231 (bim UTC ids, unrelated) merged in on 2026-11-29.
 - #297 (2397ef56) runs every test with auto-update disabled, so `BUVIS_DEV_MODE=1` is no longer needed for the full suite on this branch.
 - Next phases queued in backlog: 00197 (Click CLI + contract tests), 00198 (release/cutover); both eligibility-gated on the previous phase landing on master.
