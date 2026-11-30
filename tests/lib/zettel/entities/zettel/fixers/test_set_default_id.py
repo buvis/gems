@@ -130,12 +130,11 @@ class TestSetDefaultId:
             pytest.param(date(2024, 9, 13), id="date-only"),
         ],
     )
-    def test_raises_on_invalid_date(self, date: object) -> None:
+    def test_non_date_value_leaves_id_unset(self, date: object) -> None:
         zettel_data = ZettelData()
         zettel_data.metadata = {"date": date}
 
-        with pytest.raises(ValueError, match="^Invalid date format$"):
-            set_default_id(zettel_data)
+        set_default_id(zettel_data)
 
         assert "id" not in zettel_data.metadata
 
@@ -148,8 +147,7 @@ class TestSetDefaultId:
         zettel_data = ZettelData()
         zettel_data.metadata = {"date": date, "title": "Keep title"}
 
-        with pytest.raises(ValueError, match="^Invalid date format$"):
-            set_default_id(zettel_data)
+        set_default_id(zettel_data)
 
         assert zettel_data.metadata == {"date": date, "title": "Keep title"}
         assert zettel_data.metadata["date"] is date
