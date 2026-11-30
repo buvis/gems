@@ -1726,3 +1726,11 @@
 {"id":"99bb7c37","kind":"pat","task":"3","queued_at":1796044222,"prompt_bytes":8820}
 {"id":"99bb7c37","ended_at":1796044241,"elapsed_s":19,"outcome":"ok","detail":"native autopilot:pat after sonnet-run oauth failure"}
 {"kind":"handoff","site":"build","edge":"leave","at":1796044436,"phase":"review","prd":"00231-bim-save-dates-in-configured-zone-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1796044462,"phase":"review","prd":"00231-bim-save-dates-in-configured-zone-v1.md"}
+{"id":"f5134372","kind":"bob","task":"review-00231-c1-20261130","queued_at":1796044525,"prompt_bytes":13438}
+{"id":"96a1430c","kind":"carl","task":"review-00231-c1-20261130","queued_at":1796044525,"prompt_bytes":6642}
+{"id":"f5134372","ended_at":1796044655,"elapsed_s":130,"outcome":"error","detail":"exit 3"}
+{"id":"96a1430c","ended_at":1796044656,"elapsed_s":131,"outcome":"error","detail":"exit 3"}
+{"id":"f5134372","ended_at":1796044935,"elapsed_s":410,"outcome":"ok","detail":null}
+{"id":"96a1430c","ended_at":1796044935,"elapsed_s":410,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1796045002,"phase":"done","prd":"00231-bim-save-dates-in-configured-zone-v1.md"}
