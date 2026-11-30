@@ -91,6 +91,21 @@ def _lookup(match: str | None = "True", expr: str | None = None) -> QueryLookup:
     return QueryLookup(name="other", source=QuerySource(directory="/kanban"), filter=flt, match=match)
 
 
+def _deadline_note(deadline: datetime, **extra: object) -> Zettel:
+    data = ZettelData()
+    data.metadata.update({"id": "note", "title": "note", "deadline": deadline, "raw": RAW_TEXT, **extra})
+    data.file_path = "/notes/note.md"
+    return Zettel(data, from_rust=True)
+
+
+def _deadline_spec(*columns: QueryColumn) -> QuerySpec:
+    return QuerySpec(
+        source=QuerySource(directory="/notes"),
+        lookups=[_lookup()],
+        columns=[QueryColumn(field="title"), *columns],
+    )
+
+
 class TestQueryCli:
     def test_list_queries_uses_bundled_dir(self, runner: CliRunner) -> None:
         bundled_dir = Path("/tmp/bundled")
@@ -557,6 +572,57 @@ class TestQueryConfiguredZone:
         assert column_row["day"] == day
         assert [row["title"] for row in kept] == ["primary"]
         assert dropped == []
+
+    @ZONES
+    def test_query_lookup_note_data_and_get_data_read_dates_in_configured_zone(
+        self, zone: str, instant: datetime, day: str
+    ) -> None:
+        set_naive_timezone(zone)
+        note = _deadline_note(instant)
+        original_data = note.get_data()
+        spec = _deadline_spec(
+            QueryColumn(expr="str(other[0].data.metadata['deadline'])[:10]", label="via_data"),
+            QueryColumn(expr="str(other[0].get_data().metadata['deadline'])[:10]", label="via_get_data"),
+        )
+
+        [row] = _run_with_lookup(spec, [_zettel("primary", DATE_ONLY_UTC)], [note])
+
+        assert row["via_data"] == day
+        assert row["via_get_data"] == day
+        assert note.get_data() is original_data
+        assert note.get_data().metadata["deadline"] is instant
+        assert instant.tzinfo is timezone.utc
+
+    def test_query_lookup_note_data_zones_reference_and_nested_list_dates(self) -> None:
+        set_naive_timezone("Europe/Prague")
+        note = _deadline_note(LATE_EVENING_UTC, reviews=[SUMMER_UTC, LATE_EVENING_UTC])
+        note.get_data().reference["seen"] = {"at": LATE_EVENING_UTC}
+        spec = _deadline_spec(
+            QueryColumn(expr="str(other[0].data.reference['seen']['at'])[:10]", label="ref_day"),
+            QueryColumn(expr="str(other[0].data.metadata['reviews'][1])[:10]", label="list_day"),
+            QueryColumn(expr="str(other[0].data.metadata['reviews'][0])[:10]", label="summer_day"),
+        )
+
+        [row] = _run_with_lookup(spec, [_zettel("primary", DATE_ONLY_UTC)], [note])
+
+        assert row["ref_day"] == "2026-12-02"
+        assert row["list_day"] == "2026-12-02"
+        assert row["summer_day"] == "2026-07-02"
+        assert note.get_data().reference["seen"]["at"] is LATE_EVENING_UTC
+        assert note.get_data().metadata["reviews"] == [SUMMER_UTC, LATE_EVENING_UTC]
+
+    def test_query_lookup_note_data_mutation_never_reaches_the_stored_note(self) -> None:
+        note = _deadline_note(LATE_EVENING_UTC)
+        note.get_data().sections.append(("kept", "text"))
+        spec = _deadline_spec(
+            QueryColumn(expr="other[0].data.metadata.update(x=1)", label="updated"),
+            QueryColumn(expr="other[0].data.sections.append(('s', 't'))", label="appended"),
+        )
+
+        _run_with_lookup(spec, [_zettel("primary", DATE_ONLY_UTC)], [note])
+
+        assert "x" not in note.get_data().metadata
+        assert note.get_data().sections == [("kept", "text")]
 
     @ZONES
     def test_query_lookup_note_date_reaches_expand_filter_in_configured_zone(
