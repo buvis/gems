@@ -19,7 +19,7 @@ from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 
 @pytest.fixture
 def vault_timezone() -> Iterator[None]:
-    """Run in the vault's zone: the formatter writes dates in local time, so offsets only round-trip there."""
+    """Run with the host zone set to Europe/Prague, so host and configured zone agree."""
     if not hasattr(time, "tzset"):
         pytest.skip("Controlled system timezone requires time.tzset")
     original = os.environ.get("TZ")
@@ -349,20 +349,20 @@ class TestNaiveDateOffset:
         formatted = MarkdownZettelFormatter.format(data)
         reparsed = MarkdownZettelFileParser.parse(formatted)
 
-        assert _date_line(formatted) == "date: 2026-11-17T07:37:39+00:00"
+        assert _date_line(formatted) == "date: 2026-11-17T08:37:39+01:00"
         assert reparsed.metadata["title"] == "Edited title"
         assert reparsed.metadata["date"] == datetime(2026, 11, 17, 7, 37, 39, tzinfo=timezone.utc)
-        assert reparsed.metadata["date"].utcoffset() == timedelta(0)
+        assert reparsed.metadata["date"].utcoffset() == timedelta(hours=1)
 
-        assert _format_date(datetime(2026, 7, 1, 8, 0, 0, 123456)) == "date: 2026-07-01T06:00:00+00:00"
-        assert _format_date(datetime(2026, 7, 1, 8, 0, 0, 999999)) == "date: 2026-07-01T06:00:00+00:00"
-        assert _format_date(datetime(2026, 11, 17, 8, 37, 39)) == "date: 2026-11-17T07:37:39+00:00"
+        assert _format_date(datetime(2026, 7, 1, 8, 0, 0, 123456)) == "date: 2026-07-01T08:00:00+02:00"
+        assert _format_date(datetime(2026, 7, 1, 8, 0, 0, 999999)) == "date: 2026-07-01T08:00:00+02:00"
+        assert _format_date(datetime(2026, 11, 17, 8, 37, 39)) == "date: 2026-11-17T08:37:39+01:00"
         other_key = MarkdownZettelFormatter.format(
             ZettelData(metadata={"title": "Probe", "modified": datetime(2026, 11, 17, 8, 37, 39)}, sections=[])
         )
-        assert "modified: 2026-11-17T07:37:39+00:00" in other_key.splitlines()
+        assert "modified: 2026-11-17T08:37:39+01:00" in other_key.splitlines()
         assert _format_date(datetime(2026, 11, 17, 8, 37, 39, tzinfo=timezone(timedelta(hours=5, minutes=30)))) == (
-            "date: 2026-11-17T03:07:39+00:00"
+            "date: 2026-11-17T04:07:39+01:00"
         )
 
         lmt = MarkdownZettelFormatter.format(
@@ -377,8 +377,8 @@ class TestNaiveDateOffset:
     def test_naive_date_uses_configured_zone_when_formatting(self) -> None:
         set_naive_timezone("America/Chicago")
 
-        assert _format_date(datetime(2026, 11, 17, 8, 37, 39)) == "date: 2026-11-17T14:37:39+00:00"
-        assert _format_date(datetime(2026, 7, 1, 8, 0, 0)) == "date: 2026-07-01T13:00:00+00:00"
+        assert _format_date(datetime(2026, 11, 17, 8, 37, 39)) == "date: 2026-11-17T08:37:39-06:00"
+        assert _format_date(datetime(2026, 7, 1, 8, 0, 0)) == "date: 2026-07-01T08:00:00-05:00"
 
     @pytest.mark.usefixtures("utc_host")
     def test_save_writes_calendar_date_of_configured_zone(self) -> None:
@@ -404,8 +404,8 @@ class TestNaiveDateOffset:
         assert _format_date(datetime(2026, 7, 1, 8, 0, 0)) == "date: 2026-07-01T08:00:00+02:00"
 
         set_naive_timezone("America/Chicago")
-        assert _format_date(datetime(2026, 11, 17, 8, 37, 39)) == "date: 2026-11-17T15:37:39+01:00"
-        assert _format_date(datetime(2026, 7, 1, 8, 0, 0)) == "date: 2026-07-01T15:00:00+02:00"
+        assert _format_date(datetime(2026, 11, 17, 8, 37, 39)) == "date: 2026-11-17T08:37:39-06:00"
+        assert _format_date(datetime(2026, 7, 1, 8, 0, 0)) == "date: 2026-07-01T08:00:00-05:00"
 
     @pytest.mark.usefixtures("vault_timezone")
     def test_date_only_value_stays_date_only_on_save(self) -> None:
@@ -456,7 +456,7 @@ class TestNaiveDateOffset:
 
         formatted = MarkdownZettelFormatter.format(ZettelData(metadata=metadata, sections=[]))
 
-        assert "2026-11-17T15:37:39+01:00" in formatted
+        assert "2026-11-17T08:37:39-06:00" in formatted
         set_naive_timezone("Asia/Tokyo")
         reparsed = MarkdownZettelFileParser.parse(formatted).metadata["events"][0]
         assert reparsed == datetime(2026, 11, 17, 8, 37, 39, tzinfo=ZoneInfo("America/Chicago"))
