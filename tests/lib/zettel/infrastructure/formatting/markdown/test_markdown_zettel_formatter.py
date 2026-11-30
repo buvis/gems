@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import time
 from collections.abc import Iterator
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -14,7 +14,7 @@ from buvis.pybase.zettel.infrastructure.formatting.markdown_zettel_formatter imp
 from buvis.pybase.zettel.infrastructure.persistence.file_parsers.parsers.markdown.markdown import (
     MarkdownZettelFileParser,
 )
-from buvis.pybase.zettel.naive_timezone import set_naive_timezone
+from buvis.pybase.zettel.naive_timezone import calendar_date, set_naive_timezone
 
 
 @pytest.fixture
@@ -416,11 +416,40 @@ class TestNaiveDateOffset:
         assert "due: 2026-12-01" in lines
         assert "date: 2026-11-17T08:37:39+01:00" in lines
         prague = ZoneInfo("Europe/Prague")
-        assert _format_date(datetime(2026, 12, 1, tzinfo=prague)) == "date: 2026-12-01"
+        assert _format_date(datetime(2026, 12, 1, tzinfo=prague)) == "date: 2026-12-01T00:00:00+01:00"
         assert _format_date(datetime(2026, 12, 1, 0, 0, 1, tzinfo=prague)) == "date: 2026-12-01T00:00:01+01:00"
+        assert _format_date(calendar_date(date(2026, 12, 1)).replace(hour=10)) == "date: 2026-12-01T10:00:00+01:00"
 
         set_naive_timezone("America/Chicago")
-        assert _format_date(datetime(2026, 12, 1, 6, 0, 0, tzinfo=timezone.utc)) == "date: 2026-12-01"
+        assert _format_date(calendar_date(date(2026, 12, 1))) == "date: 2026-12-01"
+
+    @pytest.mark.usefixtures("vault_timezone")
+    def test_only_date_only_text_is_saved_as_a_date(self) -> None:
+        note = (
+            "---\ntitle: Origin note\ndue: 2026-12-01\nstart: 2026-12-01T00:00:00+01:00\n"
+            "at: 2026-12-01 00:00:00\nreview: 2026-12-02\n---\n\n# Origin note\n"
+        )
+
+        saved = MarkdownZettelFormatter.format(MarkdownZettelFileParser.parse(note))
+        lines = saved.splitlines()
+
+        assert "due: 2026-12-01" in lines
+        assert "review: 2026-12-02" in lines
+        assert "start: 2026-12-01T00:00:00+01:00" in lines
+        assert "at: 2026-12-01T00:00:00+01:00" in lines
+        assert "start: 2026-12-01" not in lines
+        assert "at: 2026-12-01" not in lines
+
+        set_naive_timezone("America/Chicago")
+        reparsed = MarkdownZettelFileParser.parse(saved)
+        assert reparsed.metadata["start"] == datetime(2026, 11, 30, 23, 0, tzinfo=timezone.utc)
+        assert reparsed.metadata["at"] == datetime(2026, 11, 30, 23, 0, tzinfo=timezone.utc)
+        assert reparsed.metadata["due"] == datetime(2026, 12, 1, 6, 0, tzinfo=timezone.utc)
+        resaved = MarkdownZettelFormatter.format(reparsed).splitlines()
+        assert "due: 2026-12-01" in resaved
+        assert "review: 2026-12-02" in resaved
+        assert "start: 2026-11-30T17:00:00-06:00" in resaved
+        assert "at: 2026-11-30T17:00:00-06:00" in resaved
 
     @pytest.mark.usefixtures("vault_timezone")
     def test_naive_datetimes_nested_in_lists_and_mappings_are_saved_with_offset(self) -> None:
@@ -462,24 +491,32 @@ class TestNaiveDateOffset:
         assert reparsed == datetime(2026, 11, 17, 8, 37, 39, tzinfo=ZoneInfo("America/Chicago"))
 
     @pytest.mark.usefixtures("vault_timezone")
-    def test_nested_local_midnight_is_written_date_only(self) -> None:
+    def test_nested_values_are_saved_by_origin(self) -> None:
         metadata = {
             "title": "Nested",
-            "days": [datetime(2026, 12, 1), {"due": datetime(2026, 12, 2)}, datetime(2026, 12, 3, 0, 0, 1)],
+            "days": [
+                datetime(2026, 12, 1),
+                {"due": datetime(2026, 12, 2)},
+                datetime(2026, 12, 3, 0, 0, 1),
+                calendar_date(date(2026, 12, 4)),
+            ],
         }
 
         formatted = MarkdownZettelFormatter.format(ZettelData(metadata=metadata, sections=[]))
 
-        assert "- 2026-12-01\n" in formatted
-        assert "due: 2026-12-02\n" in formatted
+        assert "2026-12-01T00:00:00+01:00" in formatted
+        assert "due: 2026-12-02T00:00:00+01:00\n" in formatted
         assert "2026-12-03T00:00:01+01:00" in formatted
-        assert "2026-12-01T" not in formatted
-        assert "2026-12-02T" not in formatted
+        assert "- 2026-12-04\n" in formatted
+        assert "- 2026-12-01\n" not in formatted
+        assert "due: 2026-12-02\n" not in formatted
+        assert "2026-12-04T" not in formatted
         reparsed = MarkdownZettelFileParser.parse(formatted).metadata["days"]
         prague = ZoneInfo("Europe/Prague")
         assert reparsed[0] == datetime(2026, 12, 1, tzinfo=prague)
         assert reparsed[1]["due"] == datetime(2026, 12, 2, tzinfo=prague)
         assert reparsed[2] == datetime(2026, 12, 3, 0, 0, 1, tzinfo=prague)
+        assert reparsed[3] == datetime(2026, 12, 4, tzinfo=prague)
 
     @pytest.mark.usefixtures("vault_timezone")
     def test_nested_aware_datetimes_keep_their_instant(self) -> None:
