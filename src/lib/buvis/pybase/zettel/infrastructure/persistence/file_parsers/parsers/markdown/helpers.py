@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, cast
 
 import yaml
 from buvis.pybase.formatting import StringOperator
-from buvis.pybase.zettel.naive_timezone import localize
+from buvis.pybase.zettel.naive_timezone import calendar_date, localize
 
 from .back_matter_preprocessor import (
     ZettelParserMarkdownBackMatterPreprocessor as BMPreprocessor,
@@ -90,7 +90,7 @@ def localize_front_matter(value: Any) -> Any:
     if isinstance(value, list):
         return [localize_front_matter(item) for item in value]
     if isinstance(value, date) and not isinstance(value, datetime):
-        return localize(datetime.combine(value, time()))
+        return calendar_date(value)
     if isinstance(value, datetime):
         return localize(value)
     if isinstance(value, str):
@@ -109,7 +109,7 @@ def parse_date_text(text: str) -> datetime | None:
     year, month, day = int(text[0:4]), int(text[5:7]), int(text[8:10])
     try:
         if len(text) in (10, 11):
-            result = localize(datetime(year, month, day))
+            result: datetime = calendar_date(date(year, month, day))
         else:
             hour, minute, second = int(text[11:13]), int(text[14:16]), int(text[17:19])
             rest = text[19:]
