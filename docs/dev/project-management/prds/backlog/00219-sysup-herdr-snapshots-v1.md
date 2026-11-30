@@ -1,6 +1,6 @@
 ---
 catchup: force
-eligibility: test -f docs/dev/project-management/prds/done/00157-sysup-herdr-bridge-v1.md
+eligibility: test -f docs/dev/project-management/prds/done/00218-sysup-herdr-bridge-v1.md
 default_model: opus
 model_tier_rationale: Durable content identity, concurrent storage admission and provenance contracts cross module boundaries.
 ---
@@ -8,7 +8,7 @@ model_tier_rationale: Durable content identity, concurrent storage admission and
 # sysup Herdr snapshots and provenance
 
 Source: `docs/dev/project-management/intake/processed/00157-sysup-herdr-update-orchestration/discovery.md` and sibling decisions.md.
-Depends on PRD 00157's shared Herdr command facade; no update execution in this slice.
+Depends on PRD 00218's shared Herdr command facade; no update execution in this slice.
 
 ## Overview
 
@@ -120,7 +120,7 @@ Expose storage operations without adding an independent updater.
 ```text
 src/tools/sysup/herdr/store.py                 # immutable snapshots and references
 src/tools/sysup/herdr/locking.py               # per-home OS lock
-src/tools/sysup/commands/herdr.py              # extend shared facade from 00157
+src/tools/sysup/commands/herdr.py              # extend shared facade from 00218
 src/tools/sysup/config.py                      # typed budget configuration
 src/tools/sysup/default.yaml                   # default storage budget
 src/tools/sysup/cli.py                         # lazy storage adapters
@@ -141,8 +141,8 @@ CHANGELOG.md                                  # unreleased entry
 ### Module: Configuration and commands
 - **Maps to capability**: Shared commands
 - **Responsibility**: Read typed budget settings and adapt shared operations.
-- **Exports**: Existing configuration and CommandHerdr facade from PRD 00157.
-- New symbols: `CommandHerdr`, `src/tools/sysup/commands/herdr.py`, `tests/tools/sysup/test_herdr_commands.py` (created by prerequisite PRD 00157).
+- **Exports**: Existing configuration and CommandHerdr facade from PRD 00218.
+- New symbols: `CommandHerdr`, `src/tools/sysup/commands/herdr.py`, `tests/tools/sysup/test_herdr_commands.py` (created by prerequisite PRD 00218).
 
 ## Dependency Graph
 
@@ -153,7 +153,7 @@ CHANGELOG.md                                  # unreleased entry
 - **Store and lock** (baseline and reference ledger): Depends on [Store and lock] capture and admission from Phase 0.
 
 ### Integration Layer (Phase 2)
-- **Configuration and commands**: Depends on [Store and lock, PRD 00157].
+- **Configuration and commands**: Depends on [Store and lock, PRD 00218].
 
 ## Implementation Phases
 
@@ -178,7 +178,7 @@ CHANGELOG.md                                  # unreleased entry
 **Goal**: Expose usable commands and document the limits.
 
 **Tasks**:
-- [ ] Extend facade, CLI and config, preserving current defaults (depends on: Phase 1, PRD 00157). Acceptance: `uv run pytest tests/tools/sysup/test_herdr_commands.py tests/tools/sysup/test_config.py` verifies identical command outcomes across facade and CLI, gc preview/apply separation and no hidden live mutation.
+- [ ] Extend facade, CLI and config, preserving current defaults (depends on: Phase 1, PRD 00218). Acceptance: `uv run pytest tests/tools/sysup/test_herdr_commands.py tests/tools/sysup/test_config.py` verifies identical command outcomes across facade and CLI, gc preview/apply separation and no hidden live mutation.
 - [ ] Document baseline adoption, storage cap, explicit collection and missing history; add changelog (depends on: previous task). Do not name a machine-local config file; refer to the "Sharing across machines" section. Rename the example entry `herdr:` in the YAML quoting example of `docs/source/tools/sysup.rst`, so that it cannot be read as the new top-level herdr section. Acceptance: `uv run sphinx-build -b html docs/source docs/build/html` succeeds.
 
 **Exit Criteria**: `uv run pytest` and `uv run mypy src/lib/ src/tools/` pass with normal platform snapshot skips.
