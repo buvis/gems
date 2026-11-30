@@ -609,3 +609,17 @@ class TestDateTextRule:
         assert all(isinstance(value, str) for value in parsed.reference.values())
         written = format_reference(parsed.reference).splitlines()
         assert [line for line in written if line in BACK_MATTER_LINES] == BACK_MATTER_LINES
+
+    @pytest.mark.parametrize(("text", "expected"), DATE_TEXT_CASES, ids=[text for text, _ in DATE_TEXT_CASES])
+    def test_explicit_timestamp_tag_follows_the_date_text_rule(
+        self, text: str, expected: tuple[datetime, timedelta] | None
+    ) -> None:
+        value = _front_matter(f"when: !!timestamp {text}")["when"]
+
+        if expected is None:
+            assert isinstance(value, str)
+            assert value == text
+            return
+        instant, offset = expected
+        assert _utc_instant(value) == instant
+        assert value.utcoffset() == offset
