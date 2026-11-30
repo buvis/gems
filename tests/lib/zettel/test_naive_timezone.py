@@ -2,7 +2,7 @@ import re
 import sys
 import types
 from collections.abc import Callable
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import buvis.pybase.zettel as zettel_package
@@ -36,6 +36,20 @@ def _recording_core(rejected: set[str]) -> tuple[Callable[[str], None], list[tup
             raise ValueError(f"unknown timezone: {name}")
 
     return setter, calls
+
+
+def _assert_local_midnight(result: datetime, day: date, zone_name: str) -> None:
+    """Check plain values only, so a CalendarDate that overrides comparison cannot fake a match."""
+    assert type(result) is CalendarDate
+    assert result.tzinfo is get_naive_timezone()
+    assert isinstance(result.tzinfo, ZoneInfo)
+    assert result.tzinfo.key == zone_name
+    assert result.date() == day
+    assert result.time() == time(0)
+    assert result.fold == 0
+    assert result.utcoffset() == ZoneInfo(zone_name).utcoffset(datetime(day.year, day.month, day.day))
+    # No side effect: the call leaves the active zone as it was.
+    assert get_naive_timezone().key == zone_name
 
 
 def test_default_zone_is_prague() -> None:
@@ -280,37 +294,82 @@ def test_to_naive_timezone_follows_active_zone() -> None:
     assert aware_result.tzinfo.key == "America/Chicago"
 
 
+@pytest.mark.parametrize(
+    "value",
+    [datetime(2026, 12, 1), datetime(2026, 11, 30, 23, 0, tzinfo=UTC)],
+    ids=["naive-midnight", "aware-local-midnight"],
+)
+def test_to_naive_timezone_does_not_mark_plain_datetime_as_date_only(value: datetime) -> None:
+    result = to_naive_timezone(value)
+
+    assert type(result) is datetime
+    assert result.isoformat() == "2026-12-01T00:00:00+01:00"
+
+
 def test_calendar_date_is_local_midnight_in_active_zone() -> None:
     assert issubclass(CalendarDate, datetime)
     assert CalendarDate is not datetime
+    # A marker only: comparison, hashing and readers are datetime's own.
+    for name in ("__eq__", "__ne__", "__lt__", "__hash__", "date", "time", "utcoffset", "isoformat", "timestamp"):
+        assert getattr(CalendarDate, name) is getattr(datetime, name), name
     assert {"CalendarDate", "calendar_date"} <= set(naive_timezone.__all__)
     # A plain localized datetime is not marked as date-only.
     assert not isinstance(localize(datetime(2026, 12, 1)), CalendarDate)
 
     winter = calendar_date(date(2026, 12, 1))
-    summer = calendar_date(date(2026, 7, 1))
+    _assert_local_midnight(winter, date(2026, 12, 1), "Europe/Prague")
+    assert winter.isoformat() == "2026-12-01T00:00:00+01:00"
+    assert winter.timestamp() == datetime(2026, 11, 30, 23, 0, tzinfo=UTC).timestamp()
+    # The tzinfo is the real zone, not a fixed offset: half a year later the offset follows DST.
+    assert (winter + timedelta(days=182)).utcoffset() == timedelta(hours=2)
 
-    for result, day in ((winter, date(2026, 12, 1)), (summer, date(2026, 7, 1))):
-        assert isinstance(result, CalendarDate)
-        assert result.tzinfo.key == "Europe/Prague"
-        assert result.replace(tzinfo=None) == datetime(day.year, day.month, day.day)
-        assert result.fold == 0
-    assert winter.astimezone(UTC) == datetime(2026, 11, 30, 23, 0, tzinfo=UTC)
-    assert summer.astimezone(UTC) == datetime(2026, 6, 30, 22, 0, tzinfo=UTC)
+    summer = calendar_date(date(2026, 7, 1))
+    _assert_local_midnight(summer, date(2026, 7, 1), "Europe/Prague")
+    assert summer.isoformat() == "2026-07-01T00:00:00+02:00"
+    assert summer.timestamp() == datetime(2026, 6, 30, 22, 0, tzinfo=UTC).timestamp()
 
     set_naive_timezone("America/Chicago")
     chicago = calendar_date(date(2026, 12, 1))
-
-    assert isinstance(chicago, CalendarDate)
-    assert chicago.tzinfo.key == "America/Chicago"
-    assert chicago.replace(tzinfo=None) == datetime(2026, 12, 1)
-    assert chicago.astimezone(UTC) == datetime(2026, 12, 1, 6, 0, tzinfo=UTC)
+    _assert_local_midnight(chicago, date(2026, 12, 1), "America/Chicago")
+    assert chicago.isoformat() == "2026-12-01T00:00:00-06:00"
+    assert chicago.timestamp() == datetime(2026, 12, 1, 6, 0, tzinfo=UTC).timestamp()
 
     # Havana falls back 01:00 -> 00:00 on 2026-11-01, so midnight is ambiguous: fold 0 is the -04:00 reading.
     set_naive_timezone("America/Havana")
     ambiguous = calendar_date(date(2026, 11, 1))
+    _assert_local_midnight(ambiguous, date(2026, 11, 1), "America/Havana")
+    assert ambiguous.isoformat() == "2026-11-01T00:00:00-04:00"
+    assert ambiguous.timestamp() == datetime(2026, 11, 1, 4, 0, tzinfo=UTC).timestamp()
 
-    assert isinstance(ambiguous, CalendarDate)
-    assert ambiguous.tzinfo.key == "America/Havana"
-    assert ambiguous.fold == 0
-    assert ambiguous.astimezone(UTC) == datetime(2026, 11, 1, 4, 0, tzinfo=UTC)
+
+@pytest.mark.parametrize(
+    "zone_name",
+    ["Europe/Prague", "America/Chicago", "Asia/Kolkata", "Australia/Lord_Howe", "America/Havana", "America/Santiago"],
+)
+def test_calendar_date_is_local_midnight_for_every_day_of_the_year(zone_name: str) -> None:
+    set_naive_timezone(zone_name)
+    first = date(2026, 1, 1)
+
+    for offset in range(366):
+        day = first + timedelta(days=offset)
+        _assert_local_midnight(calendar_date(day), day, zone_name)
+
+
+def test_calendar_date_keeps_midnight_that_does_not_exist() -> None:
+    set_naive_timezone("America/Havana")
+    havana = get_naive_timezone()
+    # Precondition: Havana skips 00:00 on 2026-03-08 (clocks jump 00:00 -> 01:00).
+    assert datetime(2026, 3, 8, tzinfo=havana).astimezone(UTC).astimezone(havana).hour == 1
+
+    result = calendar_date(date(2026, 3, 8))
+
+    _assert_local_midnight(result, date(2026, 3, 8), "America/Havana")
+    assert (result.year, result.month, result.day, result.hour, result.minute) == (2026, 3, 8, 0, 0)
+    assert result.isoformat() == "2026-03-08T00:00:00-05:00"
+
+
+def test_calendar_date_drops_time_of_day_from_datetime_argument() -> None:
+    result = calendar_date(datetime(2026, 12, 1, 15, 30))
+
+    _assert_local_midnight(result, date(2026, 12, 1), "Europe/Prague")
+    assert result.isoformat() == "2026-12-01T00:00:00+01:00"
