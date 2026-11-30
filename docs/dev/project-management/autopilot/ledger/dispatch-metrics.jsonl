@@ -1622,3 +1622,5 @@
 {"id":"03d39ce5","kind":"pat","task":"5","queued_at":1796036159,"detail":"retry of 7ce8a8a9"}
 {"id":"03d39ce5","ended_at":1796036179,"elapsed_s":20,"outcome":"ok","detail":"retry via native autopilot:pat agent (sonnet-run.sh OAuth expired)"}
 {"kind":"handoff","site":"review","edge":"leave","at":1796036403,"phase":"done","prd":"00227-rust-front-matter-trailing-empty-key-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1796036470,"phase":"done","prd":"00227-rust-front-matter-trailing-empty-key-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1796036505,"phase":"build","prd":"00227-rust-front-matter-trailing-empty-key-v1.md"}
