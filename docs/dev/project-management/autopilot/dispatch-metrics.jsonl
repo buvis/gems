@@ -1888,3 +1888,15 @@
 {"id":"a8e92b98","ended_at":1796053541,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
 {"id":"180043a3","ended_at":1796053541,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
 {"kind":"handoff","site":"build","edge":"leave","at":1796053541,"phase":"review","prd":"00238-ci-rust-step-hardening-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1796053569,"phase":"review","prd":"00238-ci-rust-step-hardening-v1.md"}
+{"id":"9171c295","kind":"bob","task":"review-00238-c1-20261130","queued_at":1796053816,"prompt_bytes":13565}
+{"id":"46abb192","kind":"carl","task":"review-00238-c1-20261130","queued_at":1796053816,"prompt_bytes":6642}
+{"id":"9171c295","ended_at":1796053887,"elapsed_s":71,"outcome":"error","detail":"exit 3"}
+{"id":"46abb192","ended_at":1796053888,"elapsed_s":72,"outcome":"error","detail":"exit 3"}
+{"id":"9171c295","ended_at":1796054174,"elapsed_s":358,"outcome":"ok","detail":null}
+{"id":"46abb192","ended_at":1796054174,"elapsed_s":358,"outcome":"error","detail":null}
+{"id":"4546d573","kind":"pat","task":"3","queued_at":1796054340,"prompt_bytes":7353}
+{"id":"4546d573","ended_at":1796054352,"elapsed_s":12,"outcome":"error","detail":"sonnet-run.sh exit 1: OAuth session expired; native autopilot:pat fallback"}
+{"id":"d7ccd35b","kind":"pat","task":"3","queued_at":1796054358,"detail":"retry of 4546d573"}
+{"id":"d7ccd35b","ended_at":1796054365,"elapsed_s":7,"outcome":"ok","detail":"native autopilot:pat (sonnet) after sonnet-run.sh OAuth expiry"}
+{"kind":"handoff","site":"review","edge":"leave","at":1796054613,"phase":"done","prd":"00238-ci-rust-step-hardening-v1.md"}
