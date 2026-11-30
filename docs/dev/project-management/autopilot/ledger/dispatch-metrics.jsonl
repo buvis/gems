@@ -1736,3 +1736,4 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1796045002,"phase":"done","prd":"00231-bim-save-dates-in-configured-zone-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1796045031,"phase":"done","prd":"00231-bim-save-dates-in-configured-zone-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1796045057,"phase":"build","prd":"00231-bim-save-dates-in-configured-zone-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1796045075,"phase":"build","prd":"00232-zettel-date-only-origin-v1.md"}
