@@ -58,6 +58,26 @@
       "reason": "deferred by review-close",
       "type": "deferred_decision",
       "prd": "00165-bim-naive-timezone-v1.md"
+    },
+    {
+      "type": "deferred_decision",
+      "cycle": 1,
+      "issue": "_datetime_text calls to_naive_timezone(value) twice; line 66 can reuse local",
+      "severity": "medium",
+      "file": "src/lib/buvis/pybase/zettel/infrastructure/formatting/markdown_zettel_formatter/helpers.py:66",
+      "action": "deferred",
+      "reason": "owned by ordered PRD 00232-zettel-date-only-origin-v1; PRD 00231 dictates line 66 verbatim",
+      "prd": "00231-bim-save-dates-in-configured-zone-v1.md"
+    },
+    {
+      "type": "deferred_decision",
+      "cycle": 1,
+      "issue": "Note templates project.py and meeting_minutes.py still render dates in host zone, can differ from saved date",
+      "severity": "low",
+      "file": "src/lib/buvis/pybase/zettel/domain/templates/meeting_minutes.py:35",
+      "action": "deferred",
+      "reason": "out of 00231 scope; owned by backlog PRD 00242-bim-template-dates-in-configured-zone-v1",
+      "prd": "00231-bim-save-dates-in-configured-zone-v1.md"
     }
   ]
 }
