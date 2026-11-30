@@ -462,6 +462,37 @@ class TestDateTextParity:
         assert saved_start.tzinfo is not None, start_lines[0]
         assert saved_start.astimezone(timezone.utc) == midnight_utc
 
+    @pytest.mark.parametrize(
+        ("zone", "midnight_utc"),
+        [
+            (PRAGUE, datetime(2026, 11, 30, 23, 0, tzinfo=timezone.utc)),
+            (CHICAGO, datetime(2026, 12, 1, 6, 0, tzinfo=timezone.utc)),
+        ],
+    )
+    def test_rust_bridge_hands_front_matter_dates_to_python_in_utc(
+        self, tmp_path: Path, utc_host_zone: None, zone: str, midnight_utc: datetime
+    ):
+        set_naive_timezone(zone)
+        note = tmp_path / "note.md"
+        note.write_text(
+            "---\ntitle: x\ndue: 2026-12-01\ndays: [2026-12-01]\nstart: 2026-12-01T10:30:00+01:00\n---\n\n# x\n",
+            encoding="utf-8",
+        )
+
+        meta = parse_file(str(note))["metadata"]
+
+        assert len(meta["days"]) == 1
+        for label, value in (("due", meta["due"]), ("days[0]", meta["days"][0])):
+            assert type(value) is CalendarDate, f"{label}={value!r}"
+            assert value == midnight_utc, f"{label}={value!r}"
+            assert value.tzinfo is timezone.utc, f"{label}={value!r}"
+            assert value.microsecond == 0, f"{label}={value!r}"
+        start = meta["start"]
+        assert type(start) is datetime, f"start={start!r}"
+        assert start == datetime(2026, 12, 1, 9, 30, tzinfo=timezone.utc)
+        assert start.tzinfo is timezone.utc
+        assert start.microsecond == 0
+
 
 class TestStringDateWithoutIdParity:
     """A non-date `date` value must leave the id unset in both runtimes."""
