@@ -49,6 +49,12 @@ A front-matter date without an offset (``2026-11-17 08:37:39``) is read in
 in that zone. A note without an ``id`` gets the UTC digits of that instant as
 its default id, so ``2026-11-17 08:37:39`` in Prague gives ``20261117073739``.
 
+bim reads a value as a date only when it is zero-padded and has one of these
+forms: ``YYYY-MM-DD``, ``YYYY-MM-DDT``, ``YYYY-MM-DD HH:MM:SS``, or a date and
+time joined by ``T`` or a space with a ``Z`` or ``+HH:MM`` offset
+(``2026-11-17T08:37:39+01:00``). Other text stays text, quoted or not. bim
+never reads back-matter values (``seen::``) as dates and saves them as written.
+
 When bim saves a note, it writes a datetime with an explicit offset. A
 date-only value (local midnight) stays date-only. ``bim query`` output and
 ``bim serve`` responses show dates in this zone. An unknown zone name stops
