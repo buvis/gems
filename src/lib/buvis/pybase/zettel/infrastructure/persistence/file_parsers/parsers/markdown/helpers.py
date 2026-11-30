@@ -25,7 +25,8 @@ class _ZettelSafeLoader(yaml.SafeLoader):
 
     Timestamps are not resolved implicitly either, so date text stays a
     string like in Rust serde_yml; ``localize_front_matter`` applies the
-    shared date-text rule to front matter.
+    shared date-text rule to front matter. An explicit ``!!timestamp`` tag
+    yields its text, so the shared rule decides it too.
     """
 
 
@@ -49,6 +50,14 @@ _ZettelSafeLoader.yaml_implicit_resolvers = {
     ]
     for k, v in yaml.SafeLoader.yaml_implicit_resolvers.items()
 }
+
+
+def _construct_timestamp_text(loader: yaml.SafeLoader, node: yaml.ScalarNode) -> str:
+    """Read an explicit !!timestamp tag as its text, so the shared date-text rule decides it."""
+    return loader.construct_scalar(node)
+
+
+_ZettelSafeLoader.add_constructor("tag:yaml.org,2002:timestamp", _construct_timestamp_text)
 
 METADATA_SECTION_REGEX = r"---\n(.*?)\n---"
 REFERENCE_SECTION_REGEX = r"\n---\n(.*)$"
