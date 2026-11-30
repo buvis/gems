@@ -57,7 +57,8 @@ time joined by ``T`` or a space with a ``Z`` or ``+HH:MM`` offset
 never reads back-matter values (``seen::``) as dates and saves them as written.
 
 When bim saves a note, it writes a datetime in this zone, with the zone's offset, on any machine. A
-date-only value (local midnight) stays date-only. ``bim query`` output and
+value written as a date only (2026-12-01) is saved as a date only; every other
+date keeps an explicit offset, also at midnight. ``bim query`` output and
 ``bim serve`` responses show dates in this zone. An unknown zone name stops
 bim at startup with an error that names it.
 

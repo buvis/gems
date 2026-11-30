@@ -7,12 +7,12 @@ format metadata into YAML, and handle string formatting in YAML outputs.
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 from itertools import count
 from typing import Any
 
 import yaml
-from buvis.pybase.zettel.naive_timezone import to_naive_timezone
+from buvis.pybase.zettel.naive_timezone import CalendarDate, to_naive_timezone
 
 
 def process_metadata(
@@ -59,11 +59,11 @@ def convert_datetimes(full_metadata: dict[str, Any]) -> list[str]:
 
 
 def _datetime_text(value: datetime) -> str:
-    # A date-only value reloads as local midnight in the same zone, so keep the note text clean.
     local = to_naive_timezone(value)
-    if (local.hour, local.minute, local.second, local.microsecond) == (0, 0, 0, 0):
+    # Only a value read from date-only text goes back as a date (PRD 00232).
+    if isinstance(value, CalendarDate) and local.time() == time():
         return local.date().isoformat()
-    result = to_naive_timezone(value).replace(microsecond=0)
+    result = local.replace(microsecond=0)
     # PyYAML and the Rust core read no offset with seconds (LMT), so write those in UTC.
     offset = result.utcoffset()
     if offset and offset % timedelta(minutes=1):
