@@ -250,6 +250,25 @@ class TestParseFileParity:
 
         assert py_title == rust_title == expected_title
 
+    @pytest.mark.parametrize(
+        ("tail", "key", "expected"),
+        [
+            ("empty:", "empty", None),
+            ("parent:\n  child:", "parent", {"child": None}),
+            ("note: |\n  ends with:", "note", "ends with:"),
+            ("note: >\n  folded line", "note", "folded line"),
+            ("note: |\n  two\n  lines", "note", "two\nlines"),
+        ],
+    )
+    def test_rust_python_trailing_front_matter_parity(self, tmp_path: Path, tail: str, key: str, expected: object):
+        note = tmp_path / "trailing.md"
+        note.write_text(f"---\ntitle: x\nid: 20200101000000\n{tail}\n---\n\nbody\n", encoding="utf-8")
+
+        py_value = ZettelFileParser.from_file(note).metadata[key]
+        rust_value = parse_file(str(note))["metadata"][key]
+
+        assert py_value == rust_value == expected
+
     def test_id_cut_from_the_file_creation_time_is_utc_digits(self, tmp_path: Path):
         """A note with no date anywhere takes the file's creation time, and its id is the UTC digits.
 
