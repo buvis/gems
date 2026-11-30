@@ -209,6 +209,18 @@ class TestParseFileParity:
         [
             ("20240115143022 Note.md", datetime(2024, 1, 15, 14, 30, 22, tzinfo=timezone.utc)),
             ("20240115143060 Note.md", datetime(2024, 1, 15, 14, 30, 59, tzinfo=timezone.utc)),
+            (
+                "".join(chr(0xFF10 + int(c)) for c in "20240115143022") + " Note.md",
+                datetime(2024, 1, 15, 14, 30, 22, tzinfo=timezone.utc),
+            ),
+            (
+                "202401151430" + chr(0x0662) * 2 + " Note.md",
+                datetime(2024, 1, 15, 14, 30, 22, tzinfo=timezone.utc),
+            ),
+            (
+                "202401151430" + chr(0x1D7DA) * 2 + " Note.md",
+                datetime(2024, 1, 15, 14, 30, 22, tzinfo=timezone.utc),
+            ),
         ],
     )
     def test_rust_filename_date_utc(
