@@ -113,10 +113,57 @@ mod tests {
     }
 
     #[test]
-    fn test_non_ascii_digit_stem_returns_none() {
-        assert!(date_from_filename("20240115143\u{FF11}").is_none());
-        assert!(date_from_filename("2024011514\u{FF13}0").is_none());
-        assert!(date_from_filename("\u{FF12}0240115143022").is_none());
+    fn test_unicode_digit_stems_read_like_ascii() {
+        let utc_digits = |stem: &str| {
+            let dt = date_from_filename(stem)
+                .unwrap_or_else(|| panic!("no date for stem {stem:?}"));
+            assert_eq!(dt.offset().local_minus_utc(), 0, "stem {stem:?}");
+            dt.naive_utc().format("%Y%m%d%H%M%S").to_string()
+        };
+
+        // All fullwidth 20240115143022.
+        assert_eq!(
+            utc_digits(
+                "\u{FF12}\u{FF10}\u{FF12}\u{FF14}\u{FF10}\u{FF11}\u{FF11}\u{FF15}\u{FF11}\u{FF14}\u{FF13}\u{FF10}\u{FF12}\u{FF12}"
+            ),
+            "20240115143022"
+        );
+        // ASCII 202401151430 + Arabic-Indic 22.
+        assert_eq!(utc_digits("202401151430\u{0662}\u{0662}"), "20240115143022");
+        // ASCII 2024011514306 + fullwidth 0: seconds 60 read as 59.
+        assert_eq!(utc_digits("2024011514306\u{FF10}"), "20240115143059");
+        // ASCII 202401151430 + mathematical double-struck 22.
+        assert_eq!(utc_digits("202401151430\u{1D7DA}\u{1D7DA}"), "20240115143022");
+        // All fullwidth 12-digit 202401151430.
+        assert_eq!(
+            utc_digits(
+                "\u{FF12}\u{FF10}\u{FF12}\u{FF14}\u{FF10}\u{FF11}\u{FF11}\u{FF15}\u{FF11}\u{FF14}\u{FF13}\u{FF10}"
+            ),
+            "20240115143000"
+        );
+        // Fullwidth 19991231235958 followed by a title.
+        assert_eq!(
+            utc_digits(
+                "\u{FF11}\u{FF19}\u{FF19}\u{FF19}\u{FF11}\u{FF12}\u{FF13}\u{FF11}\u{FF12}\u{FF13}\u{FF15}\u{FF19}\u{FF15}\u{FF18}-note"
+            ),
+            "19991231235958"
+        );
+        // Superscript two (U+00B2) is not a decimal digit, so only the 12 ASCII digits count.
+        assert_eq!(utc_digits("202401151430\u{00B2}\u{00B2}"), "20240115143000");
+    }
+
+    #[test]
+    fn test_invalid_unicode_digit_date_returns_none() {
+        // Fullwidth 20241315143022: month 13.
+        assert!(date_from_filename(
+            "\u{FF12}\u{FF10}\u{FF12}\u{FF14}\u{FF11}\u{FF13}\u{FF11}\u{FF15}\u{FF11}\u{FF14}\u{FF13}\u{FF10}\u{FF12}\u{FF12}"
+        )
+        .is_none());
+        // Fullwidth 20240230143022: February 30.
+        assert!(date_from_filename(
+            "\u{FF12}\u{FF10}\u{FF12}\u{FF14}\u{FF10}\u{FF12}\u{FF13}\u{FF10}\u{FF11}\u{FF14}\u{FF13}\u{FF10}\u{FF12}\u{FF12}"
+        )
+        .is_none());
     }
 
     #[test]
