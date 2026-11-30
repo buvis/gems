@@ -225,6 +225,7 @@ entry under ``## Log`` in ``<path_daily>/<YYYY-MM-DD>.md``. bim never creates
 the daily note and never touches one without a ``## Log`` section; the JSON
 ``daily_log`` object reports ``added`` or a ``skipped: ...`` status with the
 entry. ``--no-daily-log`` turns it off.
+The daily-note ``date`` and the log time are the note's date in ``id_naive_timezone``, on any machine.
 
 Known people are linked on first mention: the body's first occurrence of
 each contact's ``title``, each multi-word ``aliases`` entry or the
