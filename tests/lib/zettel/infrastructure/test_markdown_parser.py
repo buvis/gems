@@ -11,6 +11,9 @@ from buvis.pybase.zettel.infrastructure.persistence.file_parsers.parsers.markdow
 from buvis.pybase.zettel.infrastructure.persistence.file_parsers.parsers.markdown.front_matter_preprocessor import (
     ZettelParserMarkdownFrontMatterPreprocessor,
 )
+from buvis.pybase.zettel.infrastructure.persistence.file_parsers.parsers.markdown.helpers import (
+    localize_front_matter,
+)
 from buvis.pybase.zettel.infrastructure.persistence.file_parsers.parsers.markdown.markdown import (
     MarkdownZettelFileParser,
 )
@@ -229,6 +232,7 @@ class TestNaiveFrontMatter:
         other_year_day = _front_matter('date: "2019-03-04"')["date"]
         assert _utc_instant(other_year) == datetime(2019, 3, 4, 9, 0, 0, tzinfo=timezone.utc)
         assert _utc_instant(other_year_day) == datetime(2019, 3, 3, 23, 0, 0, tzinfo=timezone.utc)
+        assert isinstance(other_year_day, CalendarDate)
 
         set_naive_timezone("America/Chicago")
         chicago_unquoted = _front_matter("date: 2026-11-17 08:37:39")["date"]
@@ -237,6 +241,8 @@ class TestNaiveFrontMatter:
         assert _utc_instant(chicago_unquoted) == datetime(2026, 11, 17, 14, 37, 39, tzinfo=timezone.utc)
         assert getattr(chicago_unquoted.tzinfo, "key", None) == "America/Chicago"
         assert _utc_instant(chicago_quoted) == datetime(2026, 11, 17, 14, 37, 39, tzinfo=timezone.utc)
+        for value in (unquoted, quoted, summer, other_year, chicago_unquoted, chicago_quoted):
+            assert type(value) is datetime
 
     @pytest.mark.parametrize(
         "raw",
@@ -246,12 +252,13 @@ class TestNaiveFrontMatter:
     def test_naive_date_only_is_midnight_in_zone(self, raw: str) -> None:
         value = _front_matter(f"date: {raw}")["date"]
 
-        assert isinstance(value, datetime)
+        assert isinstance(value, CalendarDate)
         assert _utc_instant(value) == datetime(2026, 11, 30, 23, 0, 0, tzinfo=timezone.utc)
         assert value.utcoffset() == timedelta(hours=1)
 
         set_naive_timezone("America/Chicago")
         chicago = _front_matter(f"date: {raw}")["date"]
+        assert isinstance(chicago, CalendarDate)
         assert _utc_instant(chicago) == datetime(2026, 12, 1, 6, 0, 0, tzinfo=timezone.utc)
 
     def test_naive_summer_date_only_uses_summer_offset(self) -> None:
@@ -266,6 +273,8 @@ class TestNaiveFrontMatter:
         assert _utc_instant(unquoted) == datetime(2026, 10, 25, 0, 30, 0, tzinfo=timezone.utc)
         assert unquoted.utcoffset() == timedelta(hours=2)
         assert _utc_instant(quoted) == datetime(2026, 10, 25, 0, 30, 0, tzinfo=timezone.utc)
+        assert type(unquoted) is datetime
+        assert type(quoted) is datetime
 
     def test_naive_dst_gap_uses_offset_before_gap(self) -> None:
         unquoted = _front_matter("date: 2026-03-29 02:30:00")["date"]
@@ -274,6 +283,8 @@ class TestNaiveFrontMatter:
         assert _utc_instant(unquoted) == datetime(2026, 3, 29, 1, 30, 0, tzinfo=timezone.utc)
         assert unquoted.utcoffset() == timedelta(hours=1)
         assert _utc_instant(quoted) == datetime(2026, 3, 29, 1, 30, 0, tzinfo=timezone.utc)
+        assert type(unquoted) is datetime
+        assert type(quoted) is datetime
 
     def test_nested_naive_front_matter_preserves_reference_parsing(self) -> None:
         parsed = MarkdownZettelFileParser.parse(NESTED_NOTE)
@@ -289,6 +300,10 @@ class TestNaiveFrontMatter:
             datetime(2026, 7, 1, 6, 0, 0, tzinfo=timezone.utc),
             datetime(2026, 11, 30, 23, 0, 0, tzinfo=timezone.utc),
         ]
+        for value in (log[0], log[1], meta["inner"]["at"], meta["inner"]["quoted"]):
+            assert type(value) is datetime
+        assert isinstance(log[2], CalendarDate)
+        assert isinstance(meta["inner"]["day"], CalendarDate)
         assert meta["aware"] == datetime(2026, 11, 17, 8, 37, 39, tzinfo=timezone(timedelta(hours=5, minutes=30)))
         assert meta["aware"].utcoffset() == timedelta(hours=5, minutes=30)
         assert meta["aware-utc"] == datetime(2026, 11, 17, 8, 37, 39, tzinfo=timezone.utc)
@@ -380,6 +395,7 @@ class TestNaiveFrontMatter:
             assert isinstance(value, CalendarDate)
             assert value == day
             assert value.utcoffset() == day.utcoffset()
+            assert getattr(value.tzinfo, "key", None) == "Europe/Prague"
         assert metadata["none"] == []
         assert metadata["bad-day"] == "2026-02-30"
         assert metadata["near"] == "2026-12-01TT"
@@ -396,6 +412,26 @@ class TestNaiveFrontMatter:
         assert isinstance(chicago, CalendarDate)
         assert _utc_instant(chicago) == _utc(2026, 12, 1, 6)
         assert chicago == calendar_date(date(2026, 12, 1))
+
+    def test_date_only_text_at_ambiguous_midnight_takes_first_occurrence(self) -> None:
+        # Havana falls back at 01:00 on 2026-11-01, so local midnight happens twice.
+        set_naive_timezone("America/Havana")
+        value = _front_matter("due: 2026-11-01")["due"]
+        first = calendar_date(date(2026, 11, 1))
+
+        assert isinstance(value, CalendarDate)
+        assert _utc_instant(value) == _utc_instant(first) == _utc(2026, 11, 1, 4)
+        assert value.utcoffset() == first.utcoffset() == timedelta(hours=-4)
+
+    def test_date_and_naive_datetime_objects_localize_into_zone(self) -> None:
+        result = localize_front_matter({"d": date(2026, 12, 1), "n": datetime(2026, 11, 17, 8, 37, 39)})
+
+        assert isinstance(result["d"], CalendarDate)
+        assert result["d"] == calendar_date(date(2026, 12, 1))
+        assert _utc_instant(result["d"]) == _utc(2026, 11, 30, 23)
+        assert type(result["n"]) is datetime
+        assert _utc_instant(result["n"]) == _utc(2026, 11, 17, 7, 37, 39)
+        assert getattr(result["n"].tzinfo, "key", None) == "Europe/Prague"
 
 
 def _utc(year: int, month: int, day: int, hour: int = 0, minute: int = 0, second: int = 0) -> datetime:
@@ -516,6 +552,14 @@ BACK_MATTER_LINES = [
 ]
 
 
+def _assert_date_type(text: str, value: object) -> None:
+    """Date-only text (``YYYY-MM-DD`` or ``YYYY-MM-DDT``) is a CalendarDate; any other text is a plain datetime."""
+    if len(text.rstrip("T")) == len("YYYY-MM-DD"):
+        assert isinstance(value, CalendarDate)
+    else:
+        assert type(value) is datetime
+
+
 class TestDateTextRule:
     @pytest.mark.parametrize("quote", ['"', ""], ids=["quoted", "unquoted"])
     @pytest.mark.parametrize(("text", "expected"), DATE_TEXT_CASES, ids=[text for text, _ in DATE_TEXT_CASES])
@@ -539,6 +583,7 @@ class TestDateTextRule:
             assert _utc_instant(value) == instant
             assert value.utcoffset() == offset
             assert value.microsecond == 0
+            _assert_date_type(text, value)
 
     @pytest.mark.parametrize("quote", ['"', ""], ids=["quoted", "unquoted"])
     @pytest.mark.parametrize(("text", "instant", "offset"), NEW_YORK_ACCEPTS, ids=[t for t, _, _ in NEW_YORK_ACCEPTS])
@@ -550,6 +595,7 @@ class TestDateTextRule:
 
         assert _utc_instant(value) == instant
         assert value.utcoffset() == offset
+        _assert_date_type(text, value)
 
     def test_back_matter_values_keep_their_text(self) -> None:
         parsed = MarkdownZettelFileParser.parse(BACK_MATTER_NOTE)
