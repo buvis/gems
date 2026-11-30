@@ -9,11 +9,11 @@ from functools import cached_property, cmp_to_key
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from buvis.pybase.zettel.domain.entities.zettel.zettel import Zettel
 from buvis.pybase.zettel.domain.value_objects.query_spec import QueryColumn, QueryFilter
 from buvis.pybase.zettel.naive_timezone import to_naive_timezone
 
 if TYPE_CHECKING:
-    from buvis.pybase.zettel.domain.entities.zettel.zettel import Zettel
     from buvis.pybase.zettel.domain.interfaces.expression_evaluator import (
         ExpressionEvaluator,
     )
@@ -130,7 +130,7 @@ def _matches(
         variables = _zettel_variables(zettel)
         if lookup_context:
             variables.update(lookup_context)
-        return bool(evaluator(f.expr, variables))
+        return bool(evaluator(f.expr, _zoned_variables(variables)))
 
     if f.field is None or f.operator is None:
         msg = f"Filter missing field or operator: {f}"
@@ -218,7 +218,7 @@ def _expand(
             extra = {**lctx, expand.as_: item}
             if expand.filter:
                 variables = {**_zettel_variables(z), **extra}
-                if not evaluator(expand.filter, variables):
+                if not evaluator(expand.filter, _zoned_variables(variables)):
                     continue
             rows.append(_project(z, columns, evaluator, extra))
     return rows
@@ -242,15 +242,55 @@ def _project(
             variables = _zettel_variables(zettel)
             if extra_variables:
                 variables.update(extra_variables)
-            val = evaluator(col.expr, {key: _show_in_zone(item) for key, item in variables.items()})
-            row[label] = _show_in_zone(val)
+            val = evaluator(col.expr, _zoned_variables(variables))
+            row[label] = _unwrap_zoned(_show_in_zone(val))
     return row
+
+
+def _unwrap_zoned(value: Any) -> Any:
+    """Return value with every zoned note view, at any depth, replaced by the stored Zettel."""
+    if isinstance(value, _ZonedZettel):
+        return object.__getattribute__(value, "_zettel")
+    if isinstance(value, list):
+        return [_unwrap_zoned(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_unwrap_zoned(item) for item in value)
+    if isinstance(value, dict):
+        return {key: _unwrap_zoned(item) for key, item in value.items()}
+    return value
+
+
+class _ZonedZettel:
+    """Read-only view of a Zettel whose attribute reads return values in the configured zone."""
+
+    __slots__ = ("_zettel",)
+
+    def __init__(self, zettel: Zettel) -> None:
+        object.__setattr__(self, "_zettel", zettel)
+
+    def __getattr__(self, name: str) -> Any:
+        if name == "_zettel" or (name.startswith("__") and name.endswith("__")):
+            raise AttributeError(name)
+        return _show_in_zone(getattr(self._zettel, name))
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        msg = f"{type(self).__name__} is read-only"
+        raise AttributeError(msg)
+
+    def __repr__(self) -> str:
+        return f"_ZonedZettel({self._zettel!r})"
+
+
+def _zoned_variables(variables: dict[str, Any]) -> dict[str, Any]:
+    return {key: _show_in_zone(item) for key, item in variables.items()}
 
 
 def _show_in_zone(value: Any) -> Any:
     """Return value with every datetime, at any depth of lists, tuples and dicts, in the configured zone."""
     if isinstance(value, datetime):
         return to_naive_timezone(value)
+    if isinstance(value, Zettel):
+        return _ZonedZettel(value)
     if isinstance(value, list):
         return [_show_in_zone(item) for item in value]
     if isinstance(value, tuple):
@@ -301,7 +341,7 @@ def _compute_lookup_context(
     evaluator: ExpressionEvaluator,
 ) -> dict[str, list[Zettel]]:
     ctx: dict[str, list[Zettel]] = {}
-    primary_vars = _zettel_variables(zettel)
+    zoned_primary = _zoned_variables(_zettel_variables(zettel))
     for lookup in lookups:
         candidates = pools.get(lookup.name, [])
         if lookup.match is None:
@@ -313,7 +353,7 @@ def _compute_lookup_context(
         else:
             matched: list[Zettel] = []
             for candidate in candidates:
-                variables = {**primary_vars, lookup.name: candidate}
+                variables = {**zoned_primary, lookup.name: _show_in_zone(candidate)}
                 if evaluator(lookup.match, variables):
                     matched.append(candidate)
             ctx[lookup.name] = matched
