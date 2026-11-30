@@ -1648,3 +1648,4 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1796039377,"phase":"done","prd":"00228-rust-filename-unicode-digits-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1796039715,"phase":"done","prd":"00228-rust-filename-unicode-digits-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1796039756,"phase":"build","prd":"00228-rust-filename-unicode-digits-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1796039912,"phase":"build","prd":"00229-zettel-date-text-parity-v1.md"}
