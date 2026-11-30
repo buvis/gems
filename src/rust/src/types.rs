@@ -476,6 +476,11 @@ mod date_text_tests {
         assert_date("2026-11-17t08:37:39z", utc(2026, 11, 17, 8, 37, 39), 0);
         assert_date("2026-11-17 08:37:39+05:30", utc(2026, 11, 17, 3, 7, 39), IST);
         assert_date("2026-11-17 08:37:39 +0530", utc(2026, 11, 17, 3, 7, 39), IST);
+        // Naive text takes the zone's offset on that date, summer time included.
+        assert_date("2026-07-01 08:00:00", utc(2026, 7, 1, 6, 0, 0), 2 * HOUR);
+        assert_date("2026-07-01", utc(2026, 6, 30, 22, 0, 0), 2 * HOUR);
+        // A real leap day is a date.
+        assert_date("2024-02-29", utc(2024, 2, 28, 23, 0, 0), HOUR);
     }
 
     #[test]
@@ -486,6 +491,7 @@ mod date_text_tests {
         assert_date("2026-11-17T08:37:39-05:00", utc(2026, 11, 17, 13, 37, 39), -5 * HOUR);
         let minus_zero = read("2026-11-17T08:37:39-00:00", Some(PRAGUE)).unwrap();
         assert_eq!(minus_zero.with_timezone(&Utc), utc(2026, 11, 17, 8, 37, 39));
+        assert_eq!(minus_zero.offset().local_minus_utc(), 0);
     }
 
     #[test]
@@ -521,6 +527,13 @@ mod date_text_tests {
             "2026-11-17 08:37:39 CET",
             "x2026-12-01",
             "",
+            "2026-02-29",
+            "2026-11-17 08:37:39abc",
+            "2026-12-01x",
+            "2026-11-17T08:37:39+05:60",
+            "2026-11-17 08:37:39+0560",
+            "2026/12/01",
+            "2026.11.17 08:37:39",
         ] {
             assert_text(s, Some(PRAGUE));
         }
@@ -535,6 +548,17 @@ mod date_text_tests {
         assert_text("0001-01-01", Some(PRAGUE));
         assert_text("0001-01-01T00:00:00+05:00", Some(PRAGUE));
         assert_text("9999-12-31T23:00:00-05:00", Some(PRAGUE));
+        // The UTC year decides, not the written year or the offset sign.
+        assert_date("0001-06-01T12:00:00+05:00", utc(1, 6, 1, 7, 0, 0), 5 * HOUR);
+        assert_date("9999-01-01T00:00:00-05:00", utc(9999, 1, 1, 5, 0, 0), -5 * HOUR);
+        // Chicago local mean time (-5:50:36) keeps 0001-01-01 in UTC year 1.
+        let chicago_lmt = -(5 * HOUR + 50 * 60 + 36);
+        assert_date_in(
+            "0001-01-01",
+            chrono_tz::America::Chicago,
+            utc(1, 1, 1, 5, 50, 36),
+            chicago_lmt,
+        );
     }
 
     #[test]
@@ -554,6 +578,9 @@ mod date_text_tests {
         assert_date_in("2026-11-17 08:37:39", chicago, utc(2026, 11, 17, 14, 37, 39), -6 * HOUR);
         assert_date_in("2026-12-01", chicago, utc(2026, 12, 1, 6, 0, 0), -6 * HOUR);
         assert_date_in("2026-12-01T", chicago, utc(2026, 12, 1, 6, 0, 0), -6 * HOUR);
+        assert_date_in("2026-07-01 08:00:00", chicago, utc(2026, 7, 1, 13, 0, 0), -5 * HOUR);
+        let kolkata = chrono_tz::Asia::Kolkata;
+        assert_date_in("2026-12-01", kolkata, utc(2026, 11, 30, 18, 30, 0), IST);
         // Written offsets win over the passed zone.
         assert_date_in("2026-11-17T08:37:39+05:30", chicago, utc(2026, 11, 17, 3, 7, 39), IST);
         // Malformed text stays text in every zone.
