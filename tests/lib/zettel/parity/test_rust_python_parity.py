@@ -437,6 +437,20 @@ class TestDateTextParity:
         assert py_reference == rust_reference
         assert py_reference == {"seen": "2026-11-17 08:37:39", "day": "2026-11-17", "count": 7}
 
+    @pytest.mark.parametrize(
+        "text", ["2026-02-30", "2026-11-17T08:37:39", "2026-1-5", "2026-11-17", "2026-11-17T08:37:39+05:30"]
+    )
+    def test_rust_python_tagged_timestamp_parity(self, tmp_path: Path, utc_host_zone: None, text: str):
+        set_naive_timezone(PRAGUE)
+        note = tmp_path / "note.md"
+        note.write_text(f"---\ntitle: x\nwhen: !!timestamp {text}\n---\n\n# x\n", encoding="utf-8")
+
+        py = ZettelFileParser.from_file(note).metadata["when"]
+        rust = parse_file(str(note))["metadata"]["when"]
+
+        assert type(py) is type(rust), f"Python={py!r} vs Rust={rust!r}"
+        assert _normalize_datetime(py) == _normalize_datetime(rust), f"Python={py!r} vs Rust={rust!r}"
+
     def test_aware_midnight_keeps_its_offset_through_rust_read_and_save(self, tmp_path: Path, utc_host_zone: None):
         set_naive_timezone(PRAGUE)
         note = tmp_path / "note.md"
