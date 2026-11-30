@@ -124,10 +124,11 @@ struct CacheEntry {
 
 type Cache = HashMap<String, CacheEntry>;
 
-/// Cache file body: the naive zone the entries were parsed in, then the entries.
+/// Cache file body: the naive zone and IANA release the entries were parsed with, then the entries.
 #[derive(Serialize, Deserialize)]
 struct CacheFile {
     zone: String,
+    tzdb: String,
     entries: Cache,
 }
 
@@ -135,6 +136,7 @@ struct CacheFile {
 #[derive(Serialize)]
 struct CacheFileRef<'a> {
     zone: &'a str,
+    tzdb: &'a str,
     entries: &'a Cache,
 }
 
@@ -147,7 +149,9 @@ fn load_cache(path: &Path, zone: Tz) -> Cache {
         return Cache::new();
     }
     match rmp_serde::from_slice::<CacheFile>(&bytes[1..]) {
-        Ok(file) if file.zone == zone.name() => file.entries,
+        Ok(file) if file.zone == zone.name() && file.tzdb == chrono_tz::IANA_TZDB_VERSION => {
+            file.entries
+        }
         _ => Cache::new(),
     }
 }
@@ -159,6 +163,7 @@ fn save_cache(path: &Path, cache: &Cache, zone: Tz) {
     let mut bytes = vec![CACHE_VERSION];
     let file = CacheFileRef {
         zone: zone.name(),
+        tzdb: chrono_tz::IANA_TZDB_VERSION,
         entries: cache,
     };
     if let Ok(encoded) = rmp_serde::to_vec(&file) {
