@@ -2011,3 +2011,7 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1796061043,"phase":"done","prd":"00243-bim-expression-filters-and-lookups-in-zone-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1796061097,"phase":"done","prd":"00243-bim-expression-filters-and-lookups-in-zone-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1796061147,"phase":"build","prd":"00243-bim-expression-filters-and-lookups-in-zone-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1796061172,"phase":"build","prd":"00244-bim-docs-create-zone-wording-v1.md"}
+{"id":"870ae54e","kind":"ivan","task":"1","queued_at":1796061221,"prompt_bytes":19482}
+{"id":"870ae54e","ended_at":1796061458,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"kind":"handoff","site":"build","edge":"leave","at":1796061458,"phase":"review","prd":"00244-bim-docs-create-zone-wording-v1.md"}
