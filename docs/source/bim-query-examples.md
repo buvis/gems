@@ -539,7 +539,7 @@ The `datetime` module is available for date operations:
 bim query -q '
 columns:
   - field: title
-  - expr: "(datetime.datetime.now() - date).days if date else None"
+  - expr: "(datetime.datetime.now(datetime.timezone.utc) - date).days if date else None"
     label: age_days
 output:
   limit: 5
@@ -553,7 +553,10 @@ lookup loads a candidate pool, optionally pre-filters it, then matches
 candidates against each primary zettel using a `match` expression.
 
 After resolution, the lookup name becomes a `list[Zettel]` variable available
-in all expressions (filter, columns, expand).
+in all expressions (filter, columns, expand). Inside expressions the notes are
+read-only views: their properties (for example `.date`) show dates in the
+configured zone (`id_naive_timezone`), while `.data` and `get_data()` stay raw
+(UTC).
 
 ### Match projects to kanban cards by user story ID
 
@@ -658,7 +661,10 @@ filter:
 
 ### Access lookup zettel properties in columns
 
-Lookup results are lists of full Zettel objects. Access any property:
+Lookup results are lists of full Zettel objects. Access any property. Inside
+expressions these are read-only views whose properties (for example `.date`)
+show dates in the configured zone (`id_naive_timezone`); `.data` and
+`get_data()` stay raw (UTC):
 
 ```yaml
 columns:
