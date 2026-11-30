@@ -1,0 +1,82 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The PRD acceptance check `rg -n \"non-ASCII digits\" CHANGELOG.md` finds two lines, not one, because the PRD 00165 entry already uses the phrase. The new entry matches the PRD's verbatim text, and the orchestrator recorded the deviation in assumptions.md, so no change is needed.",
+    "file": "CHANGELOG.md:24",
+    "reason": "verified reason: the PRD requires the new CHANGELOG line word for word and the 00165 entry (CHANGELOG.md:21) already uses the phrase, so the 'one line' count cannot hold; decision already taken in build autonomous_decisions; no change possible"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`test_invalid_unicode_digit_date_returns_none` cannot fail first. The pre-change code returned `None` for every non-ASCII stem, and ASCII invalid stems return `None` in both versions, so the test passes before and after the fix. The PRD mandates the test, and it guards against normalization turning an invalid date into `Some`. Fail-first replay was skipped (42 skipped), so I reasoned this from the code.",
+    "file": "src/rust/src/parser/enrichment.rs:268",
+    "reason": "verified reason: PRD-mandated replacement test; the pre-change parser returned None for every non-ASCII stem, so a None-asserting test cannot fail first by design; it still pins no lenient normalization (Bob KNOWN)"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The cycle's test gate reports 2 failures (9646 passed, 2 failed, 17 skipped). I did not run the full suite, so I can't tell whether they touch this PRD. They need triage before the ship gate on feature/bim-naive-timezone.",
+    "file": "N/A",
+    "reason": "single-voice (Blake only); verified: tests/tools/bim/test_serve_app.py::TestRemoteTokenHandoff fails only under full-suite load ('server did not start'); re-run alone at HEAD: PASS 8 FAIL 0; the diff does not touch bim serve; pre-existing load flake, out of scope"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "In `test_unicode_digit_stems_read_like_ascii`, the `utc_digits` closure does the same job as the new `reading` helper in the same test module: offset check plus UTC digits. Use `assert_eq!(reading(stem), Some((0, \"...\".to_string())), ...)` and delete the closure.",
+    "file": "src/rust/src/parser/enrichment.rs:141",
+    "reason": "single-voice (Bob only); test-code duplication, no behavior effect"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The new test code is much larger than the PRD's five acceptance stems. It adds DIGIT_ZEROS, SPANS, `in_script`, `assert_scripts_read_like`, and a generated-timestamp loop, about 110 lines. It does pin the equivalence obligation across ten digit scripts, and the helpers are small and reused. I would keep it.",
+    "file": "src/rust/src/parser/enrichment.rs:180",
+    "reason": "single-voice (Alice only); Alice recommends keeping the helpers"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The Rust tests go well beyond the spec's listed cases. They add a ten-script sweep, partial and mixed-script rewrites, 40 generated timestamps, and a superscript-two negative case. That is test-only scope growth. It is harmless, but it makes `test_unicode_digit_stems_read_like_ascii` heavy and long.",
+    "file": "src/rust/src/parser/enrichment.rs:140",
+    "reason": "single-voice (Blake only); harmless test-only scope growth"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Two notes still say that Rust ignores non-ASCII digit stems, which is false after this change: the 00165 note in assumptions.md and the \"Known non-goal divergences\" bullet in the 00165 design doc.",
+    "file": "docs/dev/project-management/meta/assumptions.md:15",
+    "reason": "single-voice (Bob only); stale wording in 00165 workflow notes (assumptions.md:15, 00165 design doc), no code or test effect"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The test gate is red with 2 failures: `test_sighup_stops_a_real_server_gracefully_without_traceback[0.0.0.0]` / `[127.0.0.1]` (\"server did not start\"). The diff does not touch bim serve, so the cause is probably the environment, but nothing proves that yet.",
+    "file": "tests/tools/bim/test_serve_app.py:386",
+    "reason": "single-voice (Bob only); verified: tests/tools/bim/test_serve_app.py::TestRemoteTokenHandoff fails only under full-suite load ('server did not start'); re-run alone at HEAD: PASS 8 FAIL 0; the diff does not touch bim serve; pre-existing load flake, out of scope"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The fail-first replay was skipped (42 skipped, no `_core`), and the gate log does not list the 16 skips. So no mechanical evidence shows that the new Rust tests failed before the fix, or that the 3 new parity cases ran without a skip.",
+    "file": "tests/lib/zettel/parity/test_rust_python_parity.py:212",
+    "reason": "single-voice (Bob only); gate session: fix a91a61bd lands after test-only commits d198774a and 7f4061e3, Devon exploit_fixed recorded; Alice and Blake ran filename_date_utc parity: 5 passed, 0 skipped"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`CACHE_VERSION` stays 6. A dev-build cache written before this change keeps the file-system fallback date for non-ASCII-digit stems until the file changes.",
+    "file": "src/rust/src/scanner.rs",
+    "reason": "single-voice (Bob only); PRD Risks accepts the unbumped CACHE_VERSION 6 (unreleased format, 00235 changes the cache body)"
+  }
+]
