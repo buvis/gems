@@ -262,14 +262,21 @@ mod naive_front_matter_tests {
     }
 
     #[test]
-    fn back_matter_naive_dates_stay_utc_while_front_matter_is_localized() {
-        let content = "---\ndate: 2026-11-17 08:37:39\n---\n\n## Body\n\nText.\n\n---\n- seen:: 2026-11-17 08:37:39\n";
-        let prague = parse_content(content, Prague);
-        assert_eq!(instant(prague.metadata.get("date")), utc(2026, 11, 17, 7, 37, 39));
-        assert_eq!(instant(prague.reference.get("seen")), utc(2026, 11, 17, 8, 37, 39));
-        let chicago = parse_content(content, Chicago);
-        assert_eq!(instant(chicago.metadata.get("date")), utc(2026, 11, 17, 14, 37, 39));
-        assert_eq!(instant(chicago.reference.get("seen")), utc(2026, 11, 17, 8, 37, 39));
+    fn back_matter_values_keep_their_text() {
+        let content = "---\ndate: 2026-11-17 08:37:39\n---\n\n## Body\n\nText.\n\n---\n- seen:: 2026-11-17 08:37:39\n- day:: 2026-11-17\n";
+        for (tz, front) in [
+            (Prague, utc(2026, 11, 17, 7, 37, 39)),
+            (Chicago, utc(2026, 11, 17, 14, 37, 39)),
+        ] {
+            let data = parse_content(content, tz);
+            assert_eq!(instant(data.metadata.get("date")), front);
+            for (key, text) in [("seen", "2026-11-17 08:37:39"), ("day", "2026-11-17")] {
+                match data.reference.get(key) {
+                    Some(YamlValue::String(s)) => assert_eq!(s, text),
+                    _ => panic!("back matter {key} must stay a YamlValue::String in {tz}"),
+                }
+            }
+        }
     }
 
     #[test]
