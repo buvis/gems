@@ -79,3 +79,35 @@
 ## 00228 task 2: Pin Unicode-digit file-name dates in the Rust/Python parity test
 
 - Ivan: each new case expects a full UTC `datetime(2024, 1, 15, 14, 30, 22)`, so the derived id 20240115143022 is checked too.
+
+## 00229 task 1: Rust: gate string_to_yaml_value with DATE_TEXT_RE, keep back matter as text
+
+- Tess: naive Prague dates are checked for offset +01:00 in winter (+02:00 in July), Chicago for -06:00 (-05:00 in July).
+- Tess: `""` added as an extra reject.
+- Tess: chrono-tz gives America/Chicago local mean time -5:50:36 for year 1 (confirmed: test passes).
+- Ivan: `chrono::{Datelike, Timelike}` imported inside `string_to_yaml_value`, not at file top.
+
+## 00229 task 2: Rust: rewrite back-matter parser test as back_matter_values_keep_their_text
+
+- Ivan: the test loops over both zones and checks values with the file's existing `match ... YamlValue::String` style.
+
+## 00229 task 4: Python: timestamp-free loader, DATE_TEXT_REGEX and parse_date_text
+
+- Tess: naive accepts carry the Prague offset in effect at that date; `-00:00` and `z` give offset 0.
+- Tess: `format_reference` output is checked for the written lines and their order, not as a whole string.
+- Tess: back-matter keys `stamp` and `due` chosen for the extra values; the conftest autouse fixture resets the zone per test.
+- Tess: extra accepts/rejects beyond the Rust list follow the shared regex; Rust parity for them is inferred, then pinned by task 7's parity test.
+- Ivan: `DATE_TEXT_REGEX` source is split into three adjacent raw strings for ruff E501; the compiled `.pattern` is byte-identical to the Rust body.
+- Ivan: `parse_date_text` sits after `localize_front_matter`.
+
+## 00229 task 5: Python test: extend test_non_matching_front_matter_values_stay_unchanged
+
+- Ivan: the two new lines go right after `iso-string` in input and expectations.
+
+## 00229 task 7: Parity: add test_rust_python_date_text_parity and test_rust_python_back_matter_keeps_text
+
+- Ivan: both tests sit in a new class `TestDateTextParity`; the back-matter note has `title: x` front matter; both use `utc_host_zone` and Prague.
+
+## 00229 task 8: Docs and CHANGELOG for the strict date-text rule
+
+- Ivan: the paragraph sits after the date-reading paragraph, before "When bim saves", with examples `2026-11-17T08:37:39+01:00` and `seen::`.
