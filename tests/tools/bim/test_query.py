@@ -10,7 +10,14 @@ from bim.params.query import QueryParams
 from buvis.pybase.result import CommandResult
 from buvis.pybase.zettel.application.use_cases.query_zettels_use_case import QueryZettelsUseCase
 from buvis.pybase.zettel.domain.entities.zettel.zettel import Zettel
-from buvis.pybase.zettel.domain.value_objects.query_spec import QueryColumn, QuerySource, QuerySpec
+from buvis.pybase.zettel.domain.value_objects.query_spec import (
+    QueryColumn,
+    QueryExpand,
+    QueryFilter,
+    QueryLookup,
+    QuerySource,
+    QuerySpec,
+)
 from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
 from buvis.pybase.zettel.infrastructure.query.expression_engine import python_eval
 from buvis.pybase.zettel.naive_timezone import get_naive_timezone, set_naive_timezone
@@ -27,6 +34,11 @@ SUMMER_UTC = datetime(2026, 7, 1, 22, 30, tzinfo=timezone.utc)
 PRECISE_UTC = datetime(2026, 12, 1, 23, 30, 15, 123456, tzinfo=timezone.utc)
 # A naive wall clock, read in the configured zone.
 NAIVE_MIDNIGHT = datetime(2026, 12, 1, 0, 0)
+# 2026-12-01 21:00 in Chicago, already 2026-12-02 in UTC.
+CHICAGO_EVENING_UTC = datetime(2026, 12, 2, 3, 0, tzinfo=timezone.utc)
+PRAGUE_ZONE = ("Europe/Prague", LATE_EVENING_UTC, "2026-12-02")
+CHICAGO_ZONE = ("America/Chicago", CHICAGO_EVENING_UTC, "2026-12-01")
+ZONES = pytest.mark.parametrize(("zone", "instant", "day"), [PRAGUE_ZONE, CHICAGO_ZONE], ids=["prague", "chicago"])
 
 
 def _zettel(title: str, when: datetime) -> Zettel:
@@ -62,6 +74,21 @@ def _mixed_zettel() -> Zettel:
 def _formatted_dates(zettels: list[Zettel]) -> list[str]:
     rows = _run(zettels, [QueryColumn(field="title"), QueryColumn(field="date", format="%Y-%m-%d")])
     return [row["date"] for row in rows]
+
+
+def _run_with_lookup(spec: QuerySpec, primary: list[Zettel], candidates: list[Zettel]) -> list[dict]:
+    repo = MagicMock()
+
+    def find_all(directory: str, *_args: object, **_kwargs: object) -> list[Zettel]:
+        return candidates if "kanban" in directory else primary
+
+    repo.find_all.side_effect = find_all
+    return sorted(QueryZettelsUseCase(repo, python_eval).execute(spec), key=lambda row: row["title"])
+
+
+def _lookup(match: str | None = "True", expr: str | None = None) -> QueryLookup:
+    flt = QueryFilter(expr=expr) if expr else None
+    return QueryLookup(name="other", source=QuerySource(directory="/kanban"), filter=flt, match=match)
 
 
 class TestQueryCli:
@@ -417,3 +444,201 @@ class TestQueryConfiguredZone:
             "stamped": "17:30:15.123456",
             "date": "30.11.2026 17:00",
         }
+
+    @ZONES
+    def test_query_expr_filter_sees_dates_in_configured_zone(self, zone: str, instant: datetime, day: str) -> None:
+        set_naive_timezone(zone)
+        zettels = [_zettel("a-kept", instant), _zettel("b-dropped", instant - timedelta(days=1))]
+        spec = QuerySpec(
+            source=QuerySource(directory="/notes"),
+            filter=QueryFilter(expr=f"str(date)[:10] == '{day}'"),
+            columns=[QueryColumn(field="title")],
+        )
+        repo = MagicMock()
+        repo.find_all.return_value = zettels
+
+        rows = QueryZettelsUseCase(repo, python_eval).execute(spec)
+
+        assert [row["title"] for row in rows] == ["a-kept"]
+
+    @ZONES
+    def test_query_expand_filter_sees_dates_in_configured_zone(self, zone: str, instant: datetime, day: str) -> None:
+        set_naive_timezone(zone)
+        data = ZettelData()
+        data.metadata.update(
+            {"id": "x", "title": "x", "reviews": [instant, instant - timedelta(days=1)], "raw": RAW_TEXT}
+        )
+        data.file_path = "/notes/x.md"
+        spec = QuerySpec(
+            source=QuerySource(directory="/notes"),
+            expand=QueryExpand(field="reviews", as_="r", filter=f"str(r)[:10] == '{day}'"),
+            columns=[QueryColumn(field="title"), QueryColumn(expr="str(r)[:10]", label="day")],
+        )
+        repo = MagicMock()
+        repo.find_all.return_value = [Zettel(data, from_rust=True)]
+
+        rows = QueryZettelsUseCase(repo, python_eval).execute(spec)
+
+        assert [row["day"] for row in rows] == [day]
+
+    @pytest.mark.parametrize(
+        ("zone", "primary_utc", "match_utc", "reject_utc"),
+        [
+            (
+                "Europe/Prague",
+                datetime(2026, 12, 1, 23, 30, tzinfo=timezone.utc),
+                datetime(2026, 12, 2, 10, 0, tzinfo=timezone.utc),
+                datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc),
+            ),
+            (
+                "America/Chicago",
+                datetime(2026, 12, 2, 3, 0, tzinfo=timezone.utc),
+                datetime(2026, 12, 1, 18, 0, tzinfo=timezone.utc),
+                datetime(2026, 12, 2, 10, 0, tzinfo=timezone.utc),
+            ),
+        ],
+        ids=["prague", "chicago"],
+    )
+    def test_query_lookup_match_compares_days_in_configured_zone(
+        self, zone: str, primary_utc: datetime, match_utc: datetime, reject_utc: datetime
+    ) -> None:
+        set_naive_timezone(zone)
+        candidates = [
+            _zettel("match", match_utc),
+            _zettel("reject", reject_utc),
+            _zettel("same", primary_utc),
+        ]
+        spec = QuerySpec(
+            source=QuerySource(directory="/notes"),
+            lookups=[_lookup(match="other.date.date() == date.date()")],
+            columns=[
+                QueryColumn(field="title"),
+                QueryColumn(expr="sorted(k.title for k in other)", label="titles"),
+            ],
+        )
+
+        [row] = _run_with_lookup(spec, [_zettel("primary", primary_utc)], candidates)
+
+        assert row["titles"] == ["match", "same"]
+
+    @ZONES
+    def test_query_lookup_source_filter_expr_sees_dates_in_configured_zone(
+        self, zone: str, instant: datetime, day: str
+    ) -> None:
+        set_naive_timezone(zone)
+        candidates = [_zettel("kept", instant), _zettel("dropped", instant - timedelta(days=1))]
+        spec = QuerySpec(
+            source=QuerySource(directory="/notes"),
+            lookups=[_lookup(expr=f"str(date)[:10] == '{day}'")],
+            columns=[QueryColumn(field="title"), QueryColumn(expr="[k.title for k in other]", label="titles")],
+        )
+
+        [row] = _run_with_lookup(spec, [_zettel("primary", DATE_ONLY_UTC)], candidates)
+
+        assert row["titles"] == ["kept"]
+
+    @ZONES
+    def test_query_lookup_note_date_is_read_in_configured_zone(self, zone: str, instant: datetime, day: str) -> None:
+        set_naive_timezone(zone)
+        wrong_day = (instant - timedelta(days=1)).astimezone(get_naive_timezone()).date().isoformat()
+        candidates = [_zettel("note", instant)]
+        columns = [QueryColumn(field="title"), QueryColumn(expr="str(other[0].date)[:10]", label="day")]
+        kept_filter = QueryFilter(expr=f"str(other[0].date)[:10] == '{day}'")
+        dropped_filter = QueryFilter(expr=f"str(other[0].date)[:10] == '{wrong_day}'")
+        primary = [_zettel("primary", DATE_ONLY_UTC)]
+
+        def spec(flt: QueryFilter | None) -> QuerySpec:
+            return QuerySpec(source=QuerySource(directory="/notes"), lookups=[_lookup()], filter=flt, columns=columns)
+
+        [column_row] = _run_with_lookup(spec(None), primary, candidates)
+        kept = _run_with_lookup(spec(kept_filter), primary, candidates)
+        dropped = _run_with_lookup(spec(dropped_filter), primary, candidates)
+
+        assert column_row["day"] == day
+        assert [row["title"] for row in kept] == ["primary"]
+        assert dropped == []
+
+    @ZONES
+    def test_query_lookup_note_date_reaches_expand_filter_in_configured_zone(
+        self, zone: str, instant: datetime, day: str
+    ) -> None:
+        set_naive_timezone(zone)
+        data = ZettelData()
+        data.metadata.update({"id": "p", "title": "p", "tags": ["one", "two"]})
+        data.file_path = "/notes/p.md"
+        spec = QuerySpec(
+            source=QuerySource(directory="/notes"),
+            lookups=[_lookup()],
+            expand=QueryExpand(field="tags", as_="t", filter=f"str(other[0].date)[:10] == '{day}'"),
+            columns=[QueryColumn(field="title"), QueryColumn(expr="t", label="tag")],
+        )
+
+        rows = _run_with_lookup(spec, [Zettel(data, from_rust=True)], [_zettel("note", instant)])
+
+        assert [row["tag"] for row in rows] == ["one", "two"]
+
+    def test_query_lookup_stays_usable_as_a_list_of_notes(self) -> None:
+        candidates = [
+            _zettel("proj-1", LATE_EVENING_UTC),
+            _zettel("proj-2", DATE_ONLY_UTC),
+            _zettel("other-1", DATE_ONLY_UTC),
+        ]
+        spec = QuerySpec(
+            source=QuerySource(directory="/notes"),
+            lookups=[_lookup(match="other.title.startswith(title)")],
+            columns=[
+                QueryColumn(field="title"),
+                QueryColumn(expr="len(other)", label="count"),
+                QueryColumn(expr="other[0].title", label="first"),
+                QueryColumn(expr="[k.title for k in other]", label="titles"),
+            ],
+        )
+
+        [row] = _run_with_lookup(spec, [_zettel("proj", DATE_ONLY_UTC)], candidates)
+
+        assert row["count"] == 2
+        assert row["first"] == "proj-1"
+        assert row["titles"] == ["proj-1", "proj-2"]
+
+    def test_query_lookup_match_reads_any_note_property(self) -> None:
+        candidates = [_zettel("alpha", DATE_ONLY_UTC), _zettel("beta", DATE_ONLY_UTC)]
+        spec = QuerySpec(
+            source=QuerySource(directory="/notes"),
+            lookups=[_lookup(match="other.title == 'beta'")],
+            columns=[QueryColumn(field="title"), QueryColumn(expr="[k.title for k in other]", label="titles")],
+        )
+
+        [row] = _run_with_lookup(spec, [_zettel("primary", DATE_ONLY_UTC)], candidates)
+
+        assert row["titles"] == ["beta"]
+
+    @pytest.mark.parametrize("zone", ["Europe/Prague", "America/Chicago"])
+    def test_query_operator_filter_compares_instants_in_any_zone(self, zone: str) -> None:
+        set_naive_timezone(zone)
+        zettels = [_zettel("a-date-only", DATE_ONLY_UTC), _zettel("b-late-evening", LATE_EVENING_UTC)]
+        repo = MagicMock()
+        repo.find_all.return_value = zettels
+
+        def titles(bound: datetime) -> list[str]:
+            spec = QuerySpec(
+                source=QuerySource(directory="/notes"),
+                filter=QueryFilter(operator="gt", field="date", value=bound),
+                columns=[QueryColumn(field="title")],
+            )
+            rows = QueryZettelsUseCase(repo, python_eval).execute(spec)
+            return sorted(row["title"] for row in rows)
+
+        assert titles(DATE_ONLY_UTC - timedelta(seconds=1)) == ["a-date-only", "b-late-evening"]
+        assert titles(DATE_ONLY_UTC) == ["b-late-evening"]
+        assert titles(LATE_EVENING_UTC) == []
+
+    def test_query_documented_age_expression_returns_days(self) -> None:
+        age = "(datetime.datetime.now(datetime.timezone.utc) - date).days if date else None"
+        columns = [QueryColumn(field="title"), QueryColumn(expr=age, label="age")]
+
+        rows = _run([_zettel("a-summer", SUMMER_UTC), _zettel("b-date-only", DATE_ONLY_UTC)], columns)
+
+        ages = [row["age"] for row in rows]
+        assert all(isinstance(value, int) for value in ages)
+        assert ages[0] >= 150
+        assert ages[0] > ages[1]
