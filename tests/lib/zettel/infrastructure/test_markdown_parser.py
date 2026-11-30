@@ -15,7 +15,7 @@ from buvis.pybase.zettel.infrastructure.persistence.file_parsers.parsers.markdow
     MarkdownZettelFileParser,
 )
 from buvis.pybase.zettel.infrastructure.persistence.file_parsers.zettel_file_parser import ZettelFileParser
-from buvis.pybase.zettel.naive_timezone import set_naive_timezone
+from buvis.pybase.zettel.naive_timezone import CalendarDate, calendar_date, set_naive_timezone
 
 
 class TestMarkdownPreprocessors:
@@ -355,6 +355,47 @@ class TestNaiveFrontMatter:
 
         assert value == raw.strip("\"'")
         assert not isinstance(value, (date, datetime))
+
+    def test_date_only_text_reads_as_calendar_date(self) -> None:
+        metadata = _front_matter(
+            "due: 2026-12-01\n"
+            'quoted: "2026-12-01"\n'
+            "truncated: 2026-12-01T\n"
+            "summer: '2026-07-01'\n"
+            "days: [2026-12-01, 2026-07-01T]\n"
+            "none: []\n"
+            "meta:\n  inner:\n    day: 2026-07-01\n"
+            "bad-day: '2026-02-30'\n"
+            "near: 2026-12-01TT"
+        )
+        december = calendar_date(date(2026, 12, 1))
+        july = calendar_date(date(2026, 7, 1))
+        assert _utc_instant(december) == _utc(2026, 11, 30, 23)
+        assert _utc_instant(july) == _utc(2026, 6, 30, 22)
+
+        expected = [(metadata["due"], december), (metadata["quoted"], december), (metadata["truncated"], december)]
+        expected += [(metadata["summer"], july), (metadata["meta"]["inner"]["day"], july)]
+        expected += list(zip(metadata["days"], [december, july], strict=True))
+        for value, day in expected:
+            assert isinstance(value, CalendarDate)
+            assert value == day
+            assert value.utcoffset() == day.utcoffset()
+        assert metadata["none"] == []
+        assert metadata["bad-day"] == "2026-02-30"
+        assert metadata["near"] == "2026-12-01TT"
+
+        aware = _front_matter("start: 2026-12-01T00:00:00+01:00")["start"]
+        naive = _front_matter('start: "2026-12-01 00:00:00"')["start"]
+        for value in (aware, naive):
+            assert type(value) is datetime
+            assert not isinstance(value, CalendarDate)
+            assert _utc_instant(value) == _utc(2026, 11, 30, 23)
+
+        set_naive_timezone("America/Chicago")
+        chicago = _front_matter("due: 2026-12-01")["due"]
+        assert isinstance(chicago, CalendarDate)
+        assert _utc_instant(chicago) == _utc(2026, 12, 1, 6)
+        assert chicago == calendar_date(date(2026, 12, 1))
 
 
 def _utc(year: int, month: int, day: int, hour: int = 0, minute: int = 0, second: int = 0) -> datetime:
