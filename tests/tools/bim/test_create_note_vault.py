@@ -12,7 +12,7 @@ from urllib.parse import quote
 import pytest
 from bim.params.create_note import CreateNoteParams
 from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
-from buvis.pybase.zettel.naive_timezone import set_naive_timezone
+from buvis.pybase.zettel.naive_timezone import set_naive_timezone, to_naive_timezone
 
 from tests.tools.bim.create_note_helpers import (
     NoteTemplate,
@@ -28,7 +28,7 @@ class TestVaultLinks:
         notes, repo, _ = scratch_vault
         daily_dir = notes / "calendar" / "daily"
         daily_dir.mkdir(parents=True)
-        daily = daily_dir / f"{datetime.now().astimezone():%Y-%m-%d}.md"
+        daily = daily_dir / f"{to_naive_timezone(datetime.now(timezone.utc)):%Y-%m-%d}.md"
         daily.write_text("# Today\n\n## Log\n\n- [ ] _old_ - existing\n\n## Notes\n")
 
         result = create_command(
@@ -37,7 +37,7 @@ class TestVaultLinks:
 
         assert result.success is True
         saved = repo.find_by_location(result.metadata["path"])
-        local = saved.date.astimezone()
+        local = to_naive_timezone(saved.date)
         assert f"{saved.date.astimezone(timezone.utc):%Y%m%d%H%M%S}" == str(saved.id)
         entry = f"- [ ] _{local:%d.%m.%Y %H:%M:%S}_ - {result.metadata['wikilink']}"
         assert result.metadata["daily_log"] == {"status": "added", "path": str(daily), "entry": entry}
@@ -211,7 +211,7 @@ class TestReviewVaultRegressions:
         notes = scratch_vault[0]
         daily_dir = notes.parent / "daily"
         daily_dir.mkdir()
-        (daily_dir / f"{datetime.now().astimezone():%Y-%m-%d}.md").write_bytes(b"\xff")
+        (daily_dir / f"{to_naive_timezone(datetime.now(timezone.utc)):%Y-%m-%d}.md").write_bytes(b"\xff")
         source = notes.parent / "inbox" / "Original.md"
         source.write_text("Body")
         cmd = create_command(scratch_vault, CreateNoteParams(zettel_type="note", source=source), path_daily=daily_dir)
@@ -262,7 +262,7 @@ class TestReviewVaultRegressions:
         if problem == "existing":
             from bim.shared.article_archive import archive_path
 
-            target = archive_path(cmd.path_articles, "T", datetime.now().astimezone())
+            target = archive_path(cmd.path_articles, "T", to_naive_timezone(datetime.now(timezone.utc)))
             target.parent.mkdir(parents=True)
             target.write_text("Keep")
         elif problem == "unconfigured":
