@@ -2015,3 +2015,11 @@
 {"id":"870ae54e","kind":"ivan","task":"1","queued_at":1796061221,"prompt_bytes":19482}
 {"id":"870ae54e","ended_at":1796061458,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
 {"kind":"handoff","site":"build","edge":"leave","at":1796061458,"phase":"review","prd":"00244-bim-docs-create-zone-wording-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1796061482,"phase":"review","prd":"00244-bim-docs-create-zone-wording-v1.md"}
+{"id":"d337a0dd","kind":"bob","task":"review-00244-c1-20261130","queued_at":1796061534,"prompt_bytes":13586}
+{"id":"5b20c65a","kind":"carl","task":"review-00244-c1-20261130","queued_at":1796061534,"prompt_bytes":6642}
+{"id":"d337a0dd","ended_at":1796061605,"elapsed_s":71,"outcome":"error","detail":"exit 3"}
+{"id":"5b20c65a","ended_at":1796061606,"elapsed_s":72,"outcome":"error","detail":"exit 3"}
+{"id":"d337a0dd","ended_at":1796061667,"elapsed_s":133,"outcome":"ok","detail":null}
+{"id":"5b20c65a","ended_at":1796061667,"elapsed_s":133,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1796061681,"phase":"done","prd":"00244-bim-docs-create-zone-wording-v1.md"}
