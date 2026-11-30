@@ -181,7 +181,8 @@ answers a template question; a missing required answer fails with
    * - ``meeting-minutes``
      - ``location`` (``webex``, ``teams``, ``phone``, ``face to face``;
        required), ``organizer`` (optional)
-     - ``<id>.md``; title ``YYYY-MM-DD | <Subject> meeting minutes`` (a
+     - ``<id>.md``; title ``YYYY-MM-DD | <Subject> meeting minutes`` (today's date in
+       ``id_naive_timezone``; a
        trailing "meeting minutes" in ``--title`` is not doubled); ``start``,
        ``end``, ``attendees``, ``summary``; sections Agenda, Log (the body lands
        here) and Post-processing with the GTD lists.
