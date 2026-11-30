@@ -78,6 +78,16 @@
       "action": "deferred",
       "reason": "out of 00231 scope; owned by backlog PRD 00242-bim-template-dates-in-configured-zone-v1",
       "prd": "00231-bim-save-dates-in-configured-zone-v1.md"
+    },
+    {
+      "type": "deferred_decision",
+      "cycle": 1,
+      "severity": "medium",
+      "issue": "Expression filters (_matches expr, expand.filter, lookup match), lookup-note dates and Zettel attributes in expressions still read UTC; tracked by backlog PRD 00243-bim-expression-filters-and-lookups-in-zone-v1",
+      "file": "src/lib/buvis/pybase/zettel/application/use_cases/query_zettels_use_case.py",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "prd": "00233-bim-show-nested-and-expression-dates-in-zone-v1.md"
     }
   ]
 }
