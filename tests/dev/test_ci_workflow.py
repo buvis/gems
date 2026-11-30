@@ -184,3 +184,9 @@ class TestFrontendJob:
         for entry in job["strategy"]["matrix"]["include"]:
             package = json.loads((root / entry["directory"] / "package.json").read_text())
             assert "test" in package["scripts"], entry["tool"]
+
+    def test_bim_test_script_selects_widget_tests(self):
+        frontend = WORKFLOW.parents[2] / "src/tools/bim/commands/serve/frontend"
+        scripts = json.loads((frontend / "package.json").read_text())["scripts"]
+        assert scripts["test"] == "node --test 'src/**/*.test.mjs'"
+        assert list((frontend / "src").rglob("*.test.mjs")), "BIM npm test would run zero tests"
