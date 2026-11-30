@@ -88,6 +88,26 @@
       "action": "deferred",
       "reason": "deferred by review-close",
       "prd": "00233-bim-show-nested-and-expression-dates-in-zone-v1.md"
+    },
+    {
+      "type": "deferred_decision",
+      "cycle": 1,
+      "severity": "low",
+      "file": "docs/source/tools/bim.rst:228",
+      "issue": "The new docs sentence puts backticks on the wrong date: the front-matter key date is the note date, not the daily note date. The line is 103 characters while the paragraph wraps near 78. Owned by follow-up PRD 00244.",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "prd": "00234-bim-daily-log-in-configured-zone-v1.md"
+    },
+    {
+      "type": "deferred_decision",
+      "cycle": 1,
+      "severity": "low",
+      "file": "docs/source/tools/bim.rst:248",
+      "issue": "The docs do not say the article archive month folder is now picked in the configured zone. Owned by follow-up PRD 00244.",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "prd": "00234-bim-daily-log-in-configured-zone-v1.md"
     }
   ]
 }
