@@ -132,7 +132,7 @@ def parse_date_text(text: str) -> datetime | None:
     return result
 
 
-def _merge_reference_items(reference_raw: list[dict[str, Any]]) -> dict[str, Any]:
+def _merge_reference_items(reference_raw: object) -> dict[str, Any]:
     if not isinstance(reference_raw, list):
         msg = f"Failed to parse reference: expected a list, got {type(reference_raw).__name__}"
         raise ValueError(msg)
@@ -143,6 +143,9 @@ def _merge_reference_items(reference_raw: list[dict[str, Any]]) -> dict[str, Any
             msg = f"Failed to parse reference: expected a mapping, got {type(item).__name__}"
             raise ValueError(msg)
         for key, value in item.items():
+            if not isinstance(key, str):
+                msg = f"Failed to parse reference: expected a string key, got {type(key).__name__}"
+                raise ValueError(msg)
             key = key.rstrip(":")
 
             if key not in reference:
@@ -168,13 +171,12 @@ def extract_reference(content: str) -> tuple[dict[str, Any] | None, str]:
     preprocessed_reference_content = BMPreprocessor.preprocess(raw_reference_content)
 
     try:
-        reference_raw = cast(
-            list[dict[str, Any]],
+        reference_raw = (
             yaml.load(
                 preprocessed_reference_content,
                 Loader=_ZettelSafeLoader,  # noqa: S506
             )
-            or [],
+            or []
         )
         reference = _merge_reference_items(reference_raw)
     except yaml.YAMLError as e:
