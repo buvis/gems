@@ -2043,3 +2043,11 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1796063172,"phase":"done","prd":"00245-bim-lookup-note-data-dates-in-zone-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1796063200,"phase":"done","prd":"00245-bim-lookup-note-data-dates-in-zone-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1796063224,"phase":"build","prd":"00245-bim-lookup-note-data-dates-in-zone-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1796063244,"phase":"build","prd":"00246-bim-primary-note-data-variable-in-zone-v1.md"}
+{"id":"9f1ee994","kind":"tess","task":"1","queued_at":1796063812,"prompt_bytes":42576}
+{"id":"0d20b431","kind":"ivan","task":"1","queued_at":1796063886,"prompt_bytes":12035}
+{"id":"a5118827","kind":"pat","task":"1","queued_at":1796063948,"prompt_bytes":16163}
+{"id":"9f1ee994","ended_at":1796064167,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"0d20b431","ended_at":1796064167,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"a5118827","ended_at":1796064167,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"kind":"handoff","site":"build","edge":"leave","at":1796064167,"phase":"review","prd":"00246-bim-primary-note-data-variable-in-zone-v1.md"}

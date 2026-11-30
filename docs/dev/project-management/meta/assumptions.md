@@ -1,9 +1,14 @@
-# Assumptions ledger (00243-bim-expression-filters-and-lookups-in-zone-v1)
+# Assumptions ledger (00246-bim-primary-note-data-variable-in-zone-v1)
 
-## 3: [D1] Tail sweep: query_zettels_use_case.py (lookup note in result rows)
-- The two row-identity tests include the zoned day column rather than a separate test, so a fix cannot undo the zoned reads without failing them.
-- In the list test, the match is `other.title.startswith(title)` with primary `proj`. That keeps `proj-1` and `proj-2` and drops `other-1`, which checks lookup order.
+## 1: Zone the primary note `data` expression variable
 
-## 4: [D1] Tail sweep: test_query.py (documented age expression)
-- The first `label: age_days` occurrence in the docs is the one to use.
-- The docs expr is a double-quoted YAML scalar with no escapes, so stripping the outer quotes is enough.
+Tess:
+- `note.get_data()` returns the same object on every call; the identity asserts depend on it.
+- `_deadline_note(..., title=..., id=...)` lets the extra arguments override the title and id.
+- The `expr: data` column returns the evaluated variable object without further conversion.
+- "Lookup match expression" means the primary note's `data` used inside `lookups[].match`.
+- The "one day earlier" negatives are `instant - 1 day`; their zone day differs from the instant's in both zones.
+
+Ivan:
+- The one-line comprehension in `_zoned_variables` fits the ruff line length (ruff format wrapped it; pre-commit passed).
+- Docs lines 667-669 needed no edit because they already describe lookup notes consistently.
