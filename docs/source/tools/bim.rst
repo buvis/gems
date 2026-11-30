@@ -48,6 +48,7 @@ A front-matter date without an offset (``2026-11-17 08:37:39``) is read in
 ``id_naive_timezone``. A date-only value (``2026-12-01``) means local midnight
 in that zone. A note without an ``id`` gets the UTC digits of that instant as
 its default id, so ``2026-11-17 08:37:39`` in Prague gives ``20261117073739``.
+A note whose date is not a date gets no default id.
 
 bim reads a value as a date only when it is zero-padded and has one of these
 forms: ``YYYY-MM-DD``, ``YYYY-MM-DDT``, ``YYYY-MM-DD HH:MM:SS``, or a date and
