@@ -12,7 +12,7 @@
 
 - Tess: an invalid non-ASCII date falls back to the earlier of creation and first-commit date, like the ASCII fallback.
 - Tess: a 12-digit all-fullwidth id reads as second 0; mixed-script digits count as a valid id.
-- Note: Rust `date_from_filename` still ignores non-ASCII digit stems (design Risks: accepted divergence).
+- Note: Rust `date_from_filename` still ignores non-ASCII digit stems (design Risks: accepted divergence). Resolved later by PRD 00228: Rust now parses them.
 
 ## 3: R8: prepare/execute safeguard regression tests
 
