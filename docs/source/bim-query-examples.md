@@ -557,7 +557,9 @@ in all expressions (filter, columns, expand). Inside expressions the notes are
 read-only views: their properties (for example `.date`) show dates in the
 configured zone (`id_naive_timezone`), and `.data` and `get_data()` return a
 copy with dates in the configured zone (a note's custom keys read the same zone
-as the primary note's keys).
+as the primary note's keys). Likewise the primary note's `data` variable in
+expressions is a copy with dates in the configured zone, while a `field: data`
+column stays raw (the stored note data).
 
 ### Match projects to kanban cards by user story ID
 

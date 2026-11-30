@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 from buvis.pybase.zettel.domain.entities.zettel.zettel import Zettel
 from buvis.pybase.zettel.domain.value_objects.query_spec import QueryColumn, QueryFilter
+from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
 from buvis.pybase.zettel.naive_timezone import to_naive_timezone
 
 if TYPE_CHECKING:
@@ -23,7 +24,6 @@ if TYPE_CHECKING:
         QueryLookup,
         QuerySpec,
     )
-    from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
 
 _DEFAULT_COLUMNS = ["id", "title", "date", "type", "tags", "file_path"]
 
@@ -301,7 +301,10 @@ def _zoned_data(data: ZettelData) -> ZettelData:
 
 
 def _zoned_variables(variables: dict[str, Any]) -> dict[str, Any]:
-    return {key: _show_in_zone(item) for key, item in variables.items()}
+    return {
+        key: _zoned_data(item) if isinstance(item, ZettelData) else _show_in_zone(item)
+        for key, item in variables.items()
+    }
 
 
 def _show_in_zone(value: Any) -> Any:
