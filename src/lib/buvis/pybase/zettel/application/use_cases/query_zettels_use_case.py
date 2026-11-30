@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import random
 import re
 import warnings
@@ -22,6 +23,7 @@ if TYPE_CHECKING:
         QueryLookup,
         QuerySpec,
     )
+    from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
 
 _DEFAULT_COLUMNS = ["id", "title", "date", "type", "tags", "file_path"]
 
@@ -273,12 +275,29 @@ class _ZonedZettel:
             raise AttributeError(name)
         return _show_in_zone(getattr(self._zettel, name))
 
+    @property
+    def data(self) -> ZettelData:
+        return _zoned_data(self._zettel.data)
+
+    def get_data(self) -> ZettelData:
+        return _zoned_data(self._zettel.get_data())
+
     def __setattr__(self, name: str, value: Any) -> None:
         msg = f"{type(self).__name__} is read-only"
         raise AttributeError(msg)
 
     def __repr__(self) -> str:
         return f"_ZonedZettel({self._zettel!r})"
+
+
+def _zoned_data(data: ZettelData) -> ZettelData:
+    """Return a copy of data whose metadata and reference show every datetime in the configured zone."""
+    return dataclasses.replace(
+        data,
+        metadata=_show_in_zone(data.metadata),
+        reference=_show_in_zone(data.reference),
+        sections=list(data.sections),
+    )
 
 
 def _zoned_variables(variables: dict[str, Any]) -> dict[str, Any]:

@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **bim**: a lookup note's `.data` and `get_data()` dates in query expressions now show in the configured zone (id_naive_timezone) instead of UTC
 - **bim**: read offset-free note dates in a configurable zone (default Europe/Prague), so generated ids, saved dates and query output keep the intended instant and local calendar date
 - **bim**: save note dates in the configured zone (id_naive_timezone) instead of the host zone, so the saved calendar date matches query and serve output on every machine
 - **bim**: date the meeting-minutes title and the project log line in the configured zone (id_naive_timezone) instead of the host zone, so they match the saved note date

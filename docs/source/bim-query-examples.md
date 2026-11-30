@@ -555,8 +555,9 @@ candidates against each primary zettel using a `match` expression.
 After resolution, the lookup name becomes a `list[Zettel]` variable available
 in all expressions (filter, columns, expand). Inside expressions the notes are
 read-only views: their properties (for example `.date`) show dates in the
-configured zone (`id_naive_timezone`), while `.data` and `get_data()` stay raw
-(UTC).
+configured zone (`id_naive_timezone`), and `.data` and `get_data()` return a
+copy with dates in the configured zone (a note's custom keys read the same zone
+as the primary note's keys).
 
 ### Match projects to kanban cards by user story ID
 
@@ -664,7 +665,8 @@ filter:
 Lookup results are lists of full Zettel objects. Access any property. Inside
 expressions these are read-only views whose properties (for example `.date`)
 show dates in the configured zone (`id_naive_timezone`); `.data` and
-`get_data()` stay raw (UTC):
+`get_data()` return a copy with dates in the configured zone (a note's custom
+keys read the same zone as the primary note's keys):
 
 ```yaml
 columns:
