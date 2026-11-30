@@ -1812,3 +1812,19 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1796049579,"phase":"done","prd":"00232-zettel-date-only-origin-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1796049625,"phase":"done","prd":"00232-zettel-date-only-origin-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1796049660,"phase":"build","prd":"00232-zettel-date-only-origin-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1796049686,"phase":"build","prd":"00233-bim-show-nested-and-expression-dates-in-zone-v1.md"}
+{"id":"45e08a01","kind":"ivan","task":"1","queued_at":1796049772,"prompt_bytes":19491}
+{"id":"45e08a01","ended_at":1796049811,"elapsed_s":39,"outcome":"ok","detail":null}
+{"id":"d23ab36b","kind":"ivan","task":"2","queued_at":1796049858,"prompt_bytes":19989}
+{"id":"d23ab36b","ended_at":1796049880,"elapsed_s":22,"outcome":"ok","detail":null}
+{"id":"21263c5c","kind":"ivan","task":"3","queued_at":1796049900,"prompt_bytes":19800}
+{"id":"21263c5c","ended_at":1796049935,"elapsed_s":35,"outcome":"ok","detail":null}
+{"id":"b0cae57d","kind":"ivan","task":"4","queued_at":1796050029,"prompt_bytes":20205}
+{"id":"b0cae57d","ended_at":1796050055,"elapsed_s":26,"outcome":"ok","detail":null}
+{"id":"04762c23","kind":"pat","task":"4","queued_at":1796050091,"prompt_bytes":8052}
+{"id":"04762c23","ended_at":1796050197,"elapsed_s":106,"outcome":"ok","detail":"native autopilot worker-opus wrapper, model sonnet; sonnet-run.sh OAuth expired"}
+{"id":"a8336314","kind":"ivan","task":"5","queued_at":1796050213,"prompt_bytes":19848}
+{"id":"a8336314","ended_at":1796050245,"elapsed_s":32,"outcome":"ok","detail":null}
+{"id":"8a966cb4","kind":"pat","task":"5","queued_at":1796050265,"prompt_bytes":6017}
+{"id":"8a966cb4","ended_at":1796050274,"elapsed_s":9,"outcome":"ok","detail":"native worker-opus wrapper, model sonnet"}
+{"kind":"handoff","site":"build","edge":"leave","at":1796050497,"phase":"review","prd":"00233-bim-show-nested-and-expression-dates-in-zone-v1.md"}
