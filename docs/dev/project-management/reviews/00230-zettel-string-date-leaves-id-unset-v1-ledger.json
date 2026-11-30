@@ -1,0 +1,18 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The new CHANGELOG bullet has no final period, but every other bullet under `[Unreleased]` `### Fixed` ends with one. The PRD text also lacks the period. Adding it does not break the acceptance `rg` pattern.",
+    "file": "CHANGELOG.md",
+    "reason": "single-voice (Bob only); the bullet is the PRD's verbatim Must-have text, and a missing period has no user effect"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The new `Raises:` line says \"If the date cannot form a 14-digit ID\", but code cannot reach that branch. `int(date.strftime(\"%Y%m%d%H%M%S\"))` always gets a string of digits, so it never raises `ValueError`. A datetime with a year below 1000 gives an id that is not 14 digits and raises nothing. This is old behavior, and the PRD keeps it unchanged.",
+    "file": "src/lib/buvis/pybase/zettel/domain/entities/zettel/fixers/set_default_id.py",
+    "reason": "single-voice (Bob only); verified pre-existing and harmless: Python pads %Y to 4 digits on this host ('09991231080000') and Rust defaults.rs:37 formats the same with chrono, so both runtimes give the same integer; the PRD keeps the Invalid ID format raise and gives the docstring text word for word, so no follow-up PRD"
+  }
+]
