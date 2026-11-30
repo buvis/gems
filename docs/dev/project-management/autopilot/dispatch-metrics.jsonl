@@ -1900,3 +1900,5 @@
 {"id":"d7ccd35b","kind":"pat","task":"3","queued_at":1796054358,"detail":"retry of 4546d573"}
 {"id":"d7ccd35b","ended_at":1796054365,"elapsed_s":7,"outcome":"ok","detail":"native autopilot:pat (sonnet) after sonnet-run.sh OAuth expiry"}
 {"kind":"handoff","site":"review","edge":"leave","at":1796054613,"phase":"done","prd":"00238-ci-rust-step-hardening-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1796054643,"phase":"done","prd":"00238-ci-rust-step-hardening-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1796054697,"phase":"build","prd":"00238-ci-rust-step-hardening-v1.md"}
