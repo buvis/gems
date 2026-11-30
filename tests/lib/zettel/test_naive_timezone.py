@@ -2,7 +2,7 @@ import re
 import sys
 import types
 from collections.abc import Callable
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import buvis.pybase.zettel as zettel_package
@@ -10,6 +10,8 @@ import pytest
 from buvis.pybase.zettel import naive_timezone
 from buvis.pybase.zettel.naive_timezone import (
     DEFAULT_NAIVE_TIMEZONE,
+    CalendarDate,
+    calendar_date,
     get_naive_timezone,
     localize,
     set_naive_timezone,
@@ -276,3 +278,39 @@ def test_to_naive_timezone_follows_active_zone() -> None:
     assert aware_result.isoformat() == "2026-11-30T17:00:00-06:00"
     assert naive_result.isoformat() == "2026-11-17T08:37:39-06:00"
     assert aware_result.tzinfo.key == "America/Chicago"
+
+
+def test_calendar_date_is_local_midnight_in_active_zone() -> None:
+    assert issubclass(CalendarDate, datetime)
+    assert CalendarDate is not datetime
+    assert {"CalendarDate", "calendar_date"} <= set(naive_timezone.__all__)
+    # A plain localized datetime is not marked as date-only.
+    assert not isinstance(localize(datetime(2026, 12, 1)), CalendarDate)
+
+    winter = calendar_date(date(2026, 12, 1))
+    summer = calendar_date(date(2026, 7, 1))
+
+    for result, day in ((winter, date(2026, 12, 1)), (summer, date(2026, 7, 1))):
+        assert isinstance(result, CalendarDate)
+        assert result.tzinfo.key == "Europe/Prague"
+        assert result.replace(tzinfo=None) == datetime(day.year, day.month, day.day)
+        assert result.fold == 0
+    assert winter.astimezone(UTC) == datetime(2026, 11, 30, 23, 0, tzinfo=UTC)
+    assert summer.astimezone(UTC) == datetime(2026, 6, 30, 22, 0, tzinfo=UTC)
+
+    set_naive_timezone("America/Chicago")
+    chicago = calendar_date(date(2026, 12, 1))
+
+    assert isinstance(chicago, CalendarDate)
+    assert chicago.tzinfo.key == "America/Chicago"
+    assert chicago.replace(tzinfo=None) == datetime(2026, 12, 1)
+    assert chicago.astimezone(UTC) == datetime(2026, 12, 1, 6, 0, tzinfo=UTC)
+
+    # Havana falls back 01:00 -> 00:00 on 2026-11-01, so midnight is ambiguous: fold 0 is the -04:00 reading.
+    set_naive_timezone("America/Havana")
+    ambiguous = calendar_date(date(2026, 11, 1))
+
+    assert isinstance(ambiguous, CalendarDate)
+    assert ambiguous.tzinfo.key == "America/Havana"
+    assert ambiguous.fold == 0
+    assert ambiguous.astimezone(UTC) == datetime(2026, 11, 1, 4, 0, tzinfo=UTC)
