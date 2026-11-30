@@ -317,6 +317,8 @@ class TestNaiveFrontMatter:
             "suffix: 2026-11-17 08:37:39 CET\n"
             "prefix: x2026-12-01\n"
             "iso-string: '2026-11-17T08:37:39'\n"
+            "iso-t: 2026-11-17T08:37:39\n"
+            "bad-day: 2026-02-30\n"
             f"arabic-digits: '{ARABIC_INDIC_DATE}'\n"
             "count: 7\n"
             "flag: true\n"
@@ -332,6 +334,8 @@ class TestNaiveFrontMatter:
             "suffix": "2026-11-17 08:37:39 CET",
             "prefix": "x2026-12-01",
             "iso-string": "2026-11-17T08:37:39",
+            "iso-t": "2026-11-17T08:37:39",
+            "bad-day": "2026-02-30",
             "arabic-digits": ARABIC_INDIC_DATE,
             "count": 7,
             "flag": True,
