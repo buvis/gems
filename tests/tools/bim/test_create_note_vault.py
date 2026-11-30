@@ -1,12 +1,18 @@
 from __future__ import annotations
 
+import os
+import time
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 from urllib.parse import quote
 
 import pytest
 from bim.params.create_note import CreateNoteParams
+from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
+from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 
 from tests.tools.bim.create_note_helpers import (
     NoteTemplate,
@@ -280,3 +286,89 @@ class TestReviewVaultRegressions:
         result = cmd.execute()
         assert result.success
         assert Path(result.metadata["archive"]["path"]).read_text() == "# T\n\n---\nkeep: body\n---\nOriginal\n\n"
+
+
+class LateNightTemplate(NoteTemplate):
+    """A note dated 2026-12-01 23:30 UTC: 2026-12-02 00:30 in Prague, 2026-12-01 17:30 in Chicago."""
+
+    def build_data(self, answers: dict[str, Any]) -> ZettelData:
+        data = super().build_data(answers)
+        data.metadata["date"] = datetime(2026, 12, 1, 23, 30, tzinfo=timezone.utc)
+        return data
+
+
+class _FrozenClock(datetime):
+    """``datetime`` whose ``now`` is 2026-11-30 23:30 UTC (2026-12-01 00:30 in Prague)."""
+
+    @classmethod
+    def now(cls, tz: Any = None) -> datetime:
+        instant = datetime(2026, 11, 30, 23, 30, tzinfo=timezone.utc)
+        return instant.astimezone().replace(tzinfo=None) if tz is None else instant.astimezone(tz)
+
+
+@pytest.fixture
+def utc_host() -> Iterator[None]:
+    """Run with the host zone set to UTC, so the host date differs from the configured zone's date."""
+    if not hasattr(time, "tzset"):
+        pytest.skip("Controlled system timezone requires time.tzset")
+    original = os.environ.get("TZ")
+    os.environ["TZ"] = "UTC"
+    time.tzset()
+    try:
+        yield
+    finally:
+        if original is None:
+            del os.environ["TZ"]
+        else:
+            os.environ["TZ"] = original
+        time.tzset()
+
+
+@pytest.mark.usefixtures("utc_host")
+class TestDailyLogZone:
+    @pytest.mark.parametrize(
+        ("zone", "day", "stamp"),
+        [
+            ("Europe/Prague", "2026-12-02", "02.12.2026 00:30:00"),
+            ("America/Chicago", "2026-12-01", "01.12.2026 17:30:00"),
+        ],
+    )
+    def test_daily_log_uses_configured_zone_not_host_zone(
+        self, scratch_vault: ScratchVault, zone: str, day: str, stamp: str
+    ) -> None:
+        set_naive_timezone(zone)
+        notes, _, _ = scratch_vault
+        daily_dir = notes / "calendar" / "daily"
+        daily_dir.mkdir(parents=True)
+        daily = daily_dir / f"{day}.md"
+        daily.write_text("# Today\n\n## Log\n\n## Notes\n")
+
+        result = create_command(
+            scratch_vault, CreateNoteParams(zettel_type="note", title="Late"), LateNightTemplate(), path_daily=daily_dir
+        ).execute()
+
+        assert result.success is True
+        entry = f"- [ ] _{stamp}_ - {result.metadata['wikilink']}"
+        assert result.metadata["daily_log"] == {"status": "added", "path": str(daily), "entry": entry}
+
+    def test_dry_run_entry_uses_configured_zone(self, scratch_vault: ScratchVault) -> None:
+        notes, _, _ = scratch_vault
+
+        result = create_command(
+            scratch_vault,
+            CreateNoteParams(zettel_type="note", title="Late", dry_run=True),
+            LateNightTemplate(),
+            path_daily=notes / "d",
+        ).execute()
+
+        assert result.metadata["daily_log"]["entry"] == f"- [ ] _02.12.2026 00:30:00_ - {result.metadata['wikilink']}"
+
+    def test_article_archive_month_uses_configured_zone(self, scratch_vault: ScratchVault, tmp_path: Path) -> None:
+        params = CreateNoteParams(zettel_type="article", title="T", body="Original", summary="Facts", dry_run=True)
+
+        with patch("bim.commands.create_note.create_note.datetime", _FrozenClock):
+            result = article_command(scratch_vault, tmp_path, params).execute()
+
+        assert result.success is True, result.error
+        archive = Path(result.metadata["archive"]["path"])
+        assert archive.parent == tmp_path / "archives" / "articles" / "2026" / "20261200"
