@@ -419,15 +419,47 @@ class TestNaiveDateOffset:
         assert _format_date(datetime(2026, 12, 1, tzinfo=prague)) == "date: 2026-12-01T00:00:00+01:00"
         assert _format_date(datetime(2026, 12, 1, 0, 0, 1, tzinfo=prague)) == "date: 2026-12-01T00:00:01+01:00"
         assert _format_date(calendar_date(date(2026, 12, 1)).replace(hour=10)) == "date: 2026-12-01T10:00:00+01:00"
+        assert _format_date(calendar_date(date(2026, 12, 1))) == "date: 2026-12-01"
+        assert _format_date(calendar_date(date(2027, 7, 15))) == "date: 2027-07-15"
 
         set_naive_timezone("America/Chicago")
         assert _format_date(calendar_date(date(2026, 12, 1))) == "date: 2026-12-01"
+        assert _format_date(calendar_date(date(2027, 7, 15))) == "date: 2027-07-15"
+
+    @pytest.mark.usefixtures("vault_timezone")
+    def test_calendar_date_off_local_midnight_is_saved_with_offset(self) -> None:
+        day = calendar_date(date(2026, 12, 1))
+
+        assert _format_date(day.replace(minute=30)) == "date: 2026-12-01T00:30:00+01:00"
+        assert _format_date(day.replace(second=5)) == "date: 2026-12-01T00:00:05+01:00"
+        assert _format_date(day.replace(microsecond=500000)) == "date: 2026-12-01T00:00:00+01:00"
+
+        set_naive_timezone("America/Chicago")
+        assert _format_date(day.replace(hour=10)) == "date: 2026-12-01T03:00:00-06:00"
+
+    @pytest.mark.usefixtures("vault_timezone")
+    def test_calendar_date_read_in_another_zone_keeps_its_instant(self) -> None:
+        set_naive_timezone("Pacific/Honolulu")
+        day = calendar_date(date(2026, 12, 1))
+
+        set_naive_timezone("Asia/Tokyo")
+        assert _format_date(day) == "date: 2026-12-01T19:00:00+09:00"
+        set_naive_timezone("Europe/Prague")
+        assert _format_date(day) == "date: 2026-12-01T11:00:00+01:00"
+
+    @pytest.mark.usefixtures("vault_timezone")
+    def test_plain_midnight_is_saved_with_offset(self) -> None:
+        assert _format_date(datetime(2026, 12, 1)) == "date: 2026-12-01T00:00:00+01:00"
+        assert _format_date(datetime(2027, 7, 15)) == "date: 2027-07-15T00:00:00+02:00"
+        assert _format_date(datetime(2026, 12, 1, tzinfo=timezone.utc)) == "date: 2026-12-01T01:00:00+01:00"
+        tokyo = ZoneInfo("Asia/Tokyo")
+        assert _format_date(datetime(2026, 12, 1, tzinfo=tokyo)) == "date: 2026-11-30T16:00:00+01:00"
 
     @pytest.mark.usefixtures("vault_timezone")
     def test_only_date_only_text_is_saved_as_a_date(self) -> None:
         note = (
             "---\ntitle: Origin note\ndue: 2026-12-01\nstart: 2026-12-01T00:00:00+01:00\n"
-            "at: 2026-12-01 00:00:00\nreview: 2026-12-02\n---\n\n# Origin note\n"
+            "at: 2026-12-01 00:00:00\nreview: 2026-12-02\ndeadline: 2027-03-04\n---\n\n# Origin note\n"
         )
 
         saved = MarkdownZettelFormatter.format(MarkdownZettelFileParser.parse(note))
@@ -435,6 +467,7 @@ class TestNaiveDateOffset:
 
         assert "due: 2026-12-01" in lines
         assert "review: 2026-12-02" in lines
+        assert "deadline: 2027-03-04" in lines
         assert "start: 2026-12-01T00:00:00+01:00" in lines
         assert "at: 2026-12-01T00:00:00+01:00" in lines
         assert "start: 2026-12-01" not in lines
@@ -448,6 +481,7 @@ class TestNaiveDateOffset:
         resaved = MarkdownZettelFormatter.format(reparsed).splitlines()
         assert "due: 2026-12-01" in resaved
         assert "review: 2026-12-02" in resaved
+        assert "deadline: 2027-03-04" in resaved
         assert "start: 2026-11-30T17:00:00-06:00" in resaved
         assert "at: 2026-11-30T17:00:00-06:00" in resaved
 
@@ -499,6 +533,8 @@ class TestNaiveDateOffset:
                 {"due": datetime(2026, 12, 2)},
                 datetime(2026, 12, 3, 0, 0, 1),
                 calendar_date(date(2026, 12, 4)),
+                {"due": calendar_date(date(2026, 12, 5))},
+                calendar_date(date(2027, 7, 15)),
             ],
         }
 
@@ -508,6 +544,8 @@ class TestNaiveDateOffset:
         assert "due: 2026-12-02T00:00:00+01:00\n" in formatted
         assert "2026-12-03T00:00:01+01:00" in formatted
         assert "- 2026-12-04\n" in formatted
+        assert "due: 2026-12-05\n" in formatted
+        assert "- 2027-07-15\n" in formatted
         assert "- 2026-12-01\n" not in formatted
         assert "due: 2026-12-02\n" not in formatted
         assert "2026-12-04T" not in formatted
@@ -517,6 +555,8 @@ class TestNaiveDateOffset:
         assert reparsed[1]["due"] == datetime(2026, 12, 2, tzinfo=prague)
         assert reparsed[2] == datetime(2026, 12, 3, 0, 0, 1, tzinfo=prague)
         assert reparsed[3] == datetime(2026, 12, 4, tzinfo=prague)
+        assert reparsed[4]["due"] == datetime(2026, 12, 5, tzinfo=prague)
+        assert reparsed[5] == datetime(2027, 7, 15, tzinfo=prague)
 
     @pytest.mark.usefixtures("vault_timezone")
     def test_nested_aware_datetimes_keep_their_instant(self) -> None:
