@@ -427,7 +427,7 @@ mod date_text_tests {
     /// `Ok(date)` when the scalar became a date, `Err(text)` when it stayed text.
     fn read(s: &str, tz: Option<Tz>) -> Result<DateTime<FixedOffset>, String> {
         match string_to_yaml_value(s.to_string(), tz) {
-            YamlValue::DateTime(dt) => Ok(dt),
+            YamlValue::DateTime(dt) | YamlValue::CalendarDate(dt) => Ok(dt),
             YamlValue::String(text) => Err(text),
             other => panic!("{s:?} gave neither a date nor text: {other:?}"),
         }

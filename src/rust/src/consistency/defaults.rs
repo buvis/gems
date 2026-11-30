@@ -201,4 +201,32 @@ mod tests {
             Some(YamlValue::Int(id)) if id.to_string() == expected_id
         ));
     }
+
+    #[test]
+    fn calendar_date_gets_the_utc_digits_id() {
+        let midnight = |offset_secs: i32, ymd: (i32, u32, u32)| {
+            FixedOffset::east_opt(offset_secs)
+                .unwrap()
+                .with_ymd_and_hms(ymd.0, ymd.1, ymd.2, 0, 0, 0)
+                .unwrap()
+        };
+        let id_for = |dt: DateTime<FixedOffset>, null_id: bool| {
+            let mut data = ZettelData::new();
+            data.metadata
+                .insert("date".to_string(), YamlValue::CalendarDate(dt));
+            if null_id {
+                data.metadata.insert("id".to_string(), YamlValue::Null);
+            }
+            set_missing_defaults(&mut data);
+            data.metadata.get("id").and_then(|v| v.as_int())
+        };
+
+        // Prague winter midnight is 23:00 UTC the day before.
+        let dec1 = midnight(3600, (2026, 12, 1));
+        assert_eq!(id_for(dec1, false), Some(20261130230000));
+        assert_eq!(id_for(dec1, true), Some(20261130230000));
+        // Summer offset and a west offset give their own UTC digits.
+        assert_eq!(id_for(midnight(2 * 3600, (2026, 7, 2)), false), Some(20260701220000));
+        assert_eq!(id_for(midnight(-6 * 3600, (2026, 12, 1)), false), Some(20261201060000));
+    }
 }
