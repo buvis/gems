@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: read offset-free note dates in a configurable zone (default Europe/Prague), so generated ids, saved dates and query output keep the intended instant and local calendar date
 - **bim**: a note file name whose id uses non-ASCII digits (for example fullwidth) reads its date and its seconds suffix by value, so seconds below 60 are no longer turned into 59
 - **bim**: keep digits that appear later in a note's file name in the title derived from it (only a leading date is removed)
+- **bim**: keep a note's front matter when its last line is an empty field such as `tags:`; the Rust parser dropped all of it
 - **braid**: save completed stale-link removals even when sync later refuses a changed path, and skip state writes on unchanged syncs.
 - **dot**: print `dot run` output with bracketed paths and emoji codes intact, without a Rich markup crash.
 - **updater**: right after a release, `--update` and the automatic update no longer fail with "no version of buvis-gems[all]==X" when installed with mise or `uv tool`; the updater clears uv's cached index for buvis-gems before it upgrades, also on uv older than 0.8.20.
