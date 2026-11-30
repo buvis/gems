@@ -2009,3 +2009,5 @@
 {"id":"1571b85e","kind":"pat","task":"4","queued_at":1796060768,"prompt_bytes":6719}
 {"id":"1571b85e","ended_at":1796060783,"elapsed_s":15,"outcome":"ok","detail":"native autopilot:worker-opus at model sonnet (sonnet-run.sh OAuth session expired)"}
 {"kind":"handoff","site":"review","edge":"leave","at":1796061043,"phase":"done","prd":"00243-bim-expression-filters-and-lookups-in-zone-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1796061097,"phase":"done","prd":"00243-bim-expression-filters-and-lookups-in-zone-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1796061147,"phase":"build","prd":"00243-bim-expression-filters-and-lookups-in-zone-v1.md"}
