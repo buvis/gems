@@ -2059,3 +2059,5 @@
 {"id":"362fff7d","ended_at":1796064561,"elapsed_s":191,"outcome":"ok","detail":null}
 {"id":"5df7d316","ended_at":1796064561,"elapsed_s":191,"outcome":"error","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1796064586,"phase":"done","prd":"00246-bim-primary-note-data-variable-in-zone-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1796064611,"phase":"done","prd":"00246-bim-primary-note-data-variable-in-zone-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1796064637,"phase":"build","prd":"00246-bim-primary-note-data-variable-in-zone-v1.md"}
