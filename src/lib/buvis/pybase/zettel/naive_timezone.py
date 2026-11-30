@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import threading
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timezone
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -12,6 +12,8 @@ if TYPE_CHECKING:
 
 __all__ = [
     "DEFAULT_NAIVE_TIMEZONE",
+    "CalendarDate",
+    "calendar_date",
     "get_naive_timezone",
     "localize",
     "set_naive_timezone",
@@ -86,3 +88,13 @@ def to_naive_timezone(value: datetime) -> datetime:
     """Show the instant of ``value`` in the active zone (naive values are localized first)."""
     zone = get_naive_timezone()
     return localize(value).astimezone(timezone.utc).astimezone(zone)
+
+
+class CalendarDate(datetime):
+    """Local midnight read from date-only text; the formatter writes it back as a date."""
+
+
+def calendar_date(day: date) -> CalendarDate:
+    """Return local midnight of ``day`` in the active zone, marked as date-only."""
+    aware = localize(datetime.combine(day, time()))
+    return CalendarDate(aware.year, aware.month, aware.day, tzinfo=aware.tzinfo, fold=aware.fold)
