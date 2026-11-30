@@ -51,6 +51,26 @@ fn yaml_value_to_py(py: Python<'_>, val: &YamlValue) -> PyResult<Py<PyAny>> {
             )?;
             Ok(py_dt.into_any().unbind())
         }
+        YamlValue::CalendarDate(dt) => {
+            let utc_dt = dt.with_timezone(&chrono::Utc);
+            let datetime_mod = py.import("datetime")?;
+            let tz_class = datetime_mod.getattr("timezone")?;
+            let utc_tz = tz_class.getattr("utc")?;
+            let py_dt = py
+                .import("buvis.pybase.zettel.naive_timezone")?
+                .getattr("CalendarDate")?
+                .call1((
+                    utc_dt.year(),
+                    utc_dt.month(),
+                    utc_dt.day(),
+                    utc_dt.hour(),
+                    utc_dt.minute(),
+                    utc_dt.second(),
+                    0,
+                    utc_tz,
+                ))?;
+            Ok(py_dt.unbind())
+        }
     }
 }
 

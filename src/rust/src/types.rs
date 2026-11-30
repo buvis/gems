@@ -42,6 +42,8 @@ pub enum YamlValue {
     List(Vec<YamlValue>),
     Dict(IndexMap<String, YamlValue>),
     DateTime(chrono::DateTime<chrono::FixedOffset>),
+    /// Local midnight read from date-only front-matter text (PRD 00232).
+    CalendarDate(chrono::DateTime<chrono::FixedOffset>),
 }
 
 impl YamlValue {
@@ -84,7 +86,7 @@ impl YamlValue {
     /// become dates, recursively through Sequence, Mapping and Tagged. Naive forms
     /// ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", and "%Y-%m-%d" with one trailing 'T')
     /// are resolved with `localize_naive(.., tz)`. Aware forms keep their offset
-    /// unchanged.
+    /// unchanged. Date-only forms become `CalendarDate` at local midnight.
     pub fn from_front_matter(v: serde_yml::Value, tz: Tz) -> YamlValue {
         yaml_value_from(v, Some(tz))
     }
@@ -134,8 +136,8 @@ static DATE_TEXT_RE: LazyLock<Regex> = LazyLock::new(|| {
 
 /// Parse a front-matter scalar string as a date when it matches `DATE_TEXT_RE`
 /// and names a real instant in UTC years 1 to 9999. Naive text is read in `tz`,
-/// fractional seconds are dropped. Back matter (`tz` is `None`) keeps every
-/// string as text.
+/// fractional seconds are dropped, and date-only text gives a `CalendarDate`.
+/// Back matter (`tz` is `None`) keeps every string as text.
 fn string_to_yaml_value(s: String, tz: Option<Tz>) -> YamlValue {
     use chrono::{Datelike, Timelike};
     let Some(tz) = tz else {
@@ -148,18 +150,25 @@ fn string_to_yaml_value(s: String, tz: Option<Tz>) -> YamlValue {
         .or_else(|_| chrono::DateTime::parse_from_str(&s, "%Y-%m-%d %H:%M:%S %z"))
         .or_else(|_| chrono::DateTime::parse_from_str(&s, "%Y-%m-%d %H:%M:%S%z"))
         .ok()
+        .map(|dt| (dt, false))
         .or_else(|| {
             chrono::NaiveDateTime::parse_from_str(&s, "%Y-%m-%d %H:%M:%S")
                 .ok()
-                .map(|naive| localize_naive(naive, tz))
+                .map(|naive| (localize_naive(naive, tz), false))
         })
         .or_else(|| {
             chrono::NaiveDate::parse_from_str(s.strip_suffix('T').unwrap_or(&s), "%Y-%m-%d")
                 .ok()
-                .map(|date| localize_naive(date.and_hms_opt(0, 0, 0).unwrap(), tz))
+                .map(|date| (localize_naive(date.and_hms_opt(0, 0, 0).unwrap(), tz), true))
         });
-    match parsed.map(|dt| dt.with_nanosecond(0).unwrap()) {
-        Some(dt) if (1..=9999).contains(&dt.naive_utc().year()) => YamlValue::DateTime(dt),
+    match parsed.map(|(dt, date_only)| (dt.with_nanosecond(0).unwrap(), date_only)) {
+        Some((dt, date_only)) if (1..=9999).contains(&dt.naive_utc().year()) => {
+            if date_only {
+                YamlValue::CalendarDate(dt)
+            } else {
+                YamlValue::DateTime(dt)
+            }
+        }
         _ => YamlValue::String(s),
     }
 }
