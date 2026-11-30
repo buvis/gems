@@ -1,11 +1,9 @@
-# Assumptions ledger (00233-bim-show-nested-and-expression-dates-in-zone-v1)
+# Assumptions ledger (00243-bim-expression-filters-and-lookups-in-zone-v1)
 
-## 1: Add test_query_expr_sees_dates_in_configured_zone
-- The zone reset between tests comes from an existing fixture, so the new test does no reset of its own.
-- The new test goes after the rejected-zone test (the PRD named only the class).
+## 3: [D1] Tail sweep: query_zettels_use_case.py (lookup note in result rows)
+- The two row-identity tests include the zoned day column rather than a separate test, so a fix cannot undo the zoned reads without failing them.
+- In the list test, the match is `other.title.startswith(title)` with primary `proj`. That keeps `proj-1` and `proj-2` and drops `other-1`, which checks lookup order.
 
-## 2: Add test_query_converts_nested_datetimes_to_configured_zone
-- The Zettel is built inline in the test (the `_zettel` helper takes only a title and one date) and run through the existing `_run` helper.
-
-## 3-6
-- none
+## 4: [D1] Tail sweep: test_query.py (documented age expression)
+- The first `label: age_days` occurrence in the docs is the one to use.
+- The docs expr is a double-quoted YAML scalar with no escapes, so stripping the outer quotes is enough.
