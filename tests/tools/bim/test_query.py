@@ -642,3 +642,61 @@ class TestQueryConfiguredZone:
         assert all(isinstance(value, int) for value in ages)
         assert ages[0] >= 150
         assert ages[0] > ages[1]
+
+    @ZONES
+    def test_query_lookup_note_column_holds_the_stored_zettel(self, zone: str, instant: datetime, day: str) -> None:
+        set_naive_timezone(zone)
+        alpha = _zettel("alpha", instant - timedelta(days=3))
+        beta = _zettel("beta", instant)
+        spec = QuerySpec(
+            source=QuerySource(directory="/notes"),
+            lookups=[_lookup(match="other.title == 'beta'")],
+            columns=[
+                QueryColumn(field="title"),
+                QueryColumn(expr="other[0]", label="note"),
+                QueryColumn(expr="str(other[0].date)[:10]", label="day"),
+            ],
+        )
+
+        [row] = _run_with_lookup(spec, [_zettel("primary", DATE_ONLY_UTC)], [alpha, beta])
+
+        assert row["note"] is beta
+        assert isinstance(row["note"], Zettel)
+        assert repr(row["note"]) == repr(beta)
+        assert row["day"] == day
+
+    @ZONES
+    def test_query_lookup_column_holds_a_list_of_the_stored_zettels(
+        self, zone: str, instant: datetime, day: str
+    ) -> None:
+        set_naive_timezone(zone)
+        candidates = [_zettel("proj-1", instant), _zettel("proj-2", DATE_ONLY_UTC), _zettel("other-1", instant)]
+        spec = QuerySpec(
+            source=QuerySource(directory="/notes"),
+            lookups=[_lookup(match="other.title.startswith(title)")],
+            columns=[
+                QueryColumn(field="title"),
+                QueryColumn(expr="other", label="notes"),
+                QueryColumn(expr="str(other[0].date)[:10]", label="day"),
+            ],
+        )
+
+        [row] = _run_with_lookup(spec, [_zettel("proj", DATE_ONLY_UTC)], candidates)
+
+        assert isinstance(row["notes"], list)
+        assert len(row["notes"]) == 2
+        assert row["notes"][0] is candidates[0]
+        assert row["notes"][1] is candidates[1]
+        assert all(isinstance(note, Zettel) for note in row["notes"])
+        assert row["day"] == day
+
+    def test_query_lookup_column_is_an_empty_list_when_no_note_matches(self) -> None:
+        spec = QuerySpec(
+            source=QuerySource(directory="/notes"),
+            lookups=[_lookup(match="other.title == 'missing'")],
+            columns=[QueryColumn(field="title"), QueryColumn(expr="other", label="notes")],
+        )
+
+        [row] = _run_with_lookup(spec, [_zettel("primary", DATE_ONLY_UTC)], [_zettel("alpha", DATE_ONLY_UTC)])
+
+        assert row["notes"] == []
