@@ -551,3 +551,33 @@ class TestServeConfiguredZone:
         body = _zettel_body(client, tmp_path, metadata, reference)
         assert body["metadata"]["drafted"] == "2026-12-01T00:00:00-06:00"
         assert body["reference"] == {"reviewed": "2026-12-01T17:30:00-06:00", "seen": "2026-07-01T17:30:00-05:00"}
+
+    def test_serve_converts_nested_datetimes_to_configured_zone(
+        self, client: TestClient, query_spec: QuerySpecStub, tmp_path: Path
+    ) -> None:
+        rows = [
+            {
+                "title": "n",
+                "reviews": [LATE_EVENING_UTC, date(2026, 12, 1)],
+                "log": {"seen": SUMMER_UTC},
+                "pair": (LATE_EVENING_UTC, "x"),
+            }
+        ]
+
+        assert _exec_rows(client, query_spec, rows) == [
+            {
+                "title": "n",
+                "reviews": ["2026-12-02T00:30:00+01:00", "2026-12-01"],
+                "log": {"seen": "2026-07-02T00:30:00+02:00"},
+                "pair": ["2026-12-02T00:30:00+01:00", "x"],
+            }
+        ]
+        assert _zettel_metadata(client, tmp_path, {"reviews": [LATE_EVENING_UTC]}) == {
+            "reviews": ["2026-12-02T00:30:00+01:00"]
+        }
+
+        set_naive_timezone("America/Chicago")
+
+        assert _zettel_metadata(client, tmp_path, {"reviews": [LATE_EVENING_UTC]}) == {
+            "reviews": ["2026-12-01T17:30:00-06:00"]
+        }
