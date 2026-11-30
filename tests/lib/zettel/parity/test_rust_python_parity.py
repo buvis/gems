@@ -78,6 +78,63 @@ NAIVE_ID_CASES = [
     pytest.param("id: 20200101000000\ndate: 2026-11-17T08:37:39", PRAGUE, None, id="iso-t-naive"),
     pytest.param("id: 20200101000000\ndate: 2026-11-17 08:37:39.750", PRAGUE, None, id="fraction-naive"),
 ]
+# Unquoted front-matter texts that both runtimes read as a datetime.
+DATE_TEXT_ACCEPTS = [
+    "2026-12-01",
+    "2026-12-01T",
+    "2026-11-17 08:37:39",
+    "2026-07-01 08:00:00",
+    "2024-02-29",
+    "2000-02-29",
+    "2026-07-01",
+    "2026-11-17T08:37:39+05:30",
+    "2026-11-17t08:37:39z",
+    "2026-11-17 08:37:39+05:30",
+    "2026-11-17 08:37:39 +0530",
+    "2026-11-17T08:37:39.750+01:00",
+    "2026-11-17 08:37:39Z",
+    "2026-11-17 08:37:39.5+01:00",
+    "2026-11-17 08:37:39+0530",
+    "2026-11-17 08:37:39 +05:30",
+    "2026-11-17T08:37:39-05:00",
+    "2026-11-17T08:37:39-00:00",
+    "2026-11-17T08:37:39-03:30",
+    "2019-06-07 13:14:15 -0945",
+    "2026-11-17T08:37:39.1234567890123+01:00",
+    "0001-01-01T00:00:00Z",
+    "0001-06-01T12:00:00+05:00",
+    "9999-01-01T00:00:00-05:00",
+    "9999-12-31T23:59:59Z",
+    "9999-12-31",
+]
+# Unquoted front-matter texts that both runtimes keep as the exact string.
+DATE_TEXT_REJECTS = [
+    "2026-1-5",
+    "2026-1-5 08:37:39",
+    "2026-11-17 8:37:39",
+    "2026-1-5 8:7:9 +05:30",
+    "2026-11-17T08:37:39",
+    "2026-11-17 08:37:39.750",
+    "2026-11-17  08:37:39",
+    "2026-12-01TT",
+    "2026-02-30",
+    "2026-02-29",
+    "2100-02-29",
+    "0000-01-01",
+    "2026-11-17T08:37:60Z",
+    "2026-11-17T08:60:00Z",
+    "2026-11-17T24:00:00Z",
+    "2026-11-17T08:37:39+24:00",
+    "2026-11-17T08:37:39+0530",
+    "2026-11-17T08:37:39+05:60",
+    "2026-11-17 08:37:39 CET",
+    "2026-11-17 08:37:39abc",
+    "x2026-12-01",
+    "2026/12/01",
+    "0001-01-01",
+    "0001-01-01T00:00:00+05:00",
+    "9999-12-31T23:00:00-05:00",
+]
 
 
 def _rust_dict_to_zettel_data(raw: dict[str, Any]) -> ZettelData:
@@ -332,6 +389,45 @@ class TestParseFileParity:
         py_data, rust_data = self._parse_both("multiple_sections.md")
         _compare_metadata(py_data.metadata, rust_data.metadata)
         _compare_sections(py_data.sections, rust_data.sections)
+
+
+class TestDateTextParity:
+    """Both runtimes read a front-matter date text by the same rule and keep back matter as text."""
+
+    @pytest.mark.parametrize(
+        ("text", "accepted"),
+        [(t, True) for t in DATE_TEXT_ACCEPTS] + [(t, False) for t in DATE_TEXT_REJECTS],
+    )
+    def test_rust_python_date_text_parity(self, tmp_path: Path, utc_host_zone: None, text: str, accepted: bool):
+        set_naive_timezone(PRAGUE)
+        note = tmp_path / "note.md"
+        note.write_text(f"---\ntitle: x\nwhen: {text}\n---\n\n# x\n", encoding="utf-8")
+
+        py = ZettelFileParser.from_file(note).metadata["when"]
+        rust = parse_file(str(note))["metadata"]["when"]
+
+        assert type(py) is type(rust), f"Python={py!r} vs Rust={rust!r}"
+        assert _normalize_datetime(py) == _normalize_datetime(rust), f"Python={py!r} vs Rust={rust!r}"
+        if accepted:
+            assert isinstance(py, datetime), f"Python={py!r}"
+            assert isinstance(rust, datetime), f"Rust={rust!r}"
+        else:
+            assert py == rust == text
+
+    def test_rust_python_back_matter_keeps_text(self, tmp_path: Path, utc_host_zone: None):
+        set_naive_timezone(PRAGUE)
+        note = tmp_path / "note.md"
+        note.write_text(
+            "---\ntitle: x\n---\n\n## Body\n\nText.\n\n"
+            "---\n- seen:: 2026-11-17 08:37:39\n- day:: 2026-11-17\n- count:: 7\n",
+            encoding="utf-8",
+        )
+
+        py_reference = ZettelFileParser.from_file(note).reference
+        rust_reference = parse_file(str(note))["reference"]
+
+        assert py_reference == rust_reference
+        assert py_reference == {"seen": "2026-11-17 08:37:39", "day": "2026-11-17", "count": 7}
 
 
 class TestReferenceOrderParity:
