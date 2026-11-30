@@ -1860,3 +1860,14 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1796052394,"phase":"done","prd":"00234-bim-daily-log-in-configured-zone-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1796052421,"phase":"done","prd":"00234-bim-daily-log-in-configured-zone-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1796052446,"phase":"build","prd":"00234-bim-daily-log-in-configured-zone-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1796052464,"phase":"build","prd":"00235-bim-cache-records-tzdb-release-v1.md"}
+{"id":"75dfb180","kind":"ivan","task":"1","queued_at":1796052562,"prompt_bytes":20135}
+{"id":"75dfb180","ended_at":1796052599,"elapsed_s":37,"outcome":"ok","detail":null}
+{"id":"29532b0c","kind":"pat","task":"1","queued_at":1796052624,"prompt_bytes":6416}
+{"id":"29532b0c","ended_at":1796052639,"elapsed_s":15,"outcome":"ok","detail":null}
+{"id":"4883ca21","kind":"ivan","task":"2","queued_at":1796052675,"prompt_bytes":19903}
+{"id":"4883ca21","ended_at":1796052698,"elapsed_s":23,"outcome":"ok","detail":null}
+{"id":"bcc5c2d7","kind":"ivan","task":"3","queued_at":1796052715,"prompt_bytes":18875}
+{"id":"bcc5c2d7","ended_at":1796052734,"elapsed_s":19,"outcome":"ok","detail":null}
+{"id":"b8eb1018","kind":"pat","task":"2","queued_at":1796052752,"prompt_bytes":7443}
+{"id":"b8eb1018","ended_at":1796052761,"elapsed_s":9,"outcome":"ok","detail":null}
