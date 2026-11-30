@@ -147,19 +147,29 @@ class TestGroupedTests:
 
 
 class TestRustUnitTests:
-    def test_lint_job_runs_cargo_test_after_toolchain_and_python(self):
+    def test_lint_job_runs_cargo_test_after_toolchain_and_python_before_install(self):
         jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
         steps = jobs["lint"]["steps"]
         uses = [step.get("uses", "") for step in steps]
         toolchain = next(i for i, use in enumerate(uses) if use.startswith("dtolnay/rust-toolchain@"))
         python = next(i for i, use in enumerate(uses) if use.startswith("actions/setup-python@"))
+        install = next(i for i, step in enumerate(steps) if step.get("name") == "Install dependencies")
         index, step = next((i, step) for i, step in enumerate(steps) if step.get("name") == "Run Rust unit tests")
-        assert step["run"] == "cargo test --locked --manifest-path src/rust/Cargo.toml"
-        assert "if" not in step
+        assert step == {"name": "Run Rust unit tests", "run": "cargo test --locked --manifest-path src/rust/Cargo.toml"}
+        assert not {"if", "continue-on-error"} & jobs["lint"].keys()
         assert index > max(toolchain, python)
+        assert index < install
         assert (WORKFLOW.parents[2] / "src/rust/Cargo.lock").is_file()
-        runs = [step.get("run", "") for job in jobs.values() for step in job.get("steps", [])]
-        assert not any("cargo fmt" in run for run in runs)
+
+    def test_no_workflow_runs_cargo_fmt_while_the_crate_has_fmt_drift(self):
+        files = sorted([*WORKFLOW.parent.glob("*.yml"), *WORKFLOW.parent.glob("*.yaml")])
+        runs = [
+            step.get("run", "")
+            for path in files
+            for job in yaml.safe_load(path.read_text())["jobs"].values()
+            for step in job.get("steps", [])
+        ]
+        assert not any("cargo fmt" in run for run in runs), "scanner.rs, fixers.rs, migration have fmt drift"
 
 
 class TestFrontendJob:
