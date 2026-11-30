@@ -137,3 +137,11 @@ R13: pass
 
 Verdict: 5 findings
 Tests: 9720 passed, 0 failed, 17 skipped (reused from last-verification.json at a19adce)
+
+## Post-finalize triage of the 5 discarded findings (2026-11-30)
+
+- dispatch-metrics.jsonl duplicate completion rows: out of scope. The dispatch recorder is in the autopilot plugin, not gems.
+- Pin-check context restore untested on a resolver raise: fixed. `test_failed_resolve_does_not_leave_the_pin_check_off` fails when the `finally` reset in `resolve_settings` is removed.
+- Regex test passes at base: rejected. Task 6 pinned existing behavior on purpose.
+- mcp does not silence the config logger: rejected. The finding itself says stdout stays clean.
+- Legacy detector looks only under the resolved data_dir: rejected. The finding itself calls it consistent with the spec.

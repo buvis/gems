@@ -295,6 +295,11 @@ class TestEmbeddingValidation:
         with pytest.raises(ValidationError, match="is not in the embedding shortlist"):
             EngramSettings(embedding=(EmbeddingSettings(id="a", endpoint="http://127.0.0.1:9000/v1"),), pinned_id=QWEN)
 
+    def test_failed_resolve_does_not_leave_the_pin_check_off(self, tmp_path):
+        _resolve_error(tmp_path, "embedding: []\n")
+        with pytest.raises(ValidationError, match="is not in the embedding shortlist"):
+            EngramSettings(embedding=(EmbeddingSettings(id="a", endpoint="http://127.0.0.1:9000/v1"),), pinned_id=QWEN)
+
     def test_pin_in_a_custom_shortlist_is_accepted(self):
         settings = EngramSettings(
             embedding=(
