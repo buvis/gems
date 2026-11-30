@@ -66,3 +66,16 @@
 - Tess: nested text uses the same `T` isoformat as top-level values.
 - Ivan: only `list` and `dict` are searched for nested datetimes; tuples and sets are left as they were.
 - Ivan: nested datetimes take the same rules as top-level ones, including date-only output for local midnight.
+
+## 00228 task 1: Rust date_from_filename reads Unicode decimal digits like Python int(c)
+
+- Tess: superscript two (U+00B2, category No) is not a decimal digit, so `202401151430` + two superscript twos reads as the 12-digit date `20240115143000`.
+- Tess: one stem may mix digit scripts (for example a Thai year followed by fullwidth digits), as Python `int(c)` per character allows.
+- Tess: a 12-digit stem with an invalid hour or minute gives None, the same rule as 14-digit stems.
+- Tess: U+06F0 (Extended Arabic-Indic) and U+1D7CE (math bold) are Nd runs of ten in order.
+- Ivan: the CHANGELOG line goes at the end of the existing `### Fixed` list.
+- Orchestrator: the acceptance check `rg -n "non-ASCII digits" CHANGELOG.md` finds two lines, because the 00165 entry already uses the phrase; the PRD mandates the new line verbatim, so it stays (recorded in `autonomous_decisions`).
+
+## 00228 task 2: Pin Unicode-digit file-name dates in the Rust/Python parity test
+
+- Ivan: each new case expects a full UTC `datetime(2024, 1, 15, 14, 30, 22)`, so the derived id 20240115143022 is checked too.
