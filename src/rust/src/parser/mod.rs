@@ -431,15 +431,20 @@ mod naive_front_matter_tests {
         assert!(meta.is_none(), "malformed YAML must not yield metadata");
     }
 
+    fn calendar_value(value: Option<&YamlValue>, what: &str) -> DateTime<chrono::FixedOffset> {
+        match value {
+            Some(YamlValue::CalendarDate(dt)) => *dt,
+            other => panic!("{what} must give a YamlValue::CalendarDate, got {other:?}"),
+        }
+    }
+
+    fn calendar(front: &str, tz: Tz) -> DateTime<chrono::FixedOffset> {
+        let data = parse_content(&note(front), tz);
+        calendar_value(data.metadata.get("date"), &format!("{front} in {tz}"))
+    }
+
     #[test]
     fn front_matter_date_only_text_is_a_calendar_date() {
-        let calendar = |front: &str, tz: Tz| {
-            let data = parse_content(&note(front), tz);
-            match data.metadata.get("date") {
-                Some(YamlValue::CalendarDate(dt)) => *dt,
-                other => panic!("{front} must give a YamlValue::CalendarDate in {tz}, got {other:?}"),
-            }
-        };
         let winter = utc(2026, 11, 30, 23, 0, 0);
         for front in ["date: 2026-12-01", "date: \"2026-12-01\"", "date: 2026-12-01T"] {
             let dt = calendar(front, Prague);
@@ -449,20 +454,66 @@ mod naive_front_matter_tests {
         let summer = calendar("date: 2026-07-02", Prague);
         assert_eq!(summer.with_timezone(&Utc), utc(2026, 7, 1, 22, 0, 0));
         assert_eq!(summer.offset().local_minus_utc(), 7200);
+        // Any year, including a leap day.
+        let old = calendar("date: 1999-03-04", Prague);
+        assert_eq!(old.with_timezone(&Utc), utc(1999, 3, 3, 23, 0, 0));
+        let leap = calendar("date: 2024-02-29", Prague);
+        assert_eq!(leap.with_timezone(&Utc), utc(2024, 2, 28, 23, 0, 0));
+        assert_eq!(leap.offset().local_minus_utc(), 3600);
         // Local midnight follows the zone passed to the parser.
         let chicago = calendar("date: 2026-12-01", Chicago);
         assert_eq!(chicago.with_timezone(&Utc), utc(2026, 12, 1, 6, 0, 0));
         assert_eq!(chicago.offset().local_minus_utc(), -21600);
-        // Text with a time of day stays a DateTime, aware or naive, even at midnight.
-        for front in ["date: 2026-12-01T00:00:00+01:00", "date: 2026-12-01 00:00:00"] {
+        let kolkata = calendar("date: 2026-12-01", chrono_tz::Asia::Kolkata);
+        assert_eq!(kolkata.with_timezone(&Utc), utc(2026, 11, 30, 18, 30, 0));
+        assert_eq!(kolkata.offset().local_minus_utc(), 19800);
+    }
+
+    #[test]
+    fn calendar_date_marker_holds_under_any_key_in_lists_and_nested_maps() {
+        let front = "created: 2026-12-01\ndates: [2026-12-01]\nmeta: {modified: 2026-12-01}";
+        let data = parse_content(&note(front), Prague);
+        let midnight = utc(2026, 11, 30, 23, 0, 0);
+        let created = calendar_value(data.metadata.get("created"), "created");
+        assert_eq!(created.with_timezone(&Utc), midnight);
+        match data.metadata.get("dates") {
+            Some(YamlValue::List(items)) => {
+                assert_eq!(items.len(), 1);
+                let item = calendar_value(items.first(), "dates[0]");
+                assert_eq!(item.with_timezone(&Utc), midnight);
+            }
+            other => panic!("dates must be a YamlValue::List, got {other:?}"),
+        }
+        match data.metadata.get("meta") {
+            Some(YamlValue::Dict(inner)) => {
+                let modified = calendar_value(inner.get("modified"), "meta.modified");
+                assert_eq!(modified.with_timezone(&Utc), midnight);
+            }
+            other => panic!("meta must be a YamlValue::Dict, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn front_matter_time_of_day_text_is_not_a_calendar_date() {
+        // Aware or naive, even at midnight, a time of day keeps it a DateTime.
+        let cases = [
+            ("date: 2026-12-01T00:00:00+01:00", utc(2026, 11, 30, 23, 0, 0)),
+            ("date: 2026-12-01 00:00:00", utc(2026, 11, 30, 23, 0, 0)),
+            ("date: 2026-12-01T00:00:00Z", utc(2026, 12, 1, 0, 0, 0)),
+            ("date: 2026-12-01T00:00:00-06:00", utc(2026, 12, 1, 6, 0, 0)),
+        ];
+        for (front, expected) in cases {
             match parse_content(&note(front), Prague).metadata.get("date") {
                 Some(YamlValue::DateTime(dt)) => {
-                    assert_eq!(dt.with_timezone(&Utc), winter, "{front}")
+                    assert_eq!(dt.with_timezone(&Utc), expected, "{front}")
                 }
                 other => panic!("{front} must give a YamlValue::DateTime, got {other:?}"),
             }
         }
-        // Back matter keeps date-only text as a string.
+    }
+
+    #[test]
+    fn back_matter_date_only_text_is_not_a_calendar_date() {
         let content = "---\ndate: 2026-12-01\n---\n\n## Body\n\nText.\n\n---\n- day:: 2026-12-01\n";
         let data = parse_content(content, Prague);
         assert!(matches!(data.metadata.get("date"), Some(YamlValue::CalendarDate(_))));
