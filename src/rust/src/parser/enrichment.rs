@@ -150,10 +150,107 @@ mod tests {
         );
         // Superscript two (U+00B2) is not a decimal digit, so only the 12 ASCII digits count.
         assert_eq!(utc_digits("202401151430\u{00B2}\u{00B2}"), "20240115143000");
+
+        assert_edge_stems_read_like_ascii();
+        assert_generated_stems_read_like_ascii();
+    }
+
+    /// Edge stems in every digit script read like ASCII: all ten digits, a leap day,
+    /// seconds 75 and 99 read as 59, a 13-digit run reads its first 12 digits,
+    /// and a 15-digit run reads its first 14.
+    fn assert_edge_stems_read_like_ascii() {
+        for (ascii, expected) in [
+            ("19870623145918", "19870623145918"),
+            ("20240229235959", "20240229235959"),
+            ("20240115143075", "20240115143059"),
+            ("20240115143099-note", "20240115143059"),
+            ("2024011514302", "20240115143000"),
+            ("202401151430221", "20240115143022"),
+        ] {
+            assert_eq!(reading(ascii), Some((0, expected.to_string())), "ascii {ascii}");
+            assert_scripts_read_like(ascii);
+        }
+    }
+
+    /// Zero code points of digit scripts (Unicode category Nd); each block runs 0-9.
+    const DIGIT_ZEROS: [u32; 10] = [
+        0x0660,  // Arabic-Indic
+        0x06F0,  // Extended Arabic-Indic
+        0x0966,  // Devanagari
+        0x09E6,  // Bengali
+        0x0E50,  // Thai
+        0xFF10,  // Fullwidth
+        0x1D7CE, // Mathematical bold
+        0x1D7D8, // Mathematical double-struck
+        0x1D7E2, // Mathematical sans-serif
+        0x1D7F6, // Mathematical monospace
+    ];
+
+    /// Char spans to rewrite: all digits, all after an ASCII year, only the year,
+    /// only the minutes, only the seconds.
+    const SPANS: [(usize, usize); 5] =
+        [(0, usize::MAX), (4, usize::MAX), (0, 4), (10, 12), (12, 14)];
+
+    /// Rewrite the ASCII digits of `stem` inside `span` in the script whose zero is `zero`.
+    fn in_script(stem: &str, zero: u32, (start, end): (usize, usize)) -> String {
+        stem.chars()
+            .enumerate()
+            .map(|(i, c)| match c.to_digit(10) {
+                Some(d) if (start..end).contains(&i) => char::from_u32(zero + d).unwrap(),
+                _ => c,
+            })
+            .collect()
+    }
+
+    /// UTC offset and UTC digits of the date read from `stem`.
+    fn reading(stem: &str) -> Option<(i32, String)> {
+        date_from_filename(stem).map(|dt| {
+            (dt.offset().local_minus_utc(), dt.naive_utc().format("%Y%m%d%H%M%S").to_string())
+        })
+    }
+
+    /// Every script rewrite of `ascii` (whole, partial, or two scripts mixed) reads like `ascii`.
+    fn assert_scripts_read_like(ascii: &str) {
+        let expected = reading(ascii);
+        for zero in DIGIT_ZEROS {
+            for span in SPANS {
+                let stem = in_script(ascii, zero, span);
+                assert_eq!(reading(&stem), expected, "stem {stem:?} vs {ascii:?}");
+            }
+            let mixed = in_script(&in_script(ascii, zero, (0, 4)), 0xFF10, (4, usize::MAX));
+            assert_eq!(reading(&mixed), expected, "stem {mixed:?} vs {ascii:?}");
+        }
+    }
+
+    /// Many valid 14- and 12-digit timestamps between 1970 and 2100 read like ASCII.
+    fn assert_generated_stems_read_like_ascii() {
+        for i in 0..40i64 {
+            let secs = i * 104_729_123 % 4_102_444_800;
+            let ascii = DateTime::from_timestamp(secs, 0)
+                .unwrap()
+                .format("%Y%m%d%H%M%S")
+                .to_string();
+            assert_eq!(reading(&ascii), Some((0, ascii.clone())));
+            assert_scripts_read_like(&ascii);
+            assert_scripts_read_like(&ascii[..12]);
+        }
     }
 
     #[test]
     fn test_invalid_unicode_digit_date_returns_none() {
+        // Hour 25, minute 61, Feb 29 in 2023, April 31, January 32, and 12-digit hour/minute overflow.
+        for ascii in [
+            "20240115253022",
+            "20240115146122",
+            "20230229143022",
+            "20240431143022",
+            "20240132143022",
+            "202401152500",
+            "202401151461",
+        ] {
+            assert_eq!(reading(ascii), None, "ascii {ascii}");
+            assert_scripts_read_like(ascii);
+        }
         // Fullwidth 20241315143022: month 13.
         assert!(date_from_filename(
             "\u{FF12}\u{FF10}\u{FF12}\u{FF14}\u{FF11}\u{FF13}\u{FF11}\u{FF15}\u{FF11}\u{FF14}\u{FF13}\u{FF10}\u{FF12}\u{FF12}"
