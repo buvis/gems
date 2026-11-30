@@ -11,11 +11,15 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from buvis.pybase.zettel.application.use_cases.update_zettel_use_case import UpdateZettelUseCase
 from buvis.pybase.zettel.domain.entities.zettel.zettel import Zettel
 from buvis.pybase.zettel.domain.services.zettel_factory import ZettelFactory
 from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
 from buvis.pybase.zettel.infrastructure.persistence.file_parsers.zettel_file_parser import (
     ZettelFileParser,
+)
+from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.markdown_zettel_repository import (
+    MarkdownZettelRepository,
 )
 from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 
@@ -428,6 +432,27 @@ class TestDateTextParity:
 
         assert py_reference == rust_reference
         assert py_reference == {"seen": "2026-11-17 08:37:39", "day": "2026-11-17", "count": 7}
+
+
+class TestStringDateWithoutIdParity:
+    """A non-date `date` value must leave the id unset in both runtimes."""
+
+    def test_string_date_without_id_loads_and_saves_in_both_runtimes(self, tmp_path: Path):
+        note = tmp_path / "note.md"
+        note.write_text("---\ntitle: x\ndate: someday\n---\n\n# x\n", encoding="utf-8")
+
+        assert "id" not in parse_file(str(note))["metadata"]
+
+        zettel = Zettel(ZettelFileParser.from_file(note))
+        zettel.ensure_consistency()
+        assert "id" not in zettel.get_data().metadata
+
+        repo = MarkdownZettelRepository()
+        UpdateZettelUseCase(repo).execute(repo.find_by_location(str(note)), {"title": "y"})
+
+        lines = note.read_text(encoding="utf-8").splitlines()
+        assert "date: someday" in lines
+        assert not any(line.startswith("id:") for line in lines)
 
 
 class TestReferenceOrderParity:
