@@ -1,6 +1,8 @@
 use chrono_tz::Tz;
 use indexmap::IndexMap;
+use regex::Regex;
 use serde::{Deserialize, Serialize};
+use std::sync::LazyLock;
 
 /// Mirror of Python's ZettelData value object.
 /// Holds metadata, reference, and content sections parsed from a markdown file.
@@ -78,11 +80,11 @@ impl YamlValue {
         }
     }
 
-    /// Same as `From<serde_yml::Value>` except the three naive string forms
-    /// ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", and "%Y-%m-%d" after trimming trailing 'T')
-    /// are resolved with `localize_naive(.., tz)`, recursively through Sequence,
-    /// Mapping and Tagged. Aware forms (rfc3339, "%Y-%m-%d %H:%M:%S %z",
-    /// "%Y-%m-%d %H:%M:%S%z") keep their offset unchanged.
+    /// Same as `From<serde_yml::Value>` except strings matching `DATE_TEXT_RE`
+    /// become dates, recursively through Sequence, Mapping and Tagged. Naive forms
+    /// ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", and "%Y-%m-%d" with one trailing 'T')
+    /// are resolved with `localize_naive(.., tz)`. Aware forms keep their offset
+    /// unchanged.
     pub fn from_front_matter(v: serde_yml::Value, tz: Tz) -> YamlValue {
         yaml_value_from(v, Some(tz))
     }
@@ -95,8 +97,8 @@ impl From<serde_yml::Value> for YamlValue {
     }
 }
 
-/// Shared conversion: naive date strings are read in `tz`, or as UTC when `None`.
-/// `None` means back-matter semantics: UTC and legacy `trim_end_matches('T')` truncation.
+/// Shared conversion: front matter (`Some(tz)`) reads date text by `DATE_TEXT_RE`, naive text in `tz`.
+/// `None` means back-matter semantics: strings stay strings.
 fn yaml_value_from(v: serde_yml::Value, tz: Option<Tz>) -> YamlValue {
     match v {
         serde_yml::Value::Null => YamlValue::Null,
@@ -125,51 +127,40 @@ fn yaml_value_from(v: serde_yml::Value, tz: Option<Tz>) -> YamlValue {
     }
 }
 
-/// True when `s` has exactly the shape of `pattern`, where `d` is an ASCII digit.
-fn has_shape(s: &str, pattern: &str) -> bool {
-    s.len() == pattern.len()
-        && s.bytes()
-            .zip(pattern.bytes())
-            .all(|(c, p)| if p == b'd' { c.is_ascii_digit() } else { c == p })
-}
+/// The shared date-text rule (PRD 00229); Python `DATE_TEXT_REGEX` holds the same body.
+static DATE_TEXT_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T|[Tt ](?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])| (?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?: ?[+-](?:[01][0-9]|2[0-3]):?[0-5][0-9])?)?$").unwrap()
+});
 
-/// Parse a scalar string as a date when it has a supported form.
-/// Front matter (`tz` is `Some`) reads only the zero-padded naive forms Python
-/// reads, so an unpadded "2026-1-5" stays a string in both runtimes.
+/// Parse a front-matter scalar string as a date when it matches `DATE_TEXT_RE`
+/// and names a real instant in UTC years 1 to 9999. Naive text is read in `tz`,
+/// fractional seconds are dropped. Back matter (`tz` is `None`) keeps every
+/// string as text.
 fn string_to_yaml_value(s: String, tz: Option<Tz>) -> YamlValue {
-    let resolve = |naive: chrono::NaiveDateTime| match tz {
-        Some(tz) => localize_naive(naive, tz),
-        None => chrono::TimeZone::from_utc_datetime(&chrono::Utc, &naive).fixed_offset(),
+    use chrono::{Datelike, Timelike};
+    let Some(tz) = tz else {
+        return YamlValue::String(s);
     };
-    let naive_datetime = |t: &str| {
-        (tz.is_none() || has_shape(t, "dddd-dd-dd dd:dd:dd"))
-            .then(|| chrono::NaiveDateTime::parse_from_str(t, "%Y-%m-%d %H:%M:%S").ok())
-            .flatten()
-    };
-    let naive_date = |t: &str| {
-        (tz.is_none() || has_shape(t, "dddd-dd-dd"))
-            .then(|| chrono::NaiveDate::parse_from_str(t, "%Y-%m-%d").ok())
-            .flatten()
-    };
-    // Handle truncated ISO format: "2025-01-30T". Front matter accepts
-    // exactly one trailing 'T'; back matter keeps trimming them all.
-    let truncated = match tz {
-        Some(_) => s.strip_suffix('T'),
-        None => Some(s.trim_end_matches('T')),
-    };
-    // Try parsing as datetime (serde_yml returns dates as strings)
-    if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(&s) {
-        YamlValue::DateTime(dt)
-    } else if let Ok(dt) = chrono::DateTime::parse_from_str(&s, "%Y-%m-%d %H:%M:%S %z") {
-        YamlValue::DateTime(dt)
-    } else if let Ok(dt) = chrono::DateTime::parse_from_str(&s, "%Y-%m-%d %H:%M:%S%z") {
-        YamlValue::DateTime(dt)
-    } else if let Some(dt) = naive_datetime(&s) {
-        YamlValue::DateTime(resolve(dt))
-    } else if let Some(dt) = naive_date(&s).or_else(|| truncated.and_then(naive_date)) {
-        YamlValue::DateTime(resolve(dt.and_hms_opt(0, 0, 0).unwrap()))
-    } else {
-        YamlValue::String(s)
+    if !DATE_TEXT_RE.is_match(&s) {
+        return YamlValue::String(s);
+    }
+    let parsed = chrono::DateTime::parse_from_rfc3339(&s)
+        .or_else(|_| chrono::DateTime::parse_from_str(&s, "%Y-%m-%d %H:%M:%S %z"))
+        .or_else(|_| chrono::DateTime::parse_from_str(&s, "%Y-%m-%d %H:%M:%S%z"))
+        .ok()
+        .or_else(|| {
+            chrono::NaiveDateTime::parse_from_str(&s, "%Y-%m-%d %H:%M:%S")
+                .ok()
+                .map(|naive| localize_naive(naive, tz))
+        })
+        .or_else(|| {
+            chrono::NaiveDate::parse_from_str(s.strip_suffix('T').unwrap_or(&s), "%Y-%m-%d")
+                .ok()
+                .map(|date| localize_naive(date.and_hms_opt(0, 0, 0).unwrap(), tz))
+        });
+    match parsed.map(|dt| dt.with_nanosecond(0).unwrap()) {
+        Some(dt) if (1..=9999).contains(&dt.naive_utc().year()) => YamlValue::DateTime(dt),
+        _ => YamlValue::String(s),
     }
 }
 

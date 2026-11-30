@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, cast
 
 import yaml
@@ -22,6 +22,10 @@ class _ZettelSafeLoader(yaml.SafeLoader):
     PyYAML parses ``11:30`` as int 690 (base-60). We replace the int
     resolver regex with one that drops the sexagesimal alternative,
     keeping time-like strings as strings to match Rust serde_yml.
+
+    Timestamps are not resolved implicitly either, so date text stays a
+    string like in Rust serde_yml; ``localize_front_matter`` applies the
+    shared date-text rule to front matter.
     """
 
 
@@ -36,17 +40,25 @@ _INT_NO_SEXA = re.compile(
 )
 
 # Deep-copy the parent's resolvers to avoid mutating yaml.SafeLoader,
-# and swap the int pattern
+# swap the int pattern, and drop the timestamp resolver
 _ZettelSafeLoader.yaml_implicit_resolvers = {
-    k: [(tag, _INT_NO_SEXA if tag == "tag:yaml.org,2002:int" else regexp) for tag, regexp in v]
+    k: [
+        (tag, _INT_NO_SEXA if tag == "tag:yaml.org,2002:int" else regexp)
+        for tag, regexp in v
+        if tag != "tag:yaml.org,2002:timestamp"
+    ]
     for k, v in yaml.SafeLoader.yaml_implicit_resolvers.items()
 }
 
 METADATA_SECTION_REGEX = r"---\n(.*?)\n---"
 REFERENCE_SECTION_REGEX = r"\n---\n(.*)$"
 HEADING_REGEX = r"(#{1,6} .+?)\n"
-NAIVE_DATETIME_REGEX = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}")
-NAIVE_DATE_REGEX = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T?")
+# The shared date-text rule (PRD 00229); Rust `DATE_TEXT_RE` holds the same body. Use with fullmatch only.
+DATE_TEXT_REGEX = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T"
+    r"|[Tt ](?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
+    r"| (?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?: ?[+-](?:[01][0-9]|2[0-3]):?[0-5][0-9])?)?"
+)
 
 
 def extract_metadata(content: str) -> tuple[dict[str, Any] | None, str]:
@@ -77,18 +89,47 @@ def localize_front_matter(value: Any) -> Any:
         return {key: localize_front_matter(item) for key, item in value.items()}
     if isinstance(value, list):
         return [localize_front_matter(item) for item in value]
-    parsed = value
     if isinstance(value, date) and not isinstance(value, datetime):
-        parsed = datetime.combine(value, time())
-    elif isinstance(value, str):
-        try:
-            if NAIVE_DATETIME_REGEX.fullmatch(value):
-                parsed = datetime.strptime(value, "%Y-%m-%d %H:%M:%S")
-            elif NAIVE_DATE_REGEX.fullmatch(value):
-                parsed = datetime.strptime(value.rstrip("T"), "%Y-%m-%d")
-        except ValueError:
-            return value
-    return localize(parsed) if isinstance(parsed, datetime) else value
+        return localize(datetime.combine(value, time()))
+    if isinstance(value, datetime):
+        return localize(value)
+    if isinstance(value, str):
+        return parsed if (parsed := parse_date_text(value)) is not None else value
+    return value
+
+
+def parse_date_text(text: str) -> datetime | None:
+    """Read text by the shared date-text rule; naive text resolves in the configured zone.
+
+    Returns None when the text does not match the rule, names an invalid
+    calendar date, or falls outside the representable UTC range.
+    """
+    if DATE_TEXT_REGEX.fullmatch(text) is None:
+        return None
+    year, month, day = int(text[0:4]), int(text[5:7]), int(text[8:10])
+    try:
+        if len(text) in (10, 11):
+            result = localize(datetime(year, month, day))
+        else:
+            hour, minute, second = int(text[11:13]), int(text[14:16]), int(text[17:19])
+            rest = text[19:]
+            fraction = re.match(r"\.[0-9]+", rest)
+            if fraction:
+                rest = rest[fraction.end() :]
+            rest = rest.removeprefix(" ")
+            if rest == "":
+                result = localize(datetime(year, month, day, hour, minute, second))
+            else:
+                if rest in ("Z", "z"):
+                    tz = timezone.utc
+                else:
+                    sign = 1 if rest[0] == "+" else -1
+                    tz = timezone(sign * timedelta(hours=int(rest[1:3]), minutes=int(rest[-2:])))
+                result = datetime(year, month, day, hour, minute, second, tzinfo=tz)
+        result.astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        return None
+    return result
 
 
 def _merge_reference_items(reference_raw: list[dict[str, Any]]) -> dict[str, Any]:
