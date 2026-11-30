@@ -5,23 +5,47 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 static DATETIME_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\d{14}|\d{12})").unwrap());
+static DECIMAL_DIGIT_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\p{Nd}$").unwrap());
+
+/// Value of a Unicode decimal digit (category Nd), like Python `int(c)`.
+///
+/// Unicode encodes Nd digits in runs of ten, 0 to 9, and adjacent runs are whole
+/// runs, so the value is the count of Nd code points directly before `c`, modulo 10.
+fn decimal_digit_value(c: char) -> Option<u32> {
+    let is_nd = |x: char| DECIMAL_DIGIT_RE.is_match(x.encode_utf8(&mut [0u8; 4]));
+    if !is_nd(c) {
+        return None;
+    }
+    let mut run = 0u32;
+    let mut cp = c as u32;
+    while let Some(prev) = cp.checked_sub(1).and_then(char::from_u32) {
+        if !is_nd(prev) {
+            break;
+        }
+        run += 1;
+        cp -= 1;
+    }
+    Some(run % 10)
+}
 
 /// Extract date from filename stem (YYYYMMDDHHMMSS or YYYYMMDDHHMM).
 ///
+/// The digits may be any Unicode decimal digits (read by value, like Python `int(c)`).
 /// The digits are read as UTC (same as the Python parser). Seconds 60-99 read as 59.
 pub fn date_from_filename(stem: &str) -> Option<DateTime<FixedOffset>> {
     let caps = DATETIME_RE.captures(stem)?;
     let matched = caps.get(1)?.as_str();
-    if !matched.is_ascii() {
-        return None;
-    }
+    let digits: String = matched
+        .chars()
+        .map(|c| decimal_digit_value(c).and_then(|d| char::from_digit(d, 10)))
+        .collect::<Option<String>>()?;
 
     let clamped;
-    let input = if matched.len() == 14 && matched[12..].parse::<u32>().is_ok_and(|s| s >= 60) {
-        clamped = format!("{}59", &matched[..12]);
+    let input = if digits.len() == 14 && digits[12..].parse::<u32>().is_ok_and(|s| s >= 60) {
+        clamped = format!("{}59", &digits[..12]);
         clamped.as_str()
     } else {
-        matched
+        digits.as_str()
     };
 
     for fmt in &["%Y%m%d%H%M%S", "%Y%m%d%H%M"] {
