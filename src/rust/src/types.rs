@@ -422,3 +422,142 @@ mod naive_timezone_tests {
         assert_eq!(sydney_january.offset().local_minus_utc(), 11 * 3600);
     }
 }
+
+#[cfg(test)]
+mod date_text_tests {
+    use super::*;
+    use chrono::{DateTime, FixedOffset, TimeZone, Timelike, Utc};
+    use chrono_tz::Tz;
+
+    const PRAGUE: Tz = chrono_tz::Europe::Prague;
+    const HOUR: i32 = 3600;
+    const IST: i32 = 5 * HOUR + 30 * 60;
+
+    /// `Ok(date)` when the scalar became a date, `Err(text)` when it stayed text.
+    fn read(s: &str, tz: Option<Tz>) -> Result<DateTime<FixedOffset>, String> {
+        match string_to_yaml_value(s.to_string(), tz) {
+            YamlValue::DateTime(dt) => Ok(dt),
+            YamlValue::String(text) => Err(text),
+            other => panic!("{s:?} gave neither a date nor text: {other:?}"),
+        }
+    }
+
+    fn utc(y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32) -> DateTime<Utc> {
+        Utc.with_ymd_and_hms(y, mo, d, h, mi, s).unwrap()
+    }
+
+    /// `s` read in `tz` is the instant `expected`, with the given UTC offset in seconds.
+    fn assert_date_in(s: &str, tz: Tz, expected: DateTime<Utc>, offset: i32) {
+        let dt = read(s, Some(tz)).unwrap_or_else(|text| panic!("{s:?} stayed text {text:?}"));
+        assert_eq!(dt.with_timezone(&Utc), expected, "input {s:?}");
+        assert_eq!(dt.offset().local_minus_utc(), offset, "offset of {s:?}");
+        assert_eq!(dt.nanosecond(), 0, "fraction of {s:?}");
+    }
+
+    fn assert_date(s: &str, expected: DateTime<Utc>, offset: i32) {
+        assert_date_in(s, PRAGUE, expected, offset);
+    }
+
+    /// `s` stays the exact input string.
+    fn assert_text(s: &str, tz: Option<Tz>) {
+        assert_eq!(
+            read(s, tz).map(|dt| dt.to_rfc3339()),
+            Err(s.to_string()),
+            "input {s:?} in {tz:?}"
+        );
+    }
+
+    #[test]
+    fn date_text_keeps_padded_forms() {
+        assert_date("2026-12-01", utc(2026, 11, 30, 23, 0, 0), HOUR);
+        assert_date("2026-12-01T", utc(2026, 11, 30, 23, 0, 0), HOUR);
+        assert_date("2026-11-17 08:37:39", utc(2026, 11, 17, 7, 37, 39), HOUR);
+        assert_date("2026-11-17T08:37:39+05:30", utc(2026, 11, 17, 3, 7, 39), IST);
+        assert_date("2026-11-17t08:37:39z", utc(2026, 11, 17, 8, 37, 39), 0);
+        assert_date("2026-11-17 08:37:39+05:30", utc(2026, 11, 17, 3, 7, 39), IST);
+        assert_date("2026-11-17 08:37:39 +0530", utc(2026, 11, 17, 3, 7, 39), IST);
+    }
+
+    #[test]
+    fn date_text_accepts_every_offset_spelling() {
+        assert_date("2026-11-17 08:37:39Z", utc(2026, 11, 17, 8, 37, 39), 0);
+        assert_date("2026-11-17 08:37:39+0530", utc(2026, 11, 17, 3, 7, 39), IST);
+        assert_date("2026-11-17 08:37:39 +05:30", utc(2026, 11, 17, 3, 7, 39), IST);
+        assert_date("2026-11-17T08:37:39-05:00", utc(2026, 11, 17, 13, 37, 39), -5 * HOUR);
+        let minus_zero = read("2026-11-17T08:37:39-00:00", Some(PRAGUE)).unwrap();
+        assert_eq!(minus_zero.with_timezone(&Utc), utc(2026, 11, 17, 8, 37, 39));
+    }
+
+    #[test]
+    fn date_text_drops_fraction() {
+        for s in [
+            "2026-11-17T08:37:39.750+01:00",
+            "2026-11-17 08:37:39.5+01:00",
+            "2026-11-17T08:37:39.1234567890123+01:00",
+        ] {
+            assert_date(s, utc(2026, 11, 17, 7, 37, 39), HOUR);
+            let dt = read(s, Some(PRAGUE)).unwrap();
+            assert_eq!(dt.timestamp_subsec_micros(), 0, "input {s:?}");
+        }
+    }
+
+    #[test]
+    fn date_text_rejects_malformed_text() {
+        for s in [
+            "2026-1-5",
+            "2026-1-5 08:37:39",
+            "2026-11-17 8:37:39",
+            "2026-1-5 8:7:9 +05:30",
+            "2026-11-17T08:37:39",
+            "2026-11-17 08:37:39.750",
+            "2026-11-17  08:37:39",
+            "2026-12-01TT",
+            "2026-02-30",
+            "0000-01-01",
+            "2026-11-17T08:37:60Z",
+            "2026-11-17T24:00:00Z",
+            "2026-11-17T08:37:39+24:00",
+            "2026-11-17T08:37:39+0530",
+            "2026-11-17 08:37:39 CET",
+            "x2026-12-01",
+            "",
+        ] {
+            assert_text(s, Some(PRAGUE));
+        }
+    }
+
+    #[test]
+    fn date_text_keeps_only_utc_years_1_to_9999() {
+        assert_date("0001-01-01T00:00:00Z", utc(1, 1, 1, 0, 0, 0), 0);
+        assert_date("9999-12-31T23:59:59Z", utc(9999, 12, 31, 23, 59, 59), 0);
+        assert_date("9999-12-31", utc(9999, 12, 30, 23, 0, 0), HOUR);
+        // Prague local mean time puts 0001-01-01 00:00 in UTC year 0.
+        assert_text("0001-01-01", Some(PRAGUE));
+        assert_text("0001-01-01T00:00:00+05:00", Some(PRAGUE));
+        assert_text("9999-12-31T23:00:00-05:00", Some(PRAGUE));
+    }
+
+    #[test]
+    fn date_text_back_matter_keeps_every_string_as_text() {
+        assert_text("2026-11-17 08:37:39", None);
+        assert_text("2026-12-01", None);
+        assert_text("2026-11-17T08:37:39+05:30", None);
+        assert_text("2026-1-5", None);
+        // The same strings in front matter are dates.
+        assert_date("2026-11-17 08:37:39", utc(2026, 11, 17, 7, 37, 39), HOUR);
+        assert_date("2026-12-01", utc(2026, 11, 30, 23, 0, 0), HOUR);
+    }
+
+    #[test]
+    fn date_text_reads_naive_text_in_the_passed_zone() {
+        let chicago = chrono_tz::America::Chicago;
+        assert_date_in("2026-11-17 08:37:39", chicago, utc(2026, 11, 17, 14, 37, 39), -6 * HOUR);
+        assert_date_in("2026-12-01", chicago, utc(2026, 12, 1, 6, 0, 0), -6 * HOUR);
+        assert_date_in("2026-12-01T", chicago, utc(2026, 12, 1, 6, 0, 0), -6 * HOUR);
+        // Written offsets win over the passed zone.
+        assert_date_in("2026-11-17T08:37:39+05:30", chicago, utc(2026, 11, 17, 3, 7, 39), IST);
+        // Malformed text stays text in every zone.
+        assert_text("2026-11-17T08:37:39", Some(chicago));
+        assert_text("2026-11-17 8:37:39", Some(chicago));
+    }
+}
