@@ -278,6 +278,25 @@ class TestQueryConfiguredZone:
 
         assert _formatted_dates(zettels) == ["2026-12-01", "2026-12-02"]
 
+    def test_query_expr_sees_dates_in_configured_zone(self) -> None:
+        zettels = [_zettel("a-date-only", DATE_ONLY_UTC), _zettel("b-late-evening", LATE_EVENING_UTC)]
+        columns = [
+            QueryColumn(field="title"),
+            QueryColumn(expr="str(date)[:10]", label="day"),
+            QueryColumn(expr="date.strftime('%Y-%m-%d')", label="fmt"),
+        ]
+
+        rows = _run(zettels, columns)
+
+        assert [row["day"] for row in rows] == ["2026-12-01", "2026-12-02"]
+        assert [row["fmt"] for row in rows] == ["2026-12-01", "2026-12-02"]
+
+        set_naive_timezone("America/Chicago")
+
+        rows = _run(zettels, columns)
+        assert [row["day"] for row in rows] == ["2026-11-30", "2026-12-01"]
+        assert [row["fmt"] for row in rows] == ["2026-11-30", "2026-12-01"]
+
     def test_query_converts_every_datetime_field_to_configured_zone(self) -> None:
         columns = [
             QueryColumn(field="title"),
