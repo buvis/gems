@@ -148,7 +148,8 @@ class TestGroupedTests:
 
 class TestRustUnitTests:
     def test_lint_job_runs_cargo_test_after_toolchain_and_python_before_install(self):
-        jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+        workflow = yaml.safe_load(WORKFLOW.read_text())
+        jobs = workflow["jobs"]
         steps = jobs["lint"]["steps"]
         uses = [step.get("uses", "") for step in steps]
         toolchain = next(i for i, use in enumerate(uses) if use.startswith("dtolnay/rust-toolchain@"))
@@ -156,7 +157,8 @@ class TestRustUnitTests:
         install = next(i for i, step in enumerate(steps) if step.get("name") == "Install dependencies")
         index, step = next((i, step) for i, step in enumerate(steps) if step.get("name") == "Run Rust unit tests")
         assert step == {"name": "Run Rust unit tests", "run": "cargo test --locked --manifest-path src/rust/Cargo.toml"}
-        assert not {"if", "continue-on-error"} & jobs["lint"].keys()
+        assert not {"if", "continue-on-error", "defaults", "env", "container"} & jobs["lint"].keys()
+        assert "defaults" not in workflow
         assert index > max(toolchain, python)
         assert index < install
         assert (WORKFLOW.parents[2] / "src/rust/Cargo.lock").is_file()
