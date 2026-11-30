@@ -1932,3 +1932,5 @@
 {"id":"5ad2ceec","ended_at":1796056246,"elapsed_s":142,"outcome":"ok","detail":null}
 {"id":"8e07be19","ended_at":1796056247,"elapsed_s":143,"outcome":"error","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1796056269,"phase":"done","prd":"00240-zettel-reference-non-string-key-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1796056509,"phase":"done","prd":"00240-zettel-reference-non-string-key-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1796056538,"phase":"build","prd":""}
