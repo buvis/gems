@@ -633,7 +633,13 @@ class TestQueryConfiguredZone:
         assert titles(LATE_EVENING_UTC) == []
 
     def test_query_documented_age_expression_returns_days(self) -> None:
-        age = "(datetime.datetime.now(datetime.timezone.utc) - date).days if date else None"
+        docs = Path(__file__).resolve().parents[3] / "docs" / "source" / "bim-query-examples.md"
+        lines = docs.read_text(encoding="utf-8").splitlines()
+        labels = [i for i, line in enumerate(lines) if line.strip() == "label: age_days"]
+        assert labels, "docs/source/bim-query-examples.md has no column labelled age_days"
+        above = lines[labels[0] - 1].strip()
+        assert above.startswith("- expr:"), f"line above 'label: age_days' is not an expr column: {above!r}"
+        age = above.removeprefix("- expr:").strip().strip('"')
         columns = [QueryColumn(field="title"), QueryColumn(expr=age, label="age")]
 
         rows = _run([_zettel("a-summer", SUMMER_UTC), _zettel("b-date-only", DATE_ONLY_UTC)], columns)
