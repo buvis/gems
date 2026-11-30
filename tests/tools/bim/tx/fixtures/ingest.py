@@ -304,6 +304,87 @@ _CONFLICT_CASES: dict[str, dict[str, list[dict[str, object]]]] = {
 CONFLICT_CASE_NAMES = tuple(_CONFLICT_CASES)
 
 
+def _mirror_source(source_id: str, title: str, created: str, author: str, slug: str, prose: str) -> str:
+    """Return a klyreon conflict-source article: its front matter, heading and prose."""
+    return (
+        "---\n"
+        f"id: {source_id}\n"
+        f'title: "Source: {title}"\n'
+        f"created: {created}\n"
+        "type: article\n"
+        "tags:\n"
+        "- epistemics\n"
+        f"article-author: {author}\n"
+        "article-publication: example.net\n"
+        f"article-url: https://example.net/{slug}\n"
+        "---\n"
+        f"\n# Source: {title}\n\n{prose}\n"
+    )
+
+
+# One mirror source per conflict case, rebuilt from klyreon's ``conflict-sources`` files.
+# Each argues toward its case's shape against the accepted thesis (or, for the
+# rejected-target case, agrees with the thesis the vault already refused).
+CONFLICT_SOURCES: dict[str, str] = {
+    "conflict-aporia-doubt": _mirror_source(
+        "conflict-aporia-doubt",
+        "certainty is a psychological state, not an evidential one",
+        "2026-05-02T09:00:00+02:00",
+        "C. One",
+        "aporia",
+        "Certainty is a feeling about a claim, not a property evidence can confer. No\n"
+        "amount of evidence crosses a claim from probable to certain; the crossing\n"
+        "happens in the knower, not in the warrant. This contests the thesis that\n"
+        "certainty is reachable by sufficient evidence, yet both positions are\n"
+        "defensible and neither refutes the other.",
+    ),
+    "conflict-refine": _mirror_source(
+        "conflict-refine",
+        "certainty holds only within a fixed frame of assumptions",
+        "2026-05-02T09:05:00+02:00",
+        "C. Two",
+        "refine",
+        "Converging evidence makes a claim certain, but only relative to a fixed frame\n"
+        "of background assumptions. Change the frame and the certainty lapses. This\n"
+        "narrows the thesis that certainty is reachable by sufficient evidence rather\n"
+        "than denying it.",
+    ),
+    "conflict-supersede": _mirror_source(
+        "conflict-supersede",
+        "certainty is reachable, and the earlier framing was wrong",
+        "2026-05-02T09:10:00+02:00",
+        "C. Three",
+        "supersede",
+        "Enough converging evidence makes a claim certain. The earlier framing that\n"
+        "tied certainty to a bare count of sources was wrong: it is the independence of\n"
+        "the lines, not their number, that does the work. This replaces the thesis that\n"
+        "certainty is reachable by sufficient evidence outright.",
+    ),
+    "conflict-rejected-target": _mirror_source(
+        "conflict-rejected-target",
+        "knowledge is never certain, only ever probable",
+        "2026-05-02T09:15:00+02:00",
+        "C. Four",
+        "rejected",
+        "No claim is ever certain; all knowledge remains merely probable. This agrees\n"
+        "with the thesis the vault already refused, that all knowledge is merely\n"
+        "probable, so it corroborates an existing rejection rather than opening a new\n"
+        "disagreement.",
+    ),
+    "conflict-aporia-note": _mirror_source(
+        "conflict-aporia-zettel",
+        "the certainty question is a standing impasse",
+        "2026-05-02T09:20:00+02:00",
+        "C. Five",
+        "aporia-zettel",
+        "Whether evidence can confer certainty is a question that has resisted\n"
+        "resolution for centuries. The case for the thesis that certainty is reachable\n"
+        "by sufficient evidence and the case against it are equally matched. This is\n"
+        "best recorded as a standing aporia rather than decided.",
+    ),
+}
+
+
 def conflict_payload(name: str) -> dict[str, object]:
     """Return a fresh copy of one conflict case as a wire-shaped (aliased) payload dict."""
     return copy.deepcopy(_CONFLICT_CASES[name])
