@@ -226,7 +226,8 @@ entry under ``## Log`` in ``<path_daily>/<YYYY-MM-DD>.md``. bim never creates
 the daily note and never touches one without a ``## Log`` section; the JSON
 ``daily_log`` object reports ``added`` or a ``skipped: ...`` status with the
 entry. ``--no-daily-log`` turns it off.
-The daily-note ``date`` and the log time are the note's date in ``id_naive_timezone``, on any machine.
+The daily-note date and the log time are the note's ``date`` in
+``id_naive_timezone``, on any machine.
 
 Known people are linked on first mention: the body's first occurrence of
 each contact's ``title``, each multi-word ``aliases`` entry or the
@@ -252,6 +253,8 @@ is ``article:: [<title>](file://...)`` plus ``web:: [<title>](<url>)``. The
 archive is written first with an exclusive open and removed again when the
 note cannot be written, so a half-done article leaves no orphan. ``archive``
 in the JSON holds the archive path, and its ``content`` on a dry run.
+The ``<YYYY>`` and ``<YYYYMM>00`` folders follow the current date in
+``id_naive_timezone``, on any machine.
 
 Scripting contract (v1)
 ^^^^^^^^^^^^^^^^^^^^^^^
