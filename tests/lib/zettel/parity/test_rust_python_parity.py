@@ -72,6 +72,11 @@ NAIVE_ID_CASES = [
     pytest.param("id: 20200101000000\ndate: 2026-11-17 08:37:39", PRAGUE, 20200101000000, id="stored-id-kept"),
     # A stored id keeps the id fixer away from the string date in both runtimes.
     pytest.param('id: 20200101000000\ndate: "2026-1-5"', PRAGUE, None, id="unpadded-string"),
+    pytest.param('date: "2026-11-17T08:37:39+05:30"', PRAGUE, 20261117030739, id="quoted-aware"),
+    pytest.param("date: 2026-11-17 08:37:39 +0530", PRAGUE, 20261117030739, id="space-offset-no-colon"),
+    pytest.param("id: 20200101000000\ndate: 2026-1-5 08:37:39", PRAGUE, None, id="unquoted-unpadded-datetime"),
+    pytest.param("id: 20200101000000\ndate: 2026-11-17T08:37:39", PRAGUE, None, id="iso-t-naive"),
+    pytest.param("id: 20200101000000\ndate: 2026-11-17 08:37:39.750", PRAGUE, None, id="fraction-naive"),
 ]
 
 
