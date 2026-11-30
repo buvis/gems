@@ -380,6 +380,16 @@ class TestNaiveDateOffset:
         assert _format_date(datetime(2026, 11, 17, 8, 37, 39)) == "date: 2026-11-17T14:37:39+00:00"
         assert _format_date(datetime(2026, 7, 1, 8, 0, 0)) == "date: 2026-07-01T13:00:00+00:00"
 
+    @pytest.mark.usefixtures("utc_host")
+    def test_save_writes_calendar_date_of_configured_zone(self) -> None:
+        late = datetime(2026, 12, 1, 23, 30, tzinfo=timezone.utc)
+
+        assert _format_date(late) == "date: 2026-12-02T00:30:00+01:00"
+        assert _format_date(datetime(2026, 7, 1, 22, 30, tzinfo=timezone.utc)) == "date: 2026-07-02T00:30:00+02:00"
+
+        set_naive_timezone("America/Chicago")
+        assert _format_date(late) == "date: 2026-12-01T17:30:00-06:00"
+
     @pytest.mark.usefixtures("vault_timezone")
     def test_lmt_offset_with_seconds_is_written_as_utc(self) -> None:
         formatted = MarkdownZettelFormatter.format(
