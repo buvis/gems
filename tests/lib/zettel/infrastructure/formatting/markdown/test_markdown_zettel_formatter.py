@@ -448,6 +448,42 @@ class TestNaiveDateOffset:
         assert _format_date(day) == "date: 2026-12-01T11:00:00+01:00"
 
     @pytest.mark.usefixtures("vault_timezone")
+    def test_calendar_date_on_a_day_without_midnight_is_saved_as_a_date(self) -> None:
+        set_naive_timezone("America/Havana")
+        havana = ZoneInfo("America/Havana")
+        day = calendar_date(date(2026, 3, 8))
+        start = day.astimezone(timezone.utc).astimezone(havana)
+        assert (start.hour, start.utcoffset()) == (1, timedelta(hours=-4))
+
+        note = "---\ntitle: Gap\ndue: 2026-03-08\n---\n\n# Gap\n"
+        saved = MarkdownZettelFormatter.format(MarkdownZettelFileParser.parse(note)).splitlines()
+        assert "due: 2026-03-08" in saved
+        assert "due: 2026-03-08T01:00:00-04:00" not in saved
+
+        assert _format_date(day) == "date: 2026-03-08"
+        assert _format_date(day.astimezone(timezone.utc)) == "date: 2026-03-08"
+        assert _format_date(calendar_date(date(2026, 3, 9))) == "date: 2026-03-09"
+
+        assert _format_date(datetime(2026, 3, 8, 1, 0, tzinfo=havana)) == "date: 2026-03-08T01:00:00-04:00"
+        assert _format_date(day.replace(hour=10)) == "date: 2026-03-08T10:00:00-04:00"
+        assert _format_date(day.replace(minute=30)) == "date: 2026-03-08T01:30:00-04:00"
+
+    @pytest.mark.usefixtures("vault_timezone")
+    def test_calendar_date_on_a_second_day_without_midnight_is_saved_as_a_date(self) -> None:
+        set_naive_timezone("America/Santiago")
+        santiago = ZoneInfo("America/Santiago")
+        day = calendar_date(date(2026, 9, 6))
+        start = day.astimezone(timezone.utc).astimezone(santiago)
+        assert (start.hour, start.utcoffset()) == (1, timedelta(hours=-3))
+
+        assert _format_date(day) == "date: 2026-09-06"
+        assert _format_date(day.astimezone(timezone.utc)) == "date: 2026-09-06"
+        assert _format_date(calendar_date(date(2026, 9, 7))) == "date: 2026-09-07"
+
+        assert _format_date(datetime(2026, 9, 6, 1, 0, tzinfo=santiago)) == "date: 2026-09-06T01:00:00-03:00"
+        assert _format_date(day.replace(hour=10)) == "date: 2026-09-06T10:00:00-03:00"
+
+    @pytest.mark.usefixtures("vault_timezone")
     def test_plain_midnight_is_saved_with_offset(self) -> None:
         assert _format_date(datetime(2026, 12, 1)) == "date: 2026-12-01T00:00:00+01:00"
         assert _format_date(datetime(2027, 7, 15)) == "date: 2027-07-15T00:00:00+02:00"
