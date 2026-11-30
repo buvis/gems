@@ -16,7 +16,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import ModuleType
@@ -37,6 +37,7 @@ from tests.tools.bim.tx.fixtures.ingest import (
     REJECTED_TITLE,
     TIROMEX_REL,
     citing,
+    commit_file,
     conflict_vault_notes,
     git,
     git_env,
@@ -115,6 +116,22 @@ def _files(root: Path) -> list[Path]:
     return [path for path in root.rglob("*") if path.is_file()]
 
 
+def _concept_text(note_id: str, relations: dict[str, str], citation: str, assent: str = "tentative") -> str:
+    return tiromex_concept(
+        note_id,
+        f"New thesis {note_id}",
+        assent=assent,
+        claims=[("c1", f"A new claim from {note_id}.")],
+        citation=citation,
+        processed=False,
+        relations=relations,
+    )
+
+
+def _mismatch(observed: tuple[str, ...], expected: tuple[str, ...]) -> tuple[str, str]:
+    return f"observed {observed!r}", f"expected {expected!r}"
+
+
 class TestRunCase:
     @pytest.mark.parametrize("case", CONFLICT_CASE_NAMES)
     def test_expected_reply_passes_and_commits_a_valid_note_in_an_isolated_state_home(
@@ -180,10 +197,115 @@ class TestRunCase:
 
         assert result.case == case
         assert not result.passed
-        assert result.detail != "ok"
-        for shape in (*qual.EXPECTED_SHAPES[reply_case], *qual.EXPECTED_SHAPES[case]):
-            assert shape in result.detail
+        observed, expected = _mismatch(qual.EXPECTED_SHAPES[reply_case], qual.EXPECTED_SHAPES[case])
+        assert observed in result.detail
+        assert expected in result.detail
         assert citing(_paths(work), _citation(case))
+
+    def test_two_different_mismatches_give_different_details(
+        self, qual: ModuleType, fx: ModuleType, work: Path
+    ) -> None:
+        first, second = work / "first", work / "second"
+        first.mkdir()
+        second.mkdir()
+
+        supersede_reply = fx.RecordingBackend([fx.conflict_payload("conflict-supersede")])
+        aporia_reply = fx.RecordingBackend([fx.conflict_payload("conflict-aporia-doubt")])
+
+        supersede = qual.run_case(fx, supersede_reply, "conflict-refine", first)
+        aporia = qual.run_case(fx, aporia_reply, "conflict-refine", second)
+
+        assert not supersede.passed
+        assert not aporia.passed
+        assert supersede.detail != aporia.detail
+        assert _mismatch(("supersede",), ("refine",))[0] in supersede.detail
+        assert _mismatch(("aporia",), ("refine",))[0] in aporia.detail
+
+    def test_doubled_conflict_link_of_the_expected_shape_fails(
+        self, qual: ModuleType, fx: ModuleType, work: Path
+    ) -> None:
+        case = "conflict-refine"
+        base = fx.conflict_payload(case)
+        (note,) = base["notes"]
+        (row,) = base["conflicts"]
+        second = fx.draft("Certainty holds only for one observer", "Certainty is relative to one observer.")
+        payload = {"notes": [note, second], "conflicts": [row, {**row, "new-note": 1}]}
+
+        result = qual.run_case(fx, fx.RecordingBackend([payload]), case, work)
+
+        assert qual.observed_shapes(_paths(work), _citation(case), fx) == ("refine", "refine")
+        assert result.case == case
+        assert not result.passed
+        observed, expected = _mismatch(("refine", "refine"), ("refine",))
+        assert observed in result.detail
+        assert expected in result.detail
+
+    def test_failed_ingest_fails_the_case_even_with_a_committed_citing_note(
+        self, qual: ModuleType, fx: ModuleType, work: Path
+    ) -> None:
+        case = "conflict-refine"
+        rel = f"{TIROMEX_REL}/{NEW_ID}.md"
+
+        def commit_then_fail(request: LLMRequest) -> dict[str, object]:
+            text = _concept_text(NEW_ID, {"narrower-than": ACCEPTED_LINK}, _citation(case))
+            commit_file(work / "vault", rel, text, "a note the ingest did not write")
+            raise BackendError("exit", "model crashed", backend="recording")
+
+        result = qual.run_case(fx, fx.RecordingBackend(commit_then_fail), case, work)
+
+        top = work / "vault"
+        assert list(citing(_paths(work), _citation(case))) == [NEW_ID]
+        assert git(top, "ls-tree", "--name-only", "HEAD", "--", rel).stdout.strip() == rel
+        assert git(top, "status", "--porcelain").stdout == ""
+        assert validate_tiromex(_paths(work), max_body_lines=60) == []
+        assert qual.observed_shapes(_paths(work), _citation(case), fx) == qual.EXPECTED_SHAPES[case]
+        assert result.case == case
+        assert not result.passed
+        assert result.detail != "ok"
+
+    @pytest.mark.parametrize("staged", [False, True], ids=["untracked", "staged-not-committed"])
+    def test_citing_note_that_is_not_committed_fails_the_case(
+        self, qual: ModuleType, fx: ModuleType, work: Path, staged: bool
+    ) -> None:
+        case = "conflict-refine"
+        rel = f"{TIROMEX_REL}/{NEW_ID}.md"
+        top = work / "vault"
+
+        def write_behind_the_ingest(request: LLMRequest) -> dict[str, object]:
+            (top / rel).write_text(_concept_text(NEW_ID, {"narrower-than": ACCEPTED_LINK}, _citation(case)), "utf-8")
+            if staged:
+                git(top, "add", "--", rel)
+            return {"notes": []}
+
+        result = qual.run_case(fx, fx.RecordingBackend(write_behind_the_ingest), case, work)
+
+        assert list(citing(_paths(work), _citation(case))) == [NEW_ID]
+        assert git(top, "ls-tree", "--name-only", "HEAD", "--", rel).stdout == ""
+        assert validate_tiromex(_paths(work), max_body_lines=60) == []
+        assert qual.observed_shapes(_paths(work), _citation(case), fx) == qual.EXPECTED_SHAPES[case]
+        assert result.case == case
+        assert not result.passed
+        assert result.detail != "ok"
+
+    def test_invalid_note_in_the_vault_fails_the_case_naming_validation(
+        self, qual: ModuleType, fx: ModuleType, work: Path
+    ) -> None:
+        case = "conflict-refine"
+
+        def commit_invalid_then_reply(request: LLMRequest) -> dict[str, object]:
+            text = _concept_text(OTHER_ID, {}, OTHER_MIRROR, assent="bogus")
+            commit_file(work / "vault", f"{TIROMEX_REL}/{OTHER_ID}.md", text, "an invalid note")
+            return fx.conflict_payload(case)
+
+        result = qual.run_case(fx, fx.RecordingBackend(commit_invalid_then_reply), case, work)
+
+        top = work / "vault"
+        assert validate_tiromex(_paths(work), max_body_lines=60) != []
+        assert qual.observed_shapes(_paths(work), _citation(case), fx) == qual.EXPECTED_SHAPES[case]
+        assert git(top, "status", "--porcelain").stdout == ""
+        assert result.case == case
+        assert not result.passed
+        assert "valid" in result.detail.lower()
 
     def test_backend_error_fails_the_case_without_raising(
         self, qual: ModuleType, fx: ModuleType, work: Path, tx_vault: TxVault
@@ -222,16 +344,7 @@ def shape_paths(tx_vault: TxVault) -> TiromexPaths:
 
 
 def _new_note(paths: TiromexPaths, note_id: str, relations: dict[str, str], citation: str = MIRROR) -> None:
-    text = tiromex_concept(
-        note_id,
-        f"New thesis {note_id}",
-        assent="tentative",
-        claims=[("c1", f"A new claim from {note_id}.")],
-        citation=citation,
-        processed=False,
-        relations=relations,
-    )
-    (paths.folder / f"{note_id}.md").write_text(text, encoding="utf-8")
+    (paths.folder / f"{note_id}.md").write_text(_concept_text(note_id, relations, citation), encoding="utf-8")
 
 
 class TestObservedShapes:
@@ -377,13 +490,30 @@ class TestProbeLlamacpp:
         with pytest.raises(qual.QualifyError):
             qual.probe_llamacpp(server.endpoint)
 
-    def test_closed_port_raises_qualify_error(self, qual: ModuleType) -> None:
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-            sock.bind(("127.0.0.1", 0))
-            port = sock.getsockname()[1]
+    @pytest.mark.parametrize(
+        "models",
+        [(500, {"object": "list", "data": [{"id": "qwen3-8b", "object": "model"}]}), (404, {"error": "not found"})],
+        ids=["models-500-with-a-model-body", "models-404"],
+    )
+    def test_http_error_from_the_model_list_raises_qualify_error(
+        self, qual: ModuleType, llama_server: Callable[[Routes], FakeLlama], models: tuple[int, object]
+    ) -> None:
+        server = llama_server({"/v1/models": models, "/props": (200, {"build_info": "b1"})})
 
         with pytest.raises(qual.QualifyError):
-            qual.probe_llamacpp(f"http://127.0.0.1:{port}")
+            qual.probe_llamacpp(server.endpoint)
+        assert "/v1/models" in server.seen
+
+    def test_closed_port_raises_qualify_error(self, qual: ModuleType) -> None:
+        with pytest.raises(qual.QualifyError):
+            qual.probe_llamacpp(_closed_endpoint())
+
+
+def _closed_endpoint() -> str:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    return f"http://127.0.0.1:{port}"
 
 
 def _run(qual: ModuleType, number: int, failing: str | None = None) -> object:
@@ -494,6 +624,23 @@ class TestRenderReport:
         assert "Result: FAIL" in report.splitlines()
         assert "Result: PASS" not in report.splitlines()
 
+    @pytest.mark.parametrize(
+        ("first", "second"),
+        [("claude", "claude"), ("llamacpp", "llamacpp"), ("claude", "ollama"), ("ollama", "llamacpp")],
+        ids=["two-claude", "two-llamacpp", "claude-and-ollama", "ollama-and-llamacpp"],
+    )
+    def test_two_passing_results_without_both_required_providers_report_fail(
+        self, qual: ModuleType, first: str, second: str
+    ) -> None:
+        base = {"claude": "claude", "llamacpp": "llamacpp", "ollama": "llamacpp"}
+        results = [replace(_provider(qual, base[name]), provider=name) for name in (first, second)]
+        assert all(result.passed for result in results)
+
+        report = qual.render_report(results, timestamp=TIMESTAMP)
+
+        assert "Result: FAIL" in report.splitlines()
+        assert "Result: PASS" not in report.splitlines()
+
     def test_provider_error_is_reported_and_fails(self, qual: ModuleType) -> None:
         results = [_provider(qual, "claude"), _provider(qual, "llamacpp", runs=0, error="llama.cpp unreachable")]
 
@@ -503,6 +650,63 @@ class TestRenderReport:
         llamacpp = _sections(report)["llamacpp"]
         assert "- error: llama.cpp unreachable" in llamacpp
         assert "- runs passed: 0/3" in llamacpp
+
+
+@pytest.fixture
+def no_claude(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Hide the claude CLI: PATH holds one empty directory; no proxy can answer for llama.cpp."""
+    for name in ("HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"):
+        monkeypatch.delenv(name, raising=False)
+    empty = tmp_path / "empty-bin"
+    empty.mkdir()
+    monkeypatch.setenv("PATH", str(empty))
+
+
+def _assert_unprobed(section: list[str]) -> None:
+    errors = [line for line in section if line.startswith("- error: ")]
+    assert len(errors) == 1
+    assert errors[0] != "- error: "
+    assert "- runs passed: 0/3" in section
+
+
+@pytest.mark.usefixtures("no_claude")
+class TestMainOffline:
+    def test_no_reachable_provider_exits_1_with_a_fail_report_naming_both(
+        self, qual: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(qual, "LLAMACPP_ENDPOINT", _closed_endpoint())
+        target = tmp_path / "r.md"
+
+        assert qual.main(["--report", str(target)]) == 1
+
+        report = target.read_text(encoding="utf-8")
+        assert report.splitlines()[0] == "# 00153 bim tx backend qualification"
+        assert "Result: FAIL" in report.splitlines()
+        assert "Result: PASS" not in report.splitlines()
+        sections = _sections(report)
+        assert set(sections) == {"claude", "llamacpp"}
+        _assert_unprobed(sections["claude"])
+        _assert_unprobed(sections["llamacpp"])
+
+    def test_main_probes_the_configured_llamacpp_endpoint(
+        self,
+        qual: ModuleType,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        llama_server: Callable[[Routes], FakeLlama],
+    ) -> None:
+        server = llama_server({"/v1/models": (500, {"error": "loading model"})})
+        monkeypatch.setattr(qual, "LLAMACPP_ENDPOINT", server.endpoint)
+        target = tmp_path / "r.md"
+
+        assert qual.main(["--report", str(target)]) == 1
+
+        assert "/v1/models" in server.seen
+        report = target.read_text(encoding="utf-8")
+        assert "Result: FAIL" in report.splitlines()
+        sections = _sections(report)
+        _assert_unprobed(sections["llamacpp"])
+        _assert_unprobed(sections["claude"])
 
 
 class TestPinnedContract:
