@@ -51,6 +51,9 @@ EXPECTED_SHAPES: dict[str, tuple[str, ...]] = {
     "conflict-rejected-target": (),
     "conflict-aporia-note": ("aporia",),
 }
+# A case listed here counts only the links to that baseline note. The rejected-target source
+# contradicts the accepted thesis too, so a link there is a fair reading; the case tests the drop.
+CASE_TARGETS: dict[str, str] = {"conflict-rejected-target": "rejected"}
 
 REPO = Path(__file__).resolve().parents[2]
 FIXTURES_REL = Path("tests") / "tools" / "bim" / "tx" / "fixtures" / "ingest.py"
@@ -128,10 +131,16 @@ def load_fixtures(repo: Path) -> ModuleType:
     return module
 
 
-def observed_shapes(paths: TiromexPaths, citation: str, fixtures: ModuleType) -> tuple[str, ...]:
-    """Sorted conflict shapes of the links that notes citing ``citation`` carry to the baseline notes."""
+def observed_shapes(
+    paths: TiromexPaths, citation: str, fixtures: ModuleType, *, targets: frozenset[str] | None = None
+) -> tuple[str, ...]:
+    """Sorted conflict shapes of the links that notes citing ``citation`` carry to the baseline notes.
+
+    ``targets`` names the baseline note ids that count; ``None`` means both.
+    """
     folder_rel = paths.folder.relative_to(paths.vault_root).as_posix()
-    baseline = {f"{folder_rel}/{fixtures.ACCEPTED_ID}", f"{folder_rel}/{fixtures.REJECTED_ID}"}
+    ids = frozenset({fixtures.ACCEPTED_ID, fixtures.REJECTED_ID}) if targets is None else targets
+    baseline = {f"{folder_rel}/{note_id}" for note_id in ids}
     shapes = [
         _SHAPE_OF[relation]
         for snapshot in fixtures.citing(paths, citation).values()
@@ -167,7 +176,8 @@ def _check_case(fixtures: ModuleType, backend: Backend, case: str, workdir: Path
     command = CommandTxIngest(bed.paths, bed.mirrors, backend=backend, identity=IDENTITY, limits=LIMITS)
     result = command.execute()
     if not result.success:
-        return CaseResult(case=case, passed=False, detail=f"ingest failed: {result.error}")
+        reasons = "; ".join(str(line) for line in result.metadata.get("failed", []))
+        return CaseResult(case=case, passed=False, detail=f"ingest failed: {result.error}; {reasons}")
     if citation not in result.metadata.get("committed", []):
         return CaseResult(case=case, passed=False, detail=f"source not committed: {citation}")
     problem = _commit_problem(fixtures, bed.top, paths, citation)
@@ -179,7 +189,8 @@ def _check_case(fixtures: ModuleType, backend: Backend, case: str, workdir: Path
         where = f"{first.path}: {first.rule}: {first.message}"
         detail = f"validation failed: {len(diagnostics)} diagnostic(s), first {where}"
         return CaseResult(case=case, passed=False, detail=detail)
-    observed, expected = observed_shapes(paths, citation, fixtures), EXPECTED_SHAPES[case]
+    targets = frozenset({fixtures.REJECTED_ID}) if CASE_TARGETS.get(case) == "rejected" else None
+    observed, expected = observed_shapes(paths, citation, fixtures, targets=targets), EXPECTED_SHAPES[case]
     if observed != expected:
         detail = f"conflict shapes observed {observed!r} expected {expected!r}"
         return CaseResult(case=case, passed=False, detail=detail)
@@ -366,11 +377,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Qualify the bim tx ingest LLM providers.")
     parser.add_argument("--report", type=Path, default=DEFAULT_REPORT, help="report file to write")
     args = parser.parse_args(argv)
+    report: Path = args.report
+    report.parent.mkdir(parents=True, exist_ok=True)
+    # A run that dies before the end must not leave an earlier PASS report behind.
+    atomic_write_text(report, "# 00153 bim tx backend qualification\n\nResult: FAIL (incomplete run)\n")
     fixtures = load_fixtures(REPO)
     results = [qualify_claude(fixtures), qualify_llamacpp(fixtures, LLAMACPP_ENDPOINT)]
     timestamp = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
-    report: Path = args.report
-    report.parent.mkdir(parents=True, exist_ok=True)
     atomic_write_text(report, render_report(results, timestamp=timestamp))
     for result in results:
         print(_summary(result))
