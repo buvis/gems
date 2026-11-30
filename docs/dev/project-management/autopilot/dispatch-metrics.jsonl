@@ -2051,3 +2051,11 @@
 {"id":"0d20b431","ended_at":1796064167,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
 {"id":"a5118827","ended_at":1796064167,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
 {"kind":"handoff","site":"build","edge":"leave","at":1796064167,"phase":"review","prd":"00246-bim-primary-note-data-variable-in-zone-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1796064323,"phase":"review","prd":"00246-bim-primary-note-data-variable-in-zone-v1.md"}
+{"id":"362fff7d","kind":"bob","task":"review-00246-c1-20261130","queued_at":1796064370,"prompt_bytes":13641}
+{"id":"5df7d316","kind":"carl","task":"review-00246-c1-20261130","queued_at":1796064370,"prompt_bytes":6642}
+{"id":"362fff7d","ended_at":1796064425,"elapsed_s":55,"outcome":"error","detail":"exit 3"}
+{"id":"5df7d316","ended_at":1796064426,"elapsed_s":56,"outcome":"error","detail":"exit 3"}
+{"id":"362fff7d","ended_at":1796064561,"elapsed_s":191,"outcome":"ok","detail":null}
+{"id":"5df7d316","ended_at":1796064561,"elapsed_s":191,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1796064586,"phase":"done","prd":"00246-bim-primary-note-data-variable-in-zone-v1.md"}
