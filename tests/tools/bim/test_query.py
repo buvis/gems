@@ -355,6 +355,38 @@ class TestQueryConfiguredZone:
         assert row["reviewed_at"].replace(tzinfo=None) == datetime(2026, 7, 1, 17, 30)
         assert row["reviewed_at"].utcoffset() == timedelta(hours=-5)
 
+    def test_query_converts_nested_datetimes_to_configured_zone(self) -> None:
+        data = ZettelData()
+        data.metadata.update(
+            {
+                "id": "nested",
+                "title": "nested",
+                "reviews": [LATE_EVENING_UTC, SUMMER_UTC],
+                "log": {"seen": LATE_EVENING_UTC},
+                "pair": (LATE_EVENING_UTC, "x"),
+            }
+        )
+        data.file_path = "/notes/nested.md"
+        columns = [
+            QueryColumn(field="title"),
+            QueryColumn(field="reviews"),
+            QueryColumn(field="log"),
+            QueryColumn(field="pair"),
+            QueryColumn(expr="reviews[0].date().isoformat()", label="first_day"),
+        ]
+
+        [row] = _run([Zettel(data, from_rust=True)], columns)
+
+        prague = get_naive_timezone()
+        assert [v.tzinfo for v in row["reviews"]] == [prague, prague]
+        assert row["reviews"] == [LATE_EVENING_UTC, SUMMER_UTC]
+        assert row["reviews"][0].date().isoformat() == "2026-12-02"
+        assert row["log"]["seen"].tzinfo == prague
+        assert isinstance(row["pair"], tuple)
+        assert row["pair"][1] == "x"
+        assert row["pair"][0].tzinfo == prague
+        assert row["first_day"] == "2026-12-02"
+
     def test_query_applies_column_format_to_converted_datetime(self) -> None:
         fmt = "%d.%m.%Y %H:%M"
         columns = [
