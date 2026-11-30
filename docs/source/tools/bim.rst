@@ -56,7 +56,7 @@ time joined by ``T`` or a space with a ``Z`` or ``+HH:MM`` offset
 (``2026-11-17T08:37:39+01:00``). Other text stays text, quoted or not. bim
 never reads back-matter values (``seen::``) as dates and saves them as written.
 
-When bim saves a note, it writes a datetime with an explicit offset. A
+When bim saves a note, it writes a datetime in this zone, with the zone's offset, on any machine. A
 date-only value (local midnight) stays date-only. ``bim query`` output and
 ``bim serve`` responses show dates in this zone. An unknown zone name stops
 bim at startup with an error that names it.
