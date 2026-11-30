@@ -14,102 +14,111 @@
     },
     {
       "type": "deferred_decision",
-      "status": "pending",
+      "status": "resolved",
       "cycle": 1,
       "issue": "`test_unknown_key_inside_pinned_is_named_not_dropped` hedges between two outcomes (try/except with an early return, plus an else branch). The code deterministically raises for `pinned.note`, so the else branch is dead and the test can pass on either path. Replace it with `pytest.raises(EngramSettingsError)` and assert the one-line message names `note`",
-      "severity": "\ud83d\udfe1",
+      "severity": "🟡",
       "file": "tests/tools/engram/test_settings_migration.py:378",
       "action": "deferred",
       "reason": "deferred by review-close",
-      "prd": "00196-engram-port-settings-v1.md"
+      "prd": "00196-engram-port-settings-v1.md",
+      "resolution": "fixed by 650c884b, cherry-picked as c7ab24e1 (2026-11-30); tests in tests/tools/engram/test_settings_edge_cases.py, test_data_dir_routing.py, test_settings_migration.py"
     },
     {
       "type": "deferred_decision",
-      "status": "pending",
+      "status": "resolved",
       "cycle": 1,
       "issue": "Corpus-only paths now validate the whole settings model. `load_corpus_settings` calls `load_settings`, which runs the embedding and pin validators. `Store.status` (src/tools/engram/store.py:630) and `symbols.enumerate` (src/tools/engram/symbols.py:78) therefore fail on an invalid `embedding` or `pinned_id` block, although they read only `code` and `transcripts`. A missing embedding block works because the defaults fill in. An invalid block does not. Design question Q1 was recorded but never resolved or tested. Either add a test and document the behavior, or read the corpus sections without embedding validation",
-      "severity": "\ud83d\udfe1",
+      "severity": "🟡",
       "file": "src/tools/engram/settings.py:221",
       "action": "deferred",
       "reason": "deferred by review-close",
-      "prd": "00196-engram-port-settings-v1.md"
+      "prd": "00196-engram-port-settings-v1.md",
+      "resolution": "fixed by 650c884b, cherry-picked as c7ab24e1 (2026-11-30); tests in tests/tools/engram/test_settings_edge_cases.py, test_data_dir_routing.py, test_settings_migration.py"
     },
     {
       "type": "deferred_decision",
-      "status": "pending",
+      "status": "resolved",
       "cycle": 1,
       "issue": "Invalid UTF-8 in `config.toml` raises an uncaught `UnicodeDecodeError` instead of the one-line migration error",
-      "severity": "\ud83d\udfe1",
+      "severity": "🟡",
       "file": "src/tools/engram/settings.py:277",
       "action": "deferred",
       "reason": "deferred by review-close",
-      "prd": "00196-engram-port-settings-v1.md"
+      "prd": "00196-engram-port-settings-v1.md",
+      "resolution": "fixed by 650c884b, cherry-picked as c7ab24e1 (2026-11-30); tests in tests/tools/engram/test_settings_edge_cases.py, test_data_dir_routing.py, test_settings_migration.py"
     },
     {
       "type": "deferred_decision",
-      "status": "pending",
+      "status": "resolved",
       "cycle": 1,
       "issue": "A regex with an oversized repetition count raises `OverflowError` outside settings validation and can escape the operator gate",
-      "severity": "\ud83d\udfe1",
+      "severity": "🟡",
       "file": "src/tools/engram/settings.py:80",
       "action": "deferred",
       "reason": "deferred by review-close",
-      "prd": "00196-engram-port-settings-v1.md"
+      "prd": "00196-engram-port-settings-v1.md",
+      "resolution": "fixed by 650c884b, cherry-picked as c7ab24e1 (2026-11-30); tests in tests/tools/engram/test_settings_edge_cases.py, test_data_dir_routing.py, test_settings_migration.py"
     },
     {
       "type": "deferred_decision",
-      "status": "pending",
+      "status": "resolved",
       "cycle": 1,
       "issue": "The disarmed tripwire test attempts an actual open inside the real store. The near-miss test also depends on the real home directory",
-      "severity": "\ud83d\udfe1",
+      "severity": "🟡",
       "file": "tests/tools/engram/test_data_dir_routing.py:78",
       "action": "deferred",
       "reason": "deferred by review-close",
-      "prd": "00196-engram-port-settings-v1.md"
+      "prd": "00196-engram-port-settings-v1.md",
+      "resolution": "fixed by 650c884b, cherry-picked as c7ab24e1 (2026-11-30); tests in tests/tools/engram/test_settings_edge_cases.py, test_data_dir_routing.py, test_settings_migration.py"
     },
     {
       "type": "deferred_decision",
-      "status": "pending",
+      "status": "resolved",
       "cycle": 1,
       "issue": "The migration docs say any Engram YAML value stops the preview. The accepted source rule keeps the preview active when environment variables override every Engram YAML field",
-      "severity": "\ud83d\udfe1",
+      "severity": "🟡",
       "file": "docs/source/configuration.rst:188",
       "action": "deferred",
       "reason": "deferred by review-close",
-      "prd": "00196-engram-port-settings-v1.md"
+      "prd": "00196-engram-port-settings-v1.md",
+      "resolution": "fixed by 650c884b, cherry-picked as c7ab24e1 (2026-11-30); tests in tests/tools/engram/test_settings_edge_cases.py, test_data_dir_routing.py, test_settings_migration.py"
     },
     {
       "type": "deferred_decision",
-      "status": "pending",
+      "status": "resolved",
       "cycle": 1,
       "issue": "An empty `data_dir` (`BUVIS_ENGRAM_DATA_DIR=\"\"` or `data_dir: \"\"`) or a relative one makes the DB, lock and rebuild staging paths depend on the current directory. An empty value resolves to `engram.db` in the cwd. Design question Q3 was recorded but not acted on. Require an absolute path after the `~` expansion",
-      "severity": "\u26aa",
+      "severity": "⚪",
       "file": "src/tools/engram/settings.py:128",
       "action": "deferred",
       "reason": "deferred by review-close",
-      "prd": "00196-engram-port-settings-v1.md"
+      "prd": "00196-engram-port-settings-v1.md",
+      "resolution": "fixed by 650c884b, cherry-picked as c7ab24e1 (2026-11-30); tests in tests/tools/engram/test_settings_edge_cases.py, test_data_dir_routing.py, test_settings_migration.py"
     },
     {
       "type": "deferred_decision",
-      "status": "pending",
+      "status": "resolved",
       "cycle": 1,
       "issue": "`resolve_settings` keeps the \"Configuration validation failed:;\" header, so the one-line message starts with a stray `;`. The design allowed dropping the header. Strip it so operator, nudge and mcp messages read cleanly",
-      "severity": "\u26aa",
+      "severity": "⚪",
       "file": "src/tools/engram/settings.py:190",
       "action": "deferred",
       "reason": "deferred by review-close",
-      "prd": "00196-engram-port-settings-v1.md"
+      "prd": "00196-engram-port-settings-v1.md",
+      "resolution": "fixed by 650c884b, cherry-picked as c7ab24e1 (2026-11-30); tests in tests/tools/engram/test_settings_edge_cases.py, test_data_dir_routing.py, test_settings_migration.py"
     },
     {
       "type": "deferred_decision",
-      "status": "pending",
+      "status": "resolved",
       "cycle": 1,
       "issue": "The `${...}` escape covers values only. The leading \"not carried over\" comment in `legacy_yaml` names unknown TOML keys unescaped, and the gems loader substitutes `${VAR}` over the whole file text including comments. A key such as `${FOO}` could make the saved preview fail to load. Apply `_escape_dollar_brace` to the comment text as well",
-      "severity": "\u26aa",
+      "severity": "⚪",
       "file": "src/tools/engram/settings.py:278",
       "action": "deferred",
       "reason": "deferred by review-close",
-      "prd": "00196-engram-port-settings-v1.md"
+      "prd": "00196-engram-port-settings-v1.md",
+      "resolution": "fixed by 650c884b, cherry-picked as c7ab24e1 (2026-11-30); tests in tests/tools/engram/test_settings_edge_cases.py, test_data_dir_routing.py, test_settings_migration.py"
     }
   ]
 }
