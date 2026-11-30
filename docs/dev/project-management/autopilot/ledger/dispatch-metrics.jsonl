@@ -1737,3 +1737,48 @@
 {"kind":"handoff","site":"done","edge":"resume","at":1796045031,"phase":"done","prd":"00231-bim-save-dates-in-configured-zone-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1796045057,"phase":"build","prd":"00231-bim-save-dates-in-configured-zone-v1.md"}
 {"kind":"handoff","site":"build","edge":"resume","at":1796045075,"phase":"build","prd":"00232-zettel-date-only-origin-v1.md"}
+{"id":"fcf541be","kind":"tess","task":"1","queued_at":1796045639,"prompt_bytes":19593}
+{"id":"f32c5e27","kind":"devon","task":"1","queued_at":1796045730,"prompt_bytes":2878}
+{"id":"fcf541be","ended_at":1796045731,"elapsed_s":92,"outcome":"ok","detail":null}
+{"id":"f32c5e27","ended_at":1796045853,"elapsed_s":123,"outcome":"ok","detail":null}
+{"id":"7b9bbd7c","kind":"tess","task":"1","queued_at":1796045866,"prompt_bytes":7337}
+{"id":"7b9bbd7c","ended_at":1796045979,"elapsed_s":113,"outcome":"ok","detail":null}
+{"id":"ac5082ee","kind":"ivan","task":"1","queued_at":1796045990,"prompt_bytes":36348}
+{"id":"ac5082ee","ended_at":1796046017,"elapsed_s":27,"outcome":"ok","detail":null}
+{"id":"be270c43","kind":"pat","task":"1","queued_at":1796046046,"prompt_bytes":13888}
+{"id":"be270c43","ended_at":1796046065,"elapsed_s":19,"outcome":"ok","detail":"native autopilot:pat sonnet; sonnet-run.sh OAuth expired"}
+{"id":"fabc6554","kind":"tess","task":"2","queued_at":1796046105,"prompt_bytes":15924}
+{"id":"fabc6554","ended_at":1796046198,"elapsed_s":93,"outcome":"ok","detail":null}
+{"id":"1d987161","kind":"devon","task":"2","queued_at":1796046213,"prompt_bytes":3072}
+{"id":"1d987161","ended_at":1796046389,"elapsed_s":176,"outcome":"ok","detail":null}
+{"id":"51d1a64c","kind":"tess","task":"2","queued_at":1796046401,"prompt_bytes":8949}
+{"id":"51d1a64c","ended_at":1796046474,"elapsed_s":73,"outcome":"ok","detail":null}
+{"id":"979f0a8a","kind":"ivan","task":"2","queued_at":1796046506,"prompt_bytes":17872}
+{"id":"979f0a8a","ended_at":1796046583,"elapsed_s":77,"outcome":"ok","detail":null}
+{"id":"7d49ca61","kind":"deslop","task":"2","queued_at":1796046599,"prompt_bytes":13473}
+{"id":"7d49ca61","ended_at":1796046616,"elapsed_s":17,"outcome":"ok","detail":null}
+{"id":"30f874f7","kind":"pat","task":"2","queued_at":1796046623,"prompt_bytes":25041}
+{"id":"30f874f7","ended_at":1796046634,"elapsed_s":11,"outcome":"ok","detail":"native autopilot:pat sonnet; 1 LOW"}
+{"id":"ea78e33a","kind":"tess","task":"3","queued_at":1796046655,"prompt_bytes":28667}
+{"id":"ea78e33a","ended_at":1796046724,"elapsed_s":69,"outcome":"ok","detail":null}
+{"id":"9c6ed742","kind":"devon","task":"3","queued_at":1796046742,"prompt_bytes":2997}
+{"id":"9c6ed742","ended_at":1796046876,"elapsed_s":134,"outcome":"ok","detail":null}
+{"id":"f09a118a","kind":"tess","task":"3","queued_at":1796046887,"prompt_bytes":7483}
+{"id":"f09a118a","ended_at":1796046986,"elapsed_s":99,"outcome":"ok","detail":null}
+{"id":"44720040","kind":"ivan","task":"3","queued_at":1796047000,"prompt_bytes":14467}
+{"id":"44720040","ended_at":1796047035,"elapsed_s":35,"outcome":"ok","detail":null}
+{"id":"77d29d7b","kind":"pat","task":"3","queued_at":1796047052,"prompt_bytes":17532}
+{"id":"77d29d7b","ended_at":1796047060,"elapsed_s":8,"outcome":"ok","detail":"native autopilot:pat sonnet"}
+{"id":"0df1395b","kind":"tess","task":"4","queued_at":1796047087,"prompt_bytes":29402}
+{"id":"0df1395b","ended_at":1796047153,"elapsed_s":66,"outcome":"ok","detail":null}
+{"id":"8146b0c1","kind":"devon","task":"4","queued_at":1796047171,"prompt_bytes":3173}
+{"id":"8146b0c1","ended_at":1796047351,"elapsed_s":180,"outcome":"ok","detail":null}
+{"id":"fabd1f16","kind":"tess","task":"4","queued_at":1796047364,"prompt_bytes":9232}
+{"id":"fabd1f16","ended_at":1796047435,"elapsed_s":71,"outcome":"ok","detail":null}
+{"id":"c6fff8c6","kind":"ivan","task":"4","queued_at":1796047449,"prompt_bytes":13695}
+{"id":"c6fff8c6","ended_at":1796047493,"elapsed_s":44,"outcome":"ok","detail":null}
+{"id":"5623a21f","kind":"pat","task":"4","queued_at":1796047555,"prompt_bytes":20838}
+{"id":"5623a21f","ended_at":1796047565,"elapsed_s":10,"outcome":"ok","detail":"native autopilot:pat sonnet"}
+{"id":"c40dee09","kind":"ivan","task":"5","queued_at":1796047589,"prompt_bytes":23383}
+{"id":"c40dee09","ended_at":1796047656,"elapsed_s":67,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1796047900,"phase":"review","prd":"00232-zettel-date-only-origin-v1.md"}
