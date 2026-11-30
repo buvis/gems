@@ -1789,3 +1789,24 @@
 {"id":"38c58333","ended_at":1796048069,"elapsed_s":73,"outcome":"error","detail":"exit 3"}
 {"id":"9ee1a7a2","ended_at":1796048379,"elapsed_s":383,"outcome":"ok","detail":null}
 {"id":"38c58333","ended_at":1796048380,"elapsed_s":384,"outcome":"error","detail":null}
+{"id":"426fa906","kind":"tess","task":"6","queued_at":1796048583,"prompt_bytes":37019}
+{"id":"426fa906","ended_at":1796048628,"elapsed_s":45,"outcome":"ok","detail":null}
+{"id":"e2268102","kind":"tess","task":"6","queued_at":1796048661,"prompt_bytes":8248}
+{"id":"e2268102","ended_at":1796048689,"elapsed_s":28,"outcome":"ok","detail":null}
+{"id":"c26a0a77","kind":"ivan","task":"6","queued_at":1796048740,"prompt_bytes":33813}
+{"id":"c26a0a77","ended_at":1796048795,"elapsed_s":55,"outcome":"ok","detail":null}
+{"id":"4ee7c528","kind":"pat","task":"6","queued_at":1796048842,"prompt_bytes":14745}
+{"id":"4ee7c528","ended_at":1796048884,"elapsed_s":42,"outcome":"ok","detail":"native autopilot:pat at sonnet (sonnet-run.sh: OAuth session expired)"}
+{"id":"d957b349","kind":"tess","task":"6","queued_at":1796048932,"prompt_bytes":8102}
+{"id":"d957b349","ended_at":1796048952,"elapsed_s":20,"outcome":"ok","detail":null}
+{"id":"a6cb53df","kind":"ivan","task":"6","queued_at":1796048983,"prompt_bytes":9357}
+{"id":"a6cb53df","ended_at":1796049001,"elapsed_s":18,"outcome":"ok","detail":null}
+{"id":"c0ef1383","kind":"pat","task":"6","queued_at":1796049030,"prompt_bytes":4709}
+{"id":"c0ef1383","ended_at":1796049047,"elapsed_s":17,"outcome":"ok","detail":"native autopilot:pat at sonnet, resumed via SendMessage (sonnet-run.sh: OAuth session expired)"}
+{"id":"056abf00","kind":"tess","task":"7","queued_at":1796049126,"prompt_bytes":36662}
+{"id":"056abf00","ended_at":1796049148,"elapsed_s":22,"outcome":"ok","detail":null}
+{"id":"a13fd3b7","kind":"ivan","task":"7","queued_at":1796049200,"prompt_bytes":7318}
+{"id":"a13fd3b7","ended_at":1796049267,"elapsed_s":67,"outcome":"ok","detail":null}
+{"id":"add35d69","kind":"pat","task":"7","queued_at":1796049319,"prompt_bytes":12172}
+{"id":"add35d69","ended_at":1796049334,"elapsed_s":15,"outcome":"ok","detail":"native autopilot:pat at sonnet (sonnet-run.sh: OAuth session expired)"}
+{"kind":"handoff","site":"review","edge":"leave","at":1796049579,"phase":"done","prd":"00232-zettel-date-only-origin-v1.md"}

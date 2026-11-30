@@ -30,3 +30,18 @@
 
 - Ivan: imported the repository's `_rust_dict_to_zettel_data` as `repository_rust_dict_to_zettel_data` (the file has its own local copy).
 - Ivan: the Python read uses `ZettelFileParser.from_file`, like the file's other parity tests.
+
+## 6: [D1] Tail sweep: save a date-only value as a bare date on a day without local midnight (review cycle 1, R2)
+
+- Tess: `replace(...)` on a `CalendarDate` keeps the active zone's tzinfo, as the existing tests rely on.
+- Tess: two separate test methods (Havana with the note round trip, Santiago without) instead of one parametrized test.
+- Tess: the Santiago reject offsets (-03:00) were checked by hand; they are not reached until the fix lands.
+- Orchestrator: Tess's first draft expected `replace(minute=30)` in the Havana gap to save as `00:30:00-05:00`; corrected to `01:30:00-04:00` (the formatter shows the instant in the active zone).
+- Ivan: compares in UTC, because `==` between datetimes with different tzinfo objects is False when either sits in a gap (PEP 495), so the review's literal `value == calendar_date(local.date())` does not work.
+- Orchestrator: Pat's LOW (first instant built for every datetime) was a real crash, `OverflowError` for a plain year-1 datetime east of UTC; fixed with a fail-first test. The CHANGELOG stays as written: that crash never shipped.
+
+## 7: [D1] Tail sweep: share the UTC setup between the pybridge date arms (review cycle 1, R1)
+
+- Orchestrator: a behavior-preserving refactor has no red test; Tess wrote a characterization test of the bridge contract (`tzinfo is timezone.utc`, microsecond 0, `CalendarDate` vs `datetime`, list path) first, green by design.
+- Tess: one parametrized test method covers both zones (Prague, Chicago).
+- Ivan: a `UtcFields` type alias names the helper's 8-tuple (clippy type-complexity); the `CalendarDate` constructor now gets the fields as `u8` instead of `u32`, which Python reads as the same ints.
