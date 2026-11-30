@@ -1872,3 +1872,11 @@
 {"id":"b8eb1018","kind":"pat","task":"2","queued_at":1796052752,"prompt_bytes":7443}
 {"id":"b8eb1018","ended_at":1796052761,"elapsed_s":9,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1796052974,"phase":"review","prd":"00235-bim-cache-records-tzdb-release-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1796052996,"phase":"review","prd":"00235-bim-cache-records-tzdb-release-v1.md"}
+{"id":"099faf74","kind":"bob","task":"review-00235-c1-20261130","queued_at":1796053050,"prompt_bytes":13355}
+{"id":"d2ef15e6","kind":"carl","task":"review-00235-c1-20261130","queued_at":1796053050,"prompt_bytes":6642}
+{"id":"099faf74","ended_at":1796053175,"elapsed_s":125,"outcome":"error","detail":"exit 3"}
+{"id":"d2ef15e6","ended_at":1796053176,"elapsed_s":126,"outcome":"error","detail":"exit 3"}
+{"id":"099faf74","ended_at":1796053239,"elapsed_s":189,"outcome":"ok","detail":null}
+{"id":"d2ef15e6","ended_at":1796053239,"elapsed_s":189,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1796053265,"phase":"done","prd":"00235-bim-cache-records-tzdb-release-v1.md"}
