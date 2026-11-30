@@ -2025,3 +2025,4 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1796061681,"phase":"done","prd":"00244-bim-docs-create-zone-wording-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1796061708,"phase":"done","prd":"00244-bim-docs-create-zone-wording-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1796061727,"phase":"build","prd":"00244-bim-docs-create-zone-wording-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1796061742,"phase":"build","prd":"00245-bim-lookup-note-data-dates-in-zone-v1.md"}
