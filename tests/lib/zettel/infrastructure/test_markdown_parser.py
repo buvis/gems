@@ -418,12 +418,57 @@ DATE_TEXT_REJECTS: list[str] = [
     "9999-12-31T23:00:00-05:00",
 ]
 
-DATE_TEXT_CASES: list[tuple[str, tuple[datetime, timedelta] | None]] = [
-    *((text, (instant, offset)) for text, instant, offset in DATE_TEXT_ACCEPTS),
-    *((text, None) for text in DATE_TEXT_REJECTS),
+# Further texts in each accepted shape (zone Europe/Prague), so only a real parser passes.
+DATE_TEXT_MORE_ACCEPTS: list[tuple[str, datetime, timedelta]] = [
+    ("2025-03-04", _utc(2025, 3, 3, 23), WINTER),
+    ("2026-07-01", _utc(2026, 6, 30, 22), SUMMER),
+    ("2000-02-29", _utc(2000, 2, 28, 23), WINTER),
+    ("2030-10-09T", _utc(2030, 10, 8, 22), SUMMER),
+    ("2030-10-09 23:59:59", _utc(2030, 10, 9, 21, 59, 59), SUMMER),
+    ("1999-12-31T00:00:00+14:00", _utc(1999, 12, 30, 10), timedelta(hours=14)),
+    ("2026-11-17T08:37:39-03:30", _utc(2026, 11, 17, 12, 7, 39), -timedelta(hours=3, minutes=30)),
+    ("2031-05-06t17:45:12.25-07:00", _utc(2031, 5, 7, 0, 45, 12), timedelta(hours=-7)),
+    ("2012-08-15 06:05:04z", _utc(2012, 8, 15, 6, 5, 4), timedelta(0)),
+    ("2004-01-02T03:04:05.000000001Z", _utc(2004, 1, 2, 3, 4, 5), timedelta(0)),
+    ("2019-06-07 13:14:15 -0945", _utc(2019, 6, 7, 22, 59, 15), -timedelta(hours=9, minutes=45)),
+    ("2019-06-07 13:14:15 +12:15", _utc(2019, 6, 7, 0, 59, 15), timedelta(hours=12, minutes=15)),
 ]
 
-BACK_MATTER_NOTE = "---\ntitle: x\n---\n\n## Body\n\nText.\n\n---\n- seen:: 2026-11-17 08:37:39\n- day:: 2026-11-17\n"
+DATE_TEXT_MORE_REJECTS: list[str] = [
+    "2100-02-29",
+    "1900-02-29",
+    "2026-11-17T08:60:00Z",
+    "2026-11-17 08:60:00",
+]
+
+DATE_TEXT_CASES: list[tuple[str, tuple[datetime, timedelta] | None]] = [
+    *((text, (instant, offset)) for text, instant, offset in (*DATE_TEXT_ACCEPTS, *DATE_TEXT_MORE_ACCEPTS)),
+    *((text, None) for text in (*DATE_TEXT_REJECTS, *DATE_TEXT_MORE_REJECTS)),
+]
+
+EST = timedelta(hours=-5)
+EDT = timedelta(hours=-4)
+
+# Naive texts read with the zone set to America/New_York; the aware text keeps its own offset.
+NEW_YORK_ACCEPTS: list[tuple[str, datetime, timedelta]] = [
+    ("2026-11-17 08:37:39", _utc(2026, 11, 17, 13, 37, 39), EST),
+    ("2026-07-01 08:00:00", _utc(2026, 7, 1, 12), EDT),
+    ("2026-12-01", _utc(2026, 12, 1, 5), EST),
+    ("2026-12-01T", _utc(2026, 12, 1, 5), EST),
+    ("2026-07-01", _utc(2026, 7, 1, 4), EDT),
+    ("2026-11-17T08:37:39+05:30", _utc(2026, 11, 17, 3, 7, 39), IST),
+]
+
+BACK_MATTER_NOTE = (
+    "---\ntitle: x\n---\n\n## Body\n\nText.\n\n---\n"
+    "- seen:: 2026-11-17 08:37:39\n- day:: 2026-11-17\n- stamp:: 2026-11-17T08:37:39Z\n- due:: 2026-12-01T\n"
+)
+BACK_MATTER_LINES = [
+    "- seen:: 2026-11-17 08:37:39",
+    "- day:: 2026-11-17",
+    "- stamp:: 2026-11-17T08:37:39Z",
+    "- due:: 2026-12-01T",
+]
 
 
 class TestDateTextRule:
@@ -432,27 +477,44 @@ class TestDateTextRule:
     def test_date_text_forms_match_rust(
         self, text: str, expected: tuple[datetime, timedelta] | None, quote: str
     ) -> None:
-        metadata = _front_matter(f"title: Dates\nwhen: {quote}{text}{quote}\ncount: 7")
+        scalar = f"{quote}{text}{quote}"
+        metadata = _front_matter(
+            f"title: Dates\nwhen: {scalar}\nlog:\n  - {scalar}\nmeta:\n  inner:\n    at: {scalar}\ncount: 7"
+        )
 
         assert metadata["title"] == "Dates"
         assert metadata["count"] == 7
-        value = metadata["when"]
-        if expected is None:
-            assert isinstance(value, str)
-            assert value == text
-            return
-        instant, offset = expected
+        assert len(metadata["log"]) == 1
+        for value in (metadata["when"], metadata["log"][0], metadata["meta"]["inner"]["at"]):
+            if expected is None:
+                assert isinstance(value, str)
+                assert value == text
+                continue
+            instant, offset = expected
+            assert _utc_instant(value) == instant
+            assert value.utcoffset() == offset
+            assert value.microsecond == 0
+
+    @pytest.mark.parametrize("quote", ['"', ""], ids=["quoted", "unquoted"])
+    @pytest.mark.parametrize(("text", "instant", "offset"), NEW_YORK_ACCEPTS, ids=[t for t, _, _ in NEW_YORK_ACCEPTS])
+    def test_date_text_follows_the_configured_zone(
+        self, text: str, instant: datetime, offset: timedelta, quote: str
+    ) -> None:
+        set_naive_timezone("America/New_York")
+        value = _front_matter(f"when: {quote}{text}{quote}")["when"]
+
         assert _utc_instant(value) == instant
         assert value.utcoffset() == offset
-        assert value.microsecond == 0
 
     def test_back_matter_values_keep_their_text(self) -> None:
         parsed = MarkdownZettelFileParser.parse(BACK_MATTER_NOTE)
 
-        assert parsed.reference == {"seen": "2026-11-17 08:37:39", "day": "2026-11-17"}
-        assert isinstance(parsed.reference["seen"], str)
-        assert isinstance(parsed.reference["day"], str)
+        assert parsed.reference == {
+            "seen": "2026-11-17 08:37:39",
+            "day": "2026-11-17",
+            "stamp": "2026-11-17T08:37:39Z",
+            "due": "2026-12-01T",
+        }
+        assert all(isinstance(value, str) for value in parsed.reference.values())
         written = format_reference(parsed.reference).splitlines()
-        assert "- seen:: 2026-11-17 08:37:39" in written
-        assert "- day:: 2026-11-17" in written
-        assert written.index("- seen:: 2026-11-17 08:37:39") < written.index("- day:: 2026-11-17")
+        assert [line for line in written if line in BACK_MATTER_LINES] == BACK_MATTER_LINES
