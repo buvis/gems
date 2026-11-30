@@ -1624,3 +1624,17 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1796036403,"phase":"done","prd":"00227-rust-front-matter-trailing-empty-key-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1796036470,"phase":"done","prd":"00227-rust-front-matter-trailing-empty-key-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1796036505,"phase":"build","prd":"00227-rust-front-matter-trailing-empty-key-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1796036533,"phase":"build","prd":"00228-rust-filename-unicode-digits-v1.md"}
+{"id":"4a0ba222","kind":"tess","task":"1","queued_at":1796036655,"prompt_bytes":13484}
+{"id":"4a0ba222","ended_at":1796036723,"elapsed_s":68,"outcome":"ok","detail":null}
+{"id":"3dc0f6cd","kind":"devon","task":"1","queued_at":1796036744,"prompt_bytes":3223}
+{"id":"3dc0f6cd","ended_at":1796036902,"elapsed_s":158,"outcome":"ok","detail":null}
+{"id":"a667f4cb","kind":"tess","task":"1","queued_at":1796036916,"prompt_bytes":8496}
+{"id":"a667f4cb","ended_at":1796037026,"elapsed_s":110,"outcome":"ok","detail":null}
+{"id":"6d2e0947","kind":"ivan","task":"1","queued_at":1796037048,"prompt_bytes":12555}
+{"id":"6d2e0947","ended_at":1796037081,"elapsed_s":33,"outcome":"ok","detail":null}
+{"id":"f632e8d7","kind":"pat","task":"1","queued_at":1796037101,"prompt_bytes":18627}
+{"id":"f632e8d7","ended_at":1796037211,"elapsed_s":110,"outcome":"ok","detail":null}
+{"id":"07d88608","kind":"ivan","task":"2","queued_at":1796037268,"prompt_bytes":19790}
+{"id":"07d88608","ended_at":1796037310,"elapsed_s":42,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1796038033,"phase":"review","prd":"00228-rust-filename-unicode-digits-v1.md"}
