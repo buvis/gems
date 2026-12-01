@@ -152,6 +152,33 @@ class TestIngestPayload:
         assert "concept-type" in wire_schema(NoteEdit)["properties"]
         assert {"new-note", "new-claim"} <= set(wire_schema(ConflictEntry)["properties"])
         assert "new_note" not in wire_schema(ConflictEntry)["properties"]
+
+    @pytest.mark.parametrize(
+        ("section", "concept_type", "claims"),
+        [
+            ("notes", "thesis", []),
+            ("notes", "argument", []),
+            ("notes", "aporia", [{"id": "c9", "statement": "x"}]),
+            ("notes", "question", [{"id": f"c{n}", "statement": "x"} for n in range(4)]),
+            ("edits", "observation", []),
+            ("edits", "aporia", [{"id": "c9", "statement": "x"}]),
+        ],
+    )
+    def test_payload_rejects_a_claims_list_the_validator_would_reject(
+        self, section: str, concept_type: str, claims: list[dict[str, str]]
+    ) -> None:
+        data = self._data()
+        data[section][0] = {**data[section][0], "concept-type": concept_type, "claims": claims}
+        with pytest.raises(ValidationError):
+            IngestPayload.model_validate(data)
+
+    def test_wire_schema_requires_claims_on_a_claim_bearing_note(self) -> None:
+        # A grammar-constrained backend follows the wire schema, so the rule must live there.
+        defs = wire_schema(IngestPayload)["$defs"]
+        bearing = defs["BearingNoteDraft"]
+        assert "claims" in bearing["required"]
+        assert bearing["properties"]["claims"]["minItems"] == 1
+        assert defs["AporiaNoteDraft"]["properties"]["claims"]["maxItems"] == 0
         assert "new-note" in wire_schema(CorroborationEntry)["properties"]
 
     def test_valid_payload_parses_aliases_and_defaults(self) -> None:

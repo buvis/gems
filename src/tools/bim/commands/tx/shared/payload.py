@@ -7,7 +7,7 @@ and the wire schema carries the hyphenated aliases.
 from __future__ import annotations
 
 from enum import Enum
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -90,6 +90,47 @@ class NoteEdit(BaseModel):
     body: str = Field(min_length=1)
 
 
+# The validator's claim rule, encoded in the wire schema so a grammar-constrained
+# backend cannot return what ``validator._check_claims`` rejects: a claim-bearing
+# note holds 1 to 3 claims, an aporia none, a question or example up to 3.
+_Bearing = Literal[ConceptType.THESIS, ConceptType.ARGUMENT, ConceptType.OBSERVATION]
+_Open = Literal[ConceptType.QUESTION, ConceptType.EXAMPLE]
+
+
+class BearingNoteDraft(NoteDraft):
+    concept_type: _Bearing = Field(alias="concept-type")
+    claims: list[PayloadClaim] = Field(min_length=1, max_length=3)
+
+
+class AporiaNoteDraft(NoteDraft):
+    concept_type: Literal[ConceptType.APORIA] = Field(alias="concept-type")
+    claims: list[PayloadClaim] = Field(default_factory=list, max_length=0)
+
+
+class OpenNoteDraft(NoteDraft):
+    concept_type: _Open = Field(alias="concept-type")
+    claims: list[PayloadClaim] = Field(default_factory=list, max_length=3)
+
+
+class BearingNoteEdit(NoteEdit):
+    concept_type: _Bearing = Field(alias="concept-type")
+    claims: list[PayloadClaim] = Field(min_length=1, max_length=3)
+
+
+class AporiaNoteEdit(NoteEdit):
+    concept_type: Literal[ConceptType.APORIA] = Field(alias="concept-type")
+    claims: list[PayloadClaim] = Field(default_factory=list, max_length=0)
+
+
+class OpenNoteEdit(NoteEdit):
+    concept_type: _Open = Field(alias="concept-type")
+    claims: list[PayloadClaim] = Field(default_factory=list, max_length=3)
+
+
+AnyNoteDraft = Annotated[BearingNoteDraft | AporiaNoteDraft | OpenNoteDraft, Field(discriminator="concept_type")]
+AnyNoteEdit = Annotated[BearingNoteEdit | AporiaNoteEdit | OpenNoteEdit, Field(discriminator="concept_type")]
+
+
 class ConflictShape(str, Enum):
     """How a new note meets an existing claim it conflicts with."""
 
@@ -134,8 +175,8 @@ class IngestPayload(BaseModel):
 
     model_config = _STRICT
 
-    notes: list[NoteDraft] = Field(default_factory=list)
-    edits: list[NoteEdit] = Field(default_factory=list)
+    notes: list[AnyNoteDraft] = Field(default_factory=list)
+    edits: list[AnyNoteEdit] = Field(default_factory=list)
     conflicts: list[ConflictEntry] = Field(default_factory=list)
     corroborations: list[CorroborationEntry] = Field(default_factory=list)
 
