@@ -1,16 +1,14 @@
 from __future__ import annotations
 
-import json
-import os
 import re
 import shutil
 import subprocess
-from datetime import date, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from buvis.pybase.filesystem.atomic_write import atomic_write_text
 
+from sysup.deferral import Deferrals
 from sysup.step_result import StepResult
 
 if TYPE_CHECKING:
@@ -21,29 +19,7 @@ __all__ = ["PipxPython"]
 _DEFAULT_CONFIG = "~/.config/mise/config.toml"
 _PIN = re.compile(r'^"(pipx:[^"]+)" = .*--managed-python --python (\d+\.\d+)', re.MULTILINE)
 _MINOR = re.compile(r"^(\d+\.\d+)")
-_RETRY_AFTER = timedelta(days=7)
-
-
-def _deferral_path() -> Path:
-    xdg = os.environ.get("XDG_STATE_HOME")
-    base = Path(xdg) if xdg else Path.home() / ".local" / "state"
-    return base / "sysup" / "pipx_python_deferred.json"
-
-
-def _read_deferrals() -> dict[str, str]:
-    try:
-        data = json.loads(_deferral_path().read_text())
-    except (OSError, ValueError):
-        return {}
-    return (
-        {k: v for k, v in data.items() if isinstance(k, str) and isinstance(v, str)} if isinstance(data, dict) else {}
-    )
-
-
-def _write_deferrals(data: dict[str, str]) -> None:
-    path = _deferral_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    atomic_write_text(path, json.dumps(data, indent=2))
+_DEFERRALS = Deferrals("pipx_python")
 
 
 def _set_pin(path: Path, tool: str, version: str) -> None:
@@ -117,30 +93,18 @@ class PipxPython:
     def _move(self: PipxPython, mise: str, path: Path, tool: str, old: str, target: str) -> StepResult:
         label = f"{tool} (python {old} -> {target})"
         key = f"{tool}|{target}"
-        deferrals = _read_deferrals()
-        since = deferrals.get(key)
-        if since is not None:
-            try:
-                retry_on = date.fromisoformat(since) + _RETRY_AFTER
-            except ValueError:
-                retry_on = date.min
-            if date.today() < retry_on:
-                return StepResult(
-                    label,
-                    success=True,
-                    status="warned",
-                    message=f"kept on python {old}, python {target} install failed {since}; retry {retry_on}",
-                )
+        held = _DEFERRALS.hold(key, label, f"kept on python {old}", target)
+        if held is not None:
+            return held
         _set_pin(path, tool, target)
         result = subprocess.run([mise, "install", "-f", tool], capture_output=True, text=True, check=False)
         if result.returncode == 0:
-            if deferrals.pop(key, None) is not None:
-                _write_deferrals(deferrals)
+            _DEFERRALS.clear(key)
             return StepResult(label, success=True)
 
         message = result.stderr.strip() or "unknown error"
         _set_pin(path, tool, old)
-        _write_deferrals({**deferrals, key: date.today().isoformat()})
+        _DEFERRALS.record(key)
         restore = subprocess.run([mise, "install", "-f", tool], capture_output=True, text=True, check=False)
         state = f"kept on python {old}" if restore.returncode == 0 else f"reinstall on python {old} also failed"
         return StepResult(label, success=False, message=f"{state}: {message}")
