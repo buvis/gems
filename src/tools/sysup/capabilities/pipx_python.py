@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from buvis.pybase.filesystem.atomic_write import atomic_write_text
 
 from sysup.capabilities._spawn import child_kwargs
+from sysup.deferral import Deferrals
 from sysup.step_result import StepResult
 
 if TYPE_CHECKING:
@@ -19,6 +20,7 @@ __all__ = ["PipxPython"]
 _DEFAULT_CONFIG = "~/.config/mise/config.toml"
 _PIN = re.compile(r'^"(pipx:[^"]+)" = .*--managed-python --python (\d+\.\d+)', re.MULTILINE)
 _MINOR = re.compile(r"^(\d+\.\d+)")
+_DEFERRALS = Deferrals("pipx_python")
 
 
 def _set_pin(path: Path, tool: str, version: str) -> None:
@@ -33,7 +35,9 @@ class PipxPython:
     touched, in the mise config and in its ``config.local.toml`` sibling. Each
     stale pin is rewritten in the file it came from and the tool is reinstalled;
     a tool that fails to install on the new minor is reverted to its old pin and
-    reinstalled there, so one bad wheel never leaves it broken.
+    reinstalled there, so one bad wheel never leaves it broken. A failed move is
+    remembered per tool and target minor: for seven days later runs skip it with
+    a non-red ``warned`` step, then retry, so the hold expires by itself.
     """
 
     @property
@@ -92,15 +96,21 @@ class PipxPython:
 
     def _move(self: PipxPython, mise: str, path: Path, tool: str, old: str, target: str) -> StepResult:
         label = f"{tool} (python {old} -> {target})"
+        key = f"{tool}|{target}"
+        held = _DEFERRALS.hold(key, label, f"kept on python {old}", target)
+        if held is not None:
+            return held
         _set_pin(path, tool, target)
         result = subprocess.run(
             [mise, "install", "-f", tool], capture_output=True, text=True, check=False, **child_kwargs()
         )
         if result.returncode == 0:
+            _DEFERRALS.clear(key)
             return StepResult(label, success=True)
 
         message = result.stderr.strip() or "unknown error"
         _set_pin(path, tool, old)
+        _DEFERRALS.record(key)
         restore = subprocess.run(
             [mise, "install", "-f", tool], capture_output=True, text=True, check=False, **child_kwargs()
         )

@@ -11,6 +11,7 @@ import tomllib
 from buvis.pybase.filesystem import atomic_write_bytes
 
 from sysup.capabilities._spawn import child_kwargs
+from sysup.deferral import Deferrals
 from sysup.step_result import StepResult
 
 if TYPE_CHECKING:
@@ -20,6 +21,7 @@ __all__ = ["UvToolPython"]
 
 _MINOR = re.compile(r"^(\d+\.\d+)")
 _VERSION = re.compile(r"(\d+\.\d+)(?:\.\d+)?(?:(?:a|b|rc)\d+)?")
+_DEFERRALS = Deferrals("uv_tool_python")
 _VENV_VERSION = re.compile(r"^version(?:_info)?\s*=\s*(\d+\.\d+)", re.MULTILINE)
 
 
@@ -135,12 +137,17 @@ class UvToolPython:
 
     def _move(self: UvToolPython, uv: str, tool: str, old: str | None, target: str, receipt: Path) -> StepResult:
         label = f"{tool} (python {old or 'unpinned'} -> {target})"
+        key = f"{tool}|{target}"
+        held = _DEFERRALS.hold(key, label, f"kept on python {old}" if old else "kept unpinned", target)
+        if held is not None:
+            return held
         try:
             saved = receipt.read_bytes()
         except OSError:
             saved = None
         error = _run_install([uv, "tool", "upgrade", "--python", target, tool])
         if error is None:
+            _DEFERRALS.clear(key)
             return StepResult(label, success=True)
         # uv deletes the whole tool directory, receipt included, before it syncs the new environment.
         if saved is not None and not receipt.exists():
@@ -153,6 +160,7 @@ class UvToolPython:
             rollback.extend(["--python", old])
         recovery = _run_install([*rollback, tool])
         if recovery is None:
+            _DEFERRALS.record(key)
             state = f"kept on python {old}" if old else "kept unpinned"
         else:
             state = f"reinstall on python {old} also failed" if old else "unpinned reinstall also failed"
