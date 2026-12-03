@@ -77,6 +77,7 @@
 <li class="toctree-l4"><a class="reference internal" href="#usage">Usage</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#configuration">Configuration</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#priming-sudo">Priming sudo</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#runs-without-sudo">Runs without sudo</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#run-logs">Run logs</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#attention">Attention</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#expiry-items">Expiry items</a></li>
@@ -134,7 +135,8 @@ sysup<span class="w"> </span>--only<span class="w"> </span>brew,helm<span class=
 sysup<span class="w"> </span>--tag<span class="w"> </span>python<span class="w">        </span><span class="c1"># run only entries carrying this tag</span>
 sysup<span class="w"> </span>--list<span class="w">              </span><span class="c1"># print the resolved plan for this host, run nothing</span>
 sysup<span class="w"> </span>--dry-run<span class="w">           </span><span class="c1"># show what would run without running it</span>
-sysup<span class="w"> </span>status<span class="w">              </span><span class="c1"># read unresolved attention without running updates</span>
+sysup<span class="w"> </span>--unattended<span class="w">        </span><span class="c1"># never prompt or use sudo (shell hooks, cron)</span>
+sysup<span class="w"> </span>status<span class="w">             </span><span class="c1"># read unresolved attention without running updates</span>
 sysup<span class="w"> </span>refresh<span class="w"> </span>gh-agent<span class="w">    </span><span class="c1"># walk through renewing a tracked credential on this terminal</span>
 </pre></div>
 </div>
@@ -221,7 +223,10 @@ multi-command shell line may keep running</p></td>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">continue_on_error</span></code></p></td>
 <td><p>if true, a failed step does not abort the entry (default false)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tags</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sudo</span></code></p></td>
+<td><p>if true, every step of the entry may need sudo (default false)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tags</span></code></p></td>
 <td><p>list of strings for <code class="docutils literal notranslate"><span class="pre">--tag</span></code> filtering</p></td>
 </tr>
 </tbody>
@@ -232,12 +237,15 @@ multi-command step at its first failure and <code class="docutils literal notran
 command anywhere in a pipe fail the step. An argv array runs that one program
 directly, with no shell. Either form may be written as an object to add
 <code class="docutils literal notranslate"><span class="pre">env</span></code>, merged over the parent environment for that step only (<code class="docutils literal notranslate"><span class="pre">~</span></code> in a
-value is expanded); this is the same shape as a refresh command, minus
-<code class="docutils literal notranslate"><span class="pre">stdin</span></code>:</p>
+value is expanded), or <code class="docutils literal notranslate"><span class="pre">sudo:</span> <span class="pre">true</span></code> for a step that may call sudo itself or
+through a tool (see <a class="reference internal" href="#runs-without-sudo">Runs without sudo</a>). This is the same shape as a refresh
+command, with <code class="docutils literal notranslate"><span class="pre">sudo</span></code> instead of <code class="docutils literal notranslate"><span class="pre">stdin</span></code>:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">brew</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">steps</span><span class="p">:</span>
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">brew update</span>
-<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS=1 brew upgrade --quiet</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">brew upgrade --formula --quiet</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">argv</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">brew upgrade --cask --quiet</span><span class="w">     </span><span class="c1"># a cask installer may call sudo</span>
+<span class="w">      </span><span class="nt">sudo</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">brew</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">cleanup</span><span class="p p-Indicator">]</span><span class="w">                       </span><span class="c1"># exact argv, no shell</span>
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">argv</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">brew doctor</span>
 <span class="w">      </span><span class="nt">env</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> HOMEBREW_NO_AUTO_UPDATE</span><span class="p">:</span><span class="w"> </span><span class="s">"1"</span><span class="w"> </span><span class="p p-Indicator">}</span>
@@ -338,19 +346,20 @@ the dotfiles repo and is backed up with the machine.</p>
 </section>
 <section id="priming-sudo">
 <h2>Priming sudo<a class="headerlink" href="#priming-sudo" title="Link to this heading"></a></h2>
-<p>An entry that sets <code class="docutils literal notranslate"><span class="pre">sudo:</span> <span class="pre">true</span></code>, or any of whose steps contains the word
-<code class="docutils literal notranslate"><span class="pre">sudo</span></code>, needs a cached sudo ticket:</p>
+<p>An entry that sets <code class="docutils literal notranslate"><span class="pre">sudo:</span> <span class="pre">true</span></code>, or any of whose steps sets <code class="docutils literal notranslate"><span class="pre">sudo:</span> <span class="pre">true</span></code> or
+contains the word <code class="docutils literal notranslate"><span class="pre">sudo</span></code>, needs a cached sudo ticket:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">commands</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">brew</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">order</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10</span>
-<span class="w">    </span><span class="nt">sudo</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">          </span><span class="c1"># at least one cask needs sudo partway through</span>
-<span class="w">    </span><span class="nt">interactive</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">   </span><span class="c1"># brew resets the ticket, so its prompt must be visible</span>
 <span class="w">    </span><span class="nt">steps</span><span class="p">:</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">brew upgrade --no-ask</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">brew upgrade --formula --no-ask</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">argv</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">brew upgrade --cask --no-ask</span>
+<span class="w">        </span><span class="nt">sudo</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">      </span><span class="c1"># a cask may need sudo partway through</span>
 </pre></div>
 </div>
-<p>Priming only runs when stdin is a TTY and at least one selected entry needs
-sudo; <code class="docutils literal notranslate"><span class="pre">--list</span></code> and <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> never prime. Before the first command runs,
+<p>Priming only runs when stdin is a TTY, at least one selected entry needs
+sudo, and elevation is allowed (see <a class="reference internal" href="#runs-without-sudo">Runs without sudo</a>); <code class="docutils literal notranslate"><span class="pre">--list</span></code> and
+<code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> never prime. Before the first command runs,
 <code class="docutils literal notranslate"><span class="pre">sysup</span></code> prompts for your password to cache a sudo ticket, then refreshes it
 in the background every 60 seconds (past sudo’s 5-minute timeout) for the rest
 of the run, stopping the refresher in a <code class="docutils literal notranslate"><span class="pre">finally</span></code> so a <code class="docutils literal notranslate"><span class="pre">Ctrl-C</span></code> between
@@ -362,16 +371,58 @@ themselves as before, exactly as if priming were never configured;</p></li>
 </ul>
 <p>Homebrew resets the sudo ticket before its first sudo call (<code class="docutils literal notranslate"><span class="pre">sudo</span>
 <span class="pre">--reset-timestamp</span></code>), so priming does not carry over to <code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">upgrade</span></code>: a cask
-that needs sudo prompts for the password again. The bundled <code class="docutils literal notranslate"><span class="pre">brew</span></code> entry
-therefore sets <code class="docutils literal notranslate"><span class="pre">interactive:</span> <span class="pre">true</span></code>, so that prompt shows in the terminal. In
-captured mode the spinner hides it and the run appears to hang. On a TTY
-Homebrew also asks “Do you want to proceed with the upgrade?”, so the entry
-passes <code class="docutils literal notranslate"><span class="pre">--no-ask</span></code>.</p>
+that needs sudo prompts for the password again. A step with <code class="docutils literal notranslate"><span class="pre">sudo:</span> <span class="pre">true</span></code>
+therefore runs on the terminal like an <code class="docutils literal notranslate"><span class="pre">interactive</span></code> entry, so that prompt
+shows. In captured mode the spinner hides it and the run appears to hang. On a
+TTY Homebrew also asks “Do you want to proceed with the upgrade?”, so the
+bundled cask step passes <code class="docutils literal notranslate"><span class="pre">--no-ask</span></code>.</p>
 <p>A missing <code class="docutils literal notranslate"><span class="pre">sudo</span></code> binary or a declined prompt is not an error — it is the
 same as skipping priming. Each sudo-needing step still only inherits its
 own child’s stdin when it runs (the <code class="docutils literal notranslate"><span class="pre">interactive</span></code> scope is per step, not
 shared across the whole run), so priming only ever affects whether that step
 is prompted again.</p>
+</section>
+<section id="runs-without-sudo">
+<h2>Runs without sudo<a class="headerlink" href="#runs-without-sudo" title="Link to this heading"></a></h2>
+<p>Two switches turn elevation off for a run:</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">sysup</span> <span class="pre">--unattended</span></code> is for a shell hook, cron job or any run with no
+person to answer a prompt. It works the same with or without a TTY.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">elevation:</span> <span class="pre">never</span></code> is a host policy for a machine where sudo is not
+allowed. It applies to every run on that host, attended or not, even with a
+TTY or a cached sudo ticket. Set it in the machine-local file so the shared
+config and hook stay the same on every machine:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># ~/.local/.config/buvis/buvis-sysup.yaml  (machine-local, never `dot add`ed)</span>
+<span class="nt">elevation</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">never</span>
+</pre></div>
+</div>
+</li>
+</ul>
+<p>With elevation off, sysup:</p>
+<ul class="simple">
+<li><p>does not prime sudo;</p></li>
+<li><p>skips each entry with <code class="docutils literal notranslate"><span class="pre">sudo:</span> <span class="pre">true</span></code>, and each step with <code class="docutils literal notranslate"><span class="pre">sudo:</span> <span class="pre">true</span></code> or the
+word <code class="docutils literal notranslate"><span class="pre">sudo</span></code>, then runs the rest of the entry and the plan. The bundled
+<code class="docutils literal notranslate"><span class="pre">brew</span></code> entry upgrades formulae and skips only the cask upgrade;</p></li>
+<li><p>runs every captured step, and every program a <code class="docutils literal notranslate"><span class="pre">use:</span></code> capability starts,
+with <code class="docutils literal notranslate"><span class="pre">/dev/null</span></code> as stdin, in a new session with no controlling terminal.
+sudo cannot prompt there, and a ticket cached for your terminal does not
+apply, so an indirect sudo call fails instead of waiting for a password. A
+tool’s own credential prompt (pip asking for an index password) fails the
+same way.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">--unattended</span></code> also skips <code class="docutils literal notranslate"><span class="pre">interactive</span></code> entries (such as <code class="docutils literal notranslate"><span class="pre">npm-check</span> <span class="pre">-gu</span></code>),
+because no person can answer them. Under <code class="docutils literal notranslate"><span class="pre">elevation:</span> <span class="pre">never</span></code> alone, an attended
+run still gives those entries the terminal. sysup cannot stop a program on your
+terminal from calling sudo itself.</p>
+<p>A skip prints <code class="docutils literal notranslate"><span class="pre">&lt;entry&gt;</span> <span class="pre">skipped</span> <span class="pre">...:</span> <span class="pre">needs</span> <span class="pre">sudo</span> <span class="pre">(unattended</span> <span class="pre">run)</span></code> (or
+<code class="docutils literal notranslate"><span class="pre">(elevation:</span> <span class="pre">never)</span></code>, or <code class="docutils literal notranslate"><span class="pre">needs</span> <span class="pre">a</span> <span class="pre">terminal</span></code>) and has the status
+<code class="docutils literal notranslate"><span class="pre">skipped</span></code>. It never fails the run. An entry that also failed or warned keeps
+that status, with the skip note added to its message. An entry whose only
+outcome is a skip is treated as not checked this run, so its attention entry
+(see <a class="reference internal" href="#attention">Attention</a>) stays as it was and a skip cannot clear an earlier failure.</p>
+<p>A shell hook can run the daily maintenance with one line, for example
+<code class="docutils literal notranslate"><span class="pre">sysup</span> <span class="pre">--unattended</span></code>. It does not need to know which entries need sudo.</p>
 </section>
 <section id="run-logs">
 <h2>Run logs<a class="headerlink" href="#run-logs" title="Link to this heading"></a></h2>
