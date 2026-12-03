@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from buvis.pybase.filesystem.atomic_write import atomic_write_text
 
+from sysup.capabilities._spawn import child_kwargs
 from sysup.deferral import Deferrals
 from sysup.step_result import StepResult
 
@@ -69,7 +70,9 @@ class PipxPython:
             yield StepResult("pipx python", success=True, message=f"all pinned pipx tools on python {target}")
             return
 
-        install = subprocess.run([uv, "python", "install", target], capture_output=True, text=True, check=False)
+        install = subprocess.run(
+            [uv, "python", "install", target], capture_output=True, text=True, check=False, **child_kwargs()
+        )
         if install.returncode != 0:
             message = install.stderr.strip() or "unknown error"
             yield StepResult("pipx python", success=False, message=f"uv python install {target} failed: {message}")
@@ -86,6 +89,7 @@ class PipxPython:
             text=True,
             check=False,
             cwd=Path.home(),
+            **child_kwargs(),
         )
         match = _MINOR.match(result.stdout.strip()) if result.returncode == 0 else None
         return match.group(1) if match else None
@@ -97,7 +101,9 @@ class PipxPython:
         if held is not None:
             return held
         _set_pin(path, tool, target)
-        result = subprocess.run([mise, "install", "-f", tool], capture_output=True, text=True, check=False)
+        result = subprocess.run(
+            [mise, "install", "-f", tool], capture_output=True, text=True, check=False, **child_kwargs()
+        )
         if result.returncode == 0:
             _DEFERRALS.clear(key)
             return StepResult(label, success=True)
@@ -105,6 +111,8 @@ class PipxPython:
         message = result.stderr.strip() or "unknown error"
         _set_pin(path, tool, old)
         _DEFERRALS.record(key)
-        restore = subprocess.run([mise, "install", "-f", tool], capture_output=True, text=True, check=False)
+        restore = subprocess.run(
+            [mise, "install", "-f", tool], capture_output=True, text=True, check=False, **child_kwargs()
+        )
         state = f"kept on python {old}" if restore.returncode == 0 else f"reinstall on python {old} also failed"
         return StepResult(label, success=False, message=f"{state}: {message}")

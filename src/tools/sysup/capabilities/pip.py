@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from sysup.capabilities._spawn import child_kwargs
 from sysup.step_result import StepResult
 
 if TYPE_CHECKING:
@@ -27,6 +28,7 @@ def _find_interpreters() -> list[tuple[str, str]]:
             capture_output=True,
             text=True,
             check=False,
+            **child_kwargs(),
         )
         if result.returncode == 0:
             try:
@@ -79,6 +81,7 @@ class PipOutdated:
             capture_output=True,
             text=True,
             check=False,
+            **child_kwargs(),
         )
         if probe.returncode != 0:
             return [
@@ -94,6 +97,7 @@ class PipOutdated:
             capture_output=True,
             text=True,
             check=False,
+            **child_kwargs(),
         )
         if update_pip.returncode == 0:
             steps.append(StepResult(f"pip ({name})", success=True))
@@ -106,6 +110,7 @@ class PipOutdated:
             capture_output=True,
             text=True,
             check=False,
+            **child_kwargs(),
         )
         if outdated_result.returncode != 0:
             message = outdated_result.stderr.strip() or "unknown error"
@@ -154,6 +159,7 @@ class PipOutdated:
                 capture_output=True,
                 text=True,
                 check=False,
+                **child_kwargs(),
             )
             label = f"{package_name} ({name})"
             if package_update.returncode == 0:

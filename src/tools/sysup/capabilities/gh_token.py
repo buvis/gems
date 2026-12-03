@@ -8,6 +8,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from sysup.capabilities._spawn import child_kwargs
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
@@ -97,6 +99,7 @@ class GhTokenExpiry:
             text=True,
             check=False,
             timeout=_GH_TIMEOUT,
+            **child_kwargs(),
         )
         if user.returncode != 0:
             return f"gh api user failed: {user.stderr.strip()}"
@@ -118,6 +121,7 @@ class GhTokenExpiry:
             text=True,
             check=False,
             timeout=_GH_TIMEOUT,
+            **child_kwargs(),
         )
         if grant.returncode != 0:
             return f"grant broken: gh api {probe}: {grant.stderr.strip()}"
