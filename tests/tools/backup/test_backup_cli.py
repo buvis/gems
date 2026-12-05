@@ -140,8 +140,8 @@ class TestBackupCliRun:
 
 class TestBackupCliList:
     def test_list_prints_plan_and_runs_nothing(self, runner) -> None:
-        cfg = _cfg({"git-src": {"use": "tar-archive", "order": 10}})
-        plan = [("git-src", cfg.instances["git-src"])]
+        cfg = _cfg({"docs[old]": {"use": "tar-archive", "order": 10, "tags": ["daily", "offsite"]}})
+        plan = [("docs[old]", cfg.instances["docs[old]"])]
         with (
             patch("backup.config.load_config", return_value=cfg),
             patch("backup.config.applicable_instances", return_value=plan),
@@ -149,7 +149,7 @@ class TestBackupCliList:
         ):
             result = runner.invoke(cli, ["--list"])
         assert result.exit_code == 0
-        assert "git-src" in result.output
+        assert "docs[old]  (use:tar-archive) [tags: daily, offsite]" in result.output
         assert mock_run.call_count == 0
 
     def test_list_empty_plan(self, runner) -> None:

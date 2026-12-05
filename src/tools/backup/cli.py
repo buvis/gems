@@ -177,7 +177,7 @@ def _list_instances(plan: list[tuple[str, BackupInstance]]) -> None:
         console.info("no configured instances")
     else:
         for name, instance in plan:
-            console.info(_describe(name, instance))
+            console.info(escape(_describe(name, instance)))
 
 
 def _load_config(ctx: click.Context) -> BackupConfig | None:
@@ -310,7 +310,7 @@ def _run_plan(
                     message += f"  ({entry.reason})"
                 if entry.replaces:
                     message += "  [replaces existing]"
-                console.info(message)
+                console.info(escape(message))
             return any(entry.status == "fail" for entry in entries)
         steps = runner.run(plan)
         try:
