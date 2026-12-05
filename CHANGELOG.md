@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: a note file name whose id uses non-ASCII digits (for example fullwidth) reads its date and its seconds suffix by value, so seconds below 60 are no longer turned into 59
 - **bim**: keep digits that appear later in a note's file name in the title derived from it (only a leading date is removed)
 - **bim**: keep a note's front matter when its last line is an empty field such as `tags:`; the Rust parser dropped all of it
+- **bim**: preserve trailing spaces in a literal front-matter value without adding a line break.
 - **bim**: read the date from a file name written with non-ASCII digits (for example fullwidth) in the Rust parser too, as the Python parser already does
 - **braid**: save completed stale-link removals even when sync later refuses a changed path, and skip state writes on unchanged syncs.
 - **dot**: print `dot run` output with bracketed paths and emoji codes intact, without a Rich markup crash.

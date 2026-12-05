@@ -35,14 +35,25 @@ pub fn extract_metadata(content: &str, tz: Tz) -> (Option<IndexMap<String, YamlV
     (Some(metadata), without)
 }
 
-/// Kind and start offset of the final token of `src`, when it reaches the end of the input.
-fn last_token(src: &str) -> Option<(SyntaxKind, usize)> {
-    fn walk(node: &GreenNode, mut offset: usize, last: &mut Option<(SyntaxKind, usize, usize)>) {
+/// Kind, start and parent entry of the final token when it reaches the end of the input.
+fn last_token(src: &str) -> Option<(SyntaxKind, usize, usize)> {
+    fn walk(
+        node: &GreenNode,
+        mut offset: usize,
+        mut entry: usize,
+        last: &mut Option<(SyntaxKind, usize, usize, usize)>,
+    ) {
+        if matches!(
+            node.kind(),
+            SyntaxKind::MappingEntry | SyntaxKind::SequenceItem
+        ) {
+            entry = offset;
+        }
         for child in node.children() {
             match child {
-                GreenChild::Node(inner) => walk(inner, offset, last),
+                GreenChild::Node(inner) => walk(inner, offset, entry, last),
                 GreenChild::Token { kind, len } => {
-                    *last = Some((*kind, offset, offset + *len as usize))
+                    *last = Some((*kind, offset, offset + *len as usize, entry))
                 }
             }
             offset += child.text_len();
@@ -50,20 +61,48 @@ fn last_token(src: &str) -> Option<(SyntaxKind, usize)> {
     }
     let doc = parse_document(src).ok()?;
     let mut last = None;
-    walk(doc.syntax(), 0, &mut last);
-    last.filter(|&(_, _, end)| end == src.len())
-        .map(|(kind, start, _)| (kind, start))
+    walk(doc.syntax(), 0, 0, &mut last);
+    last.filter(|&(_, _, end, _)| end == src.len())
+        .map(|(kind, start, _, entry)| (kind, start, entry))
 }
 
-/// Insert a strip-chomp `-` into a block scalar header unless it already has a chomp indicator.
-fn strip_chomp(src: &str, start: usize) -> Option<String> {
-    let header_end = src[start..].find('\n').map_or(src.len(), |i| start + i);
-    let header = &src[start..header_end];
-    let indicators = header.split([' ', '\t', '#']).next().unwrap_or("");
-    if indicators.contains(['+', '-']) {
-        return None;
+/// True when a whitespace-only final line contributes content after literal indentation.
+fn literal_ends_in_whitespace_content(tail: &str, entry_indent: usize, indicators: &str) -> bool {
+    let Some((_, body)) = tail.split_once('\n') else {
+        return false;
+    };
+    let Some((earlier, last)) = body.rsplit_once('\n') else {
+        return false;
+    };
+    if last.is_empty() || !last.bytes().all(|byte| matches!(byte, b' ' | b'\t')) {
+        return false;
     }
-    Some(format!("{}-{}", &src[..start + 1], &src[start + 1..]))
+    let Some(first_content) = earlier.split('\n').find(|line| {
+        !line
+            .trim_end_matches('\r')
+            .trim_start_matches(' ')
+            .is_empty()
+    }) else {
+        return false;
+    };
+    let indent = indicators
+        .bytes()
+        .find(|byte| matches!(byte, b'1'..=b'9'))
+        .map_or_else(
+            || first_content.len() - first_content.trim_start_matches(' ').len(),
+            |digit| entry_indent + usize::from(digit - b'0'),
+        );
+    last.len() > indent && last.as_bytes()[..indent].iter().all(|&byte| byte == b' ')
+}
+
+/// Use strip chomping when the parser would add a line break at EOF.
+/// Keep chomping also needs this correction for a literal whitespace-only content line.
+fn strip_chomp(src: &str, start: usize, indicators: &str, replace_keep: bool) -> Option<String> {
+    if let Some(keep) = indicators.find('+') {
+        let keep = start + keep;
+        return replace_keep.then(|| format!("{}-{}", &src[..keep], &src[keep + 1..]));
+    }
+    (!indicators.contains('-')).then(|| format!("{}-{}", &src[..start + 1], &src[start + 1..]))
 }
 
 /// Parse front matter the way PyYAML reads it, correcting what serde_yml gets wrong at the
@@ -80,15 +119,25 @@ fn parse_terminal(text: &str) -> Option<serde_yml::Value> {
         .flatten();
     let mut text = text.to_string();
     let mut bare_key = false;
-    if let Some((kind, start)) = last {
+    if let Some((kind, start, entry)) = last {
         let tail = &text[start..];
-        let unterminated = tail
-            .rsplit('\n')
-            .next()
-            .is_some_and(|l| !l.trim().is_empty());
         match kind {
-            SyntaxKind::LiteralScalar | SyntaxKind::FoldedScalar if unterminated => {
-                if let Some(fixed) = strip_chomp(&text, start) {
+            SyntaxKind::LiteralScalar | SyntaxKind::FoldedScalar => {
+                let indicators = tail
+                    .split([' ', '\t', '\r', '\n', '#'])
+                    .next()
+                    .unwrap_or("");
+                let entry_indent = text[..entry].rsplit('\n').next().unwrap_or("").len();
+                let whitespace_content = kind == SyntaxKind::LiteralScalar
+                    && literal_ends_in_whitespace_content(tail, entry_indent, indicators);
+                let unterminated = tail
+                    .rsplit('\n')
+                    .next()
+                    .is_some_and(|line| !line.trim().is_empty());
+                if let Some(fixed) = (unterminated || whitespace_content)
+                    .then(|| strip_chomp(&text, start, indicators, whitespace_content))
+                    .flatten()
+                {
                     text = fixed;
                 }
             }
@@ -234,6 +283,39 @@ mod tests {
             last_str("note: |2 # c\n  ends with:", "note").as_deref(),
             Some("ends with:")
         );
+    }
+
+    #[test]
+    fn trailing_literal_preserves_spaces_without_inventing_a_line_break() {
+        for (front, expected) in [
+            ("note: |\n  a\n   ", "a\n "),
+            ("note: |+\n  a\n   ", "a\n "),
+            ("note: |-\n  a\n   ", "a\n "),
+            ("note: |2 # indent\n    a\n   ", "  a\n "),
+            ("note: |\n  a\n  \t", "a\n\t"),
+            ("note: |\n  a\n  ", "a\n"),
+            ("note: |+\n  a\n   \n", "a\n \n"),
+        ] {
+            assert_eq!(
+                last_str(front, "note").as_deref(),
+                Some(expected),
+                "{front:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn trailing_nested_literal_uses_the_mapping_indent() {
+        let content = "---\nid: 1\nparent:\n  - note: |2+\n      a\n       \n---\n";
+        let (meta, _) = extract_metadata(content, crate::types::DEFAULT_NAIVE_TZ);
+        let meta = meta.expect("front matter must parse");
+        let Some(YamlValue::List(items)) = meta.get("parent") else {
+            panic!("parent must be a sequence");
+        };
+        let YamlValue::Dict(item) = &items[0] else {
+            panic!("sequence item must be a mapping");
+        };
+        assert_eq!(item.get("note").and_then(YamlValue::as_str), Some("a\n "));
     }
 
     #[test]
