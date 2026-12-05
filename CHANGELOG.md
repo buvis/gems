@@ -21,9 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **config**: preserve numeric mapping keys when merging YAML files.
+- **bim**: an empty path setting (`BUVIS_BIM_PATH_ZETTELKASTEN=`, or `path_archive: ""` in a config file) stops bim with a configuration error that names the setting. Before, bim silently read and wrote in the working directory.
 - **braid**: save completed stale-link removals even when sync later refuses a changed path, and skip state writes on unchanged syncs.
+- **config**: preserve numeric mapping keys when merging YAML files.
 - **dot**: print `dot run` output with bracketed paths and emoji codes intact, without a Rich markup crash.
+- **sysup**: print step labels, step messages, and attention lines with `[bracketed]` text intact.
 - **updater**: right after a release, `--update` and the automatic update no longer fail with "no version of buvis-gems[all]==X" when installed with mise or `uv tool`; the updater clears uv's cached index for buvis-gems before it upgrades, also on uv older than 0.8.20.
 - **updater**: two tools started at the same time no longer upgrade buvis-gems in parallel; the second one skips the update, and `--update` reports that another update is running.
 

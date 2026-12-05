@@ -25,16 +25,17 @@ def _is_tty() -> bool:
 
 
 def _report_step(step: StepResult) -> None:
+    # Labels and messages are plain text (shell commands, tool stderr); escape so Rich keeps `[...]`.
     if step.status == "expiring":
-        console.warning(step.message or f"{step.label} expiring")
+        console.warning(escape(step.message or f"{step.label} expiring"))
     elif step.status == "warned":
-        console.warning(step.message or f"{step.label} warned")
+        console.warning(escape(step.message or f"{step.label} warned"))
     elif step.status == "skipped":
-        console.info(step.message or f"{step.label} skipped")
+        console.info(escape(step.message or f"{step.label} skipped"))
     elif step.success:
-        console.success(step.message or f"{step.label} updated")
+        console.success(escape(step.message or f"{step.label} updated"))
     else:
-        console.failure(step.message or f"{step.label} failed")
+        console.failure(escape(step.message or f"{step.label} failed"))
 
 
 def _parse_only(only: tuple[str, ...]) -> set[str]:
@@ -78,7 +79,7 @@ def _filter_plan(
 def _entry_line(name: str, entry: dict[str, Any], qualifier: str = "") -> str:
     suffix = f", {qualifier}" if qualifier else ""
     hint = f"; run: sysup refresh {name}" if entry.get("kind") == "item" else ""
-    return f"{name} ({entry['status']}{suffix}): {'; '.join(entry['details'])}{hint}"
+    return escape(f"{name} ({entry['status']}{suffix}): {'; '.join(entry['details'])}{hint}")
 
 
 def _print_summary(entries: dict[str, Any], checked: set[str]) -> None:

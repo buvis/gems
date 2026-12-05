@@ -1,6 +1,6 @@
 # Project Capsule: buvis-gems
 
-Generated: 2026-11-29 (catchup: feature/engram-port-settings, autopilot batch 202611290908)
+Generated: 2026-12-05 (catchup: bugfix/empty-path-setting, autopilot batch 202612051216)
 
 ## Key Invariants
 - Commands return `CommandResult`; only `cli.py`/adapters render via `console`. No print/click.echo/logging.
@@ -26,6 +26,14 @@ Generated: 2026-11-29 (catchup: feature/engram-port-settings, autopilot batch 20
 - sysup step shape normalization (string/list/object -> argv + `label`) is a config-layer concern (`StepSpec`); `runner.py` only sees resolved argv, the child env and the label used for dry-run and the run log. The timeout ceiling above lives in the runner because that is where the spawn seam is.
 
 ## Active Work
+
+### bugfix/empty-path-setting (worktree `~/git/src/worktrees/gems/bugfix-empty-path-setting`), batch 202611291445
+- [x] 00158-empty-path-setting-uses-cwd-v1 (1 cycle, lane full, design skip): `BimSettings` rejects an empty/whitespace `path_*` value (env, YAML, direct) with `must not be empty; give a directory, or unset BUVIS_BIM_<FIELD>`. fctracker `transactions_dir` deliberately unchanged (empty default means "not configured"). Branch forked from master `dd7acbf5`. Review converged, 0 critical/high, 8 medium/low discarded (ledger in `reviews/00158-…-ledger.json`); nothing deferred. Suite 9269 passed, 17 skipped at 2d86b01d.
+
+- [x] 00237-bim-empty-path-test-gaps-v1 (batch 202612051216, 1 cycle, lane full, design skip): tests only, closes 00158 review rows R2/R3 (direct `BimSettings` construction, exact CLI diagnostics, YAML case through the CLI). No `src/` change. Review converged; 4 single-voice Bob M/L findings discarded; nothing deferred. Gate 9510 passed, 17 skipped at c006edb5. Follow-ups done, so draft PR #313 can go to review.
+
+Observations: batch scoped to this worktree's one PRD; Eve (fable) lens lost, codex probe unhealthy (`~/.codex/codex-hook` missing), Bob ran on codex anyway.
+- Backlog has duplicate sequence numbers (two 00157, 00158, 00160, 00161, 00162): select by full filename, never by number.
 
 ### feature/engram-port-settings (worktree `~/git/src/worktrees/gems/engram-port`), batch 202611290908
 - [x] 00196-engram-port-settings-v1 (2 cycles; 9 single-voice medium/low review findings fixed in c7ab24e1, cherry-picked from `bugfix/engram-settings-review-followups`; PR #316) (port Phase 2): `EngramSettings(GlobalSettings)` replaces `config.toml` reads; legacy-only TOML prints YAML and exits 1 for operator commands only (`nudge`/`mcp` keep their contracts); autouse conftest tripwire keeps every engram test off the real `~/.local/share/engram` and closes hold stub 00175 (R7). Phase 1 (00174) merged to master as #302 (4ab0e4f8).
@@ -96,6 +104,10 @@ Observations: Batch drained; all four tasks completed, including the cycle-2 Tai
 
 ## Related context
 
+2026-12-05: topic "bim empty path test gaps". Portfolio query only (worktree repo index not run): hits are the PRD itself (master copy `prds/backlog/00237-…:7-10`, 0.033) and its parent `00158-empty-path-setting-uses-cwd-v1.md:81-86` (0.016); two unrelated cellar transcripts. No staleness stamp taken.
+
+2026-11-29: topic "empty path setting / An empty BUVIS_BIM_PATH_* variable makes bim act on the working directory". engram skipped per `autopilot catchup-probe` (skip list: engram); no query, no hits, no staleness stamp. Source evidence: `audit-results/agoge-2026-11-23.md` finding 11.
+
 2026-11-29: topic `engram port settings Gems settings`. Repo and portfolio queries returned the same hits:
 - `gems/.../prds/backlog/00196-engram-port-settings-v1.md:7-10` — 0.0328, this PRD (indexed from the master checkout).
 - `gems/.../prds/hold/00195-engram-correct-operating-documentation-v1.md:48-53` — 0.0317, held QA PRD on install/config docs; overlaps the configuration.rst edit here, do not pull its behavior changes in.
@@ -127,6 +139,8 @@ Staleness (`engram status --scope portfolio`, exit 1): memory stale=5; transcrip
 Previous (2026-10-29): No topic this session: catchup ran on master with no `prds/wip/` directory, so no engram query was made. Review harvest ran: 13 review files upserted, the rest (audits, task logs, backlog reviews, `docs/dev/tmp` scratch) rejected for missing or incomplete frontmatter, which is expected for those formats. `engram status --scope portfolio` (exit 1, 2026-10-29): memory 192/stale 24/dead 1; prd 11485/dead 3063; discovery 554/dead 50; transcripts 17713/dead 17604; code 62674/stale 69/dead 1466, skipped 5840; findings 49747; decision 29. The dead rows are the staleness stamp any later portfolio hit should be read against.
 
 ## GitHub State
+- 2026-12-05: 2 open issues (#325 sysup bracketed labels lost to Rich markup, #308 pre-existing bim tests). Open PRs: #313 (this branch, draft), #316 (engram settings), #322 (Renovate cryptography 51). 39 unreleased master commits since `gems-v0.21.0`. Latest master Test green; no failures on this branch.
+- 2026-11-29: 1 open issue (#308, three bim regression tests fail on macOS 3.13 for source frontmatter and a missing notes directory, pre-existing); 0 open PRs. Latest release `gems-v0.21.0` (2026-11-25), 20 unreleased master commits. Latest Test on master green.
 - 2026-11-29: 1 open issue (#308 bim: three regression tests fail, pre-existing on macOS 3.13); 1 open PR #306 (bim UTC ids, now merged to master as a4724231). Latest release `gems-v0.21.0` (2026-11-25), 17 unreleased master commits. Last master Test failure 45572023833 (2026-11-25, tools matrix); later master runs green; a new master Test is queued. No runs failed on feature/engram-port-settings.
 - 2026-11-23: 2 open issues (#272 braid config in buvis yaml, #273 config reads `~/.local/.config/buvis`), both covered by open PR #275 (`feature/config-local-layer-braid`, PRDs 00122-00135). Latest release `gems-v0.20.0` (2026-11-10), 26 unreleased master commits. Latest master Test run green; no failures on this branch. PR #275 brings parity test `test_id_cut_from_the_file_creation_time_is_local_wall_clock`, which 00161 must flip to UTC if it lands first.
 - 2026-11-25: 2 open issues (#272 braid config in buvis yaml, #273 loader reads `~/.local/.config/buvis`); 0 open PRs. Latest release `gems-v0.20.0` (2026-11-10), 29 unreleased master commits. Latest Test on master green. No runs on feature/engram-port.
