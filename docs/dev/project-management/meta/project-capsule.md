@@ -30,7 +30,7 @@ Generated: 2026-12-05 (catchup: bugfix/empty-path-setting, autopilot batch 20261
 ### bugfix/empty-path-setting (worktree `~/git/src/worktrees/gems/bugfix-empty-path-setting`), batch 202611291445
 - [x] 00158-empty-path-setting-uses-cwd-v1 (1 cycle, lane full, design skip): `BimSettings` rejects an empty/whitespace `path_*` value (env, YAML, direct) with `must not be empty; give a directory, or unset BUVIS_BIM_<FIELD>`. fctracker `transactions_dir` deliberately unchanged (empty default means "not configured"). Branch forked from master `dd7acbf5`. Review converged, 0 critical/high, 8 medium/low discarded (ledger in `reviews/00158-…-ledger.json`); nothing deferred. Suite 9269 passed, 17 skipped at 2d86b01d.
 
-- [ ] 00237-bim-empty-path-test-gaps-v1 (batch 202612051216, lane full, design skip): tests only, closes 00158 review rows R2/R3 (direct `BimSettings` construction, exact CLI diagnostics, YAML case through the CLI). No `src/` change. PR #313 (draft) stays unopened for review until this follow-up is done (follow-ups gate ship).
+- [x] 00237-bim-empty-path-test-gaps-v1 (batch 202612051216, 1 cycle, lane full, design skip): tests only, closes 00158 review rows R2/R3 (direct `BimSettings` construction, exact CLI diagnostics, YAML case through the CLI). No `src/` change. Review converged; 4 single-voice Bob M/L findings discarded; nothing deferred. Gate 9510 passed, 17 skipped at c006edb5. Follow-ups done, so draft PR #313 can go to review.
 
 Observations: batch scoped to this worktree's one PRD; Eve (fable) lens lost, codex probe unhealthy (`~/.codex/codex-hook` missing), Bob ran on codex anyway.
 - Backlog has duplicate sequence numbers (two 00157, 00158, 00160, 00161, 00162): select by full filename, never by number.
