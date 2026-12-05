@@ -109,7 +109,8 @@ at the CLI ` ✘ 1 validation error for JiraSettings / token / Field required`. 
 
 ## Implementation notes
 
-- Separate loader follow-up (outside cycle 1 rework): merging two YAML layers with numeric keys in the same nested mapping raises `TypeError` in `loader._split_directive` before the resolver overlays the environment. Cover that two-layer case when extending the loader's directive handling to non-string keys.
+- Separate loader follow-up (outside cycle 1 rework): merging two YAML layers with numeric keys in the same nested mapping raises `TypeError` in `loader._split_directive` before the resolver overlays the environment. Tracked as GitHub issue #329 (fix `4007f4db` on `bugfix/329-config-loader-crashes-when-two-yaml-files-merge-a-mapping-with-numeric-keys`). The issue states this PRD proceeds independently, so it does not gate this branch.
+- Cycle 2 review R5 (`adapters.<name>: {8080: p}` fails validation): not a defect. `GlobalSettings.adapters` is `dict[str, dict[str, Any]]`, and the resolver rejects the key with a `ConfigurationError` that names the file (probed 2026-12-05). Deeper keys are `Any` and keep int keys.
 
 - Deviation from rule 4 ("Nothing else changes"), 2026-12-05: `BaseSettings.model_validate` runs the settings `__init__`, which reads the environment again and deep-merges it under the given data. With the overlay in place, that re-read added the env spelling `eur` beside the YAML `EUR` (fail seen in `test_nested_env_for_a_currency_keeps_the_yaml_key_spelling`). `_merge_overrides` now validates the final dict through `pydantic.BaseModel.__init__`, which reads no source. `base_settings.model_dump()` already holds every source, so the re-read added nothing else. Rejected: the private pydantic-settings kwarg `_build_sources=((), data)` (same effect, private API); using the env spelling for overlaid keys (breaks the must-have).
 
