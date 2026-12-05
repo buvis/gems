@@ -11,6 +11,7 @@ from bim.settings import BimSettings
 from buvis.pybase.configuration.exceptions import ConfigurationError
 from buvis.pybase.configuration.resolver import ConfigResolver
 from click.testing import CliRunner
+from pydantic import ValidationError
 
 
 class TestBimDefaultVaultFolder:
@@ -84,6 +85,24 @@ class TestBimRejectsEmptyPath:
         assert field in message
         assert "must not be empty" in message
         assert variable in message
+
+    @pytest.mark.parametrize("value", ["", "  "])
+    @pytest.mark.parametrize(
+        "field",
+        ["path_zettelkasten", "path_archive", "path_projects", "path_daily", "path_articles"],
+    )
+    def test_rejects_an_empty_path_in_direct_construction(
+        self, field: str, value: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _isolate_env(tmp_path, monkeypatch)
+
+        with pytest.raises(ValidationError) as excinfo:
+            BimSettings(**{field: value})
+
+        message = str(excinfo.value)
+        assert field in message
+        assert "must not be empty" in message
+        assert f"BUVIS_BIM_{field.upper()}" in message
 
     def test_accepts_a_path_variable_that_is_not_empty(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         _isolate_env(tmp_path, monkeypatch)
