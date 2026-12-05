@@ -145,6 +145,10 @@ class TestBimRejectsEmptyPath:
         result = CliRunner().invoke(cli, ["archive", str(note)])
 
         assert result.exit_code == 1
+        assert "Configuration validation failed:" in result.output
+        assert (
+            "  path_archive: Value error, must not be empty; give a directory, or unset BUVIS_BIM_PATH_ARCHIVE"
+        ) in result.output
         assert "path_archive" in result.output
         assert "BUVIS_BIM_PATH_ARCHIVE" in result.output
         assert "Traceback" not in result.output
