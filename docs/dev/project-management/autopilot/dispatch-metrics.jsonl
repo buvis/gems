@@ -1388,6 +1388,16 @@
 {"id":"8a3be74f","ended_at":1795597612,"elapsed_s":816,"outcome":"ok","detail":"prior HIGH resolved"}
 {"kind":"handoff","site":"build","edge":"leave","at":1795597693,"phase":"done","prd":"00177-update-fails-on-stale-uv-index-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1795638384,"phase":"done","prd":"00177-update-fails-on-stale-uv-index-v1.md"}
+{"id":"70db0ea9","kind":"bob","task":"review-c1-00157","queued_at":1796470400,"prompt_bytes":67208}
+{"id":"5ef89963","kind":"carl","task":"review-c1-00157","queued_at":1796470401,"prompt_bytes":6690}
+{"id":"70db0ea9","ended_at":1796470461,"elapsed_s":61,"outcome":"ok"}
+{"id":"b432fd35","kind":"bob","task":"review-c1-00157","queued_at":1796470462,"detail":"retry of 70db0ea9"}
+{"id":"b432fd35","ended_at":1796470479,"elapsed_s":17,"outcome":"error","detail":"retry: stopped, spurious (rubric has no R5; first output was complete)"}
+{"id":"5ef89963","ended_at":1796470632,"elapsed_s":231,"outcome":"ok","detail":null}
+{"id":"5110ca44","kind":"bob","task":"review-c2-00157","queued_at":1796480318,"prompt_bytes":84669}
+{"id":"e80582ed","kind":"carl","task":"review-c2-00157","queued_at":1796480319,"prompt_bytes":11406}
+{"id":"5110ca44","ended_at":1796480378,"elapsed_s":60,"outcome":"ok","detail":null}
+{"id":"e80582ed","ended_at":1796480427,"elapsed_s":108,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"resume","at":1795959928,"phase":"build","prd":"00158-empty-path-setting-uses-cwd-v1.md"}
 {"id":"3f55aa77","kind":"tess","task":"1","queued_at":1795960085,"prompt_bytes":13066}
 {"id":"3f55aa77","ended_at":1795960180,"elapsed_s":95,"outcome":"ok","detail":null}
