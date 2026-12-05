@@ -261,7 +261,7 @@ def test_index_rebuild_swaps_live_db_only_after_successful_build(monkeypatch, tm
     def fake_replace(src, dst):
         replace_calls.append((str(src), str(dst)))
 
-    monkeypatch.setattr("engram.cli.DEFAULT_DB_PATH", fake_db_path)
+    monkeypatch.setattr("engram.cli._db_path", lambda: fake_db_path)
     monkeypatch.setattr("engram.cli.os.replace", fake_replace)
     monkeypatch.setattr("engram.cli.load_config", lambda *a, **k: object())
     monkeypatch.setattr("engram.cli.open_store", lambda *a, **k: _FakeRebuildStore([]))
@@ -290,7 +290,7 @@ def test_index_rebuild_closes_temp_store_connection_before_os_replace(
     def fake_replace(src, dst):
         events.append("replace")
 
-    monkeypatch.setattr("engram.cli.DEFAULT_DB_PATH", tmp_path / "engram.db")
+    monkeypatch.setattr("engram.cli._db_path", lambda: tmp_path / "engram.db")
     monkeypatch.setattr("engram.cli.os.replace", fake_replace)
     monkeypatch.setattr("engram.cli.load_config", lambda *a, **k: object())
     monkeypatch.setattr(
@@ -338,7 +338,7 @@ def test_index_rebuild_removes_leftover_tmp_db_before_building(monkeypatch, tmp_
     leftover_tmp = tmp_path / "engram.db.rebuild-tmp"
     leftover_tmp.write_text("stale leftover data")
 
-    monkeypatch.setattr("engram.cli.DEFAULT_DB_PATH", fake_db_path)
+    monkeypatch.setattr("engram.cli._db_path", lambda: fake_db_path)
     monkeypatch.setattr("engram.cli.os.replace", lambda src, dst: None)
     monkeypatch.setattr("engram.cli.load_config", lambda *a, **k: object())
     monkeypatch.setattr("engram.cli.open_store", lambda *a, **k: _FakeRebuildStore([]))
@@ -394,7 +394,7 @@ def test_rebuild_index_failure_removes_tmp_db_and_keeps_live_db(
         indexed_stores.append(store)
         raise _IndexFailure(message)
 
-    monkeypatch.setattr("engram.cli.DEFAULT_DB_PATH", live_db)
+    monkeypatch.setattr("engram.cli._db_path", lambda: live_db)
     monkeypatch.setattr("engram.cli.load_config", lambda *a, **k: object())
     monkeypatch.setattr("engram.cli.open_store", fake_open_store)
     monkeypatch.setattr("engram.cli.index", fake_index)
@@ -428,7 +428,7 @@ def test_rebuild_index_failure_during_open_store_removes_tmp_db(
         tmp_db.write_text("partial data")
         raise sqlite3.OperationalError(message)
 
-    monkeypatch.setattr("engram.cli.DEFAULT_DB_PATH", live_db)
+    monkeypatch.setattr("engram.cli._db_path", lambda: live_db)
     monkeypatch.setattr("engram.cli.load_config", lambda *a, **k: object())
     monkeypatch.setattr("engram.cli.open_store", fake_open_store)
     monkeypatch.setattr("engram.cli.index", _refuse)

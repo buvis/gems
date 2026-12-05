@@ -17,7 +17,16 @@ if TYPE_CHECKING:
 
     from sysup.step_result import StepResult
 
-__all__ = ["exit_code", "fold_results", "mark_notified", "read_state", "state_path", "to_notify", "write_state"]
+__all__ = [
+    "exit_code",
+    "fold_results",
+    "mark_notified",
+    "read_state",
+    "skipped_only",
+    "state_path",
+    "to_notify",
+    "write_state",
+]
 
 _RANK = {"warned": -1, "expiring": 0, "unknown": 1, "expired": 2, "failed": 3}
 
@@ -80,13 +89,14 @@ def fold_results(
     A checked name with no not-ok result loses its entry; one with any not-ok
     result gets one entry holding every not-ok message of this run, so a
     success after a failure inside the same run never clears the failure.
-    Names not checked keep their entry untouched.
+    Names not checked keep their entry untouched, and so do names whose every
+    result is ``skipped``: work left out on purpose was not checked.
     """
     stamp = now.astimezone(timezone.utc).isoformat(timespec="seconds")
-    names = checked | {r.command or r.label for r in results}
+    names = (checked | {r.command or r.label for r in results}) - skipped_only(results)
     folded = dict(entries)
     for name in names:
-        bad = [r for r in results if (r.command or r.label) == name and r.status != "ok"]
+        bad = [r for r in results if (r.command or r.label) == name and r.status not in ("ok", "skipped")]
         if not bad:
             folded.pop(name, None)
             continue
@@ -101,6 +111,12 @@ def fold_results(
             "notified": bool(previous.get("notified", False)),
         }
     return folded
+
+
+def skipped_only(results: list[StepResult]) -> set[str]:
+    """Names whose every result in ``results`` is ``skipped``."""
+    skipped = {r.command or r.label for r in results if r.status == "skipped"}
+    return skipped - {r.command or r.label for r in results if r.status != "skipped"}
 
 
 def to_notify(entries: dict[str, Any]) -> list[str]:

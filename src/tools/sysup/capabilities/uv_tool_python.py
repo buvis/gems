@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING
 import tomllib
 from buvis.pybase.filesystem import atomic_write_bytes
 
+from sysup.capabilities._spawn import child_kwargs
+from sysup.deferral import Deferrals
 from sysup.step_result import StepResult
 
 if TYPE_CHECKING:
@@ -19,11 +21,12 @@ __all__ = ["UvToolPython"]
 
 _MINOR = re.compile(r"^(\d+\.\d+)")
 _VERSION = re.compile(r"(\d+\.\d+)(?:\.\d+)?(?:(?:a|b|rc)\d+)?")
+_DEFERRALS = Deferrals("uv_tool_python")
 _VENV_VERSION = re.compile(r"^version(?:_info)?\s*=\s*(\d+\.\d+)", re.MULTILINE)
 
 
 def _tool_dir(uv: str) -> Path:
-    result = subprocess.run([uv, "tool", "dir"], capture_output=True, text=True, check=False)
+    result = subprocess.run([uv, "tool", "dir"], capture_output=True, text=True, check=False, **child_kwargs())
     if result.returncode == 0 and result.stdout.strip():
         return Path(result.stdout.strip())
     data_home = os.environ.get("XDG_DATA_HOME")
@@ -32,7 +35,9 @@ def _tool_dir(uv: str) -> Path:
 
 def _global_minor(mise: str) -> str | None:
     # Ignore project-local Python pins when choosing the target.
-    result = subprocess.run([mise, "current", "python"], capture_output=True, text=True, check=False, cwd=Path.home())
+    result = subprocess.run(
+        [mise, "current", "python"], capture_output=True, text=True, check=False, cwd=Path.home(), **child_kwargs()
+    )
     match = _MINOR.match(result.stdout.strip()) if result.returncode == 0 else None
     return match.group(1) if match else None
 
@@ -66,7 +71,7 @@ def _env_minor(directory: Path) -> str | None:
 
 def _run_install(argv: list[str]) -> str | None:
     try:
-        result = subprocess.run(argv, capture_output=True, text=True, check=False)
+        result = subprocess.run(argv, capture_output=True, text=True, check=False, **child_kwargs())
     except OSError as exc:
         return str(exc)
     return None if result.returncode == 0 else result.stderr.strip() or "unknown error"
@@ -132,12 +137,17 @@ class UvToolPython:
 
     def _move(self: UvToolPython, uv: str, tool: str, old: str | None, target: str, receipt: Path) -> StepResult:
         label = f"{tool} (python {old or 'unpinned'} -> {target})"
+        key = f"{tool}|{target}"
+        held = _DEFERRALS.hold(key, label, f"kept on python {old}" if old else "kept unpinned", target)
+        if held is not None:
+            return held
         try:
             saved = receipt.read_bytes()
         except OSError:
             saved = None
         error = _run_install([uv, "tool", "upgrade", "--python", target, tool])
         if error is None:
+            _DEFERRALS.clear(key)
             return StepResult(label, success=True)
         # uv deletes the whole tool directory, receipt included, before it syncs the new environment.
         if saved is not None and not receipt.exists():
@@ -150,6 +160,7 @@ class UvToolPython:
             rollback.extend(["--python", old])
         recovery = _run_install([*rollback, tool])
         if recovery is None:
+            _DEFERRALS.record(key)
             state = f"kept on python {old}" if old else "kept unpinned"
         else:
             state = f"reinstall on python {old} also failed" if old else "unpinned reinstall also failed"

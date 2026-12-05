@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import subprocess
+from datetime import date, timedelta
+
+import pytest
 
 from sysup.capabilities.pipx_python import PipxPython
 
@@ -12,6 +15,11 @@ CONFIG = """[tools]
 "pipx:legacy" = { version = "latest", uvx_args = "--python 3.12" }
 python = "3.14.6"
 """
+
+
+@pytest.fixture(autouse=True)
+def _state_home(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
 
 
 class TestPipxPython:
@@ -127,3 +135,27 @@ class TestPipxPython:
 
         assert steps[0].success is False
         assert "not found" in steps[0].message
+
+    def test_failed_move_is_deferred_then_retried_after_a_week(self, mocker, tmp_path) -> None:
+        config = tmp_path / "config.toml"
+        config.write_text(CONFIG)
+        self._fake_run(mocker, fail=frozenset({"pipx:beets"}))
+        list(PipxPython().run(config=str(config)))
+
+        mock_run = self._fake_run(mocker)
+        steps = list(PipxPython().run(config=str(config)))
+
+        beets = next(s for s in steps if s.label.startswith("pipx:beets"))
+        assert (beets.success, beets.status) == (True, "warned")
+        assert ["/bin/mise", "install", "-f", "pipx:beets"] not in [c.args[0] for c in mock_run.call_args_list]
+
+        stale = (date.today() - timedelta(days=8)).isoformat()
+        path = tmp_path / "state" / "sysup" / "pipx_python_deferred.json"
+        path.write_text(f'{{"pipx:beets|3.14": "{stale}"}}')
+        mock_run = self._fake_run(mocker)
+        steps = list(PipxPython().run(config=str(config)))
+
+        beets = next(s for s in steps if s.label.startswith("pipx:beets"))
+        assert (beets.success, beets.status) == (True, "ok")
+        assert ["/bin/mise", "install", "-f", "pipx:beets"] in [c.args[0] for c in mock_run.call_args_list]
+        assert "pipx:beets|3.14" not in path.read_text()

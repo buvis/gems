@@ -12,16 +12,18 @@ commands:
   brew:
     order: 10
     when: { os: darwin, check: brew }
-    sudo: true
-    # Homebrew resets the sudo ticket before its first sudo call, so a cask
-    # upgrade prompts for a password; captured mode hid that prompt. A TTY also
-    # turns on brew's "proceed with the upgrade?" prompt, hence --no-ask.
-    interactive: true
     steps:
       - brew update
-      # Casks that update themselves (browsers, editors) are left to their own
-      # updater instead of being reinstalled on every run.
-      - HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS=1 brew upgrade --quiet --no-ask
+      # Formulae never use sudo, so they upgrade on every run, attended or not.
+      - brew upgrade --formula --quiet --no-ask
+      # A cask installer may call /usr/bin/sudo, and Homebrew resets the ticket
+      # first, so the cask upgrade prompts for a password. `sudo: true` runs the
+      # step on the terminal where that prompt shows (a TTY also turns on brew's
+      # "proceed with the upgrade?" prompt, hence --no-ask), and a run without
+      # elevation skips it. Casks that update themselves (browsers, editors) are
+      # left to their own updater instead of being reinstalled on every run.
+      - argv: HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS=1 brew upgrade --cask --quiet --no-ask
+        sudo: true
       - brew cleanup
 
   npm-check:
@@ -132,6 +134,11 @@ commands:
     when: { os: linux, check: snap }
     steps:
       - sudo snap refresh
+
+# `never` forbids sudo on this host for every run, attended or not: no priming,
+# and sudo entries and steps are skipped. Set it in the machine-local
+# ~/.local/.config/buvis/buvis-sysup.yaml on a host where sudo is not allowed.
+elevation: auto
 
 # Session-level capabilities that run before any command. sudo priming caches
 # credentials up front for steps that invoke sudo; Homebrew resets the ticket itself.

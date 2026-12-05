@@ -2,8 +2,8 @@ import os
 from pathlib import Path
 
 import pytest
-from engram import cli, findings, symbols
-from engram.client import Vector, load_config
+from engram import cli, findings, settings, symbols
+from engram.client import Vector
 from engram.store import Chunk, ChunkWithVector, Scope, open_store
 
 
@@ -24,20 +24,24 @@ def add_chunk(store, path, *, corpus="code", repo="a", heading="Function exact",
     return chunk
 
 
+TEST_EMBEDDING_YAML = "embedding:\n  - id: test\n    endpoint: http://localhost:8081/v1\n"
+
+
 @pytest.mark.parametrize("value", ['"bad"', "[1]", "true"])
 def test_invalid_exclude_config(tmp_path, value) -> None:
-    path = tmp_path / "config.toml"
-    path.write_text(f'[[embedding]]\nid="test"\nendpoint="http://localhost:8081/v1"\n[code]\nexclude_globs={value}\n')
+    path = tmp_path / "buvis-engram.yaml"
+    path.write_text(f"{TEST_EMBEDDING_YAML}code:\n  exclude_globs: {value}\n")
     with pytest.raises(ValueError, match="exclude_globs"):
-        load_config(path)
+        settings.load_config(settings.load_settings(config_path=path))
 
 
 def test_exclude_config_defaults_and_extension(tmp_path) -> None:
-    path = tmp_path / "config.toml"
-    assert load_config(path).exclude_globs == ()
+    path = tmp_path / "buvis-engram.yaml"
+    path.write_text(TEST_EMBEDDING_YAML)
+    assert settings.load_config(settings.load_settings(config_path=path)).exclude_globs == ()
     with path.open("a") as f:
-        f.write('\n[code]\nexclude_globs=["generated/*"]\n')
-    assert load_config(path).exclude_globs == ("generated/*",)
+        f.write('code:\n  exclude_globs: ["generated/*"]\n')
+    assert settings.load_config(settings.load_settings(config_path=path)).exclude_globs == ("generated/*",)
 
 
 @pytest.mark.parametrize(
@@ -212,8 +216,8 @@ def test_reindex_migrates_unchanged_anonymous_and_prunes_vendor(tmp_path, monkey
     )
     store.upsert_chunks([ChunkWithVector(old, Vector([1.0, 0.0], "test", 2))])
     add_chunk(store, tmp_path / "bundle.min.js")
-    config_path = tmp_path / "config.toml"
-    config_path.write_text('[[embedding]]\nid="test"\nendpoint="http://localhost:8081/v1"\n')
+    config_path = tmp_path / "buvis-engram.yaml"
+    config_path.write_text(TEST_EMBEDDING_YAML)
     monkeypatch.setattr(indexer, "enumerate_corpora", lambda: iter(()))
     monkeypatch.setattr(symbols, "enumerate", lambda **kw: iter([corpora.CorpusFile("code", "a", path)]))
     monkeypatch.setattr(
@@ -221,7 +225,8 @@ def test_reindex_migrates_unchanged_anonymous_and_prunes_vendor(tmp_path, monkey
         "embed",
         lambda texts, entry: [Vector([1.0, 0.0], "test", 2) for _ in texts],
     )
-    report = indexer.index(store, load_config(config_path), Scope("portfolio", None), "code")
+    config = settings.load_config(settings.load_settings(config_path=config_path))
+    report = indexer.index(store, config, Scope("portfolio", None), "code")
     assert report.chunks_pruned == 1
     assert [c.heading for c in store.chunks_for_corpus("code")] == ["Function parent"]
 
@@ -229,25 +234,25 @@ def test_reindex_migrates_unchanged_anonymous_and_prunes_vendor(tmp_path, monkey
         pytest.fail("unchanged migration embedded twice")
 
     monkeypatch.setattr(indexer, "embed", refuse)
-    assert indexer.index(store, load_config(config_path), Scope("portfolio", None), "code").chunks_added == 0
+    reloaded = settings.load_config(settings.load_settings(config_path=config_path))
+    assert indexer.index(store, reloaded, Scope("portfolio", None), "code").chunks_added == 0
 
 
 @pytest.mark.parametrize("value", ["0", "-1", "true", '"10"'])
 def test_invalid_transcript_window(tmp_path, value) -> None:
-    from engram.client import load_corpus_settings
-
-    path = tmp_path / "config.toml"
-    path.write_text(f"[transcripts]\nin_flight_seconds={value}\n")
+    path = tmp_path / "buvis-engram.yaml"
+    path.write_text(f"transcripts:\n  in_flight_seconds: {value}\n")
     with pytest.raises(ValueError, match="in_flight_seconds"):
-        load_corpus_settings(path)
+        settings.load_corpus_settings(settings.load_settings(config_path=path))
 
 
 def test_transcript_window_config_used_by_status(tmp_path, monkeypatch) -> None:
-    from engram.client import load_corpus_settings
-
-    config = tmp_path / "config.toml"
-    config.write_text("[transcripts]\nin_flight_seconds=120\n")
-    monkeypatch.setattr("engram.store.load_corpus_settings", lambda: load_corpus_settings(config))
+    config = tmp_path / "buvis-engram.yaml"
+    config.write_text("transcripts:\n  in_flight_seconds: 120\n")
+    monkeypatch.setattr(
+        "engram.store.load_corpus_settings",
+        lambda: settings.load_corpus_settings(settings.load_settings(config_path=config)),
+    )
     store = open_store(tmp_path / "db")
     path = tmp_path / "transcript"
     path.write_text("changed")

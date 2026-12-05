@@ -316,7 +316,7 @@ def test_write_lock_closes_its_file_descriptor_when_busy(lock_path):
 def cli_db_path(request, tmp_path, monkeypatch):
     db_path = tmp_path / "share" / request.param
     db_path.parent.mkdir(parents=True)
-    monkeypatch.setattr(cli, "DEFAULT_DB_PATH", db_path)
+    monkeypatch.setattr(cli, "_db_path", lambda: db_path)
     return db_path
 
 

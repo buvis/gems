@@ -5,7 +5,7 @@ model_tier_rationale: equivalence obligation - ported code must keep standalone 
 
 # Engram port Phase 1: core library
 
-Source: `docs/dev/project-management/discovery/00161-engram-port-plan.md` (Phase 1) and `docs/dev/project-management/discovery/00161-engram-qa-handoff.md`.
+Source: `docs/dev/project-management/discovery/00163-engram-port-plan.md` (Phase 1) and `docs/dev/project-management/discovery/00161-engram-qa-handoff.md`.
 Source commit: buvis/engram e413696 (master; PRDs 00014-00016 done; last code change d366537). At that commit the main suite gave 1402 passed and the eval suite 53 passed, in the checkout venv and in a venv built from `uv.lock` (2026-11-24).
 
 ## Overview

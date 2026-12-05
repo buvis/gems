@@ -9,10 +9,8 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-import tomllib
-
-from engram import client
 from engram.corpora import CorpusFile
+from engram.settings import load_settings
 from engram.store import Chunk
 
 CELLAR_PROJECTS_DIR: Path = Path.home() / "git" / "src" / "github.com" / "buvis" / "cellar" / ".claude" / "projects"
@@ -139,32 +137,13 @@ def chunk(
 
 
 @functools.cache
-def _load_error_patterns(config_path: Path = client.DEFAULT_CONFIG_PATH) -> list[str]:
-    """Read [transcripts].error_patterns, validating every regex here.
+def _load_error_patterns() -> list[str]:
+    """Read transcripts.error_patterns from the engram settings.
 
-    Cached per config path: chunk() is called once per transcript file, so an
-    uncached read re-parsed the TOML ~630 times a run. A raising call is not
-    memoized, so a bad config keeps failing rather than being cached as good.
-    A config edited mid-process is not picked up, which is fine for a CLI.
+    Cached: chunk() is called once per transcript file, so an uncached read
+    re-parsed the config ~630 times a run. A raising call is not memoized, so
+    a bad config keeps failing rather than being cached as good. Regex
+    validation happens in TranscriptSettings, at load.
     """
-    if not config_path.exists():
-        return DEFAULT_ERROR_PATTERNS
-
-    with config_path.open("rb") as f:
-        raw = tomllib.load(f)
-
-    patterns = raw.get("transcripts", {}).get("error_patterns")
-    if not isinstance(patterns, list):
-        return DEFAULT_ERROR_PATTERNS
-
-    # Compile here, at the config boundary, so a bad pattern names itself and
-    # its key instead of surfacing later as a bare re.error from inside a
-    # chunking pass, mid-run, with no clue where it came from.
-    for pattern in patterns:
-        try:
-            re.compile(pattern)
-        except re.error as e:
-            raise ValueError(
-                f"config {config_path} has an invalid regex in [transcripts] error_patterns: {pattern!r} ({e})",
-            ) from e
-    return patterns
+    patterns = load_settings().transcripts.error_patterns
+    return DEFAULT_ERROR_PATTERNS if patterns is None else list(patterns)

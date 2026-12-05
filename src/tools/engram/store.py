@@ -15,12 +15,12 @@ from typing import Any, Literal, cast
 
 import sqlite_vec
 
-from engram.client import Vector, load_corpus_settings
+from engram.client import Vector
+from engram.settings import load_corpus_settings, load_settings
 
 if sys.platform != "win32":
     import fcntl
 
-DEFAULT_DB_PATH = Path.home() / ".local" / "share" / "engram" / "engram.db"
 # Reserved doc type for source text outside emitted symbol spans. Not a
 # symbol: Store.lookup_by_name excludes it. A parser kind "module" is a
 # different value and stays a symbol.
@@ -132,7 +132,9 @@ def write_lock(lock_path: Path) -> Iterator[None]:
         os.close(fd)
 
 
-def open_store(db_path: Path = DEFAULT_DB_PATH) -> "Store":
+def open_store(db_path: Path | None = None) -> "Store":
+    if db_path is None:
+        db_path = load_settings().db_path
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(db_path, isolation_level=None)
     conn.enable_load_extension(True)
