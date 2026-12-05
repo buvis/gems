@@ -11,6 +11,7 @@ from buvis.pybase.configuration.resolver import (
     _extract_tool_name,
 )
 from buvis.pybase.configuration.settings import GlobalSettings
+from pydantic import BaseModel, ValidationError
 from pydantic_settings import SettingsConfigDict
 
 
@@ -205,6 +206,17 @@ class TestNestedEnvOverlay:
 
         assert settings.adapters == {"jira": {"server": "http://127.0.0.1:2", "token": "T"}, "other": {"k": "v"}}
 
+    def test_nested_env_keeps_numeric_yaml_key_beside_matched_key(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        config = tmp_path / "config.yaml"
+        config.write_text("adapters: {jira: {ports: {8080: keep, Primary: old}}}\n")
+        monkeypatch.setenv("BUVIS_FOO_ADAPTERS__JIRA__PORTS__PRIMARY", "new")
+
+        settings = ConfigResolver().resolve(_FooSettings, config_path=config)
+
+        assert settings.adapters["jira"]["ports"] == {8080: "keep", "Primary": "new"}
+
     def test_whole_field_env_still_replaces_the_yaml_value(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -215,6 +227,72 @@ class TestNestedEnvOverlay:
         settings = ConfigResolver().resolve(_FooSettings, config_path=config)
 
         assert settings.adapters == {"jira": {"server": "x"}}
+
+    def test_nested_env_mapping_replaces_only_the_named_adapter(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        config = tmp_path / "config.yaml"
+        config.write_text(_ADAPTERS_YAML)
+        monkeypatch.setenv("BUVIS_FOO_ADAPTERS__JIRA", '{"server": "x"}')
+
+        settings = ConfigResolver().resolve(_FooSettings, config_path=config)
+
+        assert settings.adapters == {"jira": {"server": "x"}, "other": {"k": "v"}}
+
+    def test_missing_path_in_parsed_env_keeps_the_env_field(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        class Connection(BaseModel):
+            server: str = "default"
+            port: int = 80
+
+        class Settings(_FooSettings):
+            connection: Connection = Connection()
+
+        config = tmp_path / "config.yaml"
+        config.write_text("connection: {server: yaml, port: 8080}\n")
+        monkeypatch.setenv("BUVIS_FOO_CONNECTION__SERVER", "env")
+        # Pydantic drops this unknown key from the parsed Connection.
+        monkeypatch.setenv("BUVIS_FOO_CONNECTION__UNKNOWN", "ignored")
+
+        settings = ConfigResolver().resolve(Settings, config_path=config)
+
+        assert settings.connection == Connection(server="env", port=80)
+
+    def test_nested_env_replaces_a_scalar_yaml_segment_with_a_mapping(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        config = tmp_path / "config.yaml"
+        config.write_text("adapters: {jira: disabled, other: {k: v}}\n")
+        monkeypatch.setenv("BUVIS_FOO_ADAPTERS__JIRA__SERVER", "env")
+
+        settings = ConfigResolver().resolve(_FooSettings, config_path=config)
+
+        assert settings.adapters == {"jira": {"server": "env"}, "other": {"k": "v"}}
+
+    def test_whole_field_env_replaces_yaml_even_with_a_nested_variable(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        config = tmp_path / "config.yaml"
+        config.write_text(_ADAPTERS_YAML)
+        monkeypatch.setenv("BUVIS_FOO_ADAPTERS__JIRA__SERVER", "nested")
+        monkeypatch.setenv("BUVIS_FOO_ADAPTERS", '{"jira": {"token": "whole"}}')
+
+        settings = ConfigResolver().resolve(_FooSettings, config_path=config)
+
+        assert settings.adapters == {"jira": {"server": "nested", "token": "whole"}}
+
+    def test_cli_mapping_replaces_the_field_even_with_a_nested_env_variable(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        config = tmp_path / "config.yaml"
+        config.write_text(_ADAPTERS_YAML)
+        monkeypatch.setenv("BUVIS_FOO_ADAPTERS__JIRA__SERVER", "env")
+        cli = {"other": {"k": "cli"}}
+
+        settings = ConfigResolver().resolve(_FooSettings, config_path=config, cli_overrides={"adapters": cli})
+
+        assert settings.adapters == cli
 
 
 class TestValidationErrorHandling:
@@ -326,8 +404,19 @@ class TestSecurityConstraints:
         resolver = ConfigResolver()
         settings = resolver.resolve(GlobalSettings)
 
-        with pytest.raises(Exception):  # Pydantic raises ValidationError for frozen
+        with pytest.raises(ValidationError, match="frozen_instance"):
             settings.debug = True
+
+    def test_settings_merged_from_yaml_are_frozen(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("BUVIS_FOO_DEBUG", raising=False)
+        config = tmp_path / "config.yaml"
+        config.write_text("debug: true\n")
+
+        settings = ConfigResolver().resolve(_FooSettings, config_path=config)
+
+        assert settings.debug is True
+        with pytest.raises(ValidationError, match="frozen_instance"):
+            settings.debug = False
 
     def test_fail_fast_validates_at_resolve(self, tmp_path: Path) -> None:
         """Validation happens at resolve(), not at field access."""

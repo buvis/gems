@@ -87,19 +87,21 @@ def _env_nested_paths(env_prefix: str, field: str) -> list[tuple[str, ...]]:
     owns it. Paths come shortest first, so a deeper variable lands last.
     """
     whole = f"{env_prefix}{field}".lower()
+    nested_prefix = f"{whole}__"
     paths = []
     for name in os.environ:
         lowered = name.lower()
         if lowered == whole:
+            # The whole-field variable gives the environment ownership of this field.
             return []
-        if lowered.startswith(f"{whole}__"):
-            paths.append(tuple(lowered[len(whole) + 2 :].split("__")))
+        if lowered.startswith(nested_prefix):
+            paths.append(tuple(lowered[len(nested_prefix) :].split("__")))
     return sorted(paths, key=lambda path: (len(path), path))
 
 
 def _find_key(mapping: dict[str, Any], key: str) -> str | None:
     """The key of ``mapping`` equal to ``key`` ignoring case, if any."""
-    return next((k for k in mapping if k.lower() == key), None)
+    return next((k for k in mapping if isinstance(k, str) and k.lower() == key), None)
 
 
 def _overlay_env_leaves(
@@ -199,7 +201,7 @@ def _record_yaml_sources(
 ) -> None:
     """Retain the source of nested values when a later layer merges siblings."""
     for key, value in layer.items():
-        base, directive = _split_directive(key)
+        base, directive = _split_directive(key) if isinstance(key, str) else (str(key), "")
         field = (*prefix, base)
         if directive:
             # A list error may originate in any contributing layer.
@@ -325,6 +327,10 @@ class ConfigResolver:
         default, so ``<PREFIX>AUTO_UPDATE=true`` beats YAML ``auto_update: false``.
         When the environment sets a field only through nested variables, each
         env-set leaf is laid over the YAML mapping and the YAML siblings stay.
+
+        The final merged model is built with ``BaseModel.__init__``. Settings
+        subclasses with a custom ``__init__``, ``model_post_init`` state, or
+        ``exclude=True`` fields are unsupported on this path.
         """
         env_prefix = settings_class.model_config.get("env_prefix", "BUVIS_")
         env_fields = _env_set_fields(env_prefix)
