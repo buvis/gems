@@ -9,7 +9,7 @@ number to find the new one (00164 is now 00186).
 ## How readiness becomes visible
 
 The port agent must perform the
-[required QA release checkpoints](00161-engram-port-plan.md#required-qa-release-checkpoints)
+[required QA release checkpoints](00163-engram-port-plan.md#required-qa-release-checkpoints)
 at Phase 3 and Phase 4 closeout, then after each relevant QA dependency completes.
 It moves verified-ready PRDs into the executable backlog and reports the promoted
 IDs. It records an exact blocker for each PRD still held. The user does not need
@@ -26,11 +26,11 @@ Steps 2-5 updated 2026-11-24 against Gems cbf87c4b.
 | Original step | Status and next action |
 |---|---|
 | 1. Verify standalone 00014-00016 and completion reviews | Completed check: all three are in the completed PRD directory and have cycle-2 completion-review records. This is not a claim that every historical check passed. |
-| 2. Run main and evaluation suites | Done 2026-11-24 at engram `e413696`: main 1402 passed, 0 failed, 0 skipped; eval 53 passed. Same counts in the checkout `.venv` (Python 3.13, 7 packages behind `uv.lock`) and in a scratch venv built from `uv.lock` (Python 3.15). Details in the [port plan inventory refresh](00161-engram-port-plan.md#inventory-refresh-2026-11-24). |
+| 2. Run main and evaluation suites | Done 2026-11-24 at engram `e413696`: main 1402 passed, 0 failed, 0 skipped; eval 53 passed. Same counts in the checkout `.venv` (Python 3.13, 7 packages behind `uv.lock`) and in a scratch venv built from `uv.lock` (Python 3.15). Details in the [port plan inventory refresh](00163-engram-port-plan.md#inventory-refresh-2026-11-24). |
 | 3. Pin source and refresh inventory | Done 2026-11-24: source pinned to `e413696`; the plan freshness line, inventory rows and Phase 1 text are refreshed. |
 | 4. Reinstall standalone; optional backfill | Checked read-only 2026-11-24, no reinstall needed: the installed tool's source files are identical to `src/engram/` at `e413696`. `uv tool list` could not run in the sandbox (read-only tools directory). No reinstall, backfill, rebuild or model repin was performed. Backfill stays optional and still requires the stated backup and explicit authorization. |
 | 5. Create port Phase 1 PRD | Done 2026-11-24: [00174](../prds/done/00174-engram-port-core-library-v1.md). Implemented 2026-11-28 on `feature/engram-port` (PR #302). QA PRDs 00185-00195 stay in hold; Phase 1 releases none of them. |
-| Later phases | Gems PRDs 00196–00199 and standalone Engram PRD 00028 are queued in dependency order. Each phase checks readiness before selection. Phase 5 also depends on Gems PRD 00122, which is done. See the [phase list](00161-engram-port-plan.md#phases-dependency-order). |
+| Later phases | Gems PRDs 00196–00199 and standalone Engram PRD 00028 are queued in dependency order. Each phase checks readiness before selection. Phase 5 also depends on Gems PRD 00122, which is done. See the [phase list](00163-engram-port-plan.md#phases-dependency-order). |
 
 The older instruction to ask approval for every phase PRD is superseded by the
 user's current standing authorization for routine work. Explicit production
@@ -48,7 +48,7 @@ The Phase 1 Test run passed (run 46196836735 on `4ab0e4f8`).
 To start 00196: branch from master, then move the PRD to `prds/wip/`. Autopilot picks `wip/` first, and ungated backlog PRDs 00150–00157 sort ahead of it.
 
 Authority: user decision of 2026-11-16 in
-[the port plan](00161-engram-port-plan.md), reaffirmed on 2026-11-23.
+[the port plan](00163-engram-port-plan.md), reaffirmed on 2026-11-23.
 Ship Engram inside buvis-gems after standalone PRDs 00014-00016 finish.
 The recommendation to execute a new standalone QA backlog was an agent error.
 

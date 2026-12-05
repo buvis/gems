@@ -16,6 +16,7 @@ from buvis.pybase.result import FatalError
 
 from sysup import runlog
 from sysup.capabilities import CAPABILITIES, EXPIRY_CAPABILITIES
+from sysup.capabilities._spawn import detached
 from sysup.capabilities.sudo import SudoPrime
 from sysup.step_result import StepResult
 
@@ -23,7 +24,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
     from pathlib import Path
 
-    from sysup.config import ExpiryItem, StepSpec, SysupCommand, SysupConfig
+    from sysup.config import ExpiryItem, RunStep, SysupCommand, SysupConfig
     from sysup.runlog import RunLog
 
 __all__ = ["Runner", "classify_expiry"]
@@ -31,17 +32,40 @@ __all__ = ["Runner", "classify_expiry"]
 _MAX_PRINTED_ERRORS = 5
 _ERROR_LINE = re.compile(r"^\s*error:", re.IGNORECASE)
 # `sudo` as its own word, also right after a shell separator (`;sudo`, `&&sudo`,
-# `|sudo`, `$(sudo`); over-matching only costs a spare password prompt.
-_SUDO_WORD = re.compile(r"(^|[\s;&|(`])sudo($|[\s;&|)])")
+# `|sudo`, `$(sudo`) or a path (`/usr/bin/sudo`); over-matching only costs a
+# spare password prompt, or a skipped step in a run without elevation.
+_SUDO_WORD = re.compile(r"(^|[\s;&|(`/])sudo($|[\s;&|)])")
 
 
 def _scan_errors(stdout: str, stderr: str) -> list[str]:
     return [line for text in (stdout, stderr) for line in text.splitlines() if _ERROR_LINE.match(line)]
 
 
+def _join(*parts: str) -> str:
+    return "; ".join(part for part in parts if part)
+
+
+def _entry_result(name: str, failures: list[StepResult], error_count: int, skip_note: str) -> StepResult:
+    """One final result for a run entry; a failure or warning outranks a skip,
+    and the skip note rides along in its message."""
+    if failures:
+        message = _join(*(f.message or f"{name}: step failed" for f in failures), skip_note)
+        return StepResult(name, success=False, message=message, command=name)
+    if error_count:
+        message = _join(f"{name}: {error_count} error line(s), see log", skip_note)
+        return StepResult(name, success=True, message=message, status="warned", command=name)
+    if skip_note:
+        return StepResult(name, success=True, message=skip_note, status="skipped", command=name)
+    return StepResult(name, success=True, command=name)
+
+
+def _step_needs_sudo(step: RunStep) -> bool:
+    return step.sudo or _SUDO_WORD.search(step.label) is not None
+
+
 def _should_prime(selected: list[tuple[str, SysupCommand]]) -> bool:
     def _needs_sudo(command: SysupCommand) -> bool:
-        return command.sudo or any(_SUDO_WORD.search(step.label) for step in (command.steps or ()))
+        return command.sudo or any(_step_needs_sudo(step) for step in (command.steps or ()))
 
     return sys.stdin.isatty() and any(_needs_sudo(command) for _, command in selected)
 
@@ -73,16 +97,24 @@ def _run(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
     terminal's group: an interactive step must read the tty, and without a
     timeout there is nothing to kill. A command running as root through sudo
     cannot be signaled by a plain user and survives either way.
+
+    ``detach`` (captured steps of a run without elevation) gives the step
+    /dev/null for stdin and a new session with no controlling terminal: sudo
+    then cannot prompt, and a ticket cached for the terminal does not apply.
     """
     # ponytail: root members survive; `sudo -n kill -- -<pgid>` would reach
     # them off the primed ticket if that ever matters.
     timeout = kwargs.pop("timeout", None)
     kwargs.pop("check", None)
     capture = kwargs.pop("capture_output", False)
+    detach = kwargs.pop("detach", False) and sys.platform != "win32"
     if capture:
         kwargs.update(stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    own_group = capture and timeout is not None and sys.platform != "win32"
-    with subprocess.Popen(argv, process_group=0 if own_group else None, **kwargs) as proc:
+    if detach:
+        kwargs.update(stdin=subprocess.DEVNULL, start_new_session=True)
+    # A new session is also a new process group led by the child.
+    own_group = detach or (capture and timeout is not None and sys.platform != "win32")
+    with subprocess.Popen(argv, process_group=0 if own_group and not detach else None, **kwargs) as proc:
         try:
             stdout, stderr = proc.communicate(timeout=timeout)
         except BaseException as exc:
@@ -140,11 +172,20 @@ class Runner:
     steps with early-abort (unless ``continue_on_error``); ``use`` entries invoke
     a registered capability. Binaries are re-resolved via :func:`shutil.which`
     immediately before each spawn.
+
+    ``unattended`` (no person at the terminal) or ``elevation: never`` turns
+    elevation off: no priming, sudo entries and steps are skipped, and captured
+    steps run detached from the terminal. ``unattended`` also skips
+    ``interactive`` entries.
     """
 
-    def __init__(self: Runner, cfg: SysupConfig, *, dry_run: bool = False) -> None:
+    def __init__(self: Runner, cfg: SysupConfig, *, dry_run: bool = False, unattended: bool = False) -> None:
         self._cfg = cfg
         self._dry_run = dry_run
+        self._unattended = unattended
+        self._no_sudo: str | None = (
+            "unattended run" if unattended else "elevation: never" if cfg.elevation == "never" else None
+        )
         self._item_status: dict[str, str] = {}
         self._log: RunLog | None = None
         self.log_path: Path | None = None
@@ -154,15 +195,20 @@ class Runner:
 
         Under ``dry_run`` nothing is executed: prime is skipped, no refresher is
         started, and no subprocess is spawned — each entry yields a synthetic
-        "would run" step instead.
+        "would run" step instead. Without elevation, capability children run
+        off the terminal too (see :func:`detached`).
         """
+        with detached() if self._no_sudo is not None else contextlib.nullcontext():
+            yield from self._run_plan(selected)
+
+    def _run_plan(self: Runner, selected: list[tuple[str, SysupCommand]]) -> Iterator[StepResult]:
         stops: list[Callable[[], None]] = []
         try:
             if not self._dry_run:
                 from sysup.config import applicable_items
 
                 yield from self.check_items(applicable_items(self._cfg))
-                if _should_prime(selected):
+                if self._no_sudo is None and _should_prime(selected):
                     stops = self._prime()
                 runlog.prune(runlog.logs_dir())
                 self._log = runlog.open_run_log(
@@ -219,10 +265,21 @@ class Runner:
                     command=name,
                 )
                 return
+        if self._no_sudo is not None and command.sudo:
+            yield self._skip_entry(name, f"needs sudo ({self._no_sudo})")
+            return
+        if self._unattended and command.interactive:
+            yield self._skip_entry(name, "needs a terminal (unattended run)")
+            return
         if command.use is not None:
             yield from self._run_use(name, command)
         else:
             yield from self._run_steps(name, command)
+
+    def _skip_entry(self: Runner, name: str, why: str) -> StepResult:
+        if self._log is not None:
+            runlog.append_step(self._log, name, why, captured=False, status="skipped")
+        return StepResult(name, success=True, message=f"{name} skipped: {why}", status="skipped", command=name)
 
     def _run_use(self: Runner, name: str, command: SysupCommand) -> Iterator[StepResult]:
         capability = CAPABILITIES[command.use] if command.use is not None else None
@@ -251,15 +308,29 @@ class Runner:
 
     def _run_steps(self: Runner, name: str, command: SysupCommand) -> Iterator[StepResult]:
         steps = command.steps or ()
+        blocked = [step for step in steps if self._no_sudo is not None and _step_needs_sudo(step)]
+        skip_note = (
+            f"{name} skipped {'; '.join(step.label for step in blocked)}: needs sudo ({self._no_sudo})"
+            if blocked
+            else ""
+        )
 
         if self._dry_run:
-            rendered = "; ".join(step.label for step in steps)
-            yield StepResult(name, success=True, message=f"would run: {rendered}", command=name)
+            rendered = "; ".join(step.label for step in steps if step not in blocked)
+            yield (
+                StepResult(name, success=True, message=f"would run: {_join(rendered, skip_note)}", command=name)
+                if rendered
+                else StepResult(name, success=True, message=skip_note, status="skipped", command=name)
+            )
             return
 
         failures: list[StepResult] = []
         error_count = 0
         for step in steps:
+            if step in blocked:
+                if self._log is not None:
+                    runlog.append_step(self._log, name, step.label, captured=False, status="skipped")
+                continue
             outcome = self._run_argv(name, step, command)
             if self._log is not None:
                 really_captured = not command.interactive and (outcome.exit_code is not None or outcome.timed_out)
@@ -278,7 +349,7 @@ class Runner:
             if not outcome.result.success:
                 failures.append(outcome.result)
                 if not command.continue_on_error:
-                    yield outcome.result
+                    yield replace(outcome.result, message=_join(outcome.result.message, skip_note))
                     return
                 console.failure(outcome.result.message or f"{name}: step failed")
                 continue
@@ -288,16 +359,9 @@ class Runner:
                 console.failure(line)
             if len(errors) > _MAX_PRINTED_ERRORS:
                 console.failure(f"+{len(errors) - _MAX_PRINTED_ERRORS} more, see log")
-        if failures:
-            message = "; ".join(f.message or f"{name}: step failed" for f in failures)
-            yield StepResult(name, success=False, message=message, command=name)
-        elif error_count:
-            message = f"{name}: {error_count} error line(s), see log"
-            yield StepResult(name, success=True, message=message, status="warned", command=name)
-        else:
-            yield StepResult(name, success=True, command=name)
+        yield _entry_result(name, failures, error_count, skip_note)
 
-    def _run_argv(self: Runner, name: str, step: StepSpec, command: SysupCommand) -> _ArgvOutcome:
+    def _run_argv(self: Runner, name: str, step: RunStep, command: SysupCommand) -> _ArgvOutcome:
         binary = step.argv[0]
         binary_path = shutil.which(binary)
         if binary_path is None:
@@ -307,9 +371,11 @@ class Runner:
         resolved = [binary_path, *step.argv[1:]]
         env = step.child_env()
         label = f"{name}: {step.label}"
-        status_cm = contextlib.nullcontext() if command.interactive else console.status(label)
+        # A sudo step runs on the terminal so its password prompt is visible.
+        interactive = command.interactive or step.sudo
+        status_cm = contextlib.nullcontext() if interactive else console.status(label)
 
-        if command.interactive:
+        if interactive:
             return self._run_argv_interactive(name, resolved, env, command, status_cm)
         return self._run_argv_captured(name, resolved, env, command, status_cm)
 
@@ -347,7 +413,15 @@ class Runner:
     ) -> _ArgvOutcome:
         with status_cm:
             try:
-                proc = _run(resolved, capture_output=True, text=True, check=False, timeout=command.timeout, env=env)
+                proc = _run(
+                    resolved,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                    timeout=command.timeout,
+                    env=env,
+                    detach=self._no_sudo is not None,
+                )
             except subprocess.TimeoutExpired as exc:
                 return _timeout_outcome(name, command.timeout, exc)
         if proc.returncode == 0:

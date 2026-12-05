@@ -11,7 +11,7 @@ Decision in buvis/engram: docs/dev/project-management/audit-results/agoge-triage
 Status: HOLD in buvis/gems, blocked by the Engram port prerequisites.
 Origin: buvis/engram at 226db53feac942eaeef1479355a98e7dfadfe4c3, PRD 00019; transferred on 2026-11-24 without changing its QA evidence.
 Prerequisites: Port phases 1-3 must land with their exit criteria met; verify the target file map and contracts before promotion to the executable backlog.
-Plan: [Engram port](../../discovery/00161-engram-port-plan.md). Transfer map: [QA ownership](../../discovery/00161-engram-qa-handoff.md).
+Plan: [Engram port](../../discovery/00163-engram-port-plan.md). Transfer map: [QA ownership](../../discovery/00161-engram-qa-handoff.md).
 
 Target rules: Python 3.11+; Click adapters and CommandResult actions; lazy imports; shared YAML settings plus the machine-local layer. Preserve the port's machine-readable output exception. Expected domain failures become CommandResult failures at command boundaries, not CLI control-flow exceptions. The main tests move to tests/tools/engram; the archived research eval is not a target gate.
 
@@ -126,7 +126,7 @@ docs/dev/project-management/discovery/00161-engram-qa-handoff.md
 
 **Exit Criteria**: Run the full Engram gate once: uv run --no-sync pytest tests/tools/engram --cov=src/tools/engram --cov-report=term-missing --cov-fail-under=50. Run ruff check and ruff format --check on src/tools/engram and tests/tools/engram, then uv run --no-sync mypy src/lib/ src/tools/. Require the Engram cells of the repository CI matrix (Ubuntu/macOS, Python 3.11-3.15); report unavailable cells and snapshot skips explicitly. Keep existing Windows lock branch tests. No archived eval suite or live-store mutation.
 
-At closeout, recheck dependent QA PRDs 00188, 00189, 00190 and 00193 using the required QA release checkpoints in docs/dev/project-management/discovery/00161-engram-port-plan.md. Move only verified-ready dependents to the executable backlog, repair their links, and report promoted IDs or exact remaining blockers in docs/dev/project-management/discovery/00161-engram-qa-handoff.md and the user-facing completion report.
+At closeout, recheck dependent QA PRDs 00188, 00189, 00190 and 00193 using the required QA release checkpoints in docs/dev/project-management/discovery/00163-engram-port-plan.md. Move only verified-ready dependents to the executable backlog, repair their links, and report promoted IDs or exact remaining blockers in docs/dev/project-management/discovery/00161-engram-qa-handoff.md and the user-facing completion report.
 
 ## Test Strategy
 

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from buvis.pybase.result import FatalError
 
+from sysup.capabilities._spawn import child_kwargs
 from sysup.step_result import StepResult
 
 if TYPE_CHECKING:
@@ -101,6 +102,7 @@ class NvimMason:
                 text=True,
                 check=False,
                 timeout=timeout,
+                **child_kwargs(),
             )
         except subprocess.TimeoutExpired as exc:
             parts = [f"mason update timed out after {timeout}s"]
