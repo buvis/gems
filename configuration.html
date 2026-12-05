@@ -49,6 +49,7 @@
 <li class="toctree-l3"><a class="reference internal" href="#source-mapping">Source Mapping</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#adding-custom-cli-options">Adding Custom CLI Options</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#tool-specific-configuration-files">Tool-Specific Configuration Files</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#engram">Engram</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#quick-start">Quick Start</a></li>
@@ -204,53 +205,54 @@ automatic precedence handling across multiple sources.</p>
 <li><p><a class="reference internal" href="#source-mapping" id="id4">Source Mapping</a></p></li>
 <li><p><a class="reference internal" href="#adding-custom-cli-options" id="id5">Adding Custom CLI Options</a></p></li>
 <li><p><a class="reference internal" href="#tool-specific-configuration-files" id="id6">Tool-Specific Configuration Files</a></p></li>
+<li><p><a class="reference internal" href="#engram" id="id7">Engram</a></p></li>
 </ul>
 </li>
-<li><p><a class="reference internal" href="#quick-start" id="id7">Quick Start</a></p></li>
-<li><p><a class="reference internal" href="#downstream-project-integration" id="id8">Downstream Project Integration</a></p>
+<li><p><a class="reference internal" href="#quick-start" id="id8">Quick Start</a></p></li>
+<li><p><a class="reference internal" href="#downstream-project-integration" id="id9">Downstream Project Integration</a></p>
 <ul>
-<li><p><a class="reference internal" href="#step-1-define-settings" id="id9">Step 1: Define Settings</a></p></li>
-<li><p><a class="reference internal" href="#step-2-wire-cli" id="id10">Step 2: Wire CLI</a></p></li>
-<li><p><a class="reference internal" href="#step-3-configure-any-combination" id="id11">Step 3: Configure (any combination)</a></p></li>
-<li><p><a class="reference internal" href="#example-abbreviations-from-config" id="id12">Example: Abbreviations from Config</a></p></li>
+<li><p><a class="reference internal" href="#step-1-define-settings" id="id10">Step 1: Define Settings</a></p></li>
+<li><p><a class="reference internal" href="#step-2-wire-cli" id="id11">Step 2: Wire CLI</a></p></li>
+<li><p><a class="reference internal" href="#step-3-configure-any-combination" id="id12">Step 3: Configure (any combination)</a></p></li>
+<li><p><a class="reference internal" href="#example-abbreviations-from-config" id="id13">Example: Abbreviations from Config</a></p></li>
 </ul>
 </li>
-<li><p><a class="reference internal" href="#yaml-configuration" id="id13">YAML Configuration</a></p>
+<li><p><a class="reference internal" href="#yaml-configuration" id="id14">YAML Configuration</a></p>
 <ul>
-<li><p><a class="reference internal" href="#file-locations" id="id14">File Locations</a></p></li>
-<li><p><a class="reference internal" href="#file-format" id="id15">File Format</a></p></li>
-<li><p><a class="reference internal" href="#environment-variable-substitution" id="id16">Environment Variable Substitution</a></p></li>
-<li><p><a class="reference internal" href="#list-merge-directives-key-key" id="id17">List Merge Directives (<code class="docutils literal notranslate"><span class="pre">key+</span></code> / <code class="docutils literal notranslate"><span class="pre">key-</span></code>)</a></p></li>
+<li><p><a class="reference internal" href="#file-locations" id="id15">File Locations</a></p></li>
+<li><p><a class="reference internal" href="#file-format" id="id16">File Format</a></p></li>
+<li><p><a class="reference internal" href="#environment-variable-substitution" id="id17">Environment Variable Substitution</a></p></li>
+<li><p><a class="reference internal" href="#list-merge-directives-key-key" id="id18">List Merge Directives (<code class="docutils literal notranslate"><span class="pre">key+</span></code> / <code class="docutils literal notranslate"><span class="pre">key-</span></code>)</a></p></li>
 </ul>
 </li>
-<li><p><a class="reference internal" href="#ollama-integration" id="id18">Ollama Integration</a></p></li>
-<li><p><a class="reference internal" href="#custom-settings-classes" id="id19">Custom Settings Classes</a></p>
+<li><p><a class="reference internal" href="#ollama-integration" id="id19">Ollama Integration</a></p></li>
+<li><p><a class="reference internal" href="#custom-settings-classes" id="id20">Custom Settings Classes</a></p>
 <ul>
-<li><p><a class="reference internal" href="#globalsettings-vs-toolsettings" id="id20">GlobalSettings vs ToolSettings</a></p></li>
-<li><p><a class="reference internal" href="#composing-settings" id="id21">Composing Settings</a></p></li>
+<li><p><a class="reference internal" href="#globalsettings-vs-toolsettings" id="id21">GlobalSettings vs ToolSettings</a></p></li>
+<li><p><a class="reference internal" href="#composing-settings" id="id22">Composing Settings</a></p></li>
 </ul>
 </li>
-<li><p><a class="reference internal" href="#using-configresolver-directly" id="id22">Using ConfigResolver Directly</a></p></li>
-<li><p><a class="reference internal" href="#security-considerations" id="id23">Security Considerations</a></p>
+<li><p><a class="reference internal" href="#using-configresolver-directly" id="id23">Using ConfigResolver Directly</a></p></li>
+<li><p><a class="reference internal" href="#security-considerations" id="id24">Security Considerations</a></p>
 <ul>
-<li><p><a class="reference internal" href="#configuration-directory-permissions" id="id24">Configuration Directory Permissions</a></p></li>
-<li><p><a class="reference internal" href="#sensitive-fields" id="id25">Sensitive Fields</a></p></li>
-<li><p><a class="reference internal" href="#json-size-limits" id="id26">JSON Size Limits</a></p></li>
+<li><p><a class="reference internal" href="#configuration-directory-permissions" id="id25">Configuration Directory Permissions</a></p></li>
+<li><p><a class="reference internal" href="#sensitive-fields" id="id26">Sensitive Fields</a></p></li>
+<li><p><a class="reference internal" href="#json-size-limits" id="id27">JSON Size Limits</a></p></li>
 </ul>
 </li>
-<li><p><a class="reference internal" href="#error-handling" id="id27">Error Handling</a></p></li>
-<li><p><a class="reference internal" href="#testing" id="id28">Testing</a></p>
+<li><p><a class="reference internal" href="#error-handling" id="id28">Error Handling</a></p></li>
+<li><p><a class="reference internal" href="#testing" id="id29">Testing</a></p>
 <ul>
-<li><p><a class="reference internal" href="#testing-code-that-uses-settings" id="id29">Testing Code That Uses Settings</a></p></li>
-<li><p><a class="reference internal" href="#mocking-get-settings-in-click-commands" id="id30">Mocking get_settings in Click Commands</a></p></li>
-<li><p><a class="reference internal" href="#testing-with-environment-variables" id="id31">Testing with Environment Variables</a></p></li>
+<li><p><a class="reference internal" href="#testing-code-that-uses-settings" id="id30">Testing Code That Uses Settings</a></p></li>
+<li><p><a class="reference internal" href="#mocking-get-settings-in-click-commands" id="id31">Mocking get_settings in Click Commands</a></p></li>
+<li><p><a class="reference internal" href="#testing-with-environment-variables" id="id32">Testing with Environment Variables</a></p></li>
 </ul>
 </li>
-<li><p><a class="reference internal" href="#troubleshooting" id="id32">Troubleshooting</a></p>
+<li><p><a class="reference internal" href="#troubleshooting" id="id33">Troubleshooting</a></p>
 <ul>
-<li><p><a class="reference internal" href="#missing-environment-variables" id="id33">Missing Environment Variables</a></p></li>
-<li><p><a class="reference internal" href="#yaml-not-loading" id="id34">YAML Not Loading</a></p></li>
-<li><p><a class="reference internal" href="#precedence-confusion" id="id35">Precedence Confusion</a></p></li>
+<li><p><a class="reference internal" href="#missing-environment-variables" id="id34">Missing Environment Variables</a></p></li>
+<li><p><a class="reference internal" href="#yaml-not-loading" id="id35">YAML Not Loading</a></p></li>
+<li><p><a class="reference internal" href="#precedence-confusion" id="id36">Precedence Confusion</a></p></li>
 </ul>
 </li>
 </ul>
@@ -425,9 +427,61 @@ A tool’s name is known once it is registered under the
 </pre></div>
 </div>
 </section>
+<section id="engram">
+<h3><a class="toc-backref" href="#id7" role="doc-backlink">Engram</a><a class="headerlink" href="#engram" title="Link to this heading"></a></h3>
+<p>Engram reads <code class="docutils literal notranslate"><span class="pre">~/.config/buvis/buvis-engram.yaml</span></code>. Put values for one
+machine only in <code class="docutils literal notranslate"><span class="pre">~/.local/.config/buvis/buvis-engram.yaml</span></code>. Every key is
+optional; these are the defaults:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">embedding</span><span class="p">:</span><span class="w">                       </span><span class="c1"># the shortlist, in order</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Qwen/Qwen3-Embedding-0.6B-GGUF:Q8_0</span>
+<span class="w">    </span><span class="nt">endpoint</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">http://127.0.0.1:8081/v1</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">nomic-ai/nomic-embed-text-v1.5-GGUF:Q8_0</span>
+<span class="w">    </span><span class="nt">endpoint</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">http://127.0.0.1:8082/v1</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CompendiumLabs/bge-m3-GGUF:Q8_0</span>
+<span class="w">    </span><span class="nt">endpoint</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">http://127.0.0.1:8083/v1</span>
+<span class="nt">pinned_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">null</span><span class="w">                  </span><span class="c1"># an id from the shortlist</span>
+<span class="nt">code</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">exclude_globs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span>
+<span class="nt">transcripts</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">in_flight_seconds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">600</span>
+<span class="w">  </span><span class="nt">error_patterns</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">null</span><span class="w">           </span><span class="c1"># or a list of regexes</span>
+<span class="nt">pack</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">hard_cap_tokens</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4000</span>
+<span class="w">  </span><span class="nt">similar_cap_tokens</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1400</span>
+<span class="w">  </span><span class="nt">reuse_cap_tokens</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1000</span>
+<span class="w">  </span><span class="nt">findings_cap_tokens</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1000</span>
+<span class="w">  </span><span class="nt">prose_cap_tokens</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">500</span>
+<span class="nt">data_dir</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">~/.local/share/engram</span><span class="w">  </span><span class="c1"># holds engram.db and its .lock and .rebuild-tmp files</span>
+</pre></div>
+</div>
+<p>Environment variables use the prefix <code class="docutils literal notranslate"><span class="pre">BUVIS_ENGRAM_</span></code>. One variable replaces
+a whole top-level section. A nested integer override such as
+<code class="docutils literal notranslate"><span class="pre">BUVIS_ENGRAM_PACK__HARD_CAP_TOKENS</span></code> does not work. Give the section as JSON
+instead:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">BUVIS_ENGRAM_PACK</span><span class="o">=</span><span class="s1">'{"hard_cap_tokens": 5000}'</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">BUVIS_ENGRAM_DATA_DIR</span><span class="o">=</span>/srv/engram
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">data_dir</span></code> must be an absolute path (a leading <code class="docutils literal notranslate"><span class="pre">~</span></code> is expanded). Engram
+validates the settings as a whole: an invalid value in any section stops every
+command, also a command that reads only <code class="docutils literal notranslate"><span class="pre">code</span></code> and <code class="docutils literal notranslate"><span class="pre">transcripts</span></code>.</p>
+<p>Keep Engram keys in <code class="docutils literal notranslate"><span class="pre">buvis-engram.yaml</span></code> only. A key such as <code class="docutils literal notranslate"><span class="pre">code</span></code> in the
+shared <code class="docutils literal notranslate"><span class="pre">config.yaml</span></code> collides with other tools. Engram never writes a
+config file, also when no config exists.</p>
+<p><strong>Old config.toml.</strong> Engram used to read <code class="docutils literal notranslate"><span class="pre">config.toml</span></code> in its data
+directory. When that file is the only Engram config, the operator commands
+(<code class="docutils literal notranslate"><span class="pre">query</span></code>, <code class="docutils literal notranslate"><span class="pre">index</span></code>, <code class="docutils literal notranslate"><span class="pre">lookup</span></code>, <code class="docutils literal notranslate"><span class="pre">status</span></code>, <code class="docutils literal notranslate"><span class="pre">harvest</span></code>, <code class="docutils literal notranslate"><span class="pre">pack</span></code>,
+<code class="docutils literal notranslate"><span class="pre">memory</span></code>) print the equivalent YAML on stdout and exit 1. Save that output
+as <code class="docutils literal notranslate"><span class="pre">~/.config/buvis/buvis-engram.yaml</span></code>. <code class="docutils literal notranslate"><span class="pre">nudge</span></code> and <code class="docutils literal notranslate"><span class="pre">mcp</span></code> keep their
+normal output contracts and print no YAML. When at least one Engram key takes
+its value from YAML, the YAML wins and <code class="docutils literal notranslate"><span class="pre">config.toml</span></code> is ignored. A key that
+an environment variable overrides does not count: if the environment overrides
+every Engram key the YAML sets, the preview still appears. Engram never
+changes the old file.</p>
+</section>
 </section>
 <section id="quick-start">
-<h2><a class="toc-backref" href="#id7" role="doc-backlink">Quick Start</a><a class="headerlink" href="#quick-start" title="Link to this heading"></a></h2>
+<h2><a class="toc-backref" href="#id8" role="doc-backlink">Quick Start</a><a class="headerlink" href="#quick-start" title="Link to this heading"></a></h2>
 <p>Add configuration to any Click command:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">click</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">buvis.pybase.configuration</span><span class="w"> </span><span class="kn">import</span> <span class="n">buvis_options</span><span class="p">,</span> <span class="n">get_settings</span>
@@ -456,10 +510,10 @@ the same source.</p>
 <a class="reference internal" href="#custom-settings-classes">Custom Settings Classes</a>.</p>
 </section>
 <section id="downstream-project-integration">
-<h2><a class="toc-backref" href="#id8" role="doc-backlink">Downstream Project Integration</a><a class="headerlink" href="#downstream-project-integration" title="Link to this heading"></a></h2>
+<h2><a class="toc-backref" href="#id9" role="doc-backlink">Downstream Project Integration</a><a class="headerlink" href="#downstream-project-integration" title="Link to this heading"></a></h2>
 <p>Step-by-step guide for projects depending on buvis-pybase.</p>
 <section id="step-1-define-settings">
-<h3><a class="toc-backref" href="#id9" role="doc-backlink">Step 1: Define Settings</a><a class="headerlink" href="#step-1-define-settings" title="Link to this heading"></a></h3>
+<h3><a class="toc-backref" href="#id10" role="doc-backlink">Step 1: Define Settings</a><a class="headerlink" href="#step-1-define-settings" title="Link to this heading"></a></h3>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># myproject/settings.py</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">buvis.pybase.configuration</span><span class="w"> </span><span class="kn">import</span> <span class="n">GlobalSettings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pydantic_settings</span><span class="w"> </span><span class="kn">import</span> <span class="n">SettingsConfigDict</span>
@@ -476,7 +530,7 @@ the same source.</p>
 </div>
 </section>
 <section id="step-2-wire-cli">
-<h3><a class="toc-backref" href="#id10" role="doc-backlink">Step 2: Wire CLI</a><a class="headerlink" href="#step-2-wire-cli" title="Link to this heading"></a></h3>
+<h3><a class="toc-backref" href="#id11" role="doc-backlink">Step 2: Wire CLI</a><a class="headerlink" href="#step-2-wire-cli" title="Link to this heading"></a></h3>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># myproject/cli.py</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">click</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">buvis.pybase.configuration</span><span class="w"> </span><span class="kn">import</span> <span class="n">buvis_options</span><span class="p">,</span> <span class="n">get_settings</span>
@@ -493,7 +547,7 @@ the same source.</p>
 </div>
 </section>
 <section id="step-3-configure-any-combination">
-<h3><a class="toc-backref" href="#id11" role="doc-backlink">Step 3: Configure (any combination)</a><a class="headerlink" href="#step-3-configure-any-combination" title="Link to this heading"></a></h3>
+<h3><a class="toc-backref" href="#id12" role="doc-backlink">Step 3: Configure (any combination)</a><a class="headerlink" href="#step-3-configure-any-combination" title="Link to this heading"></a></h3>
 <p>CLI: <code class="docutils literal notranslate"><span class="pre">myproject</span> <span class="pre">--debug</span> <span class="pre">--log-level</span> <span class="pre">DEBUG</span></code></p>
 <p>Environment:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">MYPROJECT_DATA_DIR</span><span class="o">=</span>/var/data
@@ -508,7 +562,7 @@ would be ignored):</p>
 </div>
 </section>
 <section id="example-abbreviations-from-config">
-<h3><a class="toc-backref" href="#id12" role="doc-backlink">Example: Abbreviations from Config</a><a class="headerlink" href="#example-abbreviations-from-config" title="Link to this heading"></a></h3>
+<h3><a class="toc-backref" href="#id13" role="doc-backlink">Example: Abbreviations from Config</a><a class="headerlink" href="#example-abbreviations-from-config" title="Link to this heading"></a></h3>
 <p>Load abbreviation definitions from YAML and pass to <code class="docutils literal notranslate"><span class="pre">StringOperator</span></code>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">buvis.pybase.configuration</span><span class="w"> </span><span class="kn">import</span> <span class="n">GlobalSettings</span><span class="p">,</span> <span class="n">ToolSettings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">buvis.pybase.formatting</span><span class="w"> </span><span class="kn">import</span> <span class="n">StringOperator</span>
@@ -540,9 +594,9 @@ would be ignored):</p>
 </section>
 </section>
 <section id="yaml-configuration">
-<h2><a class="toc-backref" href="#id13" role="doc-backlink">YAML Configuration</a><a class="headerlink" href="#yaml-configuration" title="Link to this heading"></a></h2>
+<h2><a class="toc-backref" href="#id14" role="doc-backlink">YAML Configuration</a><a class="headerlink" href="#yaml-configuration" title="Link to this heading"></a></h2>
 <section id="file-locations">
-<h3><a class="toc-backref" href="#id14" role="doc-backlink">File Locations</a><a class="headerlink" href="#file-locations" title="Link to this heading"></a></h3>
+<h3><a class="toc-backref" href="#id15" role="doc-backlink">File Locations</a><a class="headerlink" href="#file-locations" title="Link to this heading"></a></h3>
 <p>Discovered config files are merged in this order, from lowest to highest priority:</p>
 <ol class="arabic simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">~/.config/buvis/</span></code> (shared config)</p></li>
@@ -560,7 +614,7 @@ recursively, and plain list values replace earlier lists. See
 An explicit <code class="docutils literal notranslate"><span class="pre">--config</span> <span class="pre">FILE</span></code> uses only that file instead of discovered files.</p>
 </section>
 <section id="file-format">
-<h3><a class="toc-backref" href="#id15" role="doc-backlink">File Format</a><a class="headerlink" href="#file-format" title="Link to this heading"></a></h3>
+<h3><a class="toc-backref" href="#id16" role="doc-backlink">File Format</a><a class="headerlink" href="#file-format" title="Link to this heading"></a></h3>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># ~/.config/buvis/buvis.yaml</span>
 <span class="nt">debug</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
 <span class="nt">log_level</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">INFO</span>
@@ -574,7 +628,7 @@ An explicit <code class="docutils literal notranslate"><span class="pre">--confi
 </div>
 </section>
 <section id="environment-variable-substitution">
-<h3><a class="toc-backref" href="#id16" role="doc-backlink">Environment Variable Substitution</a><a class="headerlink" href="#environment-variable-substitution" title="Link to this heading"></a></h3>
+<h3><a class="toc-backref" href="#id17" role="doc-backlink">Environment Variable Substitution</a><a class="headerlink" href="#environment-variable-substitution" title="Link to this heading"></a></h3>
 <p>YAML files support environment variable interpolation:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">database</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${DB_HOST}</span><span class="w">                    </span><span class="c1"># Required - fails if not set</span>
@@ -593,7 +647,7 @@ An explicit <code class="docutils literal notranslate"><span class="pre">--confi
 </div>
 </section>
 <section id="list-merge-directives-key-key">
-<span id="config-list-merge-directives"></span><h3><a class="toc-backref" href="#id17" role="doc-backlink">List Merge Directives (<code class="docutils literal notranslate"><span class="pre">key+</span></code> / <code class="docutils literal notranslate"><span class="pre">key-</span></code>)</a><a class="headerlink" href="#list-merge-directives-key-key" title="Link to this heading"></a></h3>
+<span id="config-list-merge-directives"></span><h3><a class="toc-backref" href="#id18" role="doc-backlink">List Merge Directives (<code class="docutils literal notranslate"><span class="pre">key+</span></code> / <code class="docutils literal notranslate"><span class="pre">key-</span></code>)</a><a class="headerlink" href="#list-merge-directives-key-key" title="Link to this heading"></a></h3>
 <p>By default, when config layers merge, a <strong>list value in a higher-priority layer
 replaces the lower one wholesale</strong> — a machine-local file that wants to add one
 entry to a shared list has to re-list the whole thing. Directive keys let a layer
@@ -661,7 +715,7 @@ in <code class="docutils literal notranslate"><span class="pre">PhotoSettings</s
 </section>
 </section>
 <section id="ollama-integration">
-<h2><a class="toc-backref" href="#id18" role="doc-backlink">Ollama Integration</a><a class="headerlink" href="#ollama-integration" title="Link to this heading"></a></h2>
+<h2><a class="toc-backref" href="#id19" role="doc-backlink">Ollama Integration</a><a class="headerlink" href="#ollama-integration" title="Link to this heading"></a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">GlobalSettings</span></code> includes optional ollama fields available to all tools:</p>
 <table class="docutils align-default">
 <colgroup>
@@ -701,9 +755,9 @@ such as tag suggestion during <code class="docutils literal notranslate"><span c
 warning.</p>
 </section>
 <section id="custom-settings-classes">
-<h2><a class="toc-backref" href="#id19" role="doc-backlink">Custom Settings Classes</a><a class="headerlink" href="#custom-settings-classes" title="Link to this heading"></a></h2>
+<h2><a class="toc-backref" href="#id20" role="doc-backlink">Custom Settings Classes</a><a class="headerlink" href="#custom-settings-classes" title="Link to this heading"></a></h2>
 <section id="globalsettings-vs-toolsettings">
-<h3><a class="toc-backref" href="#id20" role="doc-backlink">GlobalSettings vs ToolSettings</a><a class="headerlink" href="#globalsettings-vs-toolsettings" title="Link to this heading"></a></h3>
+<h3><a class="toc-backref" href="#id21" role="doc-backlink">GlobalSettings vs ToolSettings</a><a class="headerlink" href="#globalsettings-vs-toolsettings" title="Link to this heading"></a></h3>
 <p>Use the right base class:</p>
 <ul class="simple">
 <li><p><strong>GlobalSettings</strong> (<code class="docutils literal notranslate"><span class="pre">pydantic_settings.BaseSettings</span></code>) - For your root settings class. Loads from environment variables automatically using the <code class="docutils literal notranslate"><span class="pre">env_prefix</span></code>.</p></li>
@@ -733,7 +787,7 @@ warning.</p>
 </div>
 </section>
 <section id="composing-settings">
-<h3><a class="toc-backref" href="#id21" role="doc-backlink">Composing Settings</a><a class="headerlink" href="#composing-settings" title="Link to this heading"></a></h3>
+<h3><a class="toc-backref" href="#id22" role="doc-backlink">Composing Settings</a><a class="headerlink" href="#composing-settings" title="Link to this heading"></a></h3>
 <p>Model tool namespaces with <code class="docutils literal notranslate"><span class="pre">ToolSettings</span></code> and compose them into your root
 <code class="docutils literal notranslate"><span class="pre">GlobalSettings</span></code> subclass:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Literal</span>
@@ -759,7 +813,7 @@ warning.</p>
 </section>
 </section>
 <section id="using-configresolver-directly">
-<h2><a class="toc-backref" href="#id22" role="doc-backlink">Using ConfigResolver Directly</a><a class="headerlink" href="#using-configresolver-directly" title="Link to this heading"></a></h2>
+<h2><a class="toc-backref" href="#id23" role="doc-backlink">Using ConfigResolver Directly</a><a class="headerlink" href="#using-configresolver-directly" title="Link to this heading"></a></h2>
 <p>For non-Click applications or custom resolution:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">buvis.pybase.configuration</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConfigResolver</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">myapp.settings</span><span class="w"> </span><span class="kn">import</span> <span class="n">PhotoSettings</span>
@@ -776,9 +830,9 @@ warning.</p>
 </div>
 </section>
 <section id="security-considerations">
-<h2><a class="toc-backref" href="#id23" role="doc-backlink">Security Considerations</a><a class="headerlink" href="#security-considerations" title="Link to this heading"></a></h2>
+<h2><a class="toc-backref" href="#id24" role="doc-backlink">Security Considerations</a><a class="headerlink" href="#security-considerations" title="Link to this heading"></a></h2>
 <section id="configuration-directory-permissions">
-<h3><a class="toc-backref" href="#id24" role="doc-backlink">Configuration Directory Permissions</a><a class="headerlink" href="#configuration-directory-permissions" title="Link to this heading"></a></h3>
+<h3><a class="toc-backref" href="#id25" role="doc-backlink">Configuration Directory Permissions</a><a class="headerlink" href="#configuration-directory-permissions" title="Link to this heading"></a></h3>
 <p>On POSIX systems, the YAML loader resolves the configuration path one component
 at a time and checks, before reading any content, the directory holding the
 real file and the directory holding every symlink met on the way, file or
@@ -812,7 +866,7 @@ dotfiles repository. Link the whole directory instead
 (<code class="docutils literal notranslate"><span class="pre">~/.config/buvis</span> <span class="pre">-&gt;</span> <span class="pre">~/dotfiles/buvis</span></code>); that layout loads.</p>
 </section>
 <section id="sensitive-fields">
-<h3><a class="toc-backref" href="#id25" role="doc-backlink">Sensitive Fields</a><a class="headerlink" href="#sensitive-fields" title="Link to this heading"></a></h3>
+<h3><a class="toc-backref" href="#id26" role="doc-backlink">Sensitive Fields</a><a class="headerlink" href="#sensitive-fields" title="Link to this heading"></a></h3>
 <p>Fields matching patterns like <code class="docutils literal notranslate"><span class="pre">password</span></code>, <code class="docutils literal notranslate"><span class="pre">token</span></code>, <code class="docutils literal notranslate"><span class="pre">api_key</span></code>, <code class="docutils literal notranslate"><span class="pre">secret</span></code>
 are automatically:</p>
 <ul class="simple">
@@ -833,7 +887,7 @@ are automatically:</p>
 </div>
 </section>
 <section id="json-size-limits">
-<h3><a class="toc-backref" href="#id26" role="doc-backlink">JSON Size Limits</a><a class="headerlink" href="#json-size-limits" title="Link to this heading"></a></h3>
+<h3><a class="toc-backref" href="#id27" role="doc-backlink">JSON Size Limits</a><a class="headerlink" href="#json-size-limits" title="Link to this heading"></a></h3>
 <p>Environment variables containing JSON are limited to 64KB to prevent DoS:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">buvis.pybase.configuration</span><span class="w"> </span><span class="kn">import</span> <span class="n">SecureSettingsMixin</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pydantic_settings</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseSettings</span>
@@ -848,7 +902,7 @@ are automatically:</p>
 </section>
 </section>
 <section id="error-handling">
-<h2><a class="toc-backref" href="#id27" role="doc-backlink">Error Handling</a><a class="headerlink" href="#error-handling" title="Link to this heading"></a></h2>
+<h2><a class="toc-backref" href="#id28" role="doc-backlink">Error Handling</a><a class="headerlink" href="#error-handling" title="Link to this heading"></a></h2>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">buvis.pybase.configuration</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">ConfigResolver</span><span class="p">,</span>
     <span class="n">ConfigurationError</span><span class="p">,</span>
@@ -867,9 +921,9 @@ are automatically:</p>
 </div>
 </section>
 <section id="testing">
-<h2><a class="toc-backref" href="#id28" role="doc-backlink">Testing</a><a class="headerlink" href="#testing" title="Link to this heading"></a></h2>
+<h2><a class="toc-backref" href="#id29" role="doc-backlink">Testing</a><a class="headerlink" href="#testing" title="Link to this heading"></a></h2>
 <section id="testing-code-that-uses-settings">
-<h3><a class="toc-backref" href="#id29" role="doc-backlink">Testing Code That Uses Settings</a><a class="headerlink" href="#testing-code-that-uses-settings" title="Link to this heading"></a></h3>
+<h3><a class="toc-backref" href="#id30" role="doc-backlink">Testing Code That Uses Settings</a><a class="headerlink" href="#testing-code-that-uses-settings" title="Link to this heading"></a></h3>
 <p>For unit tests, create settings directly without the resolver:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pytest</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">myapp.settings</span><span class="w"> </span><span class="kn">import</span> <span class="n">MyAppSettings</span>
@@ -886,7 +940,7 @@ are automatically:</p>
 </div>
 </section>
 <section id="mocking-get-settings-in-click-commands">
-<h3><a class="toc-backref" href="#id30" role="doc-backlink">Mocking get_settings in Click Commands</a><a class="headerlink" href="#mocking-get-settings-in-click-commands" title="Link to this heading"></a></h3>
+<h3><a class="toc-backref" href="#id31" role="doc-backlink">Mocking get_settings in Click Commands</a><a class="headerlink" href="#mocking-get-settings-in-click-commands" title="Link to this heading"></a></h3>
 <p>Use <code class="docutils literal notranslate"><span class="pre">pytest-mock</span></code> to mock <code class="docutils literal notranslate"><span class="pre">get_settings</span></code> in CLI tests:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pytest</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">click.testing</span><span class="w"> </span><span class="kn">import</span> <span class="n">CliRunner</span>
@@ -907,7 +961,7 @@ are automatically:</p>
 </div>
 </section>
 <section id="testing-with-environment-variables">
-<h3><a class="toc-backref" href="#id31" role="doc-backlink">Testing with Environment Variables</a><a class="headerlink" href="#testing-with-environment-variables" title="Link to this heading"></a></h3>
+<h3><a class="toc-backref" href="#id32" role="doc-backlink">Testing with Environment Variables</a><a class="headerlink" href="#testing-with-environment-variables" title="Link to this heading"></a></h3>
 <p>Use <code class="docutils literal notranslate"><span class="pre">monkeypatch</span></code> to set env vars for integration tests:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">test_settings_from_env</span><span class="p">(</span><span class="n">monkeypatch</span><span class="p">):</span>
     <span class="n">monkeypatch</span><span class="o">.</span><span class="n">setenv</span><span class="p">(</span><span class="s2">"BUVIS_MYAPP_DEBUG"</span><span class="p">,</span> <span class="s2">"true"</span><span class="p">)</span>
@@ -926,9 +980,9 @@ are automatically:</p>
 </section>
 </section>
 <section id="troubleshooting">
-<h2><a class="toc-backref" href="#id32" role="doc-backlink">Troubleshooting</a><a class="headerlink" href="#troubleshooting" title="Link to this heading"></a></h2>
+<h2><a class="toc-backref" href="#id33" role="doc-backlink">Troubleshooting</a><a class="headerlink" href="#troubleshooting" title="Link to this heading"></a></h2>
 <section id="missing-environment-variables">
-<h3><a class="toc-backref" href="#id33" role="doc-backlink">Missing Environment Variables</a><a class="headerlink" href="#missing-environment-variables" title="Link to this heading"></a></h3>
+<h3><a class="toc-backref" href="#id34" role="doc-backlink">Missing Environment Variables</a><a class="headerlink" href="#missing-environment-variables" title="Link to this heading"></a></h3>
 <p>If YAML uses <code class="docutils literal notranslate"><span class="pre">${VAR}</span></code> without a default, you’ll get <code class="docutils literal notranslate"><span class="pre">MissingEnvVarError</span></code>:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># buvis.yaml</span>
 <span class="nt">database</span><span class="p">:</span>
@@ -941,7 +995,7 @@ are automatically:</p>
 </div>
 </section>
 <section id="yaml-not-loading">
-<h3><a class="toc-backref" href="#id34" role="doc-backlink">YAML Not Loading</a><a class="headerlink" href="#yaml-not-loading" title="Link to this heading"></a></h3>
+<h3><a class="toc-backref" href="#id35" role="doc-backlink">YAML Not Loading</a><a class="headerlink" href="#yaml-not-loading" title="Link to this heading"></a></h3>
 <p>Check file locations (in order):</p>
 <ol class="arabic simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">$BUVIS_CONFIG_DIR/buvis.yaml</span></code></p></li>
@@ -959,7 +1013,7 @@ are automatically:</p>
 </div>
 </section>
 <section id="precedence-confusion">
-<h3><a class="toc-backref" href="#id35" role="doc-backlink">Precedence Confusion</a><a class="headerlink" href="#precedence-confusion" title="Link to this heading"></a></h3>
+<h3><a class="toc-backref" href="#id36" role="doc-backlink">Precedence Confusion</a><a class="headerlink" href="#precedence-confusion" title="Link to this heading"></a></h3>
 <p>CLI always wins, then ENV, then YAML, then defaults.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># This won't work as expected:</span>
 <span class="nb">export</span><span class="w"> </span><span class="nv">BUVIS_DEBUG</span><span class="o">=</span><span class="nb">true</span>
