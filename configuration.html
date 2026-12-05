@@ -712,6 +712,10 @@ in <code class="docutils literal notranslate"><span class="pre">PhotoSettings</s
 <span class="nb">export</span><span class="w"> </span><span class="nv">BUVIS_PHOTO_MUSIC__BITRATE</span><span class="o">=</span><span class="m">256</span>
 </pre></div>
 </div>
+<p>A nested variable overrides only the key it names. YAML keys beside it are
+kept, so <code class="docutils literal notranslate"><span class="pre">BUVIS_PHOTO_MUSIC__BITRATE</span></code> leaves a YAML <code class="docutils literal notranslate"><span class="pre">music.normalize</span></code> in
+place. A variable that names the whole field (<code class="docutils literal notranslate"><span class="pre">BUVIS_PHOTO_MUSIC</span></code> as JSON)
+replaces the whole field.</p>
 </section>
 </section>
 <section id="ollama-integration">
