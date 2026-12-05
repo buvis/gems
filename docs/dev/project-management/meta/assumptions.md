@@ -1,3 +1,12 @@
+# Assumptions ledger: PRD 00237 (bim empty-path test gaps)
+
+## 3: Add test_empty_path_in_yaml_stops_bim_before_the_command_runs
+
+- Ivan: the config file is named `buvis-bim.yaml`; the spec only said "a config file in `tmp_path`".
+- Ivan: the hint is checked as one substring, `must not be empty; give a directory, or unset BUVIS_BIM_PATH_DAILY`.
+
+Tasks 1 and 2: `ASSUMPTIONS: none`.
+
 # Assumptions ledger: PRD 00158 (empty path setting uses cwd)
 
 ## 1: Reject an empty bim path setting (validator + regression tests)
