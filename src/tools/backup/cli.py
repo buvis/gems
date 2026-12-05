@@ -8,6 +8,7 @@ import click
 from buvis.pybase.adapters import console
 from buvis.pybase.configuration import buvis_options
 from buvis.pybase.result import FatalError
+from rich.markup import escape
 from rich.text import Text
 
 from backup.settings import BackupSettings
@@ -75,12 +76,12 @@ class _LiveProgress:
 
 def _report_step(step: StepResult) -> None:
     if step.skipped:
-        console.warning(step.message or f"{step.label} skipped")
+        console.warning(escape(step.message or f"{step.label} skipped"))
     elif step.success:
-        console.success(step.message or f"{step.label} archived")
+        console.success(escape(step.message or f"{step.label} archived"))
     else:
         message = f"{step.label} cancelled" if step.message == "cancelled" else step.message
-        console.failure(message or f"{step.label} failed")
+        console.failure(escape(message or f"{step.label} failed"))
 
 
 def _report_steps(

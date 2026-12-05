@@ -47,6 +47,28 @@ class TestBackupCliShape:
 
 
 class TestBackupCliRun:
+    @pytest.mark.parametrize(
+        ("step", "expected"),
+        [
+            (StepResult("docs[old]", True), "docs[old] archived"),
+            (StepResult("docs[old]", True, skipped=True), "docs[old] skipped"),
+            (StepResult("docs[old]", False), "docs[old] failed"),
+            (StepResult("docs[old]", False, "cancelled"), "docs[old] cancelled"),
+            (StepResult("docs", True, "saved [daily]"), "saved [daily]"),
+            (StepResult("docs", True, "empty [folder]", skipped=True), "empty [folder]"),
+            (StepResult("docs", False, "missing [/path]"), "missing [/path]"),
+        ],
+    )
+    def test_step_output_preserves_bracketed_text(self, runner: CliRunner, step: StepResult, expected: str) -> None:
+        with (
+            patch("backup.config.load_config", return_value=_cfg({"docs": {"use": "tar-archive"}})),
+            patch.object(Runner, "run", autospec=True, return_value=_steps(step)),
+        ):
+            result = runner.invoke(cli)
+
+        assert expected in result.output
+        assert result.exit_code == (0 if step.success else 1)
+
     def test_runs_all_applicable_and_renders_via_console(self, runner) -> None:
         cfg = _cfg({"git-src": {"use": "tar-archive"}})
         with (
