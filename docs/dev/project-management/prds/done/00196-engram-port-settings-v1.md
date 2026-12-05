@@ -6,7 +6,7 @@ eligibility: "git cat-file -e origin/master:docs/dev/project-management/prds/don
 
 # Engram port Phase 2: Gems settings
 
-Source: [Engram port plan](../../discovery/00161-engram-port-plan.md#phases-dependency-order) (Phase 2) and [PRD 00174](../done/00174-engram-port-core-library-v1.md).
+Source: [Engram port plan](../../discovery/00163-engram-port-plan.md#phases-dependency-order) (Phase 2) and [PRD 00174](../done/00174-engram-port-core-library-v1.md).
 
 ## Overview
 

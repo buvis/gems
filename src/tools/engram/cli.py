@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import logging
 import os
 import re
 import subprocess
@@ -16,7 +17,6 @@ from engram.client import (
     EmbeddingServerError,
     EngramConfig,
     embed,
-    load_config,
     resolve_pinned_entry,
 )
 from engram.corpora import GITA_REPOS_CSV, enumerate_corpora
@@ -28,8 +28,8 @@ from engram.memory import MEMORY_SUBDIR, check_directory, memory_dir, redact
 from engram.migrate import OK_ACTIONS, MigrationError, apply_migration, plan_migration
 from engram.pack import build
 from engram.query import query
+from engram.settings import EngramSettingsError, legacy_preview, load_config, load_settings
 from engram.store import (
-    DEFAULT_DB_PATH,
     Chunk,
     ChunkWithVector,
     Scope,
@@ -41,6 +41,11 @@ from engram.store import (
 )
 
 _NOT_IN_REPO_MSG = "not inside a registered repo; pass --scope portfolio instead"
+OPERATOR_COMMANDS: frozenset[str] = frozenset({"query", "index", "lookup", "status", "harvest", "pack", "memory"})
+LEGACY_NOTE: str = (
+    "engram: {path} is the old config format and no Engram YAML applies; "
+    "save the YAML above as ~/.config/buvis/buvis-engram.yaml"
+)
 
 
 def _resolve_repo_name() -> str | None:
@@ -250,11 +255,16 @@ def _run_query(args: argparse.Namespace) -> int:
     return 0
 
 
+def _db_path() -> Path:
+    return load_settings().db_path
+
+
 def _run_harvest(args: argparse.Namespace) -> int:
+    db = _db_path()
     try:
-        with write_lock(Path(str(DEFAULT_DB_PATH) + ".lock")):
+        with write_lock(Path(str(db) + ".lock")):
             config = load_config()
-            store = open_store()
+            store = open_store(db)
             report = harvest(store, config, args.paths)
     except StoreBusyError as e:
         print(str(e), file=sys.stderr)
@@ -281,10 +291,10 @@ def _print_failed(failed: list[str]) -> None:
         print(f"failed (existing rows kept): {path}", file=sys.stderr)
 
 
-def _preserve_findings(tmp_store: Store, config: EngramConfig) -> None:
+def _preserve_findings(tmp_store: Store, config: EngramConfig, db: Path) -> None:
     findings_chunks: list[Chunk] = []
-    if DEFAULT_DB_PATH.exists():
-        live_store = open_store(DEFAULT_DB_PATH)
+    if db.exists():
+        live_store = open_store(db)
         try:
             findings_chunks = live_store.chunks_for_corpus(FINDINGS_CORPUS)
         finally:
@@ -303,19 +313,20 @@ def _preserve_findings(tmp_store: Store, config: EngramConfig) -> None:
 
 
 def _run_rebuild() -> int:
-    tmp_path = Path(str(DEFAULT_DB_PATH) + ".rebuild-tmp")
+    db = _db_path()
+    tmp_path = Path(str(db) + ".rebuild-tmp")
     try:
-        with write_lock(Path(str(DEFAULT_DB_PATH) + ".lock")):
+        with write_lock(Path(str(db) + ".lock")):
             tmp_path.unlink(missing_ok=True)
             config = load_config()
             try:
                 tmp_store = open_store(tmp_path)
                 try:
                     report = index(tmp_store, config, Scope("portfolio", None))
-                    _preserve_findings(tmp_store, config)
+                    _preserve_findings(tmp_store, config, db)
                 finally:
                     tmp_store.conn.close()
-                os.replace(tmp_path, DEFAULT_DB_PATH)
+                os.replace(tmp_path, db)
             except Exception as e:
                 tmp_path.unlink(missing_ok=True)
                 print(f"rebuild failed: {e}", file=sys.stderr)
@@ -622,10 +633,42 @@ def _run_pack(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     return 0
 
 
+def _run_nudge(args: argparse.Namespace) -> int:
+    config_logger = logging.getLogger("buvis.pybase.configuration")
+    handler = logging.NullHandler()
+    propagate = config_logger.propagate
+    config_logger.addHandler(handler)
+    config_logger.propagate = False
+    try:
+        return nudge.run_nudge(args.host, sys.stdin, sys.stdout, sys.stderr, os.environ)
+    finally:
+        config_logger.removeHandler(handler)
+        config_logger.propagate = propagate
+
+
+def _gate_legacy_config() -> int | None:
+    """Return 1 after printing the legacy YAML preview or a settings error; None lets the command run."""
+    try:
+        legacy = legacy_preview()
+    except EngramSettingsError as e:
+        print(f"engram: {e}", file=sys.stderr)
+        return 1
+    if legacy is None:
+        return None
+    toml_path, yaml_text = legacy
+    sys.stdout.write(yaml_text)
+    print(LEGACY_NOTE.format(path=toml_path), file=sys.stderr)
+    return 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
 
+    if args.command in OPERATOR_COMMANDS:
+        gate = _gate_legacy_config()
+        if gate is not None:
+            return gate
     if args.command == "query":
         return _run_query(args)
     if args.command == "lookup":
@@ -645,7 +688,7 @@ def main(argv: list[str] | None = None) -> int:
             sys.stdin.reconfigure(errors="replace")
         return mcp_server.serve_mcp(sys.stdin, sys.stdout)
     if args.command == "nudge":
-        return nudge.run_nudge(args.host, sys.stdin, sys.stdout, sys.stderr, os.environ)
+        return _run_nudge(args)
     return _run_status(args)
 
 

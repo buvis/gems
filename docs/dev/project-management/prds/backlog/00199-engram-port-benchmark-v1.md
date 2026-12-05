@@ -6,7 +6,7 @@ eligibility: "git cat-file -e origin/master:docs/dev/project-management/prds/don
 
 # Engram port Phase 5: per-machine embedding benchmark
 
-Source: [Engram port plan](../../discovery/00161-engram-port-plan.md#phases-dependency-order) (Phase 5), [Phase 4](00198-engram-port-cutover-v1.md) and [PRD 00122](../done/00122-config-machine-local-layer-v1.md).
+Source: [Engram port plan](../../discovery/00163-engram-port-plan.md#phases-dependency-order) (Phase 5), [Phase 4](00198-engram-port-cutover-v1.md) and [PRD 00122](../done/00122-config-machine-local-layer-v1.md).
 
 ## Overview
 

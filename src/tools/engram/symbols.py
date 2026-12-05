@@ -18,8 +18,8 @@ from tree_sitter_language_pack import (
 )
 
 from engram import corpora
-from engram.client import load_corpus_settings
 from engram.corpora import GITA_REPOS_CSV, CorpusFile
+from engram.settings import load_corpus_settings
 from engram.store import MODULE_CONTEXT_DOC_TYPE, Chunk
 
 MODULE_CONTEXT_HEADING = "Module context"
