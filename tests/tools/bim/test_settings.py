@@ -154,3 +154,28 @@ class TestBimRejectsEmptyPath:
         assert "Traceback" not in result.output
         assert note.exists()
         assert list(elsewhere.iterdir()) == []
+
+    def test_empty_path_in_yaml_stops_bim_before_the_command_runs(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _isolate_env(tmp_path, monkeypatch)
+        vault = tmp_path / "vault"
+        elsewhere = tmp_path / "elsewhere"
+        vault.mkdir()
+        elsewhere.mkdir()
+        note = vault / "20260101120000.md"
+        note.write_text("---\nid: 20260101120000\ntitle: Keep me\n---\nbody\n", encoding="utf-8")
+        config_file = tmp_path / "buvis-bim.yaml"
+        config_file.write_text(f'path_zettelkasten: "{vault}"\npath_daily: ""\n', encoding="utf-8")
+        monkeypatch.chdir(elsewhere)
+
+        result = CliRunner().invoke(cli, ["--config", str(config_file), "archive", str(note)])
+
+        assert result.exit_code == 1
+        assert "Configuration validation failed:" in result.output
+        assert "path_daily" in result.output
+        assert str(config_file) in result.output
+        assert "must not be empty; give a directory, or unset BUVIS_BIM_PATH_DAILY" in result.output
+        assert "Traceback" not in result.output
+        assert note.exists()
+        assert list(elsewhere.iterdir()) == []
