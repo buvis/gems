@@ -1394,3 +1394,7 @@
 {"id":"b432fd35","kind":"bob","task":"review-c1-00157","queued_at":1796470462,"detail":"retry of 70db0ea9"}
 {"id":"b432fd35","ended_at":1796470479,"elapsed_s":17,"outcome":"error","detail":"retry: stopped, spurious (rubric has no R5; first output was complete)"}
 {"id":"5ef89963","ended_at":1796470632,"elapsed_s":231,"outcome":"ok","detail":null}
+{"id":"5110ca44","kind":"bob","task":"review-c2-00157","queued_at":1796480318,"prompt_bytes":84669}
+{"id":"e80582ed","kind":"carl","task":"review-c2-00157","queued_at":1796480319,"prompt_bytes":11406}
+{"id":"5110ca44","ended_at":1796480378,"elapsed_s":60,"outcome":"ok","detail":null}
+{"id":"e80582ed","ended_at":1796480427,"elapsed_s":108,"outcome":"ok","detail":null}

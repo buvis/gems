@@ -30,5 +30,37 @@
     "issue": "test_whole_field_env_still_replaces_the_yaml_value passes on the base revision (fail-first replay).",
     "file": "tests/lib/pybase/configuration/test_resolver.py:208",
     "reason": "by design: the PRD Test Strategy says this test passes before and after the change and guards the kept rule. The whole-field-plus-nested case goes into the rework's new tests."
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "_record_yaml_sources converts numeric keys to strings, so YAML keys 8080 and \"8080\" share one provenance entry and the later can overwrite the file attribution of the earlier.",
+    "file": "src/lib/buvis/pybase/configuration/resolver.py:204",
+    "reason": "nit: _yaml_sources only names the file in a validation error (resolver.py:424). A wrong name needs an int key and its string twin in one mapping plus a validation error under them; widening the provenance key type is not worth it."
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "test_settings_merged_from_yaml_are_frozen deletes only uppercase BUVIS_FOO_DEBUG; a lowercase buvis_foo_debug could satisfy the value assertion.",
+    "file": "tests/lib/pybase/configuration/test_resolver.py:411",
+    "reason": "BUVIS_FOO_ is a test-only prefix no tool reads; the leak needs a lowercase variable of that prefix in the test process."
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Seven of eight touched tests pass on the cycle-1 revision (fail-first replay).",
+    "file": "tests/lib/pybase/configuration/test_resolver.py:209",
+    "reason": "by design: cycle 1 asked for coverage of behaviour already present at 31ddc1c4 (R1, R3/R11, R2). The one rework fix (numeric key) fails first."
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "A YAML mapping with a non-string key under adapters.* fails validation because GlobalSettings types adapters as dict[str, Any].",
+    "file": "src/lib/buvis/pybase/configuration/settings.py:51",
+    "reason": "pre-existing, out of scope; belongs with the non-string-key loader follow-up in the PRD Implementation notes."
   }
 ]
