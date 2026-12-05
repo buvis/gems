@@ -1390,7 +1390,7 @@
 {"kind":"handoff","site":"done","edge":"resume","at":1795638384,"phase":"done","prd":"00177-update-fails-on-stale-uv-index-v1.md"}
 {"id":"70db0ea9","kind":"bob","task":"review-c1-00157","queued_at":1796470400,"prompt_bytes":67208}
 {"id":"5ef89963","kind":"carl","task":"review-c1-00157","queued_at":1796470401,"prompt_bytes":6690}
-{"id":"70db0ea9","ended_at":1796470461,"elapsed_s":61,"outcome":"error","detail":"format-invalid"}
+{"id":"70db0ea9","ended_at":1796470461,"elapsed_s":61,"outcome":"ok"}
 {"id":"b432fd35","kind":"bob","task":"review-c1-00157","queued_at":1796470462,"detail":"retry of 70db0ea9"}
 {"id":"b432fd35","ended_at":1796470479,"elapsed_s":17,"outcome":"error","detail":"retry: stopped, spurious (rubric has no R5; first output was complete)"}
 {"id":"5ef89963","ended_at":1796470632,"elapsed_s":231,"outcome":"ok","detail":null}

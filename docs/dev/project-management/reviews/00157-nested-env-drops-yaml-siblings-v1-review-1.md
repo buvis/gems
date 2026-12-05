@@ -60,6 +60,26 @@ Run notes (fail loud):
 - R10: optional comment.
 - R11: see R3.
 
+## User decisions (2026-12-05)
+
+1. Rework the defects in a fresh work session on this branch, then run a cycle 2 review in another fresh session.
+2. R3/R11: accept "CLI replaces the whole field"; pin it with a test. No deep-merge.
+3. R4: keep the single `BaseModel.__init__` path; add a docstring note on its limit (custom `__init__`, `model_post_init`, excluded fields).
+4. R6/R10: fold both into the rework.
+5. R2: fix in the rework: expect `ValidationError`, and add a YAML-merged case so the new path is checked as frozen.
+6. Bob's dispatch row `70db0ea9`: corrected in place to `outcome ok`.
+
+Settled calls are in `00157-nested-env-drops-yaml-siblings-v1-ledger.json`.
+
+Rework scope (fresh session):
+
+- R5/R8: `_find_key` compares only `str` keys; regression test with a number key beside the matched key.
+- R1: tests for the nested-mapping variable (`ADAPTERS__JIRA` JSON drops YAML `jira.token`, keeps `adapters.other`), the missing-path `None` fallback (env value wins), the non-mapping YAML segment replaced by a mapping, and whole-field plus nested variables set together (whole field wins).
+- R3/R11: test that a CLI mapping override replaces the field even when a nested env variable is set.
+- R4: docstring note in `_merge_overrides`.
+- R6: name the nested prefix once in `_env_nested_paths`; R10: one-line comment on the early return.
+- R2: `pytest.raises(ValidationError)` plus a YAML-merged frozen case.
+
 ## Alice
 
 Findings: R1, R4, R9, R10 (see table).
