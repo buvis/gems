@@ -27,6 +27,7 @@ Example:
 
 from __future__ import annotations
 
+import copy
 import logging
 import os
 import re
@@ -35,7 +36,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 import yaml
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from pydantic_settings import BaseSettings, SettingsError
 
 from .exceptions import ConfigurationError, MissingEnvVarError
@@ -77,6 +78,54 @@ def _env_set_fields(env_prefix: str) -> set[str]:
     """
     prefix = env_prefix.lower()
     return {name.lower()[len(prefix) :].split("__", 1)[0] for name in os.environ if name.lower().startswith(prefix)}
+
+
+def _env_nested_paths(env_prefix: str, field: str) -> list[tuple[str, ...]]:
+    """Lowercased key paths the environment sets below ``field``.
+
+    Returns ``[]`` when a variable names the whole field: the environment then
+    owns it. Paths come shortest first, so a deeper variable lands last.
+    """
+    whole = f"{env_prefix}{field}".lower()
+    paths = []
+    for name in os.environ:
+        lowered = name.lower()
+        if lowered == whole:
+            return []
+        if lowered.startswith(f"{whole}__"):
+            paths.append(tuple(lowered[len(whole) + 2 :].split("__")))
+    return sorted(paths, key=lambda path: (len(path), path))
+
+
+def _find_key(mapping: dict[str, Any], key: str) -> str | None:
+    """The key of ``mapping`` equal to ``key`` ignoring case, if any."""
+    return next((k for k in mapping if k.lower() == key), None)
+
+
+def _overlay_env_leaves(
+    yaml_value: dict[str, Any], env_value: dict[str, Any], paths: list[tuple[str, ...]]
+) -> dict[str, Any] | None:
+    """Lay each env-set leaf over a copy of ``yaml_value``.
+
+    Keys match ignoring case; an existing YAML key keeps its spelling. Returns
+    ``None`` when a path is missing from ``env_value``.
+    """
+    result = copy.deepcopy(yaml_value)
+    for *head, last in paths:
+        target, source = result, env_value
+        for segment in head:
+            source_key = _find_key(source, segment)
+            if source_key is None or not isinstance(source[source_key], dict):
+                return None
+            key = _find_key(target, segment) or source_key
+            if not isinstance(target.get(key), dict):
+                target[key] = {}
+            target, source = target[key], source[source_key]
+        source_key = _find_key(source, last)
+        if source_key is None:
+            return None
+        target[_find_key(target, last) or source_key] = copy.deepcopy(source[source_key])
+    return result
 
 
 def _format_validation_errors(error: ValidationError, sources: dict[tuple[str, ...], list[Path]] | None = None) -> str:
@@ -274,20 +323,37 @@ class ConfigResolver:
         A YAML value applies unless the environment sets that field. The test is
         whether the variable is set, not whether its value differs from the
         default, so ``<PREFIX>AUTO_UPDATE=true`` beats YAML ``auto_update: false``.
+        When the environment sets a field only through nested variables, each
+        env-set leaf is laid over the YAML mapping and the YAML siblings stay.
         """
-        env_fields = _env_set_fields(settings_class.model_config.get("env_prefix", "BUVIS_"))
-        merged: dict[str, Any] = {
-            key: value
-            for key, value in yaml_config.items()
-            if key in settings_class.model_fields and key not in env_fields
-        }
+        env_prefix = settings_class.model_config.get("env_prefix", "BUVIS_")
+        env_fields = _env_set_fields(env_prefix)
+        base = base_settings.model_dump()
+        merged: dict[str, Any] = {}
+        for key, value in yaml_config.items():
+            if key not in settings_class.model_fields:
+                continue
+            if key not in env_fields:
+                merged[key] = value
+                continue
+            paths = _env_nested_paths(env_prefix, key)
+            if paths and isinstance(value, dict) and isinstance(base[key], dict):
+                overlaid = _overlay_env_leaves(value, base[key], paths)
+                if overlaid is not None:
+                    merged[key] = overlaid
         if cli_overrides:
             for key, value in cli_overrides.items():
                 if value is not None:
                     merged[key] = value
-        if merged:
-            return settings_class.model_validate(base_settings.model_dump() | merged)
-        return base_settings
+        if not merged:
+            return base_settings
+        # BaseSettings.model_validate reads the environment again and merges it
+        # under the data, which brings back a lowercased twin of a YAML key
+        # (`eur` beside `EUR`). `base` already holds every source, so validate
+        # through the plain model initializer, which reads no source.
+        final = settings_class.__new__(settings_class)
+        BaseModel.__init__(final, **(base | merged))
+        return final
 
     def _track_sources(
         self,

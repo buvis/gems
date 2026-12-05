@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **braid**: save completed stale-link removals even when sync later refuses a changed path, and skip state writes on unchanged syncs.
+- **config**: an environment variable for one nested key (for example `BUVIS_BIM_ADAPTERS__JIRA__SERVER`) now overrides only that key; YAML values beside it are kept. Before, the whole field was replaced, so bim lost the Jira `token` and fctracker showed the default currency symbol. A variable that sets the whole field still replaces it.
 - **dot**: print `dot run` output with bracketed paths and emoji codes intact, without a Rich markup crash.
 - **updater**: right after a release, `--update` and the automatic update no longer fail with "no version of buvis-gems[all]==X" when installed with mise or `uv tool`; the updater clears uv's cached index for buvis-gems before it upgrades, also on uv older than 0.8.20.
 - **updater**: two tools started at the same time no longer upgrade buvis-gems in parallel; the second one skips the update, and `--update` reports that another update is running.

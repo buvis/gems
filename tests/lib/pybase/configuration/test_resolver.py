@@ -11,6 +11,7 @@ from buvis.pybase.configuration.resolver import (
     _extract_tool_name,
 )
 from buvis.pybase.configuration.settings import GlobalSettings
+from pydantic_settings import SettingsConfigDict
 
 
 class TestExtractToolName:
@@ -167,6 +168,53 @@ class TestConfigResolverPrecedence:
 
         # None in CLI means "not provided", so ENV wins
         assert settings.debug is True
+
+
+class _FooSettings(GlobalSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="BUVIS_FOO_",
+        env_nested_delimiter="__",
+        case_sensitive=False,
+        frozen=True,
+        extra="forbid",
+    )
+
+
+_ADAPTERS_YAML = "adapters: {jira: {server: https://yaml.example, token: T}, other: {k: v}}\n"
+
+
+class TestNestedEnvOverlay:
+    """A nested env variable overrides only the key it names."""
+
+    @pytest.fixture(autouse=True)
+    def _isolate(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        for name in list(os.environ):
+            if name.upper().startswith("BUVIS_"):
+                monkeypatch.delenv(name)
+        monkeypatch.setenv("HOME", str(tmp_path / "home"))
+        monkeypatch.chdir(tmp_path)
+
+    def test_nested_env_for_one_adapter_key_keeps_yaml_siblings(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        config = tmp_path / "config.yaml"
+        config.write_text(_ADAPTERS_YAML)
+        monkeypatch.setenv("BUVIS_FOO_ADAPTERS__JIRA__SERVER", "http://127.0.0.1:2")
+
+        settings = ConfigResolver().resolve(_FooSettings, config_path=config)
+
+        assert settings.adapters == {"jira": {"server": "http://127.0.0.1:2", "token": "T"}, "other": {"k": "v"}}
+
+    def test_whole_field_env_still_replaces_the_yaml_value(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        config = tmp_path / "config.yaml"
+        config.write_text(_ADAPTERS_YAML)
+        monkeypatch.setenv("BUVIS_FOO_ADAPTERS", '{"jira": {"server": "x"}}')
+
+        settings = ConfigResolver().resolve(_FooSettings, config_path=config)
+
+        assert settings.adapters == {"jira": {"server": "x"}}
 
 
 class TestValidationErrorHandling:

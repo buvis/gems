@@ -89,11 +89,15 @@ at the CLI ` ✘ 1 validation error for JiraSettings / token / Field required`. 
 ## Tasks
 
 ### Phase 0: Fix
-- [ ] Add `test_nested_env_for_one_adapter_key_keeps_yaml_siblings`, `test_whole_field_env_still_replaces_the_yaml_value`, `test_nested_env_for_currency_code_keeps_yaml_symbol` and `test_nested_env_for_a_currency_keeps_the_yaml_key_spelling`; watch the three nested ones fail - Acceptance: `uv run pytest -k "nested_env_for_one_adapter_key or nested_env_for_currency_code or nested_env_for_a_currency"` fails on the unmodified code.
-- [ ] Add `_env_nested_paths` and `_overlay_env_leaves` and use them in `_merge_overrides` as the Solution states (depends on: previous task) - Acceptance: `uv run pytest -k "nested_env_for or whole_field_env_still_replaces"` passes.
-- [ ] Check that scalar precedence is unchanged (depends on: previous task) - Acceptance: `uv run pytest tests/lib/pybase/configuration/test_config_errors.py tests/lib/pybase/configuration/test_resolver.py tests/lib/pybase/configuration/test_click_integration_auto_update.py` passes.
-- [ ] Add the nested-variable rule to `docs/source/configuration.rst` - Acceptance: `rg -n "overrides only the key it names" docs/source/configuration.rst` prints a match.
-- [ ] Add the `### Fixed` line to `CHANGELOG.md` `[Unreleased]` - Acceptance: `rg -n "one nested key" CHANGELOG.md` prints a match.
+- [x] Add `test_nested_env_for_one_adapter_key_keeps_yaml_siblings`, `test_whole_field_env_still_replaces_the_yaml_value`, `test_nested_env_for_currency_code_keeps_yaml_symbol` and `test_nested_env_for_a_currency_keeps_the_yaml_key_spelling`; watch the three nested ones fail - Acceptance: `uv run pytest -k "nested_env_for_one_adapter_key or nested_env_for_currency_code or nested_env_for_a_currency"` fails on the unmodified code.
+- [x] Add `_env_nested_paths` and `_overlay_env_leaves` and use them in `_merge_overrides` as the Solution states (depends on: previous task) - Acceptance: `uv run pytest -k "nested_env_for or whole_field_env_still_replaces"` passes.
+- [x] Check that scalar precedence is unchanged (depends on: previous task) - Acceptance: `uv run pytest tests/lib/pybase/configuration/test_config_errors.py tests/lib/pybase/configuration/test_resolver.py tests/lib/pybase/configuration/test_click_integration_auto_update.py` passes.
+- [x] Add the nested-variable rule to `docs/source/configuration.rst` - Acceptance: `rg -n "overrides only the key it names" docs/source/configuration.rst` prints a match.
+- [x] Add the `### Fixed` line to `CHANGELOG.md` `[Unreleased]` - Acceptance: `rg -n "one nested key" CHANGELOG.md` prints a match.
+
+## Implementation notes
+
+- Deviation from rule 4 ("Nothing else changes"), 2026-12-05: `BaseSettings.model_validate` runs the settings `__init__`, which reads the environment again and deep-merges it under the given data. With the overlay in place, that re-read added the env spelling `eur` beside the YAML `EUR` (fail seen in `test_nested_env_for_a_currency_keeps_the_yaml_key_spelling`). `_merge_overrides` now validates the final dict through `pydantic.BaseModel.__init__`, which reads no source. `base_settings.model_dump()` already holds every source, so the re-read added nothing else. Rejected: the private pydantic-settings kwarg `_build_sources=((), data)` (same effect, private API); using the env spelling for overlaid keys (breaks the must-have).
 
 ## Success Criteria
 

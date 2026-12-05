@@ -454,6 +454,11 @@ For nested fields, use double underscores:
     export BUVIS_PHOTO_MUSIC__NORMALIZE=true
     export BUVIS_PHOTO_MUSIC__BITRATE=256
 
+A nested variable overrides only the key it names. YAML keys beside it are
+kept, so ``BUVIS_PHOTO_MUSIC__BITRATE`` leaves a YAML ``music.normalize`` in
+place. A variable that names the whole field (``BUVIS_PHOTO_MUSIC`` as JSON)
+replaces the whole field.
+
 Ollama Integration
 ------------------
 
