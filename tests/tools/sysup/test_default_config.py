@@ -91,19 +91,20 @@ class TestDefaultConfigEquivalence:
         cfg = load_config()
         assert [s.label for s in cfg.commands["brew"].steps] == [
             "brew update",
-            "HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS=1 brew upgrade --quiet --no-ask",
+            "brew upgrade --formula --quiet --no-ask",
+            "HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS=1 brew upgrade --cask --quiet --no-ask",
             "brew cleanup",
         ]
 
     def test_brew_upgrade_leaves_self_updating_casks_alone(self, mocker) -> None:
         """Casks that update themselves (browsers, editors) are skipped by
         `brew upgrade` through Homebrew's own switch, set as a shell prefix on
-        that one step only."""
+        the cask step only."""
         mocker.patch("sysup.config.ConfigurationLoader.find_config_files_ranked", return_value=[])
         cfg = load_config()
-        update, upgrade, cleanup = cfg.commands["brew"].steps
-        assert upgrade.label.startswith("HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS=1 brew upgrade")
-        assert "HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS" not in update.label + cleanup.label
+        update, formulae, casks, cleanup = cfg.commands["brew"].steps
+        assert casks.label.startswith("HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS=1 brew upgrade --cask")
+        assert "HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS" not in update.label + formulae.label + cleanup.label
 
     def test_bundled_steps_are_shell_lines(self, mocker) -> None:
         """The bundled default shows the preferred spelling: every step is one
@@ -149,13 +150,20 @@ class TestDefaultConfigEquivalence:
         cfg = load_config()
         assert cfg.commands["npm-check"].interactive is True
 
-    def test_brew_is_interactive_so_its_sudo_prompt_is_visible(self, mocker) -> None:
-        """Homebrew resets the sudo ticket before its first sudo call, so a cask
-        upgrade prompts for a password; captured mode hides that prompt behind
-        the spinner and the run appears to hang."""
+    def test_only_the_brew_cask_step_needs_sudo(self, mocker) -> None:
+        """Homebrew resets the sudo ticket before a cask's sudo call, so only the
+        cask step is sudo-marked: it runs on the terminal where the prompt shows,
+        and a run without elevation skips it while formulae still upgrade."""
         mocker.patch("sysup.config.ConfigurationLoader.find_config_files_ranked", return_value=[])
         cfg = load_config()
-        assert cfg.commands["brew"].interactive is True
+        brew = cfg.commands["brew"]
+        assert brew.sudo is False
+        assert brew.interactive is False
+        assert [s.sudo for s in brew.steps] == [False, False, True, False]
+
+    def test_default_elevation_is_auto(self, mocker) -> None:
+        mocker.patch("sysup.config.ConfigurationLoader.find_config_files_ranked", return_value=[])
+        assert load_config().elevation == "auto"
 
     def test_apt_invokes_sudo_in_every_step(self, mocker) -> None:
         mocker.patch("sysup.config.ConfigurationLoader.find_config_files_ranked", return_value=[])
@@ -165,11 +173,6 @@ class TestDefaultConfigEquivalence:
             "sudo apt upgrade -y",
             "sudo apt autoremove -y",
         ]
-
-    def test_brew_has_sudo_flag_set(self, mocker) -> None:
-        mocker.patch("sysup.config.ConfigurationLoader.find_config_files_ranked", return_value=[])
-        cfg = load_config()
-        assert cfg.commands["brew"].sudo is True
 
     def test_apt_and_snap_do_not_set_sudo_flag(self, mocker) -> None:
         """apt/snap invoke sudo inside their steps, not via the flag — the flag stays default."""

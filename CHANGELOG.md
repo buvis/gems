@@ -11,10 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **engram**: engram extra with the ported Engram library; the engram command arrives with the cutover release
 - **engram**: read settings from buvis-engram.yaml through the gems config layers; a machine with only the old config.toml gets the equivalent YAML printed and exit 1
+- **sysup**: `sysup --unattended` runs daily maintenance from a shell hook without prompting or using sudo, and `elevation: never` in the machine-local `buvis-sysup.yaml` forbids sudo on that host for every run; work that needs sudo is skipped and reported, and the rest of the plan runs
 
 ### Changed
 
+- **sysup**: a pipx or uv tool that fails to move to a new python is skipped with a warning for 7 days, then retried, instead of failing every run
 - **bim**: note ids are the UTC digits of the note `date`, so they no longer depend on the time zone (this reverses the local-time ids of 0.20.0), and a note without a frontmatter `date` reads its file-name digits as UTC; notes created in the same UTC second get seconds `60` to `99`, and `bim create` never waits for a free id
+- **sysup**: the bundled `brew` entry upgrades formulae and casks in separate steps, and only the cask step runs on the terminal for its sudo prompt; formula output now goes to the run log
 
 ### Fixed
 
