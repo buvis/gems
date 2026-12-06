@@ -41,7 +41,7 @@ No CHANGELOG entry: CI-only change.
 - `uv run pytest tests/dev/test_ci_workflow.py` passes.
 - Each mutation listed in Problem item 2, applied to a scratch copy of the workflow, makes the pin test fail.
 - `uv run pytest tests/dev` and `uv run ruff check src tests` pass.
-- After the first push of the branch, the `lint` job's `Run Rust unit tests` step prints `test result: ok. 81 passed` on ubuntu-latest (also closes the Linux-link VERIFY item from the 00222 review).
+- After the first push of the branch, the `lint` job's `Run Rust unit tests` step reports that all Rust unit tests pass on ubuntu-latest (also closes the Linux-link VERIFY item from the 00222 review).
 
 ## Risks
 

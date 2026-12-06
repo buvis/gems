@@ -606,7 +606,8 @@ class TestLoadAllParity:
         notes, errors = load_all(str(tmp_path))
         assert errors == []
         assert {note["metadata"]["title"] for note in notes} == {"Note", "Valid"}
-        assert all(1 <= note["metadata"]["date"].year <= 9999 for note in notes)
+        valid_note = next(note for note in notes if note["metadata"]["title"] == "Valid")
+        assert valid_note["metadata"]["date"] == datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
 
     def test_load_all_matches_individual_parse(self):
         rust_bulk, _errors = load_all(str(FIXTURES_DIR))
