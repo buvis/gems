@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import ExitStack
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -12,8 +13,14 @@ import pytest
 pytest.importorskip("fastapi")
 pytest.importorskip("httpx2")
 
+from buvis.pybase.zettel.domain.entities.zettel.zettel import Zettel
+from buvis.pybase.zettel.domain.value_objects.query_spec import QueryColumn, QuerySource, QuerySpec
+from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
+from buvis.pybase.zettel.infrastructure.query.expression_engine import python_eval
 from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 from starlette.testclient import TestClient
+
+from tests.tools.bim.date_range_cases import DATE_RANGE
 
 # `date: 2026-12-01` read as Prague midnight, handed over by the Rust bridge in UTC.
 DATE_ONLY_UTC = datetime(2026, 11, 30, 23, 0, tzinfo=timezone.utc)
@@ -470,6 +477,31 @@ def _zettel_body(
     return response.json()
 
 
+def _note(title: str, when: datetime) -> Zettel:
+    data = ZettelData()
+    data.metadata.update({"id": title, "title": title, "date": when})
+    data.file_path = f"/notes/{title}.md"
+    return Zettel(data, from_rust=True)
+
+
+def _post_query(client: TestClient, route: str, spec: Any, repo: MagicMock, rows: list[dict[str, Any]] | None) -> Any:
+    """POST one query to the named route; `rows`, when given, replaces the use case output."""
+    with ExitStack() as stack:
+        stack.enter_context(patch("bim.commands.serve._routes.get_repo", return_value=repo))
+        stack.enter_context(patch("bim.commands.serve._routes.get_evaluator", return_value=python_eval))
+        if rows is not None:
+            use_case_cls = stack.enter_context(patch("bim.commands.serve._routes.QueryZettelsUseCase"))
+            use_case_cls.return_value.execute.return_value = rows
+        headers = {"X-Buvis-Token": client.app.state.buvis_token}
+        if route == "adhoc":
+            stack.enter_context(patch("bim.commands.serve._routes.parse_query_spec", return_value=spec))
+            return client.post("/api/queries/_adhoc", json={"spec": {"source": {}}}, headers=headers)
+        resolved = Path("/tmp/query.yaml")
+        stack.enter_context(patch("bim.commands.serve._routes.resolve_query_file", return_value=resolved))
+        stack.enter_context(patch("bim.commands.serve._routes.parse_query_file", return_value=spec))
+        return client.post("/api/queries/example/exec", headers=headers)
+
+
 class TestServeConfiguredZone:
     def test_serve_serializes_configured_calendar_date(
         self, client: TestClient, query_spec: QuerySpecStub, tmp_path: Path
@@ -581,3 +613,42 @@ class TestServeConfiguredZone:
         assert _zettel_metadata(client, tmp_path, {"reviews": [LATE_EVENING_UTC]}) == {
             "reviews": ["2026-12-01T17:30:00-06:00"]
         }
+
+    @pytest.mark.parametrize("route", ["exec", "adhoc"])
+    @pytest.mark.parametrize("source", ["use-case", "rows"])
+    @DATE_RANGE
+    def test_serve_query_date_range_returns_422(
+        self,
+        client: TestClient,
+        query_spec: QuerySpecStub,
+        zone: str,
+        other_zone: str,
+        value: datetime,
+        near: datetime,
+        message: str,
+        source: str,
+        route: str,
+    ) -> None:
+        columns = [QueryColumn(field="title"), QueryColumn(field="date")]
+
+        def post(*whens: datetime) -> Any:
+            if source == "rows":
+                rows = [{"title": f"n{i}", "date": when} for i, when in enumerate(whens)]
+                return _post_query(client, route, query_spec, MagicMock(), rows)
+            repo = MagicMock()
+            repo.find_all.return_value = [_note(f"n{i}", when) for i, when in enumerate(whens)]
+            spec = QuerySpec(source=QuerySource(directory=None), columns=columns)
+            return _post_query(client, route, spec, repo, None)
+
+        set_naive_timezone(zone)
+        for whens in [(value,), (near, value)]:
+            failed = post(*whens)
+            assert failed.status_code == 422
+            # The whole response fails: no rows from the in-range note leak out.
+            assert failed.json() == {"detail": message}
+        ok = post(near, near)
+        assert ok.status_code == 200
+        assert sorted(row["title"] for row in ok.json()["rows"]) == ["n0", "n1"]
+        # The same instant fits in another zone, so the configured zone decides.
+        set_naive_timezone(other_zone)
+        assert post(near, value).status_code == 200

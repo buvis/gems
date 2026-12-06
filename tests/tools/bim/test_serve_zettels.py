@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -10,7 +12,10 @@ pytest.importorskip("fastapi")
 pytest.importorskip("httpx2")
 
 from buvis.pybase.result import CommandResult
+from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 from starlette.testclient import TestClient
+
+from tests.tools.bim.date_range_cases import DATE_RANGE
 
 
 class TestServeZettels:
@@ -283,3 +288,42 @@ class TestServeZettels:
 
         assert response.status_code == 404
         assert "File not found" in response.json()["detail"]
+
+    @pytest.mark.parametrize("placement", ["top-level", "nested"])
+    @DATE_RANGE
+    def test_serve_note_date_range_returns_422(
+        self,
+        client: TestClient,
+        tmp_path: Path,
+        zone: str,
+        other_zone: str,
+        value: datetime,
+        near: datetime,
+        message: str,
+        placement: str,
+    ) -> None:
+        file_path = tmp_path / "zettels" / "note.md"
+
+        def get(when: datetime) -> Any:
+            placed = {"date": when} if placement == "top-level" else {"log": [{"at": near}, {"at": when}]}
+            metadata = {"title": "Note", "created": near, **placed}
+            data = SimpleNamespace(metadata=metadata, reference={}, sections=[], file_path="note.md")
+            repo = MagicMock()
+            repo.find_by_location.return_value.get_data.return_value = data
+            with (
+                patch("pathlib.Path.is_file", return_value=True),
+                patch("bim.commands.serve._routes.get_repo", return_value=repo),
+            ):
+                return client.get(f"/api/zettels/{file_path}")
+
+        set_naive_timezone(zone)
+        failed = get(value)
+        assert failed.status_code == 422
+        # The note fails as a whole: no partial metadata with the in-range dates.
+        assert failed.json() == {"detail": message}
+        ok = get(near)
+        assert ok.status_code == 200
+        assert ok.json()["metadata"]["title"] == "Note"
+        # The same instant fits in another zone, so the configured zone decides.
+        set_naive_timezone(other_zone)
+        assert get(value).status_code == 200
