@@ -2177,3 +2177,4 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1796064586,"phase":"done","prd":"00246-bim-primary-note-data-variable-in-zone-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1796064611,"phase":"done","prd":"00246-bim-primary-note-data-variable-in-zone-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1796064637,"phase":"build","prd":"00246-bim-primary-note-data-variable-in-zone-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1796593123,"phase":"build","prd":"00247-bim-date-range-errors-v1.md"}
