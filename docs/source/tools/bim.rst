@@ -64,6 +64,14 @@ date keeps an explicit offset, also at midnight. ``bim query`` output and
 ``bim serve`` responses show dates in this zone. An unknown zone name stops
 bim at startup with an error that names it.
 
+A stored instant can fall outside years 1-9999 once bim shows it in the
+configured zone. For example, ``9999-12-31T23:59:59Z`` in ``Europe/Prague``
+would be year 10000, and ``0001-01-01T00:00:00Z`` in ``America/Chicago`` would
+be year 0. bim then reports an error that names the date and the zone:
+``bim query`` fails, the web UI's query and note views get HTTP 422, and a save
+(``bim edit``) leaves the note unchanged. To fix it, correct the value or
+choose a zone (``id_naive_timezone``) that can show it.
+
 Before you downgrade to a bim release without this setting, remove
 ``id_naive_timezone`` from ``buvis-bim.yaml`` (older releases reject unknown
 keys), or set it through the env var.
