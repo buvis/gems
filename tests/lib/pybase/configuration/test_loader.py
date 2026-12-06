@@ -583,6 +583,19 @@ class TestGetCandidateFiles:
 class TestMergeConfigs:
     """Tests for merge_configs deep merge functionality."""
 
+    def test_merge_preserves_integer_keys_across_yaml_files(self, tmp_path: Path) -> None:
+        first = tmp_path / "first.yaml"
+        second = tmp_path / "second.yaml"
+        first.write_text("ports: {8080: first}\n")
+        second.write_text("ports: {8081: second}\n")
+
+        result = ConfigurationLoader.merge_configs(
+            ConfigurationLoader.load_yaml(first),
+            ConfigurationLoader.load_yaml(second),
+        )
+
+        assert result == {"ports": {8080: "first", 8081: "second"}}
+
     def test_merge_single_dict(self) -> None:
         """Single dict returns copy."""
         result = ConfigurationLoader.merge_configs({"a": 1})
