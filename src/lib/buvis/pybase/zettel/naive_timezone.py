@@ -85,9 +85,17 @@ def localize(value: datetime) -> datetime:
 
 
 def to_naive_timezone(value: datetime) -> datetime:
-    """Show the instant of ``value`` in the active zone (naive values are localized first)."""
+    """Show the instant of ``value`` in the active zone (naive values are localized first).
+
+    Raises:
+        ValueError: The instant falls outside years 1-9999 in the active zone.
+    """
     zone = get_naive_timezone()
-    return localize(value).astimezone(timezone.utc).astimezone(zone)
+    try:
+        return localize(value).astimezone(timezone.utc).astimezone(zone)
+    except OverflowError as exc:
+        msg = f"date {value.isoformat()} is outside the calendar range of time zone {zone.key}"
+        raise ValueError(msg) from exc
 
 
 class CalendarDate(datetime):

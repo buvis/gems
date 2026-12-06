@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **bim**: report a date that falls outside years 1-9999 in the configured time zone as an error naming the date and zone, instead of crashing `bim query`, the web UI's query and note views, `bim edit` with change flags, or the web UI's field edit
 - **bim**: keep query sorting, date filters, and elapsed-time calculations correct across daylight-saving clock changes
 - **bim**: use the fallback date for a year-zero note filename, including Unicode digits, instead of stopping the vault load
 - **bim**: the `data` variable in query expressions now shows dates in the configured zone (id_naive_timezone) instead of UTC
