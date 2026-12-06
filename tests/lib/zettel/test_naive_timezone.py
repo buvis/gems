@@ -373,3 +373,75 @@ def test_calendar_date_drops_time_of_day_from_datetime_argument() -> None:
 
     _assert_local_midnight(result, date(2026, 12, 1), "Europe/Prague")
     assert result.isoformat() == "2026-12-01T00:00:00+01:00"
+
+
+@pytest.mark.parametrize(
+    ("zone_name", "value", "inside", "inside_local"),
+    [
+        (
+            "Europe/Prague",
+            datetime(9999, 12, 31, 23, 59, 59, tzinfo=UTC),
+            datetime(9999, 12, 31, 22, 59, 59, tzinfo=UTC),
+            "9999-12-31T23:59:59+01:00",
+        ),
+        (
+            "America/Chicago",
+            datetime(1, 1, 1, tzinfo=UTC),
+            datetime(1, 1, 1, 6, 0, tzinfo=UTC),
+            "0001-01-01T00:09:24-05:50:36",
+        ),
+    ],
+    ids=["prague-upper", "chicago-lower"],
+)
+def test_zoned_date_outside_calendar_range_reports_value_and_zone(
+    zone_name: str, value: datetime, inside: datetime, inside_local: str
+) -> None:
+    set_naive_timezone(zone_name)
+    expected = f"date {value.isoformat()} is outside the calendar range of time zone {zone_name}"
+
+    with pytest.raises(ValueError, match=f"^{re.escape(expected)}$") as excinfo:
+        to_naive_timezone(value)
+
+    assert type(excinfo.value) is ValueError
+    assert isinstance(excinfo.value.__cause__, OverflowError)
+    # The message names the input as given, not a converted reading.
+    assert "+00:00 is outside" in str(excinfo.value)
+    assert get_naive_timezone().key == zone_name
+
+    # Near miss: an instant just inside the range converts in the same zone.
+    near = to_naive_timezone(inside)
+    assert near.isoformat() == inside_local
+    assert near.tzinfo.key == zone_name
+    assert near.astimezone(UTC) == inside
+
+
+def test_utc_date_boundaries_still_convert() -> None:
+    set_naive_timezone("UTC")
+    upper = datetime(9999, 12, 31, 23, 59, 59, tzinfo=UTC)
+    lower = datetime(1, 1, 1, tzinfo=UTC)
+
+    upper_result = to_naive_timezone(upper)
+    lower_result = to_naive_timezone(lower)
+
+    assert upper_result == upper
+    assert upper_result.year == 9999
+    assert upper_result.replace(tzinfo=None) == datetime(9999, 12, 31, 23, 59, 59)
+    assert upper_result.tzinfo.key == "UTC"
+    assert lower_result == lower
+    assert lower_result.year == 1
+    assert lower_result.replace(tzinfo=None) == datetime(1, 1, 1)
+    assert lower_result.tzinfo.key == "UTC"
+
+    for zone_name, expected_iso in (
+        ("UTC", "2026-12-01T00:00:00+00:00"),
+        ("Europe/Prague", "2026-12-01T00:00:00+01:00"),
+    ):
+        set_naive_timezone(zone_name)
+        day = calendar_date(date(2026, 12, 1))
+
+        converted = to_naive_timezone(day)
+
+        assert type(converted) is CalendarDate
+        assert converted == day
+        assert converted.isoformat() == expected_iso
+        assert converted.fold == 0
