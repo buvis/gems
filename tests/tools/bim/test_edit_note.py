@@ -8,7 +8,17 @@ from bim.cli import cli
 from bim.commands.edit_note.edit_note import CommandEditNote
 from bim.params.edit_note import EditNoteParams
 from buvis.pybase.result import CommandResult
+from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.markdown_zettel_repository import (
+    MarkdownZettelRepository,
+)
+from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 from click.testing import CliRunner
+
+_PRAGUE_RANGE_MESSAGE = "date 9999-12-31T23:59:59+00:00 is outside the calendar range of time zone Europe/Prague"
+
+
+def _with_date(zettel: str, date: str) -> str:
+    return zettel.replace("title: Original Title\n", f"title: Original Title\ndate: {date}\n", 1)
 
 
 @pytest.fixture
@@ -59,6 +69,52 @@ class TestCommandEditNote:
 
         assert result.success is False
         assert f"{missing} doesn't exist" in result.warnings
+
+    def test_edit_date_range_returns_failed_result_and_keeps_note(self, tmp_path: Path, minimal_zettel: str) -> None:
+        note = tmp_path / "202401151030 Edge note.md"
+        note.write_text(_with_date(minimal_zettel, "9999-12-31T23:59:59+00:00"), encoding="utf-8")
+        original = note.read_bytes()
+
+        params = EditNoteParams(paths=[note], changes={"title": "Edge 2"})
+        result = CommandEditNote(params=params, repo=MarkdownZettelRepository()).execute()
+
+        assert result.success is False
+        assert result.error == f"{note.name}: {_PRAGUE_RANGE_MESSAGE}"
+        assert result.warnings == [f"{note.name}: {_PRAGUE_RANGE_MESSAGE}"]
+        assert note.read_bytes() == original
+
+    def test_edit_date_range_skips_failing_path_and_saves_the_rest(self, tmp_path: Path, minimal_zettel: str) -> None:
+        late = tmp_path / "out-of-range.md"
+        late.write_text(_with_date(minimal_zettel, "9999-12-31T23:59:59+00:00"), encoding="utf-8")
+        late_original = late.read_bytes()
+        # One hour earlier is 9999-12-31T23:59:59+01:00 in Prague: the last representable second.
+        edge = tmp_path / "in-range.md"
+        edge.write_text(_with_date(minimal_zettel, "9999-12-31T22:59:59+00:00"), encoding="utf-8")
+        repo = MarkdownZettelRepository()
+
+        params = EditNoteParams(paths=[late, edge], changes={"title": "Edge 3"})
+        result = CommandEditNote(params=params, repo=repo).execute()
+
+        assert result.success is True
+        assert result.metadata == {"updated_count": 1}
+        assert result.warnings == [f"{late.name}: {_PRAGUE_RANGE_MESSAGE}"]
+        assert edge.name in result.output
+        assert late.name not in result.output
+        assert late.read_bytes() == late_original
+        assert repo.find_by_location(str(edge)).get_data().metadata["title"] == "Edge 3"
+
+    def test_edit_date_range_follows_configured_zone(self, tmp_path: Path, minimal_zettel: str) -> None:
+        note = tmp_path / "utc-note.md"
+        note.write_text(_with_date(minimal_zettel, "9999-12-31T23:59:59+00:00"), encoding="utf-8")
+        set_naive_timezone("UTC")
+        repo = MarkdownZettelRepository()
+
+        params = EditNoteParams(paths=[note], changes={"title": "Edge 4"})
+        result = CommandEditNote(params=params, repo=repo).execute()
+
+        assert result.success is True
+        assert result.metadata == {"updated_count": 1}
+        assert repo.find_by_location(str(note)).get_data().metadata["title"] == "Edge 4"
 
 
 class TestEditCliCommand:
