@@ -7,7 +7,7 @@ and the wire schema carries the hyphenated aliases.
 from __future__ import annotations
 
 from enum import Enum
-from typing import Annotated, Literal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -127,8 +127,11 @@ class OpenNoteEdit(NoteEdit):
     claims: list[PayloadClaim] = Field(default_factory=list, max_length=3)
 
 
-AnyNoteDraft = Annotated[BearingNoteDraft | AporiaNoteDraft | OpenNoteDraft, Field(discriminator="concept_type")]
-AnyNoteEdit = Annotated[BearingNoteEdit | AporiaNoteEdit | OpenNoteEdit, Field(discriminator="concept_type")]
+# A plain union, not a discriminated one: Pydantic writes a "discriminator" keyword for
+# the latter, which the Claude CLI's strict --json-schema check rejects. Each member's
+# concept-type Literal still selects exactly one member.
+AnyNoteDraft = BearingNoteDraft | AporiaNoteDraft | OpenNoteDraft
+AnyNoteEdit = BearingNoteEdit | AporiaNoteEdit | OpenNoteEdit
 
 
 class ConflictShape(str, Enum):

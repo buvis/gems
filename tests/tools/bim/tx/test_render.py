@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import datetime as dt
+import json
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -179,6 +180,10 @@ class TestIngestPayload:
         assert "claims" in bearing["required"]
         assert bearing["properties"]["claims"]["minItems"] == 1
         assert defs["AporiaNoteDraft"]["properties"]["claims"]["maxItems"] == 0
+
+    def test_wire_schema_has_no_discriminator_keyword(self) -> None:
+        # The Claude CLI's strict --json-schema check rejects the "discriminator" keyword.
+        assert '"discriminator"' not in json.dumps(wire_schema(IngestPayload))
         assert "new-note" in wire_schema(CorroborationEntry)["properties"]
 
     def test_valid_payload_parses_aliases_and_defaults(self) -> None:
