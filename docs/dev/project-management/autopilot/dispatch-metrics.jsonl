@@ -2210,3 +2210,4 @@
 {"id":"7c7f0edc","ended_at":1796595931,"elapsed_s":11,"outcome":"ok","detail":"native autopilot:pat fallback"}
 {"id":"14f07cad","kind":"ivan","task":"4","queued_at":1796595957,"prompt_bytes":19875}
 {"id":"14f07cad","ended_at":1796595978,"elapsed_s":21,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1796596609,"phase":"review","prd":"00247-bim-date-range-errors-v1.md"}
