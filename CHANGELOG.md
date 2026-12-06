@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Upgrade notes.** This release changes how bim reads and writes note dates. Before you upgrade, do these steps:
+
+1. If your notes are not written in Prague time, set `id_naive_timezone` in `~/.config/buvis/buvis-bim.yaml` to your IANA zone (for example `America/New_York`). bim reads every date without an offset in this zone. The default is `Europe/Prague`.
+2. Expect new note ids to be the UTC digits of the note date, not the local-time digits of 0.20.0 and 0.21.0. Ids already stored in notes do not change.
+3. Expect the first bim run to rebuild the note metadata cache.
+4. Before you downgrade, remove `id_naive_timezone` from `buvis-bim.yaml`. Older releases stop on an unknown key.
+
 ### Added
 
 - **engram**: engram extra with the ported Engram library; the engram command arrives with the cutover release
