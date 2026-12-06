@@ -2178,3 +2178,35 @@
 {"kind":"handoff","site":"done","edge":"resume","at":1796064611,"phase":"done","prd":"00246-bim-primary-note-data-variable-in-zone-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1796064637,"phase":"build","prd":"00246-bim-primary-note-data-variable-in-zone-v1.md"}
 {"kind":"handoff","site":"build","edge":"resume","at":1796593123,"phase":"build","prd":"00247-bim-date-range-errors-v1.md"}
+{"id":"9311769b","kind":"tess","task":"1","queued_at":1796594147,"prompt_bytes":24260}
+{"id":"9311769b","ended_at":1796594212,"elapsed_s":65,"outcome":"ok","detail":null}
+{"id":"a8084f6d","kind":"devon","task":"1","queued_at":1796594242,"prompt_bytes":3209}
+{"id":"a8084f6d","ended_at":1796594393,"elapsed_s":151,"outcome":"ok","detail":null}
+{"id":"fdd7a8ae","kind":"tess","task":"1","queued_at":1796594408,"prompt_bytes":10460}
+{"id":"fdd7a8ae","ended_at":1796594527,"elapsed_s":119,"outcome":"ok","detail":null}
+{"id":"cffaa23d","kind":"ivan","task":"1","queued_at":1796594545,"prompt_bytes":38827}
+{"id":"cffaa23d","ended_at":1796594565,"elapsed_s":20,"outcome":"ok","detail":null}
+{"id":"7bf9b05e","kind":"pat","task":"1","queued_at":1796594598,"prompt_bytes":14160}
+{"id":"7bf9b05e","ended_at":1796594626,"elapsed_s":28,"outcome":"ok","detail":"native autopilot:pat fallback; sonnet-run.sh OAuth refresh failed"}
+{"id":"2385d75b","kind":"tess","task":"2","queued_at":1796594682,"prompt_bytes":22777}
+{"id":"2385d75b","ended_at":1796594930,"elapsed_s":248,"outcome":"ok","detail":null}
+{"id":"9a1c9c9b","kind":"devon","task":"2","queued_at":1796594963,"prompt_bytes":3868}
+{"id":"9a1c9c9b","ended_at":1796595151,"elapsed_s":188,"outcome":"ok","detail":null}
+{"id":"01420b89","kind":"tess","task":"2","queued_at":1796595167,"prompt_bytes":11855}
+{"id":"01420b89","ended_at":1796595379,"elapsed_s":212,"outcome":"ok","detail":null}
+{"id":"5fba1181","kind":"ivan","task":"2","queued_at":1796595403,"prompt_bytes":36920}
+{"id":"5fba1181","ended_at":1796595433,"elapsed_s":30,"outcome":"ok","detail":null}
+{"id":"e357627e","kind":"pat","task":"2","queued_at":1796595464,"prompt_bytes":25473}
+{"id":"e357627e","ended_at":1796595478,"elapsed_s":14,"outcome":"ok","detail":"native autopilot:pat fallback"}
+{"id":"6460c2eb","kind":"tess","task":"3","queued_at":1796595517,"prompt_bytes":18456}
+{"id":"6460c2eb","ended_at":1796595605,"elapsed_s":88,"outcome":"ok","detail":null}
+{"id":"e5446d11","kind":"devon","task":"3","queued_at":1796595625,"prompt_bytes":3494}
+{"id":"e5446d11","ended_at":1796595726,"elapsed_s":101,"outcome":"ok","detail":null}
+{"id":"7da6e746","kind":"tess","task":"3","queued_at":1796595742,"prompt_bytes":11626}
+{"id":"7da6e746","ended_at":1796595862,"elapsed_s":120,"outcome":"ok","detail":null}
+{"id":"3c093f9d","kind":"ivan","task":"3","queued_at":1796595881,"prompt_bytes":28202}
+{"id":"3c093f9d","ended_at":1796595899,"elapsed_s":18,"outcome":"ok","detail":null}
+{"id":"7c7f0edc","kind":"pat","task":"3","queued_at":1796595920,"prompt_bytes":15263}
+{"id":"7c7f0edc","ended_at":1796595931,"elapsed_s":11,"outcome":"ok","detail":"native autopilot:pat fallback"}
+{"id":"14f07cad","kind":"ivan","task":"4","queued_at":1796595957,"prompt_bytes":19875}
+{"id":"14f07cad","ended_at":1796595978,"elapsed_s":21,"outcome":"ok","detail":null}
