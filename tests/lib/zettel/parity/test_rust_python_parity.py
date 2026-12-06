@@ -582,6 +582,32 @@ class TestReferenceOrderParity:
 class TestLoadAllParity:
     """Test that load_all produces same results as parsing files individually."""
 
+    @pytest.mark.parametrize(
+        "stem",
+        [
+            "00000101000000",
+            "000001010000",
+            "\uff10\uff10\uff10\uff10\uff10\uff11\uff10\uff11\uff10\uff10\uff10\uff10\uff10\uff10",
+        ],
+        ids=["ascii-14", "ascii-12", "fullwidth-14"],
+    )
+    def test_year_zero_filename_uses_fallback_without_stopping_vault_load(self, tmp_path: Path, stem: str):
+        invalid = tmp_path / f"{stem} Note.md"
+        invalid.write_text("---\ntitle: Note\n---\n\n# Note\n", encoding="utf-8")
+        valid = tmp_path / "20260101120000 Valid.md"
+        valid.write_text("---\ntitle: Valid\n---\n\n# Valid\n", encoding="utf-8")
+
+        py_date = ZettelFileParser.from_file(invalid).metadata["date"]
+        rust_date = parse_file(str(invalid))["metadata"]["date"]
+
+        assert isinstance(py_date, datetime)
+        assert isinstance(rust_date, datetime)
+        assert rust_date == py_date.replace(microsecond=0)
+        notes, errors = load_all(str(tmp_path))
+        assert errors == []
+        assert {note["metadata"]["title"] for note in notes} == {"Note", "Valid"}
+        assert all(1 <= note["metadata"]["date"].year <= 9999 for note in notes)
+
     def test_load_all_matches_individual_parse(self):
         rust_bulk, _errors = load_all(str(FIXTURES_DIR))
         fixture_files = sorted(FIXTURES_DIR.glob("*.md"))

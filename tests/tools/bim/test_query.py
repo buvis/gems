@@ -289,13 +289,12 @@ class TestQueryConfiguredZone:
 
         rows = _run(zettels, columns)
 
-        prague = get_naive_timezone()
         assert [row["title"] for row in rows] == ["a-date-only", "b-late-evening"]
         for key in ("date", "when"):
             values = [row[key] for row in rows]
             assert [value.date().isoformat() for value in values] == ["2026-12-01", "2026-12-02"]
             assert [value.utcoffset() for value in values] == [timedelta(hours=1)] * 2
-            assert [value.tzinfo for value in values] == [prague, prague]
+            assert [value.tzname() for value in values] == ["CET", "CET"]
             assert [value.hour for value in values] == [0, 0]
             # Same instant, only the zone it is shown in changed.
             assert values == [DATE_ONLY_UTC, LATE_EVENING_UTC]
@@ -349,8 +348,7 @@ class TestQueryConfiguredZone:
 
         [row] = _run([_mixed_zettel()], columns)
 
-        prague = get_naive_timezone()
-        assert [row[key].tzinfo for key in ("reviewed", "stamped", "drafted")] == [prague] * 3
+        assert [row[key].tzname() for key in ("reviewed", "stamped", "drafted")] == ["CEST", "CET", "CET"]
         # Summer instant uses the DST offset, not a fixed winter one.
         assert row["reviewed"] == SUMMER_UTC
         assert row["reviewed"].utcoffset() == timedelta(hours=2)
@@ -381,13 +379,12 @@ class TestQueryConfiguredZone:
 
         [row] = _run([_mixed_zettel()], columns)
 
-        prague = get_naive_timezone()
         assert row["reviewed_at"] == SUMMER_UTC
-        assert row["reviewed_at"].tzinfo == prague
+        assert row["reviewed_at"].tzname() == "CEST"
         assert row["reviewed_at"].replace(tzinfo=None) == datetime(2026, 7, 2, 0, 30)
         assert row["stamped_at"] == PRECISE_UTC
         assert row["stamped_at"].replace(tzinfo=None) == datetime(2026, 12, 2, 0, 30, 15, 123456)
-        assert row["drafted_at"].tzinfo == prague
+        assert row["drafted_at"].tzname() == "CET"
         assert row["drafted_at"].replace(tzinfo=None) == NAIVE_MIDNIGHT
         assert row["drafted_at"].utcoffset() == timedelta(hours=1)
 
@@ -419,14 +416,13 @@ class TestQueryConfiguredZone:
 
         [row] = _run([Zettel(data, from_rust=True)], columns)
 
-        prague = get_naive_timezone()
-        assert [v.tzinfo for v in row["reviews"]] == [prague, prague]
+        assert [v.tzname() for v in row["reviews"]] == ["CET", "CEST"]
         assert row["reviews"] == [LATE_EVENING_UTC, SUMMER_UTC]
         assert row["reviews"][0].date().isoformat() == "2026-12-02"
-        assert row["log"]["seen"].tzinfo == prague
+        assert row["log"]["seen"].tzname() == "CET"
         assert isinstance(row["pair"], tuple)
         assert row["pair"][1] == "x"
-        assert row["pair"][0].tzinfo == prague
+        assert row["pair"][0].tzname() == "CET"
         assert row["first_day"] == "2026-12-02"
 
     def test_query_applies_column_format_to_converted_datetime(self) -> None:

@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use chrono::{DateTime, FixedOffset, Local, NaiveDateTime, TimeZone, Utc};
+use chrono::{DateTime, Datelike, FixedOffset, Local, NaiveDateTime, TimeZone, Utc};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -50,7 +50,9 @@ pub fn date_from_filename(stem: &str) -> Option<DateTime<FixedOffset>> {
 
     for fmt in &["%Y%m%d%H%M%S", "%Y%m%d%H%M"] {
         if let Ok(naive) = NaiveDateTime::parse_from_str(input, fmt) {
-            return Some(Utc.from_utc_datetime(&naive).fixed_offset());
+            if (1..=9999).contains(&naive.year()) {
+                return Some(Utc.from_utc_datetime(&naive).fixed_offset());
+            }
         }
     }
 
@@ -285,6 +287,18 @@ mod tests {
             "\u{FF12}\u{FF10}\u{FF12}\u{FF14}\u{FF10}\u{FF12}\u{FF13}\u{FF10}\u{FF11}\u{FF14}\u{FF13}\u{FF10}\u{FF12}\u{FF12}"
         )
         .is_none());
+    }
+
+    #[test]
+    fn test_filename_year_is_representable_in_python() {
+        for stem in ["00000101000000", "000001010000"] {
+            assert!(date_from_filename(stem).is_none(), "stem {stem}");
+            assert_scripts_read_like(stem);
+        }
+        for stem in ["00010101000000", "99991231235959"] {
+            assert!(date_from_filename(stem).is_some(), "stem {stem}");
+            assert_scripts_read_like(stem);
+        }
     }
 
     #[test]

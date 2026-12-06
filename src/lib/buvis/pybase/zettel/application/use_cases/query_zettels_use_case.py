@@ -5,7 +5,7 @@ import random
 import re
 import warnings
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import cached_property, cmp_to_key
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 from buvis.pybase.zettel.domain.entities.zettel.zettel import Zettel
 from buvis.pybase.zettel.domain.value_objects.query_spec import QueryColumn, QueryFilter
 from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
-from buvis.pybase.zettel.naive_timezone import to_naive_timezone
+from buvis.pybase.zettel.naive_timezone import localize, to_naive_timezone
 
 if TYPE_CHECKING:
     from buvis.pybase.zettel.domain.interfaces.expression_evaluator import (
@@ -170,6 +170,9 @@ def _apply_operator(op: str, field_val: Any, value: Any) -> bool:
     if handler is None:
         msg = f"Unknown operator: {op}"
         raise ValueError(msg)
+    if op in {"eq", "ne", "gt", "ge", "lt", "le"} and isinstance(field_val, datetime) and isinstance(value, datetime):
+        field_val = localize(field_val).astimezone(timezone.utc)
+        value = localize(value).astimezone(timezone.utc)
     return handler(field_val, value)
 
 
@@ -187,9 +190,9 @@ def _make_comparator(
                 return 1
             if vb is None:
                 return -1
-            if va < vb:
+            if _apply_operator("lt", va, vb):
                 result = -1
-            elif va > vb:
+            elif _apply_operator("gt", va, vb):
                 result = 1
             else:
                 continue
@@ -310,7 +313,12 @@ def _zoned_variables(variables: dict[str, Any]) -> dict[str, Any]:
 def _show_in_zone(value: Any) -> Any:
     """Return value with every datetime, at any depth of lists, tuples and dicts, in the configured zone."""
     if isinstance(value, datetime):
-        return to_naive_timezone(value)
+        local = to_naive_timezone(value)
+        offset, name = local.utcoffset(), local.tzname()
+        if offset is None or name is None:
+            raise ValueError("Configured timezone must provide an offset and name")
+        # Shared ZoneInfo objects would compare wall times instead of instants across DST.
+        return local.replace(tzinfo=timezone(offset, name))
     if isinstance(value, Zettel):
         return _ZonedZettel(value)
     if isinstance(value, list):
