@@ -79,3 +79,11 @@
 - Tess: `test_ingest.py -k cli` imports helpers from `test_ingest_cli.py` (cross-module test helpers).
 - Tess: the `ollama` kind sends the schema only in the prompt (`format: json`); `openai` also sends it in `response_format`.
 - Open LOW notes from Pat on task 8 (not fixed): `or` fallback for limits reads as if 0 were valid; two assignments on one line; the warnings-clearing workaround around `report_result`.
+
+## 10: live qualification of both ingest backends
+
+- User decision (2026-11-30): after Qwen3.8-27B failed 0/3, serve another local model and rerun the criterion unchanged. The passing run (2026-12-06) used unsloth/gemma-4-31B-it-GGUF:UD-Q4_K_XL on Homebrew llama.cpp b12774, behind the 8080 forwarder.
+- The report records model id, build and backend settings, not the server's sampling flags. The passing gemma server ran with `--temp 0.1 --ctx-size 32768 --flash-attn on --cache-type-k q8_0 --cache-type-v q8_0 --jinja`.
+- The head llama-server build (`~/.local/share/llama-cpp-head`) no longer starts: it links `openssl@3`, which Homebrew replaced with `openssl@4`.
+- Code change found by the live run: the reply schema now encodes the per-concept-type claim rule (fd893f27), as a plain union because the Claude CLI's strict `--json-schema` rejects Pydantic's `discriminator` keyword (eb064acf).
+- Open LOW notes from Pat on task 10 (not fixed): the claude model is recorded only as the alias `sonnet`, and the runner's limits are not in the recorded settings; the llama.cpp model id is probed once per run, not per case.
