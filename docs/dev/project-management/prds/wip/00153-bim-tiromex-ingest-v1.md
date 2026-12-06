@@ -21,6 +21,7 @@ The vault owner and unattended agents using bim. Tests use scratch vaults and is
 
 ### Success Metrics
 `uv run pytest tests/tools/bim/tx/test_sources.py tests/tools/bim/tx/test_ingest.py tests/tools/bim/tx/test_conflicts.py tests/tools/bim/tx/test_run_safety.py` passes. Live qualification runs Claude and the host's llama.cpp server (OpenAI-compatible endpoint http://127.0.0.1:8080, model unsloth/Qwen3.8-27B-GGUF:UD-Q6_K_XL; Ollama is not installed on this host, checked 2026-11-16) through three fresh complete fixture runs each; write actual versions/model IDs/results to the qualification report. Missing providers fail qualification explicitly, never count skipped tests as success.
+Model change (user decision 2026-11-30, recorded in `meta/assumptions.md` § 10): Qwen3.8-27B failed the unchanged criterion 0/3, so the host now serves unsloth/gemma-4-31B-it-GGUF:UD-Q4_K_XL at the same endpoint; the criterion itself did not change.
 
 ## Functional Decomposition
 
