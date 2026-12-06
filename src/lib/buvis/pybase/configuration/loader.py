@@ -67,19 +67,19 @@ def _substitute(content: str) -> tuple[str, list[str]]:
     return result, missing
 
 
-def _split_directive(key: str) -> tuple[str, str]:
+def _split_directive(key: Any) -> tuple[Any, str]:
     """Split a merge key into its base name and directive suffix.
 
     Args:
-        key: A config key, optionally suffixed with ``+`` (append) or ``-``
-            (remove).
+        key: A YAML mapping key. Only string keys can have a ``+`` (append)
+            or ``-`` (remove) suffix.
 
     Returns:
         Tuple of (base_key, directive) where directive is ``"+"``, ``"-"``, or
         ``""`` for a plain key. A bare ``"+"`` / ``"-"`` key (empty base) is
         treated as plain — there is no list to target.
     """
-    if len(key) > 1 and key[-1] in ("+", "-"):
+    if isinstance(key, str) and len(key) > 1 and key[-1] in ("+", "-"):
         return key[:-1], key[-1]
     return key, ""
 
@@ -123,7 +123,7 @@ def _apply_list_directives(
     target[base] = merged
 
 
-def _deep_merge(target: dict[str, Any], source: dict[str, Any]) -> None:
+def _deep_merge(target: dict[Any, Any], source: dict[Any, Any]) -> None:
     """Recursively merge source into target.
 
     Plain keys replace (dicts recurse, everything else overwrites), unchanged

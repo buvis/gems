@@ -40,6 +40,8 @@ Configuration
 Env vars: ``BUVIS_BIM_PATH_ZETTELKASTEN``, ``BUVIS_BIM_PATH_ARCHIVE``,
 ``BUVIS_BIM_PATH_PROJECTS``, ``BUVIS_BIM_PATH_DAILY``, ``BUVIS_BIM_PATH_ARTICLES``,
 ``BUVIS_BIM_ID_NAIVE_TIMEZONE``.
+An empty value for a path setting is a configuration error; unset the variable
+to use the config file or the default.
 
 Dates and ids
 ~~~~~~~~~~~~~

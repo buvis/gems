@@ -640,7 +640,7 @@ def test_backfill_marks_known_source_empty_when_chunker_now_returns_nothing(tmp_
 )
 def test_cli_backfill_rejects_corpus_rebuild_and_reembed(tmp_path, monkeypatch, capsys, conflict):
     # Keep every write path off the production DB, even if a branch misroutes.
-    monkeypatch.setattr("engram.cli.DEFAULT_DB_PATH", tmp_path / "engram.db")
+    monkeypatch.setattr("engram.cli._db_path", lambda: tmp_path / "engram.db")
     monkeypatch.setattr("engram.cli.open_store", _refuse)
     monkeypatch.setattr("engram.cli.load_config", _refuse)
     monkeypatch.setattr("engram.cli.reembed_code", _refuse)
@@ -717,7 +717,7 @@ def test_cli_backfill_prints_summary(tmp_path, monkeypatch, capsys, seed):
     expected_rows, counts, failed = seed(store, tmp_path, monkeypatch)
     store.conn.close()
     embed_calls = _recording_embed(monkeypatch)
-    monkeypatch.setattr("engram.cli.DEFAULT_DB_PATH", db)
+    monkeypatch.setattr("engram.cli._db_path", lambda: db)
     monkeypatch.setattr("engram.cli.load_config", lambda *a, **k: _config(tmp_path))
     monkeypatch.setattr("engram.cli.open_store", lambda *a, **k: open_store(db))
 

@@ -49,7 +49,7 @@ Every dependency points at a lower number.
 
 ### Blocking, fixed in place
 
-- [inventory] hygiene: `discovery/00161-engram-port-plan.md` and PRD 00161
+- [inventory] hygiene: `discovery/00163-engram-port-plan.md` and PRD 00161
   shared a sequence number. Fix: `git mv` to `discovery/00163-engram-port-plan.md`
   (no file cited the old name; checked this repo, the master checkout, buvis/docs,
   `~/.claude/docs`, and project memory).

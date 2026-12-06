@@ -18,7 +18,8 @@ Usage
     sysup --tag python        # run only entries carrying this tag
     sysup --list              # print the resolved plan for this host, run nothing
     sysup --dry-run           # show what would run without running it
-    sysup status              # read unresolved attention without running updates
+    sysup --unattended        # never prompt or use sudo (shell hooks, cron)
+    sysup status             # read unresolved attention without running updates
     sysup refresh gh-agent    # walk through renewing a tracked credential on this terminal
 
 Applicability is decided per entry by its ``when`` guard (OS + a binary that
@@ -91,6 +92,7 @@ Field                         Meaning
                               there only bash is killed and the command it was waiting on in a
                               multi-command shell line may keep running
 ``continue_on_error``         if true, a failed step does not abort the entry (default false)
+``sudo``                      if true, every step of the entry may need sudo (default false)
 ``tags``                      list of strings for ``--tag`` filtering
 ============================  ==============================================================
 
@@ -100,15 +102,18 @@ multi-command step at its first failure and ``pipefail`` makes a failing
 command anywhere in a pipe fail the step. An argv array runs that one program
 directly, with no shell. Either form may be written as an object to add
 ``env``, merged over the parent environment for that step only (``~`` in a
-value is expanded); this is the same shape as a refresh command, minus
-``stdin``:
+value is expanded), or ``sudo: true`` for a step that may call sudo itself or
+through a tool (see `Runs without sudo`_). This is the same shape as a refresh
+command, with ``sudo`` instead of ``stdin``:
 
 .. code-block:: yaml
 
     brew:
       steps:
         - brew update
-        - HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS=1 brew upgrade --quiet
+        - brew upgrade --formula --quiet
+        - argv: brew upgrade --cask --quiet     # a cask installer may call sudo
+          sudo: true
         - [brew, cleanup]                       # exact argv, no shell
         - argv: brew doctor
           env: { HOMEBREW_NO_AUTO_UPDATE: "1" }
@@ -198,21 +203,22 @@ the dotfiles repo and is backed up with the machine.
 Priming sudo
 -------------
 
-An entry that sets ``sudo: true``, or any of whose steps contains the word
-``sudo``, needs a cached sudo ticket:
+An entry that sets ``sudo: true``, or any of whose steps sets ``sudo: true`` or
+contains the word ``sudo``, needs a cached sudo ticket:
 
 .. code-block:: yaml
 
     commands:
       brew:
         order: 10
-        sudo: true          # at least one cask needs sudo partway through
-        interactive: true   # brew resets the ticket, so its prompt must be visible
         steps:
-          - brew upgrade --no-ask
+          - brew upgrade --formula --no-ask
+          - argv: brew upgrade --cask --no-ask
+            sudo: true      # a cask may need sudo partway through
 
-Priming only runs when stdin is a TTY and at least one selected entry needs
-sudo; ``--list`` and ``--dry-run`` never prime. Before the first command runs,
+Priming only runs when stdin is a TTY, at least one selected entry needs
+sudo, and elevation is allowed (see `Runs without sudo`_); ``--list`` and
+``--dry-run`` never prime. Before the first command runs,
 ``sysup`` prompts for your password to cache a sudo ticket, then refreshes it
 in the background every 60 seconds (past sudo's 5-minute timeout) for the rest
 of the run, stopping the refresher in a ``finally`` so a ``Ctrl-C`` between
@@ -224,17 +230,62 @@ entries cannot leak the background thread. At the prompt:
 
 Homebrew resets the sudo ticket before its first sudo call (``sudo
 --reset-timestamp``), so priming does not carry over to ``brew upgrade``: a cask
-that needs sudo prompts for the password again. The bundled ``brew`` entry
-therefore sets ``interactive: true``, so that prompt shows in the terminal. In
-captured mode the spinner hides it and the run appears to hang. On a TTY
-Homebrew also asks "Do you want to proceed with the upgrade?", so the entry
-passes ``--no-ask``.
+that needs sudo prompts for the password again. A step with ``sudo: true``
+therefore runs on the terminal like an ``interactive`` entry, so that prompt
+shows. In captured mode the spinner hides it and the run appears to hang. On a
+TTY Homebrew also asks "Do you want to proceed with the upgrade?", so the
+bundled cask step passes ``--no-ask``.
 
 A missing ``sudo`` binary or a declined prompt is not an error — it is the
 same as skipping priming. Each sudo-needing step still only inherits its
 own child's stdin when it runs (the ``interactive`` scope is per step, not
 shared across the whole run), so priming only ever affects whether that step
 is prompted again.
+
+Runs without sudo
+-----------------
+
+Two switches turn elevation off for a run:
+
+* ``sysup --unattended`` is for a shell hook, cron job or any run with no
+  person to answer a prompt. It works the same with or without a TTY.
+* ``elevation: never`` is a host policy for a machine where sudo is not
+  allowed. It applies to every run on that host, attended or not, even with a
+  TTY or a cached sudo ticket. Set it in the machine-local file so the shared
+  config and hook stay the same on every machine:
+
+  .. code-block:: yaml
+
+      # ~/.local/.config/buvis/buvis-sysup.yaml  (machine-local, never `dot add`ed)
+      elevation: never
+
+With elevation off, sysup:
+
+* does not prime sudo;
+* skips each entry with ``sudo: true``, and each step with ``sudo: true`` or the
+  word ``sudo``, then runs the rest of the entry and the plan. The bundled
+  ``brew`` entry upgrades formulae and skips only the cask upgrade;
+* runs every captured step, and every program a ``use:`` capability starts,
+  with ``/dev/null`` as stdin, in a new session with no controlling terminal.
+  sudo cannot prompt there, and a ticket cached for your terminal does not
+  apply, so an indirect sudo call fails instead of waiting for a password. A
+  tool's own credential prompt (pip asking for an index password) fails the
+  same way.
+
+``--unattended`` also skips ``interactive`` entries (such as ``npm-check -gu``),
+because no person can answer them. Under ``elevation: never`` alone, an attended
+run still gives those entries the terminal. sysup cannot stop a program on your
+terminal from calling sudo itself.
+
+A skip prints ``<entry> skipped ...: needs sudo (unattended run)`` (or
+``(elevation: never)``, or ``needs a terminal``) and has the status
+``skipped``. It never fails the run. An entry that also failed or warned keeps
+that status, with the skip note added to its message. An entry whose only
+outcome is a skip is treated as not checked this run, so its attention entry
+(see `Attention`_) stays as it was and a skip cannot clear an earlier failure.
+
+A shell hook can run the daily maintenance with one line, for example
+``sysup --unattended``. It does not need to know which entries need sudo.
 
 Run logs
 --------

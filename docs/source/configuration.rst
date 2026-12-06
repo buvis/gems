@@ -184,6 +184,65 @@ All equivalent ways to set ``db.host`` to ``"prod.db.local"``:
     class DatabaseSettings(ToolSettings):
         host: str = "prod.db.local"
 
+Engram
+~~~~~~
+
+Engram reads ``~/.config/buvis/buvis-engram.yaml``. Put values for one
+machine only in ``~/.local/.config/buvis/buvis-engram.yaml``. Every key is
+optional; these are the defaults:
+
+.. code-block:: yaml
+
+    embedding:                       # the shortlist, in order
+      - id: Qwen/Qwen3-Embedding-0.6B-GGUF:Q8_0
+        endpoint: http://127.0.0.1:8081/v1
+      - id: nomic-ai/nomic-embed-text-v1.5-GGUF:Q8_0
+        endpoint: http://127.0.0.1:8082/v1
+      - id: CompendiumLabs/bge-m3-GGUF:Q8_0
+        endpoint: http://127.0.0.1:8083/v1
+    pinned_id: null                  # an id from the shortlist
+    code:
+      exclude_globs: []
+    transcripts:
+      in_flight_seconds: 600
+      error_patterns: null           # or a list of regexes
+    pack:
+      hard_cap_tokens: 4000
+      similar_cap_tokens: 1400
+      reuse_cap_tokens: 1000
+      findings_cap_tokens: 1000
+      prose_cap_tokens: 500
+    data_dir: ~/.local/share/engram  # holds engram.db and its .lock and .rebuild-tmp files
+
+Environment variables use the prefix ``BUVIS_ENGRAM_``. One variable replaces
+a whole top-level section. A nested integer override such as
+``BUVIS_ENGRAM_PACK__HARD_CAP_TOKENS`` does not work. Give the section as JSON
+instead:
+
+.. code-block:: bash
+
+    export BUVIS_ENGRAM_PACK='{"hard_cap_tokens": 5000}'
+    export BUVIS_ENGRAM_DATA_DIR=/srv/engram
+
+``data_dir`` must be an absolute path (a leading ``~`` is expanded). Engram
+validates the settings as a whole: an invalid value in any section stops every
+command, also a command that reads only ``code`` and ``transcripts``.
+
+Keep Engram keys in ``buvis-engram.yaml`` only. A key such as ``code`` in the
+shared ``config.yaml`` collides with other tools. Engram never writes a
+config file, also when no config exists.
+
+**Old config.toml.** Engram used to read ``config.toml`` in its data
+directory. When that file is the only Engram config, the operator commands
+(``query``, ``index``, ``lookup``, ``status``, ``harvest``, ``pack``,
+``memory``) print the equivalent YAML on stdout and exit 1. Save that output
+as ``~/.config/buvis/buvis-engram.yaml``. ``nudge`` and ``mcp`` keep their
+normal output contracts and print no YAML. When at least one Engram key takes
+its value from YAML, the YAML wins and ``config.toml`` is ignored. A key that
+an environment variable overrides does not count: if the environment overrides
+every Engram key the YAML sets, the preview still appears. Engram never
+changes the old file.
+
 Quick Start
 -----------
 
@@ -453,6 +512,11 @@ For nested fields, use double underscores:
 
     export BUVIS_PHOTO_MUSIC__NORMALIZE=true
     export BUVIS_PHOTO_MUSIC__BITRATE=256
+
+A nested variable overrides only the key it names. YAML keys beside it are
+kept, so ``BUVIS_PHOTO_MUSIC__BITRATE`` leaves a YAML ``music.normalize`` in
+place. A variable that names the whole field (``BUVIS_PHOTO_MUSIC`` as JSON)
+replaces the whole field.
 
 Ollama Integration
 ------------------

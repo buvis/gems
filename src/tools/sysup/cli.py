@@ -25,14 +25,17 @@ def _is_tty() -> bool:
 
 
 def _report_step(step: StepResult) -> None:
+    # Labels and messages are plain text (shell commands, tool stderr); escape so Rich keeps `[...]`.
     if step.status == "expiring":
-        console.warning(step.message or f"{step.label} expiring")
+        console.warning(escape(step.message or f"{step.label} expiring"))
     elif step.status == "warned":
-        console.warning(step.message or f"{step.label} warned")
+        console.warning(escape(step.message or f"{step.label} warned"))
+    elif step.status == "skipped":
+        console.info(escape(step.message or f"{step.label} skipped"))
     elif step.success:
-        console.success(step.message or f"{step.label} updated")
+        console.success(escape(step.message or f"{step.label} updated"))
     else:
-        console.failure(step.message or f"{step.label} failed")
+        console.failure(escape(step.message or f"{step.label} failed"))
 
 
 def _parse_only(only: tuple[str, ...]) -> set[str]:
@@ -76,7 +79,7 @@ def _filter_plan(
 def _entry_line(name: str, entry: dict[str, Any], qualifier: str = "") -> str:
     suffix = f", {qualifier}" if qualifier else ""
     hint = f"; run: sysup refresh {name}" if entry.get("kind") == "item" else ""
-    return f"{name} ({entry['status']}{suffix}): {'; '.join(entry['details'])}{hint}"
+    return escape(f"{name} ({entry['status']}{suffix}): {'; '.join(entry['details'])}{hint}")
 
 
 def _print_summary(entries: dict[str, Any], checked: set[str]) -> None:
@@ -131,10 +134,10 @@ def _persist_attention(cfg: SysupConfig, plan: list[tuple[str, SysupCommand]], r
 
     Returns False when the state could not be written.
     """
-    from sysup.attention import fold_results, read_state, write_state
+    from sysup.attention import fold_results, read_state, skipped_only, write_state
     from sysup.config import applicable_items
 
-    checked = {name for name, _ in plan} | {name for name, _ in applicable_items(cfg)}
+    checked = ({name for name, _ in plan} | {name for name, _ in applicable_items(cfg)}) - skipped_only(results)
     entries = fold_results(read_state(), checked, results, datetime.now(timezone.utc))
     _print_summary(entries, checked)
     entries = _notify(cfg, entries)
@@ -151,14 +154,21 @@ def _persist_attention(cfg: SysupConfig, plan: list[tuple[str, SysupCommand]], r
 @click.option("--tag", "tags", multiple=True, help="Run only commands carrying one of these tags.")
 @click.option("--list", "list_plan", is_flag=True, help="Print the resolved plan for this host and exit.")
 @click.option("--dry-run", is_flag=True, help="Show what would run without running it.")
+@click.option(
+    "--unattended",
+    is_flag=True,
+    help="Never prompt or use sudo; skip work that needs sudo or a terminal (for shell hooks).",
+)
 @buvis_options(settings_class=SysupSettings)
 @click.pass_context
 def cli(
     ctx: click.Context,
+    *,
     only: tuple[str, ...],
     tags: tuple[str, ...],
     list_plan: bool,
     dry_run: bool,
+    unattended: bool,
 ) -> None:
     if ctx.invoked_subcommand is not None:
         return
@@ -186,7 +196,7 @@ def cli(
         return
 
     results: list[StepResult] = []
-    runner = Runner(cfg, dry_run=dry_run)
+    runner = Runner(cfg, dry_run=dry_run, unattended=unattended)
     try:
         for step in runner.run(plan):
             _report_step(step)

@@ -23,6 +23,7 @@ __all__ = [
     "NtfySpec",
     "RefreshCommand",
     "RefreshSpec",
+    "RunStep",
     "StepSpec",
     "SysupCommand",
     "SysupConfig",
@@ -109,10 +110,21 @@ class StepSpec(BaseModel):
         return {**os.environ, **{key: os.path.expanduser(value) for key, value in self.env.items()}}
 
 
+class RunStep(StepSpec):
+    """A run-entry :class:`StepSpec` that may declare ``sudo: true``.
+
+    Such a step may call sudo (also indirectly, like a Homebrew cask), so it
+    runs on the terminal where the password prompt shows, and a run without
+    elevation skips it.
+    """
+
+    sudo: bool = False
+
+
 class SysupCommand(BaseModel):
-    """One updater entry: exactly one of ``steps`` (a sequence of :class:`StepSpec`,
-    each written as a shell line, a bare argv list or an ``{argv, env}`` object)
-    or ``use`` (named capability + optional ``with:`` inputs)."""
+    """One updater entry: exactly one of ``steps`` (a sequence of :class:`RunStep`,
+    each written as a shell line, a bare argv list or an ``{argv, env, sudo}``
+    object) or ``use`` (named capability + optional ``with:`` inputs)."""
 
     model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
 
@@ -124,7 +136,7 @@ class SysupCommand(BaseModel):
     continue_on_error: bool = False
     sudo: bool = False
     tags: tuple[str, ...] = ()
-    steps: tuple[Annotated[StepSpec, BeforeValidator(_as_step)], ...] | None = None
+    steps: tuple[Annotated[RunStep, BeforeValidator(_as_step)], ...] | None = None
     use: str | None = None
     with_: dict[str, object] = Field(default_factory=dict, alias="with")
     needs: tuple[str, ...] = ()
@@ -162,10 +174,15 @@ class ExpiryItem(BaseModel):
 
 
 class SysupConfig(BaseModel):
-    """The whole merged, validated sysup configuration."""
+    """The whole merged, validated sysup configuration.
+
+    ``elevation: never`` forbids sudo on this host for every run, attended or
+    not; set it in the machine-local ``buvis-sysup.yaml``.
+    """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+    elevation: Literal["auto", "never"] = "auto"
     commands: dict[str, SysupCommand] = {}
     prime: tuple[str, ...] = ()
     ntfy: NtfySpec = NtfySpec()

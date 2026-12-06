@@ -294,3 +294,16 @@ class TestSysupCliNonterminalConsole:
         assert "\x1b" not in result.output
         for line in ("helm updated", "brew failed: boom", "attention: 1 unresolved", f"full log: {_LOG_A}"):
             assert line in _flat(result)
+
+    def test_bracketed_step_text_prints_verbatim(self, runner, mocker) -> None:
+        """Rich must not read `[id,u]` or `[bold]` in a label, message or summary detail as markup (#325)."""
+        label = "node -e 'for(const [id,u] of x)'"
+        steps = [
+            StepResult(label, True, None),
+            StepResult("brew", False, "brew failed: [bold]E[/bold] [red]x"),
+        ]
+        result = _invoke(runner, mocker, _cfg(), _fake_run(_LOG_A, steps))
+        flat = _flat(result)
+        assert f"{label} updated" in flat
+        assert "brew failed: [bold]E[/bold] [red]x" in flat
+        assert "brew (failed): brew failed: [bold]E[/bold] [red]x" in flat

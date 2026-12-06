@@ -12,3 +12,104 @@ Tess:
 Ivan:
 - The one-line comprehension in `_zoned_variables` fits the ruff line length (ruff format wrapped it; pre-commit passed).
 - Docs lines 667-669 needed no edit because they already describe lookup notes consistently.
+
+# Assumptions ledger: PRD 00237 (bim empty-path test gaps)
+
+## 3: Add test_empty_path_in_yaml_stops_bim_before_the_command_runs
+
+- Ivan: the config file is named `buvis-bim.yaml`; the spec only said "a config file in `tmp_path`".
+- Ivan: the hint is checked as one substring, `must not be empty; give a directory, or unset BUVIS_BIM_PATH_DAILY`.
+
+Tasks 1 and 2: `ASSUMPTIONS: none`.
+
+# Assumptions ledger: PRD 00158 (empty path setting uses cwd)
+
+## 1: Reject an empty bim path setting (validator + regression tests)
+
+- Tess: `BUVIS_CONFIG_DIR` points at an empty directory `tmp_path/"config"`.
+- Tess: the CLI test note is a minimal markdown file with `id` and `title` frontmatter; not confirmed against a successful archive, since the test only asserts the failure path.
+- Tess: the ConfigurationError message holds the pydantic field line with the YAML file path, as the contract describes.
+- Tess: `BUVIS_DEV_MODE=1` is set in every new test through `_isolate_env`, not only the CLI test.
+- Tess: a non-empty value with surrounding spaces is accepted and returned unchanged (added `test_accepts_a_path_variable_that_is_not_empty` as the near-miss accept case).
+- Ivan: `str(info.field_name).upper()` because `ValidationInfo.field_name` is typed `str | None`.
+
+# Assumptions ledger: PRD 00196 (Engram port Phase 2: gems settings)
+
+## 1: Add EngramSettings and settings loader (settings.py)
+
+Tess:
+- EngramConfig's other fields have defaults, so the five contract keyword arguments build the expected value; exclude_globs compares as the settings tuple.
+- PackBudget takes the five cap names as keyword arguments.
+- EmbeddingEntry's ValueError text is embedded unchanged in the settings error.
+- Zero and negative in_flight_seconds only need an error naming the field (pydantic gt=0).
+- Through resolve_settings, a zero pack cap uses the NB8 message, not pydantic's gt message.
+- ConfigResolver deep-merges layers, so code.exclude_globs from ~/.config/buvis survives a machine-local layer that sets only pinned_id.
+- BUVIS_ENGRAM_DATA_DIR sets data_dir.
+- [::1] is rejected, because EmbeddingEntry's loopback set is {127.0.0.1, localhost}.
+- A bare ~ as data_dir expands to Path.home() itself.
+- The resolver JSON-decodes BUVIS_ENGRAM_CODE for a model-typed field.
+- Endpoints and paths in generated test YAML are single-quoted ([::1] is a YAML syntax error unquoted).
+
+Ivan:
+- resolve_settings keeps the leading "Configuration validation failed:" segment in the one-line message.
+- The PackSettings before-validator raises on the first bad cap only, in field order.
+- PackSettings and TranscriptSettings keep PositiveInt (gt=0); before-validators own the bool/str/float messages.
+- The data_dir validator expands only a first part exactly "~" through Path.home(); "~user" is not handled.
+
+Orchestrator: Pat's MEDIUM (nested env int overrides such as BUVIS_ENGRAM_PACK__HARD_CAP_TOKENS=5000 arrive as strings and are rejected) is by design: the design keeps the standalone's strict ints, the PRD needs no nested env overrides, and task 4 documents it in configuration.rst. Pat's two LOWs (duplicated int check, `data.get(name, 1)` sentinel) are left for the PRD-level review.
+
+## 2: Add live-store tripwire and route DB/lock/rebuild paths through settings (R7)
+
+Tess:
+- Routing tests create data_dir before calling open_store, _run_harvest or _run_rebuild; whether production creates the parent is left open.
+- cli._db_path() propagates settings errors (a misspelled `data_dirr:` raises EngramSettingsError).
+- open_store may receive db positionally or by keyword.
+- _preserve_findings gets config as positional arg 1 and db as positional arg 2; while it runs the staging file exists and the final db does not.
+- _run_rebuild uses the real open_store for staging; only load_config, index and _preserve_findings are faked.
+- ~/.local/share/engram-other does not exist on the host (near-miss test expects FileNotFoundError).
+- The store is the first positional argument of engram.cli.index.
+- _preserve_findings works with a real EngramConfig and only engram.cli.embed faked.
+
+Ivan:
+- In _run_harvest, `db = _db_path()` sits before the try, so an EngramSettingsError propagates instead of being caught as StoreBusyError.
+
+Orchestrator: store.py and symbols.py also switched their `load_corpus_settings` import to engram.settings (task 3's contract) because the armed tripwire caught Store.status and symbols.enumerate reading the real config.toml. Pat's LOW (settings errors from `_db_path()` reach the user as a traceback) is closed by task 4's operator-command gate in cli.main, which resolves settings first and maps EngramSettingsError to one stderr line and exit 1.
+
+## 3: Replace TOML reads at call sites with EngramSettings
+
+Tess:
+- A kept tool_result record shows up as a chunk covering its 1-indexed JSONL line.
+- The tool_result record shape copies the existing traceback test.
+- EngramConfig exposes pinned_id and embeddings (entries with .id).
+- Endpoints http://127.0.0.1:9131/v1 and :9132/v1 pass the loopback validator.
+- A YAML with a `transcripts:` key counts as "YAML applies", so a legacy TOML beside it raises no LegacyConfigError.
+- cli._run_query returns 0 and prints nothing when query returns no hits.
+
+Ivan:
+- The YAML form of the old TOML "empty shortlist" is `embedding: []` (omitting the key now means the default shortlist).
+- An empty TOML pinned id becomes `pinned_id` left out of the YAML.
+- "Writes no file" means no regular file anywhere under Path.home(), before and after loading.
+
+Orchestrator: test_client.py stays at 1123 lines (1244 before), over the 800-line test-file limit; the size predates this PRD (ported file). Pat's four LOWs (duplicate error-pattern tests between test_settings_consumers.py and test_transcripts.py, the redundant tomllib-identity test, removed-name pins) are left for the PRD-level review.
+
+## 4: Add legacy config.toml preview, operator gate, docs and changelog
+
+Tess:
+- The order of names in the unknown-keys comment is unspecified; fixtures use names whose document order equals sorted order.
+- The comment line ends with "\n" and the safe_dump body follows directly.
+- Inner key order inside transcripts and pack follows the TOML order.
+- NB11 messages need not start with "{path}: invalid legacy config"; only one line naming ~/.config/buvis/buvis-engram.yaml.
+- A pin not in the shortlist, `[pack] hard_cap_tokens = 10` and a non-loopback endpoint are NB10 one-line errors.
+- legacy_yaml on a missing file raises EngramSettingsError (the OSError branch).
+- BUVIS_ENGRAM_DATA_DIR is a non-YAML source, so legacy_only stays True and the preview reads <that dir>/config.toml.
+- The NB12 subprocess env drops BUVIS_*, ENGRAM_* and XDG_* and sets HOME to a temp home.
+- The gems `$${` escape works for list items and nested values.
+
+Ivan:
+- An unknown key inside `[pinned]` is rejected with a one-line error (`unknown key pinned.note`), matching extra="forbid" elsewhere.
+- Unknown top-level keys are listed in TOML file order.
+- The empty-mapping error reads `{path}: no Engram setting to carry over into ~/.config/buvis/buvis-engram.yaml`.
+- An [[embedding]] entry is copied in its TOML key order.
+- The docs "Engram" heading uses the `~` underline, the same level as "Tool-Specific Configuration Files" (the file has no deeper level).
+
+Orchestrator: the self-deslop pass removed an unreachable TypeError/KeyError handler in settings._legacy_mapping (it probed 27 wrong shapes; all raise ValidationError). Pat's LOW (a quoted TOML key containing a newline would break the one-line comment) is left for the PRD-level review.
