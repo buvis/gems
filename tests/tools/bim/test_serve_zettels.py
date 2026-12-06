@@ -12,7 +12,7 @@ pytest.importorskip("fastapi")
 pytest.importorskip("httpx2")
 
 from buvis.pybase.result import CommandResult
-from buvis.pybase.zettel.naive_timezone import set_naive_timezone
+from buvis.pybase.zettel.naive_timezone import get_naive_timezone, set_naive_timezone, to_naive_timezone
 from starlette.testclient import TestClient
 
 from tests.tools.bim.date_range_cases import DATE_RANGE
@@ -289,7 +289,7 @@ class TestServeZettels:
         assert response.status_code == 404
         assert "File not found" in response.json()["detail"]
 
-    @pytest.mark.parametrize("placement", ["top-level", "nested"])
+    @pytest.mark.parametrize("placement", ["top-level", "nested", "reference"])
     @DATE_RANGE
     def test_serve_note_date_range_returns_422(
         self,
@@ -302,28 +302,68 @@ class TestServeZettels:
         message: str,
         placement: str,
     ) -> None:
-        file_path = tmp_path / "zettels" / "note.md"
-
         def get(when: datetime) -> Any:
-            placed = {"date": when} if placement == "top-level" else {"log": [{"at": near}, {"at": when}]}
-            metadata = {"title": "Note", "created": near, **placed}
-            data = SimpleNamespace(metadata=metadata, reference={}, sections=[], file_path="note.md")
-            repo = MagicMock()
-            repo.find_by_location.return_value.get_data.return_value = data
-            with (
-                patch("pathlib.Path.is_file", return_value=True),
-                patch("bim.commands.serve._routes.get_repo", return_value=repo),
-            ):
-                return client.get(f"/api/zettels/{file_path}")
+            return _get_note(client, tmp_path, _note_repo(_note_fields(placement, near, when)))
 
         set_naive_timezone(zone)
+        expected = _shown_fields(placement, near, near)
         failed = get(value)
-        assert failed.status_code == 422
         # The note fails as a whole: no partial metadata with the in-range dates.
-        assert failed.json() == {"detail": message}
-        ok = get(near)
-        assert ok.status_code == 200
-        assert ok.json()["metadata"]["title"] == "Note"
+        assert (failed.status_code, failed.json()) == (422, {"detail": message})
+        # The failure leaves the configured zone in place for the next request.
+        assert get_naive_timezone().key == zone
+        assert _served_fields(get(near)) == expected
         # The same instant fits in another zone, so the configured zone decides.
         set_naive_timezone(other_zone)
-        assert get(value).status_code == 200
+        expected = _shown_fields(placement, near, value)
+        assert _served_fields(get(value)) == expected
+
+    @pytest.mark.parametrize("error", [TypeError("not a date"), KeyError("unrelated")], ids=["type", "key"])
+    def test_serve_note_date_range_handling_lets_other_errors_raise(
+        self, client: TestClient, tmp_path: Path, error: Exception
+    ) -> None:
+        repo = MagicMock()
+        repo.find_by_location.return_value.get_data.side_effect = error
+
+        # Only a ValueError becomes a 422; a real bug still raises instead of a 422 with its message.
+        with pytest.raises(type(error)):
+            _get_note(client, tmp_path, repo)
+
+
+def _note_fields(placement: str, near: Any, when: Any) -> SimpleNamespace:
+    """Note data with `when` at the named placement; `near` sits beside it as an in-range date."""
+    metadata: dict[str, Any] = {"title": "Note", "created": near}
+    reference: dict[str, Any] = {}
+    if placement == "top-level":
+        metadata["date"] = when
+    elif placement == "nested":
+        metadata["log"] = [{"at": near}, {"at": when}]
+    else:
+        reference["date"] = when
+    return SimpleNamespace(metadata=metadata, reference=reference, sections=[], file_path="note.md")
+
+
+def _shown_fields(placement: str, near: datetime, when: datetime) -> dict[str, Any]:
+    """The metadata and reference serve must show, with each date in the configured zone."""
+    data = _note_fields(placement, to_naive_timezone(near).isoformat(), to_naive_timezone(when).isoformat())
+    return {"metadata": data.metadata, "reference": data.reference}
+
+
+def _served_fields(response: Any) -> dict[str, Any]:
+    assert response.status_code == 200
+    body = response.json()
+    return {"metadata": body["metadata"], "reference": body["reference"]}
+
+
+def _note_repo(data: SimpleNamespace) -> MagicMock:
+    repo = MagicMock()
+    repo.find_by_location.return_value.get_data.return_value = data
+    return repo
+
+
+def _get_note(client: TestClient, tmp_path: Path, repo: MagicMock) -> Any:
+    with (
+        patch("pathlib.Path.is_file", return_value=True),
+        patch("bim.commands.serve._routes.get_repo", return_value=repo),
+    ):
+        return client.get(f"/api/zettels/{tmp_path / 'zettels' / 'note.md'}")

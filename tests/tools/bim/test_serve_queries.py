@@ -17,7 +17,7 @@ from buvis.pybase.zettel.domain.entities.zettel.zettel import Zettel
 from buvis.pybase.zettel.domain.value_objects.query_spec import QueryColumn, QuerySource, QuerySpec
 from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
 from buvis.pybase.zettel.infrastructure.query.expression_engine import python_eval
-from buvis.pybase.zettel.naive_timezone import set_naive_timezone
+from buvis.pybase.zettel.naive_timezone import set_naive_timezone, to_naive_timezone
 from starlette.testclient import TestClient
 
 from tests.tools.bim.date_range_cases import DATE_RANGE
@@ -484,12 +484,17 @@ def _note(title: str, when: datetime) -> Zettel:
     return Zettel(data, from_rust=True)
 
 
-def _post_query(client: TestClient, route: str, spec: Any, repo: MagicMock, rows: list[dict[str, Any]] | None) -> Any:
-    """POST one query to the named route; `rows`, when given, replaces the use case output."""
+def _post_query(
+    client: TestClient, route: str, spec: Any, repo: MagicMock, rows: list[dict[str, Any]] | Exception | None
+) -> Any:
+    """POST one query to the named route; `rows`, when given, replaces the use case output (or its error)."""
     with ExitStack() as stack:
         stack.enter_context(patch("bim.commands.serve._routes.get_repo", return_value=repo))
         stack.enter_context(patch("bim.commands.serve._routes.get_evaluator", return_value=python_eval))
-        if rows is not None:
+        if isinstance(rows, Exception):
+            use_case_cls = stack.enter_context(patch("bim.commands.serve._routes.QueryZettelsUseCase"))
+            use_case_cls.return_value.execute.side_effect = rows
+        elif rows is not None:
             use_case_cls = stack.enter_context(patch("bim.commands.serve._routes.QueryZettelsUseCase"))
             use_case_cls.return_value.execute.return_value = rows
         headers = {"X-Buvis-Token": client.app.state.buvis_token}
@@ -500,6 +505,29 @@ def _post_query(client: TestClient, route: str, spec: Any, repo: MagicMock, rows
         stack.enter_context(patch("bim.commands.serve._routes.resolve_query_file", return_value=resolved))
         stack.enter_context(patch("bim.commands.serve._routes.parse_query_file", return_value=spec))
         return client.post("/api/queries/example/exec", headers=headers)
+
+
+def _post_dates(client: TestClient, route: str, source: str, query_spec: QuerySpecStub, *whens: datetime) -> Any:
+    """POST a query whose notes n0, n1, ... carry the given dates, from raw rows or from a real use case."""
+    if source == "rows":
+        rows = [{"title": f"n{i}", "date": when} for i, when in enumerate(whens)]
+        return _post_query(client, route, query_spec, MagicMock(), rows)
+    repo = MagicMock()
+    repo.find_all.return_value = [_note(f"n{i}", when) for i, when in enumerate(whens)]
+    spec = QuerySpec(
+        source=QuerySource(directory=None), columns=[QueryColumn(field="title"), QueryColumn(field="date")]
+    )
+    return _post_query(client, route, spec, repo, None)
+
+
+def _served_dates(response: Any) -> dict[str, str]:
+    assert response.status_code == 200
+    return {row["title"]: row["date"] for row in response.json()["rows"]}
+
+
+def _shown(when: datetime) -> str:
+    """The text serve must show for `when` in the configured zone."""
+    return to_naive_timezone(when).isoformat()
 
 
 class TestServeConfiguredZone:
@@ -629,26 +657,40 @@ class TestServeConfiguredZone:
         source: str,
         route: str,
     ) -> None:
-        columns = [QueryColumn(field="title"), QueryColumn(field="date")]
-
-        def post(*whens: datetime) -> Any:
-            if source == "rows":
-                rows = [{"title": f"n{i}", "date": when} for i, when in enumerate(whens)]
-                return _post_query(client, route, query_spec, MagicMock(), rows)
-            repo = MagicMock()
-            repo.find_all.return_value = [_note(f"n{i}", when) for i, when in enumerate(whens)]
-            spec = QuerySpec(source=QuerySource(directory=None), columns=columns)
-            return _post_query(client, route, spec, repo, None)
-
         set_naive_timezone(zone)
+        shown_near = _shown(near)
         for whens in [(value,), (near, value)]:
-            failed = post(*whens)
-            assert failed.status_code == 422
+            failed = _post_dates(client, route, source, query_spec, *whens)
             # The whole response fails: no rows from the in-range note leak out.
-            assert failed.json() == {"detail": message}
-        ok = post(near, near)
-        assert ok.status_code == 200
-        assert sorted(row["title"] for row in ok.json()["rows"]) == ["n0", "n1"]
+            assert (failed.status_code, failed.json()) == (422, {"detail": message})
+        ok = _post_dates(client, route, source, query_spec, near, near)
+        assert _served_dates(ok) == {"n0": shown_near, "n1": shown_near}
+        if source == "rows":
+            # A lookup column holds a list per row; an out-of-range date inside it fails the response too.
+            listed = [{"title": "n0", "dates": [near, value]}]
+            failed = _post_query(client, route, query_spec, MagicMock(), listed)
+            assert (failed.status_code, failed.json()) == (422, {"detail": message})
+            ok = _post_query(client, route, query_spec, MagicMock(), [{"title": "n0", "dates": [near, near]}])
+            assert (ok.status_code, ok.json()["rows"]) == (200, [{"title": "n0", "dates": [shown_near] * 2}])
         # The same instant fits in another zone, so the configured zone decides.
         set_naive_timezone(other_zone)
-        assert post(near, value).status_code == 200
+        expected = {"n0": _shown(near), "n1": _shown(value)}
+        assert _served_dates(_post_dates(client, route, source, query_spec, near, value)) == expected
+
+    @pytest.mark.parametrize("route", ["exec", "adhoc"])
+    @pytest.mark.parametrize("source", ["use-case", "rows"])
+    @pytest.mark.parametrize("error", [TypeError("not a date"), KeyError("unrelated")], ids=["type", "key"])
+    def test_serve_query_date_range_handling_lets_other_errors_raise(
+        self, client: TestClient, query_spec: QuerySpecStub, error: Exception, source: str, route: str
+    ) -> None:
+        repo = MagicMock()
+        spec: Any = query_spec
+        rows: Exception | None = error
+        if source == "use-case":
+            repo.find_all.side_effect = error
+            spec = QuerySpec(source=QuerySource(directory=None), columns=[QueryColumn(field="title")])
+            rows = None
+
+        # Only a ValueError becomes a 422; a real bug still raises instead of a 422 with its message.
+        with pytest.raises(type(error)):
+            _post_query(client, route, spec, repo, rows)

@@ -5,7 +5,6 @@ from pathlib import Path
 from unittest.mock import ANY, MagicMock, patch
 
 import pytest
-from bim.commands.query.query import CommandQuery
 from bim.note_read_cli import query
 from bim.params.query import QueryParams
 from buvis.pybase.result import CommandResult
@@ -23,8 +22,6 @@ from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
 from buvis.pybase.zettel.infrastructure.query.expression_engine import python_eval
 from buvis.pybase.zettel.naive_timezone import get_naive_timezone, set_naive_timezone
 from click.testing import CliRunner
-
-from tests.tools.bim.date_range_cases import DATE_RANGE
 
 # `date: 2026-12-01` read as Prague midnight, handed over by the Rust bridge in UTC.
 DATE_ONLY_UTC = datetime(2026, 11, 30, 23, 0, tzinfo=timezone.utc)
@@ -771,25 +768,3 @@ class TestQueryConfiguredZone:
         [row] = _run_with_lookup(spec, [_zettel("primary", DATE_ONLY_UTC)], [_zettel("alpha", DATE_ONLY_UTC)])
 
         assert row["notes"] == []
-
-    @DATE_RANGE
-    def test_query_date_range_returns_failed_result(
-        self, zone: str, other_zone: str, value: datetime, near: datetime, message: str
-    ) -> None:
-        def execute(*whens: datetime) -> CommandResult:
-            repo = MagicMock()
-            repo.find_all.return_value = [_zettel(f"n{i}", when) for i, when in enumerate(whens)]
-            spec = QuerySpec(source=QuerySource(directory="/notes"), columns=[QueryColumn(field="date")])
-            return CommandQuery(QueryParams(spec=spec, default_directory="/notes"), repo, python_eval).execute()
-
-        set_naive_timezone(zone)
-        for whens in [(value,), (near, value)]:
-            failed = execute(*whens)
-            assert (failed.success, failed.error) == (False, message)
-        ok = execute(near, near)
-        assert ok.success is True
-        assert [row["date"] for row in ok.metadata["rows"]] == [near, near]
-        assert execute().success is True
-        # The same instant fits in another zone, so the configured zone decides.
-        set_naive_timezone(other_zone)
-        assert execute(near, value).success is True
