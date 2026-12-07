@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 from pathlib import Path
 from typing import ClassVar
@@ -11,7 +12,7 @@ from buvis.pybase.configuration.resolver import (
     _extract_tool_name,
 )
 from buvis.pybase.configuration.settings import GlobalSettings
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from pydantic_settings import SettingsConfigDict
 
 
@@ -258,6 +259,43 @@ class TestNestedEnvOverlay:
         settings = ConfigResolver().resolve(Settings, config_path=config)
 
         assert settings.connection == Connection(server="env", port=80)
+
+    def test_unmatched_nested_env_warns_with_the_field_name_and_no_values(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        class Connection(BaseModel):
+            server: str = "default"
+            port: int = 80
+
+        class Settings(_FooSettings):
+            connection: Connection = Connection()
+
+        config = tmp_path / "config.yaml"
+        config.write_text("connection: {server: yaml, port: 8080}\n")
+        monkeypatch.setenv("BUVIS_FOO_CONNECTION__SERVER", "env")
+        monkeypatch.setenv("BUVIS_FOO_CONNECTION__UNKNOWN", "secret-value")
+
+        with caplog.at_level(logging.WARNING):
+            ConfigResolver().resolve(Settings, config_path=config)
+
+        warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+        assert any("connection" in message for message in warnings)
+        assert not any("secret-value" in message for message in warnings)
+
+    def test_yaml_override_on_a_field_with_an_alias_builds_the_model(self, tmp_path: Path) -> None:
+        class Connection(BaseModel):
+            server: str = "default"
+            port: int = 80
+
+        class Settings(_FooSettings):
+            connection: Connection = Field(default=Connection(), alias="Conn")
+
+        config = tmp_path / "config.yaml"
+        config.write_text("connection: {server: yaml, port: 8080}\n")
+
+        settings = ConfigResolver().resolve(Settings, config_path=config)
+
+        assert settings.connection == Connection(server="yaml", port=8080)
 
     def test_nested_env_replaces_a_scalar_yaml_segment_with_a_mapping(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
