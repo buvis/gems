@@ -13,14 +13,12 @@ import pytest
 pytest.importorskip("fastapi")
 pytest.importorskip("httpx2")
 
-from buvis.pybase.zettel.domain.entities.zettel.zettel import Zettel
 from buvis.pybase.zettel.domain.value_objects.query_spec import QueryColumn, QuerySource, QuerySpec
-from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
 from buvis.pybase.zettel.infrastructure.query.expression_engine import python_eval
 from buvis.pybase.zettel.naive_timezone import set_naive_timezone, to_naive_timezone
 from starlette.testclient import TestClient
 
-from tests.tools.bim.date_range_cases import DATE_RANGE
+from tests.tools.bim.date_range_cases import DATE_RANGE, date_zettel
 
 # `date: 2026-12-01` read as Prague midnight, handed over by the Rust bridge in UTC.
 DATE_ONLY_UTC = datetime(2026, 11, 30, 23, 0, tzinfo=timezone.utc)
@@ -477,13 +475,6 @@ def _zettel_body(
     return response.json()
 
 
-def _note(title: str, when: datetime) -> Zettel:
-    data = ZettelData()
-    data.metadata.update({"id": title, "title": title, "date": when})
-    data.file_path = f"/notes/{title}.md"
-    return Zettel(data, from_rust=True)
-
-
 def _post_query(
     client: TestClient, route: str, spec: Any, repo: MagicMock, rows: list[dict[str, Any]] | Exception | None
 ) -> Any:
@@ -513,7 +504,7 @@ def _post_dates(client: TestClient, route: str, source: str, query_spec: QuerySp
         rows = [{"title": f"n{i}", "date": when} for i, when in enumerate(whens)]
         return _post_query(client, route, query_spec, MagicMock(), rows)
     repo = MagicMock()
-    repo.find_all.return_value = [_note(f"n{i}", when) for i, when in enumerate(whens)]
+    repo.find_all.return_value = [date_zettel(f"n{i}", when) for i, when in enumerate(whens)]
     spec = QuerySpec(
         source=QuerySource(directory=None), columns=[QueryColumn(field="title"), QueryColumn(field="date")]
     )

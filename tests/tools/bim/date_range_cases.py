@@ -1,10 +1,12 @@
-"""Shared cases for dates that fall outside years 1-9999 in the configured zone."""
+"""Shared cases and note builder for dates that fall outside years 1-9999 in the configured zone."""
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
 
 import pytest
+from buvis.pybase.zettel.domain.entities.zettel.zettel import Zettel
+from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
 
 # Each case: the configured zone, a zone where the same instant still fits, the out-of-range
 # instant, an in-range near miss in the configured zone, and the exact error text.
@@ -28,3 +30,10 @@ DATE_RANGE = pytest.mark.parametrize(
     ],
     ids=["prague-upper", "chicago-lower"],
 )
+
+
+def date_zettel(title: str, when: datetime) -> Zettel:
+    data = ZettelData()
+    data.metadata.update({"id": title, "title": title, "date": when})
+    data.file_path = f"/notes/{title}.md"
+    return Zettel(data, from_rust=True)

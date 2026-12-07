@@ -7,20 +7,11 @@ import pytest
 from bim.commands.query.query import CommandQuery
 from bim.params.query import QueryParams
 from buvis.pybase.result import CommandResult
-from buvis.pybase.zettel.domain.entities.zettel.zettel import Zettel
 from buvis.pybase.zettel.domain.value_objects.query_spec import QueryColumn, QuerySource, QuerySpec
-from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
 from buvis.pybase.zettel.infrastructure.query.expression_engine import python_eval
 from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 
-from tests.tools.bim.date_range_cases import DATE_RANGE
-
-
-def _zettel(title: str, when: datetime) -> Zettel:
-    data = ZettelData()
-    data.metadata.update({"id": title, "title": title, "date": when})
-    data.file_path = f"/notes/{title}.md"
-    return Zettel(data, from_rust=True)
+from tests.tools.bim.date_range_cases import DATE_RANGE, date_zettel
 
 
 def _execute(repo: MagicMock) -> CommandResult:
@@ -30,7 +21,7 @@ def _execute(repo: MagicMock) -> CommandResult:
 
 def _execute_notes(*whens: datetime) -> CommandResult:
     repo = MagicMock()
-    repo.find_all.return_value = [_zettel(f"n{i}", when) for i, when in enumerate(whens)]
+    repo.find_all.return_value = [date_zettel(f"n{i}", when) for i, when in enumerate(whens)]
     return _execute(repo)
 
 
