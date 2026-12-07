@@ -75,7 +75,7 @@ No 🔴 or 🟠 row, so the cycle converges. The Medium/Low tail is swept.
 - R9: fixed directly by the coordinator. The tail sweep refuses single-voice rows (`tail_sweep_single_voice`). The coordinator verified the claim with `git show`: four PRDs' ledger records were deleted. The fix only adds text back: the base sections are appended after the 00247 section in `meta/assumptions.md`. Logged in `autonomous_decisions`.
 - R3: discarded. The five cases are negative guards. The PRD's fail-first regressions are the named tests, and those failed at base (replay: 12 failed). Alice verified the guard reading.
 - R16: discarded. The PRD names `test_utc_date_boundaries_still_convert` as a guard that passes on the old code by design.
-- R5, R13: deferred to a follow-up backlog PRD for the residual date-range leaks. The project rule says every follow-up becomes a backlog PRD before the branch ships.
+- R5, R13: deferred. Backlog PRD 00248 (`bim-date-range-remaining-surfaces`, on origin/master) already covers every R5 surface. It records that `CommandCreateNote` already turns every exception into a failed result, which settles R13. PR #334 waits for 00248 to be in `done/`.
 - R6, R7, R8, R10, R11, R12, R14, R15: discarded (single voice). R12 matches design C4 verbatim. R15 is pre-existing (KNOWN in Bob's own bucket). For R14, coordinator mypy and ruff are clean, and the Rust, frontend and Sphinx gates belong to the final-head checks of R3 in the contract card.
 
 ## Alice
