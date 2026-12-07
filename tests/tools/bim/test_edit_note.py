@@ -14,11 +14,9 @@ from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.m
 from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 from click.testing import CliRunner
 
+from tests.tools.bim.date_range_cases import with_date
+
 _PRAGUE_RANGE_MESSAGE = "date 9999-12-31T23:59:59+00:00 is outside the calendar range of time zone Europe/Prague"
-
-
-def _with_date(zettel: str, date: str) -> str:
-    return zettel.replace("title: Original Title\n", f"title: Original Title\ndate: {date}\n", 1)
 
 
 @pytest.fixture
@@ -92,7 +90,7 @@ class TestCommandEditNote:
         self, tmp_path: Path, minimal_zettel: str, date: str, zone: str, message: str
     ) -> None:
         note = tmp_path / "202401151030 Edge note.md"
-        note.write_text(_with_date(minimal_zettel, date), encoding="utf-8")
+        note.write_text(with_date(minimal_zettel, date), encoding="utf-8")
         original = note.read_bytes()
         set_naive_timezone(zone)
 
@@ -109,9 +107,9 @@ class TestCommandEditNote:
     def test_edit_date_range_error_joins_every_failure(self, tmp_path: Path, minimal_zettel: str) -> None:
         missing = tmp_path / "missing.md"
         prague = tmp_path / "prague-edge.md"
-        prague.write_text(_with_date(minimal_zettel, "9999-12-31T23:59:59+00:00"), encoding="utf-8")
+        prague.write_text(with_date(minimal_zettel, "9999-12-31T23:59:59+00:00"), encoding="utf-8")
         late = tmp_path / "half-hour-late.md"
-        late.write_text(_with_date(minimal_zettel, "9999-12-31T23:30:00+00:00"), encoding="utf-8")
+        late.write_text(with_date(minimal_zettel, "9999-12-31T23:30:00+00:00"), encoding="utf-8")
         late_message = "date 9999-12-31T23:30:00+00:00 is outside the calendar range of time zone Europe/Prague"
 
         params = EditNoteParams(paths=[missing, prague, late], changes={"title": "Edge 5"})
@@ -140,7 +138,7 @@ class TestCommandEditNote:
         self, tmp_path: Path, minimal_zettel: str, method: str, exc: BaseException
     ) -> None:
         note = tmp_path / "in-range.md"
-        note.write_text(_with_date(minimal_zettel, "2024-01-15T10:30:00+00:00"), encoding="utf-8")
+        note.write_text(with_date(minimal_zettel, "2024-01-15T10:30:00+00:00"), encoding="utf-8")
         original = note.read_bytes()
 
         params = EditNoteParams(paths=[note], changes={"title": "Edge 6"})
@@ -152,11 +150,11 @@ class TestCommandEditNote:
 
     def test_edit_date_range_skips_failing_path_and_saves_the_rest(self, tmp_path: Path, minimal_zettel: str) -> None:
         late = tmp_path / "out-of-range.md"
-        late.write_text(_with_date(minimal_zettel, "9999-12-31T23:59:59+00:00"), encoding="utf-8")
+        late.write_text(with_date(minimal_zettel, "9999-12-31T23:59:59+00:00"), encoding="utf-8")
         late_original = late.read_bytes()
         # One hour earlier is 9999-12-31T23:59:59+01:00 in Prague: the last representable second.
         edge = tmp_path / "in-range.md"
-        edge.write_text(_with_date(minimal_zettel, "9999-12-31T22:59:59+00:00"), encoding="utf-8")
+        edge.write_text(with_date(minimal_zettel, "9999-12-31T22:59:59+00:00"), encoding="utf-8")
         repo = MarkdownZettelRepository()
 
         params = EditNoteParams(paths=[late, edge], changes={"title": "Edge 3"})
@@ -173,7 +171,7 @@ class TestCommandEditNote:
     @pytest.mark.parametrize("zone", ["UTC", "Atlantic/Azores"])
     def test_edit_date_range_follows_configured_zone(self, tmp_path: Path, minimal_zettel: str, zone: str) -> None:
         note = tmp_path / "utc-note.md"
-        note.write_text(_with_date(minimal_zettel, "9999-12-31T23:59:59+00:00"), encoding="utf-8")
+        note.write_text(with_date(minimal_zettel, "9999-12-31T23:59:59+00:00"), encoding="utf-8")
         set_naive_timezone(zone)
         repo = MarkdownZettelRepository()
 

@@ -32,6 +32,10 @@ DATE_RANGE = pytest.mark.parametrize(
 )
 
 
+def with_date(zettel: str, date: str) -> str:
+    return zettel.replace("title: Original Title\n", f"title: Original Title\ndate: {date}\n", 1)
+
+
 def date_zettel(title: str, when: datetime) -> Zettel:
     data = ZettelData()
     data.metadata.update({"id": title, "title": title, "date": when})
