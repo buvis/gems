@@ -50,8 +50,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **braid**: save completed stale-link removals even when sync later refuses a changed path, and skip state writes on unchanged syncs.
 - **config**: an environment variable for one nested key (for example `BUVIS_BIM_ADAPTERS__JIRA__SERVER`) now overrides only that key; YAML values beside it are kept. Before, the whole field was replaced, so bim lost the Jira `token` and fctracker showed the default currency symbol. A variable that sets the whole field still replaces it.
 - **config**: preserve numeric mapping keys when merging YAML files.
+- **config**: an environment variable for a nested key that the settings model lacks now logs a warning that names the setting. The YAML values for that setting are then ignored, as before, but no longer silently.
 - **dot**: print `dot run` output with bracketed paths and emoji codes intact, without a Rich markup crash.
 - **sysup**: print step labels, step messages, and attention lines with `[bracketed]` text intact.
+- **sysup**: a run entry with a skipped sudo step says that its other steps ran, so a skipped cask upgrade no longer hides a successful formula upgrade.
+- **sysup**: a failed uv tool Python move now waits a week before retrying, also when the rollback reinstall fails too. Before, a tool left broken by both steps was retried on every run.
 - **updater**: right after a release, `--update` and the automatic update no longer fail with "no version of buvis-gems[all]==X" when installed with mise or `uv tool`; the updater clears uv's cached index for buvis-gems before it upgrades, also on uv older than 0.8.20.
 - **updater**: two tools started at the same time no longer upgrade buvis-gems in parallel; the second one skips the update, and `--update` reports that another update is running.
 - **bim**: editing or archiving a note whose date is not a date no longer fails with "Invalid date format"; the note keeps its text and gets no id
