@@ -2211,3 +2211,15 @@
 {"id":"14f07cad","kind":"ivan","task":"4","queued_at":1796595957,"prompt_bytes":19875}
 {"id":"14f07cad","ended_at":1796595978,"elapsed_s":21,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1796596609,"phase":"review","prd":"00247-bim-date-range-errors-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1796683713,"phase":"review","prd":"00247-bim-date-range-errors-v1.md"}
+{"id":"b7a54c95","kind":"bob","task":"review-00247c1","queued_at":1796683768,"prompt_bytes":13164}
+{"id":"18770de0","kind":"carl","task":"review-00247c1","queued_at":1796683768,"prompt_bytes":6612}
+{"id":"b7a54c95","ended_at":1796683940,"elapsed_s":172,"outcome":"ok","detail":null}
+{"id":"18770de0","ended_at":1796683941,"elapsed_s":173,"outcome":"ok","detail":null}
+{"id":"b7a54c95","ended_at":1796684066,"elapsed_s":298,"outcome":"ok","detail":null}
+{"id":"18770de0","ended_at":1796684066,"elapsed_s":298,"outcome":"ok","detail":null}
+{"id":"ad483e87","kind":"ivan","task":"6","queued_at":1796684224,"prompt_bytes":20817}
+{"id":"ad483e87","ended_at":1796684264,"elapsed_s":40,"outcome":"ok","detail":null}
+{"id":"f0eec4aa","kind":"pat","task":"6","queued_at":1796684298,"prompt_bytes":9720}
+{"id":"f0eec4aa","ended_at":1796684317,"elapsed_s":19,"outcome":"ok","detail":"sonnet-run.sh exit 1 (OAuth refresh); retry via native autopilot:pat"}
+{"kind":"handoff","site":"review","edge":"leave","at":1796684500,"phase":"done","prd":"00247-bim-date-range-errors-v1.md"}
