@@ -1,6 +1,6 @@
 # Project Capsule: buvis-gems
 
-Generated: 2026-12-06 (catchup: feature/bim-naive-timezone, autopilot batch 202612062238)
+Generated: 2026-12-08 (catchup: feature/bim-naive-timezone, autopilot batch 202612080032)
 
 ## Key Invariants
 - Commands return `CommandResult`; only `cli.py`/adapters render via `console`. No print/click.echo/logging.
@@ -29,7 +29,7 @@ Generated: 2026-12-06 (catchup: feature/bim-naive-timezone, autopilot batch 2026
 
 ### feature/bim-naive-timezone, batch 202612062238 (PR #334 closure)
 - [x] 00247-bim-date-range-errors-v1.md (done 2026-12-08, 1 cycle, lane full, design run; suite 10370 passed, 17 skipped at f0efcd21): closes PR 334 closure-audit R3. `to_naive_timezone` raises a contextual ValueError (date + zone) instead of a raw OverflowError when a UTC instant leaves the zone's year 1-9999 range; query returns a failed `CommandResult`, serve read routes raise `HTTPException(422)`, failed saves keep note bytes. Source: `reviews/pr-334-review-2026-12-06.md`.
-- [ ] 00248-bim-date-range-remaining-surfaces-v1.md (on master backlog 4aee7a7e, not yet merged here): the 2 deferred 00247 items (residual surfaces) gate PR #334. Merge origin/master, then run `/autopilot:run-autopilot 00248-bim-date-range-remaining-surfaces-v1.md`.
+- [ ] 00248-bim-date-range-remaining-surfaces-v1.md (batch 202612080032, wip since 2026-12-08, lane full, design run): the 2 deferred 00247 items (residual surfaces: show/format/archive/import/sync commands, interactive import, query paths/refresh, TUI previews) gate PR #334. Catch only `ValueError`, only around the format/save/query call; archive and sync must fail before delete/Jira.
 - Batch 202611290950 (24 PRDs, all done) was never archived by its loop; its state is now `autopilot/reports/202611290950-state-final.json` (22634dde).
 
 ### feature/bim-naive-timezone (this worktree, `~/git/src/worktrees/gems/feature-bim-utc-ids`), batch 202611290950
@@ -139,6 +139,8 @@ Observations: Batch drained; all four tasks completed, including the cycle-2 Tai
 
 ## Related context
 
+2026-12-08: topic `bim naive timezone / bim: report the configured-zone date-range error on every remaining surface`. Engram query skipped (stat-only catchup, branch diff output 1.2 MB); no hits, no staleness stamp. Source evidence: PRD 00247 deferred items in `autopilot/deferred/202612062238-deferred.json` and `reviews/pr-334-review-2026-12-06.md`.
+
 2026-12-06: topic `bim naive timezone / BIM reports dates outside the configured zone's calendar range`. Engram query skipped (stat-only catchup on a 27-file, 2341-line branch diff); no hits, no staleness stamp. The source evidence is `reviews/pr-334-review-2026-12-06.md:149-278`.
 
 2026-11-29: topic `bim naive timezone configured zone front matter dates`, portfolio only (repo index not run). Hits: `tests/tools/bim/doc/test_audit_models.py:117-119` (0.0156, existing naive-datetime rejection test in bim doc, separate path) and the 00162/00118 PRDs (0.016, the UTC-id and local-time-id history this PRD builds on). No prior zone-config code exists.
@@ -178,6 +180,7 @@ Staleness (`engram status --scope portfolio`, exit 1): memory stale=5; transcrip
 Previous (2026-10-29): No topic this session: catchup ran on master with no `prds/wip/` directory, so no engram query was made. Review harvest ran: 13 review files upserted, the rest (audits, task logs, backlog reviews, `docs/dev/tmp` scratch) rejected for missing or incomplete frontmatter, which is expected for those formats. `engram status --scope portfolio` (exit 1, 2026-10-29): memory 192/stale 24/dead 1; prd 11485/dead 3063; discovery 554/dead 50; transcripts 17713/dead 17604; code 62674/stale 69/dead 1466, skipped 5840; findings 49747; decision 29. The dead rows are the staleness stamp any later portfolio hit should be read against.
 
 ## GitHub State
+- 2026-12-08 (00248 catchup): 2 open issues (#327, #308). Open PRs: #334 (this branch), #332 (draft), #336, #322, #340, #341 (deps). 54 unreleased master commits since `gems-v0.21.0`. Master Test 47938342735 (7b4949f0) failed with `TOOLS_RESULT: abandoned`, a runner cancel, not a test failure. No failures on this branch; a run is queued.
 - 2026-12-06 (00247 catchup): 2 open issues (#327 backup bracketed labels, #308 pre-existing bim tests). Open PRs: #334 (this branch), #332 (draft, backup #327), #336 and #322 (Renovate). 47 unreleased master commits since `gems-v0.21.0`. Branch CI green at a12c3763; a new run is queued after ae02ec50. Last master failure 46744752400 (2026-12-01) was `LIB_RESULT: abandoned`, a runner cancel, not a test failure.
 - 2026-12-05: 2 open issues (#325 sysup bracketed labels lost to Rich markup, #308 pre-existing bim tests). Open PRs: #313 (this branch, draft), #316 (engram settings), #322 (Renovate cryptography 51). 39 unreleased master commits since `gems-v0.21.0`. Latest master Test green; no failures on this branch.
 - 2026-11-29: 1 open issue (#308, three bim regression tests fail on macOS 3.13 for source frontmatter and a missing notes directory, pre-existing); 0 open PRs. Latest release `gems-v0.21.0` (2026-11-25), 20 unreleased master commits. Latest Test on master green.

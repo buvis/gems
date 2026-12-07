@@ -2224,3 +2224,4 @@
 {"id":"f0eec4aa","ended_at":1796684317,"elapsed_s":19,"outcome":"ok","detail":"sonnet-run.sh exit 1 (OAuth refresh); retry via native autopilot:pat"}
 {"kind":"handoff","site":"review","edge":"leave","at":1796684500,"phase":"done","prd":"00247-bim-date-range-errors-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1796685443,"phase":"done","prd":"00247-bim-date-range-errors-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1796686381,"phase":"build","prd":"00248-bim-date-range-remaining-surfaces-v1.md"}
