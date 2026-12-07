@@ -14,7 +14,7 @@ from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.m
 )
 from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 
-from tests.tools.bim.date_range_cases import DATE_RANGE, with_date
+from tests.tools.bim.date_range_cases import DATE_RANGE_THREE_ZONES, with_date
 
 _LATE = "9999-12-31T23:59:59+00:00"
 # One hour earlier is 9999-12-31T23:59:59+01:00 in Prague: the last representable second.
@@ -143,16 +143,14 @@ class TestShowNoteDateRange:
         result = _show([missing, prague, late])
 
         assert result.success is False
-        assert sorted(result.warnings) == sorted(
-            [
-                f"{missing} doesn't exist",
-                f"{prague.name}: {_PRAGUE_RANGE_MESSAGE}",
-                f"{late.name}: {late_message}",
-            ]
-        )
+        assert result.warnings == [
+            f"{missing} doesn't exist",
+            f"{prague.name}: {_PRAGUE_RANGE_MESSAGE}",
+            f"{late.name}: {late_message}",
+        ]
         assert result.error == "\n".join(result.warnings)
 
-    @DATE_RANGE
+    @DATE_RANGE_THREE_ZONES
     def test_show_date_range_follows_configured_zone(
         self,
         tmp_path: Path,
@@ -181,7 +179,11 @@ class TestShowNoteDateRange:
         assert shown.warnings == []
         assert "Out Title" in shown.output
 
-    @pytest.mark.parametrize("exc", [OSError("disk full"), KeyboardInterrupt()], ids=["os-error", "keyboard-interrupt"])
+    @pytest.mark.parametrize(
+        "exc",
+        [OSError("disk full"), KeyboardInterrupt(), RuntimeError("x")],
+        ids=["os-error", "keyboard-interrupt", "runtime-error"],
+    )
     def test_show_date_range_handling_lets_other_format_errors_escape(
         self, tmp_path: Path, minimal_zettel: str, exc: BaseException
     ) -> None:

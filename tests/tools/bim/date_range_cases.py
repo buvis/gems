@@ -31,6 +31,22 @@ DATE_RANGE = pytest.mark.parametrize(
     ids=["prague-upper", "chicago-lower"],
 )
 
+# DATE_RANGE plus a third zone, so a hardcoded zone/year/hour table cannot pass.
+DATE_RANGE_THREE_ZONES = pytest.mark.parametrize(
+    DATE_RANGE.args[0],
+    [
+        *DATE_RANGE.args[1],
+        (
+            "Asia/Tokyo",
+            "America/Chicago",
+            datetime(9999, 12, 31, 23, 30, tzinfo=timezone.utc),
+            datetime(9999, 12, 31, 14, 0, tzinfo=timezone.utc),
+            "date 9999-12-31T23:30:00+00:00 is outside the calendar range of time zone Asia/Tokyo",
+        ),
+    ],
+    ids=[*DATE_RANGE.kwargs["ids"], "tokyo-upper"],
+)
+
 
 def with_date(zettel: str, date: str) -> str:
     return zettel.replace("title: Original Title\n", f"title: Original Title\ndate: {date}\n", 1)

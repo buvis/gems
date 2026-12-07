@@ -13,7 +13,7 @@ from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.m
 )
 from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 
-from tests.tools.bim.date_range_cases import DATE_RANGE, with_date
+from tests.tools.bim.date_range_cases import DATE_RANGE_THREE_ZONES, with_date
 
 _LATE = "9999-12-31T23:59:59+00:00"
 # One hour earlier is 9999-12-31T23:59:59+01:00 in Prague: the last representable second.
@@ -169,6 +169,7 @@ class TestArchiveNoteDateRange:
 
         assert result.success is True
         assert result.metadata["count"] == 1
+        assert result.output == f"Archived {edge.name}"
         assert result.warnings == [f"{late.name}: {_PRAGUE_RANGE_MESSAGE}"]
         assert late.read_bytes() == original
         assert not edge.exists()
@@ -199,19 +200,40 @@ class TestArchiveNoteDateRange:
         result = _archive(tmp_path, [missing, prague, late])
 
         assert result.success is False
-        assert sorted(result.warnings) == sorted(
-            [
-                f"{missing} doesn't exist",
-                f"{prague.name}: {_PRAGUE_RANGE_MESSAGE}",
-                f"{late.name}: {late_message}",
-            ]
-        )
+        assert result.warnings == [
+            f"{missing} doesn't exist",
+            f"{prague.name}: {_PRAGUE_RANGE_MESSAGE}",
+            f"{late.name}: {late_message}",
+        ]
         assert result.error == "\n".join(result.warnings)
         assert prague.exists()
         assert late.exists()
         assert _archived(tmp_path) == []
 
-    @DATE_RANGE
+    def test_archive_date_range_undo_keeps_note_in_archive_and_returns_failed_result(
+        self, tmp_path: Path, minimal_zettel: str
+    ) -> None:
+        archive = tmp_path / "archive"
+        archive.mkdir()
+        zettelkasten = tmp_path / "zettelkasten"
+        zettelkasten.mkdir()
+        late = _note(archive, "202401151030 Late note.md", minimal_zettel, _LATE)
+        original = late.read_bytes()
+
+        result = CommandArchiveNote(
+            params=ArchiveNoteParams(paths=[late], undo=True),
+            path_archive=archive,
+            path_zettelkasten=zettelkasten,
+            repo=MarkdownZettelRepository(),
+        ).execute()
+
+        assert result.success is False
+        assert result.error == f"{late.name}: {_PRAGUE_RANGE_MESSAGE}"
+        assert result.warnings == [f"{late.name}: {_PRAGUE_RANGE_MESSAGE}"]
+        assert late.read_bytes() == original
+        assert list(zettelkasten.iterdir()) == []
+
+    @DATE_RANGE_THREE_ZONES
     def test_archive_date_range_follows_configured_zone(
         self,
         tmp_path: Path,
@@ -247,9 +269,10 @@ class TestArchiveNoteDateRange:
         [
             ("save", OSError("disk full")),
             ("save", KeyboardInterrupt()),
+            ("save", RuntimeError("x")),
             ("find_by_location", ValueError("broken front matter")),
         ],
-        ids=["save-os-error", "save-keyboard-interrupt", "load-value-error"],
+        ids=["save-os-error", "save-keyboard-interrupt", "save-runtime-error", "load-value-error"],
     )
     def test_archive_date_range_handling_lets_load_and_other_save_errors_escape(
         self, tmp_path: Path, minimal_zettel: str, method: str, exc: BaseException
@@ -263,3 +286,19 @@ class TestArchiveNoteDateRange:
         assert raised.value is exc
         assert note.read_bytes() == original
         assert _archived(tmp_path) == []
+
+    def test_archive_date_range_handling_lets_delete_value_error_escape(
+        self, tmp_path: Path, minimal_zettel: str
+    ) -> None:
+        note = _note(tmp_path, "in-range.md", minimal_zettel, "2024-01-15T10:30:00+00:00")
+        original = note.read_bytes()
+        exc = ValueError("delete refused")
+
+        with (
+            patch.object(MarkdownZettelRepository, "delete", side_effect=exc),
+            pytest.raises(ValueError) as raised,
+        ):
+            _archive(tmp_path, [note])
+
+        assert raised.value is exc
+        assert note.read_bytes() == original
