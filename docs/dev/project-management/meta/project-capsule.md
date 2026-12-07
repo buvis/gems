@@ -28,7 +28,8 @@ Generated: 2026-12-06 (catchup: feature/bim-naive-timezone, autopilot batch 2026
 ## Active Work
 
 ### feature/bim-naive-timezone, batch 202612062238 (PR #334 closure)
-- [ ] 00247-bim-date-range-errors-v1.md (wip, lane full, design run): closes PR 334 closure-audit R3. `to_naive_timezone` raises a contextual ValueError (date + zone) instead of a raw OverflowError when a UTC instant leaves the zone's year 1-9999 range; query returns a failed `CommandResult`, serve read routes raise `HTTPException(422)`, failed saves keep note bytes. Source: `reviews/pr-334-review-2026-12-06.md`.
+- [x] 00247-bim-date-range-errors-v1.md (done 2026-12-08, 1 cycle, lane full, design run; suite 10370 passed, 17 skipped at f0efcd21): closes PR 334 closure-audit R3. `to_naive_timezone` raises a contextual ValueError (date + zone) instead of a raw OverflowError when a UTC instant leaves the zone's year 1-9999 range; query returns a failed `CommandResult`, serve read routes raise `HTTPException(422)`, failed saves keep note bytes. Source: `reviews/pr-334-review-2026-12-06.md`.
+- [ ] 00248-bim-date-range-remaining-surfaces-v1.md (on master backlog 4aee7a7e, not yet merged here): the 2 deferred 00247 items (residual surfaces) gate PR #334. Merge origin/master, then run `/autopilot:run-autopilot 00248-bim-date-range-remaining-surfaces-v1.md`.
 - Batch 202611290950 (24 PRDs, all done) was never archived by its loop; its state is now `autopilot/reports/202611290950-state-final.json` (22634dde).
 
 ### feature/bim-naive-timezone (this worktree, `~/git/src/worktrees/gems/feature-bim-utc-ids`), batch 202611290950
