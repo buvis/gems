@@ -1898,3 +1898,30 @@
 {"id":"71383a26","ended_at":1796721249,"elapsed_s":394,"outcome":"ok","detail":null}
 {"id":"f267f58a","ended_at":1796721405,"elapsed_s":550,"outcome":"ok","detail":null}
 {"id":"71383a26","ended_at":1796721405,"elapsed_s":550,"outcome":"ok","detail":null}
+{"id":"02ee8c69","kind":"tess","task":"11","queued_at":1796721509,"prompt_bytes":68627}
+{"id":"02ee8c69","ended_at":1796721515,"elapsed_s":6,"outcome":"error","detail":"oversize render (68627 bytes), re-rendered after one trim pass"}
+{"id":"5f185372","kind":"tess","task":"11","queued_at":1796721519,"prompt_bytes":28939}
+{"id":"5f185372","ended_at":1796721968,"elapsed_s":449,"outcome":"ok","detail":null}
+{"id":"031d5750","kind":"devon","task":"11","queued_at":1796722015,"prompt_bytes":34602}
+{"id":"031d5750","ended_at":1796722252,"elapsed_s":237,"outcome":"ok","detail":"exploit: 6 weak points"}
+{"id":"5039f4bc","kind":"tess","task":"11","queued_at":1796722275,"prompt_bytes":16724}
+{"id":"5039f4bc","ended_at":1796722523,"elapsed_s":248,"outcome":"ok","detail":null}
+{"id":"d54aed70","kind":"ivan","task":"11","queued_at":1796722581,"prompt_bytes":8595}
+{"id":"d54aed70","ended_at":1796722932,"elapsed_s":351,"outcome":"ok","detail":null}
+{"id":"6b2c2fb3","kind":"deslop","task":"11","queued_at":1796723025,"prompt_bytes":10286}
+{"id":"6b2c2fb3","ended_at":1796723066,"elapsed_s":41,"outcome":"ok","detail":null}
+{"id":"64cfb1d7","kind":"pat","task":"11","queued_at":1796723082,"prompt_bytes":56057}
+{"id":"64cfb1d7","ended_at":1796723086,"elapsed_s":4,"outcome":"error","detail":"oversize render 56057, trimmed description"}
+{"id":"dcce75e1","kind":"pat","task":"11","queued_at":1796723090,"prompt_bytes":50813}
+{"id":"dcce75e1","ended_at":1796723093,"elapsed_s":3,"outcome":"error","detail":"oversize render 50813, trimmed acceptance"}
+{"id":"a9679efa","kind":"pat","task":"11","queued_at":1796723099,"prompt_bytes":50039}
+{"id":"a9679efa","ended_at":1796723101,"elapsed_s":2,"outcome":"error","detail":"oversize render 50039, shortened subject"}
+{"id":"7a08bd1d","kind":"pat","task":"11","queued_at":1796723107,"prompt_bytes":47334}
+{"id":"7a08bd1d","ended_at":1796723163,"elapsed_s":56,"outcome":"ok","detail":"first run failed on keychain OAuth refresh; reran via maintained agent-skills sonnet-run.sh"}
+{"id":"84d0d6b4","kind":"pat","task":"12","queued_at":1796723296,"prompt_bytes":8830}
+{"id":"84d0d6b4","ended_at":1796723307,"elapsed_s":11,"outcome":"ok","detail":null}
+{"id":"9dd1107c","kind":"pat","task":"13","queued_at":1796723532,"prompt_bytes":11629}
+{"id":"9dd1107c","ended_at":1796723548,"elapsed_s":16,"outcome":"ok","detail":null}
+{"id":"9b9bffcf","kind":"pat","task":"14","queued_at":1796723661,"prompt_bytes":8912}
+{"id":"9b9bffcf","ended_at":1796723673,"elapsed_s":12,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1796724456,"phase":"review","prd":"00153-bim-tiromex-ingest-v1.md"}
