@@ -6,7 +6,10 @@ The vault and the state home come from ``conftest.py``; every git repository liv
 
 from __future__ import annotations
 
+import builtins
+import errno
 import hashlib
+import io
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -49,6 +52,7 @@ A_REL = "notes/tiromex/a.md"
 N_REL = "notes/tiromex/sub/n.md"
 C_REL = "notes/tiromex/c.md"
 OURS = {A_REL: b"a new\n", N_REL: b"n new\n", C_REL: b"c ours\n"}
+UNRELATED_REL = "notes/tiromex/staged.md"  # staged by someone else, never a target
 AS_ROOT = os.geteuid() == 0
 
 
@@ -171,8 +175,13 @@ def _land_without_record(top: Path, paths: TiromexPaths, extra: dict[str, bytes]
 class TestLandedNeedsEveryTarget:
     @pytest.mark.parametrize(
         ("rels", "tx_line", "landed"),
-        [([A_REL], TX_LINE, False), ([A_REL, N_REL], f"{TX_LINE}0", False), ([A_REL, N_REL], TX_LINE, True)],
-        ids=["tx-id-commit-missing-a-target", "near-miss-tx-id", "every-target-and-tx-id"],
+        [
+            ([A_REL], TX_LINE, False),
+            ([A_REL, UNRELATED_REL], TX_LINE, False),
+            ([A_REL, N_REL], f"{TX_LINE}0", False),
+            ([A_REL, N_REL], TX_LINE, True),
+        ],
+        ids=["tx-id-commit-missing-a-target", "unrelated-file-instead-of-a-target", "near-miss-tx-id", "every-target"],
     )
     def test_interrupted_apply_keeps_only_a_commit_holding_every_target(
         self,
@@ -204,7 +213,9 @@ class TestLandedNeedsEveryTarget:
             assert _index_blob(top, N_REL) is None
 
     @pytest.mark.parametrize(
-        ("rels", "landed"), [([A_REL], False), ([A_REL, N_REL], True)], ids=["missing-a-target", "every-target"]
+        ("rels", "landed"),
+        [([A_REL], False), ([A_REL, UNRELATED_REL], False), ([A_REL, N_REL], True)],
+        ids=["missing-a-target", "unrelated-file-instead-of-a-target", "every-target"],
     )
     def test_recovery_treats_a_tx_id_commit_missing_a_target_as_not_landed(
         self, monkeypatch: pytest.MonkeyPatch, top: Path, paths: TiromexPaths, rels: list[str], landed: bool
@@ -280,37 +291,72 @@ class TestApplyErrorsAreUndone:
         assert not state_file(paths).exists()
 
 
-def _stage_theirs_at_first_write(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, top: Path, rel: str, data: bytes
+MOMENTS = ["before-first-write", "after-a-write", "after-n-write", "in-commit-before-git-add"]
+
+
+def _stage_theirs(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    top: Path,
+    rel: str,
+    data: bytes,
+    moment: str = "before-first-write",
 ) -> list[str]:
-    """Before the first ``atomic_write_bytes`` call, another writer stages ``data`` for ``rel``."""
-    real = staging.atomic_write_bytes
+    """At ``moment``, another writer stages ``data`` for ``rel`` (once).
+
+    The moments: before the first ``atomic_write_bytes`` call, right after the write of
+    ``a.md`` or ``sub/n.md``, or inside ``commit_paths`` before it hands over to the real one.
+    """
+    real_write = staging.atomic_write_bytes
+    real_commit = staging.commit_paths
     staged: list[str] = []
 
+    def stage() -> None:
+        if staged:
+            return
+        source = tmp_path / "theirs.bin"
+        source.write_bytes(data)
+        blob = git(top, "hash-object", "-w", "--no-filters", str(source)).stdout.strip()
+        git(top, "update-index", "--add", "--cacheinfo", f"100644,{blob},{rel}")
+        staged.append(blob)
+
     def write(*args: Any, **kwargs: Any) -> Any:
-        if not staged:
-            source = tmp_path / "theirs.bin"
-            source.write_bytes(data)
-            blob = git(top, "hash-object", "-w", "--no-filters", str(source)).stdout.strip()
-            git(top, "update-index", "--add", "--cacheinfo", f"100644,{blob},{rel}")
-            staged.append(blob)
-        return real(*args, **kwargs)
+        if moment == "before-first-write":
+            stage()
+        result = real_write(*args, **kwargs)
+        if moment == f"after-{Path(args[0]).stem}-write":
+            stage()
+        return result
+
+    def commit(*args: Any, **kwargs: Any) -> Any:
+        if moment == "in-commit-before-git-add":
+            stage()
+        return real_commit(*args, **kwargs)
 
     monkeypatch.setattr(staging, "atomic_write_bytes", write)
+    monkeypatch.setattr(staging, "commit_paths", commit)
     return staged
 
 
 class TestIndexRace:
+    @pytest.mark.parametrize("moment", MOMENTS)
     @pytest.mark.parametrize(
         ("rel", "data"),
         [(A_REL, b"a theirs\n"), (A_REL, b"A NEW\n"), (N_REL, b"n theirs\n")],
         ids=["edited-target", "edited-target-same-length", "new-target"],
     )
     def test_other_writer_staging_a_target_after_the_check_stops_the_commit_and_keeps_their_blob(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, top: Path, paths: TiromexPaths, rel: str, data: bytes
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        top: Path,
+        paths: TiromexPaths,
+        rel: str,
+        data: bytes,
+        moment: str,
     ) -> None:
         before = head(top)
-        staged = _stage_theirs_at_first_write(monkeypatch, tmp_path, top, rel, data)
+        staged = _stage_theirs(monkeypatch, tmp_path, top, rel, data, moment)
 
         with pytest.raises(ConcurrentChangeError) as raised:
             _apply(_write_set(top, paths), paths)
@@ -332,7 +378,7 @@ class TestIndexRace:
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, top: Path, paths: TiromexPaths, rel: str
     ) -> None:
         before = head(top)
-        staged = _stage_theirs_at_first_write(monkeypatch, tmp_path, top, rel, OURS[rel])
+        staged = _stage_theirs(monkeypatch, tmp_path, top, rel, OURS[rel])
 
         sha = _apply(_write_set(top, paths), paths)
 
@@ -348,20 +394,26 @@ class TestIndexRace:
 class TestRecoveryUnstagesByIndexOwnership:
     @pytest.mark.parametrize(
         ("theirs", "they_stage"),
-        [(b"C OURS\n", False), (b"c ours\nand theirs\n", False), (b"C THEIRS\n", True)],
-        ids=["worktree-same-length", "worktree-longer", "worktree-and-index"],
+        [
+            (b"C OURS\n", None),
+            (b"c ours\nand theirs\n", None),
+            (b"C THEIRS\n", b"C THEIRS\n"),
+            (b"C THEIRS, LATER\n", b"C THEIRS, STAGED\n"),
+        ],
+        ids=["worktree-same-length", "worktree-longer", "worktree-and-index", "index-then-other-worktree"],
     )
     def test_recovery_leaves_no_index_entry_holding_our_blob(
-        self, top: Path, paths: TiromexPaths, theirs: bytes, they_stage: bool
+        self, top: Path, paths: TiromexPaths, theirs: bytes, they_stage: bytes | None
     ) -> None:
         before = head(top)
         _land_without_record(top, paths, {"c.md": OURS[C_REL]})
         git(top, "reset", "-q", "--soft", before)  # the commit never landed; our blobs stay staged
-        (top / C_REL).write_bytes(theirs)
-        if they_stage:
+        if they_stage is not None:  # they stage these bytes, then their work tree moves on to ``theirs``
+            (top / C_REL).write_bytes(they_stage)
             git(top, "add", "--", C_REL)
+        (top / C_REL).write_bytes(theirs)
         their_blob = _index_blob(top, C_REL)
-        assert (their_blob == _blob(theirs)) is they_stage
+        assert their_blob == _blob(OURS[C_REL] if they_stage is None else they_stage)
 
         lines = recover_interrupted(paths, top)
 
@@ -370,7 +422,7 @@ class TestRecoveryUnstagesByIndexOwnership:
         index = git(top, "ls-files", "-s").stdout
         for data in OURS.values():
             assert _blob(data) not in index
-        assert _index_blob(top, C_REL) == (their_blob if they_stage else None)
+        assert _index_blob(top, C_REL) == (None if they_stage is None else _blob(they_stage))
         assert _index_blob(top, A_REL) == _blob(b"a old\n")
         assert _index_blob(top, N_REL) is None
         assert _index_blob(top, "notes/tiromex/staged.md") == _blob(b"staged by someone\n")
@@ -379,38 +431,75 @@ class TestRecoveryUnstagesByIndexOwnership:
         assert not _manifest(paths).exists()
 
 
-def _not_utf8(voice: Path, read_only: Callable[[Path, int], None]) -> None:
-    voice.write_bytes(b"Write plainly.\n\xff\xfe broken\n")
+def _bad_bytes(data: bytes) -> Callable[..., str | None]:
+    """A ``voice.md`` holding ``data``, which is not valid UTF-8; the warning must say UTF-8."""
+
+    def make(voice: Path, read_only: Callable[[Path, int], None], monkeypatch: pytest.MonkeyPatch) -> str | None:
+        voice.write_bytes(data)
+        return "utf-8"
+
+    return make
 
 
-def _bad_continuation(voice: Path, read_only: Callable[[Path, int], None]) -> None:
-    voice.write_bytes(b"Write \xc3\x28 plainly.\n")
-
-
-def _unreadable(voice: Path, read_only: Callable[[Path, int], None]) -> None:
+def _unreadable(voice: Path, read_only: Callable[[Path, int], None], monkeypatch: pytest.MonkeyPatch) -> str | None:
     voice.write_text("Write plainly.\n", encoding="utf-8")
     read_only(voice, 0o000)
+    return "permission"
 
 
-def _directory(voice: Path, read_only: Callable[[Path, int], None]) -> None:
+def _directory(voice: Path, read_only: Callable[[Path, int], None], monkeypatch: pytest.MonkeyPatch) -> str | None:
     voice.mkdir()
+    return None
+
+
+def _io_error(voice: Path, read_only: Callable[[Path, int], None], monkeypatch: pytest.MonkeyPatch) -> str | None:
+    """A regular, readable-mode ``voice.md`` whose read fails with EIO (an OSError, not a PermissionError)."""
+    voice.write_text("Write plainly.\n", encoding="utf-8")
+    real_open = io.open
+
+    def failing_open(file: Any, *args: Any, **kwargs: Any) -> Any:
+        if isinstance(file, (str, os.PathLike)) and Path(file) == voice:
+            raise OSError(errno.EIO, os.strerror(errno.EIO), str(voice))
+        return real_open(file, *args, **kwargs)
+
+    monkeypatch.setattr(io, "open", failing_open)
+    monkeypatch.setattr(builtins, "open", failing_open)
+    return os.strerror(errno.EIO).lower()
 
 
 class TestLoadVoiceFallback:
     @pytest.mark.skipif(AS_ROOT, reason="root reads mode-000 files")
     @pytest.mark.parametrize(
-        "make", [_not_utf8, _bad_continuation, _unreadable, _directory], ids=lambda make: make.__name__.strip("_")
+        "make",
+        [
+            pytest.param(_bad_bytes(b"Write plainly.\n\xff\xfe broken\n"), id="not-utf8"),
+            pytest.param(_bad_bytes(b"Write \xc3\x28 plainly.\n"), id="bad-continuation"),
+            pytest.param(_bad_bytes(b"Write \x80 plainly.\n"), id="lone-continuation-byte"),
+            pytest.param(_bad_bytes(b"Write plainly \xe2\x82"), id="cut-off-at-end"),
+            pytest.param(_bad_bytes(b"Write \xc0\xaf plainly.\n"), id="overlong"),
+            pytest.param(_bad_bytes(b"Write \xed\xa0\x80 plainly.\n"), id="surrogate"),
+            pytest.param(_unreadable, id="unreadable"),
+            pytest.param(_directory, id="directory"),
+            pytest.param(_io_error, id="io-error"),
+        ],
     )
     def test_unreadable_or_non_utf8_voice_falls_back_to_the_default_with_a_warning_naming_the_file(
-        self, paths: TiromexPaths, read_only: Callable[[Path, int], None], make: Callable[..., None]
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        paths: TiromexPaths,
+        read_only: Callable[[Path, int], None],
+        make: Callable[..., str | None],
     ) -> None:
-        make(paths.folder / "voice.md", read_only)
+        voice_path = paths.folder / "voice.md"
+        cause = make(voice_path, read_only, monkeypatch)
 
         voice, warning = load_voice(paths)
 
         assert voice == DEFAULT_VOICE
         assert isinstance(warning, str)
-        assert "voice.md" in warning
+        assert str(voice_path) in warning
+        if cause is not None:
+            assert cause in warning.replace(str(voice_path), "").lower()
 
     def test_non_ascii_utf8_voice_is_used_without_warning(self, paths: TiromexPaths) -> None:
         text = "Píš jasně, krátké věty. Čeština je v pořádku.\n"

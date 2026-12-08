@@ -318,7 +318,7 @@ class TestIngestOsErrors:
 
         assert not result.success
         assert isinstance(result.error, str)
-        assert result.error.strip()
+        assert str(locked) in result.error  # names what to fix (tmp_path is already resolved)
         assert "Traceback" not in result.error
         assert backend.requests == []
         assert head(bed.top) == base
