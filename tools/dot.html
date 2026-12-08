@@ -336,7 +336,9 @@ dot<span class="w"> </span>delete<span class="w"> </span>.config/secrets.yaml<sp
 <p>Before merging, <code class="docutils literal notranslate"><span class="pre">dot</span> <span class="pre">pull</span></code> detects incoming deletions of host-link targets
 and rescues your local bytes. When the upstream manifest defines a target that
 incoming commits delete, dot moves your local target to the source location
-(or backs up one side when both exist with different content).</p>
+(or backs up one side when both exist with different content).
+Dot saves an existing symbolic link during the pull and restores it afterward.
+If another file appears at its path, dot reports where it saved the link.</p>
 <p><strong>Collision handling:</strong></p>
 <p>When the target and source both exist and differ, you must choose:</p>
 <ul class="simple">
@@ -552,8 +554,17 @@ skips the bad line and reads the rest.</p>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">dot</span> <span class="pre">materialize</span> <span class="pre">[--hook]</span></code> creates each missing link <code class="docutils literal notranslate"><span class="pre">target</span> <span class="pre">-&gt;</span> <span class="pre">source</span></code>,
-using an absolute source path. It never deletes or overwrites anything. It
-warns about real files, wrong links, dangling links and missing sources.</p>
+using an absolute source path. It never overwrites existing files. It warns
+about real files, wrong links, dangling links and missing sources.</p>
+<p>To seed a missing source, track <code class="docutils literal notranslate"><span class="pre">.config/buvis/host-link-seeds</span></code>. Each line
+maps a host-link source to a tracked seed, both relative to the dotfiles root:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">.</span><span class="n">local</span><span class="o">/.</span><span class="n">copilot</span><span class="o">/</span><span class="n">settings</span><span class="o">.</span><span class="n">json</span> <span class="o">=&gt;</span> <span class="o">.</span><span class="n">config</span><span class="o">/</span><span class="n">buvis</span><span class="o">/</span><span class="n">copilot</span><span class="o">-</span><span class="n">seed</span><span class="o">.</span><span class="n">json</span>
+</pre></div>
+</div>
+<p>On materialization, dot copies the seed to the source only when the source
+does not exist. It creates the source with private permissions and never
+replaces an existing file. Status checks do not create files. Upgrade dot on
+each host before relying on seed manifests; older versions do not read them.</p>
 <p>Without <code class="docutils literal notranslate"><span class="pre">--hook</span></code>, <code class="docutils literal notranslate"><span class="pre">dot</span> <span class="pre">materialize</span></code> also installs the missing
 <code class="docutils literal notranslate"><span class="pre">post-checkout</span></code>, <code class="docutils literal notranslate"><span class="pre">post-merge</span></code> and <code class="docutils literal notranslate"><span class="pre">post-rewrite</span></code> hooks into git
 <code class="docutils literal notranslate"><span class="pre">core.hooksPath</span></code>, when that is set. It never changes an existing hook file.
