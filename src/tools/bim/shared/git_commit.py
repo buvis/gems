@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
 
 GIT_TIMEOUT_SECONDS = 120
 GIT_PATHSPEC_ENV = frozenset(
@@ -55,6 +55,10 @@ BIM_GIT_IDENTITY = GitIdentity(name="bim", email="bim@localhost")
 
 class GitCommitError(RuntimeError):
     """A git subprocess failed, timed out, or git is missing."""
+
+
+class IndexChangedError(GitCommitError):
+    """Before ``commit_paths`` staged its paths, a path's index entry held a blob it did not expect."""
 
 
 def _run(
@@ -162,12 +166,13 @@ def head_sha(root: Path) -> str:
         return ""
 
 
-def landed_commit(root: Path, since: str, needle: str) -> str | None:
+def landed_commit(root: Path, since: str, needle: str, paths: Sequence[Path] = ()) -> str | None:
     """The newest commit in ``since..HEAD`` (all of HEAD when ``since`` is "") with a line equal to ``needle``.
 
-    Returns None when there is no such commit or HEAD is unborn.
+    Returns None when there is no such commit, HEAD is unborn, or that commit did not change
+    every one of ``paths``.
     """
-    _toplevel(root)  # outside a work tree this raises, unlike the unborn-HEAD check below
+    top = _toplevel(root)  # outside a work tree this raises, unlike the unborn-HEAD check below
     try:
         _run(root, ["rev-parse", "--verify", "-q", "HEAD"])
     except GitCommitError:
@@ -175,16 +180,36 @@ def landed_commit(root: Path, since: str, needle: str) -> str | None:
     revision = f"{since}..HEAD" if since else "HEAD"
     grep = f"--grep=^{re.escape(needle)}$"
     out = _run(root, ["log", "--format=%H", "-E", grep, revision, "--"]).stdout.split()
-    return out[0] if out else None
+    if not out or not paths:
+        return out[0] if out else None
+    args = ["diff-tree", "--no-commit-id", "--name-only", "-r", "-z", "--root", out[0]]
+    changed = {_nfc(top / name) for name in _run(root, args).stdout.split("\0") if name}
+    return out[0] if all(_nfc(path.resolve()) in changed for path in paths) else None
 
 
-def commit_paths(root: Path, paths: Sequence[Path], message: str, identity: GitIdentity) -> str:
+def commit_paths(
+    root: Path,
+    paths: Sequence[Path],
+    message: str,
+    identity: GitIdentity,
+    *,
+    expected: Mapping[Path, frozenset[str | None]] | None = None,
+) -> str:
     """Stage and commit exactly ``paths`` in one commit under ``identity``; return the new HEAD.
 
-    Returns ``""`` when reading HEAD fails after a successful commit.
+    ``expected`` maps each path to the index blob ids it may hold right before staging
+    (None for no entry). Returns ``""`` when reading HEAD fails after a successful commit.
+
+    Raises:
+        IndexChangedError: A path's index entry holds a blob outside ``expected``; nothing is staged.
     """
     if not paths:
         raise GitCommitError("commit requires at least one path")
+    if expected is not None:
+        staged = index_blobs(root, paths)
+        changed = [str(path) for path in paths if staged.get(_nfc(path.resolve())) not in expected[path]]
+        if changed:
+            raise IndexChangedError(f"index entries changed by another writer: {', '.join(changed)}")
     spec = "\0".join(_pathspecs(paths))
     _run(root, ["add", *_FROM_STDIN], stdin=spec)
     user = ["-c", f"user.name={identity.name}", "-c", f"user.email={identity.email}", "-c", "commit.gpgsign=false"]
@@ -220,6 +245,7 @@ __all__ = [
     "GIT_TIMEOUT_SECONDS",
     "GitCommitError",
     "GitIdentity",
+    "IndexChangedError",
     "commit_paths",
     "dirty_paths",
     "head_sha",

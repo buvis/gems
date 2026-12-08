@@ -47,12 +47,16 @@ def load_voice(paths: TiromexPaths) -> tuple[str, str | None]:
 
     With front matter, the voice is the body without its H1. A missing file,
     empty text, or text holding :data:`STARTER_MARKER` gives
-    :data:`DEFAULT_VOICE` and a warning the caller should surface.
+    :data:`DEFAULT_VOICE` and a warning the caller should surface; so does a file
+    that cannot be read or is not UTF-8, with the cause in the warning.
     """
     voice_file = paths.folder / VOICE_FILE
     if not voice_file.is_file():
         return DEFAULT_VOICE, f"no {VOICE_FILE} at {voice_file}; using the built-in default voice"
-    text = voice_file.read_text(encoding="utf-8")
+    try:
+        text = voice_file.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return DEFAULT_VOICE, f"cannot read {voice_file} ({exc}); using the built-in default voice"
     front = _FRONT_MATTER.match(text)
     if front is not None:
         text = _H1_LINE.sub("", text[front.end() :], count=1)

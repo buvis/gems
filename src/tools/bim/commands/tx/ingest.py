@@ -128,4 +128,6 @@ class CommandTxIngest:
             return CommandResult(success=True, output="nothing done", warnings=[warning])
         except (StateError, ApplyError, RecordPendingError) as exc:
             return CommandResult(success=False, error=str(exc))
+        except OSError as exc:
+            return CommandResult(success=False, error=f"cannot use the tx state dir: {exc}")
         return _report(run)

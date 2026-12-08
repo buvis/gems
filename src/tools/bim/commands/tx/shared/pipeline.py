@@ -122,6 +122,7 @@ class _Runner:
     journal_raw: bytes | None = None
     transactions: int = 0
     stopped: bool = False
+    journal_pending: bool = False
     voice: str = ""
     seen_warnings: set[str] = field(default_factory=set)
 
@@ -187,6 +188,14 @@ class _Runner:
             self.stopped = True
         except ApplyError as exc:
             self.run.warnings.append(f"run journal not committed: {exc}")
+            self.journal_pending = True
+        else:
+            self.journal_pending = False
+
+    def retry_journal(self) -> None:
+        """Commit a failure entry whose journal commit failed, before the next transaction adds its own."""
+        if self.journal_pending:
+            self.commit_journal()
 
 
 def _start(ctx: IngestContext, selection: Selection, recovered: list[str]) -> _Runner:
@@ -239,6 +248,7 @@ def _move(runner: _Runner, move: Move) -> None:
     if why is not None:
         journal.skipped.append(f"skipped move: {old} ({why})")
         return
+    runner.retry_journal()
     saved = copy.deepcopy(journal)
     journal.moved.append(f"{old} -> {new}")
     record = RecordUpdate(new, move.new.sha256, old)
@@ -246,6 +256,7 @@ def _move(runner: _Runner, move: Move) -> None:
 
 
 def _commit_source(runner: _Runner, file: MirrorFile, plan: SourcePlan) -> None:
+    runner.retry_journal()
     journal = runner.run.journal
     saved = copy.deepcopy(journal)
     journal.committed.append(file.citation)

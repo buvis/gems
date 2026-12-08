@@ -23,6 +23,7 @@ from bim.commands.tx.shared.paths import iter_note_files, to_vault_rel, tx_state
 from bim.commands.tx.shared.state import SourceRecord, StateError, move_record, save_record, vault_digest
 from bim.shared.git_commit import (
     GitCommitError,
+    IndexChangedError,
     commit_paths,
     dirty_paths,
     head_sha,
@@ -213,9 +214,39 @@ def _write_manifest(manifest: Path, write_set: WriteSet, paths: TiromexPaths, he
     atomic_write_text(manifest, json.dumps({**header, "paths": entries}, indent=2) + "\n")
 
 
-def _landed(top: Path, head_before: str, tx_id: str, manifest: Path) -> str | None:
+def _begin(
+    write_set: WriteSet, manifest: Path, header: dict[str, object]
+) -> tuple[str, dict[Path, frozenset[str | None]]]:
+    """Check the plan, read HEAD and the index, write the manifest; nothing to undo when this raises.
+
+    Returns HEAD before the apply and, per target, the index blobs its commit accepts:
+    the plan-time entry and our own blob.
+
+    Raises:
+        ConcurrentChangeError: A target changed since the plan.
+        ApplyError: Git or the manifest write failed.
+    """
+    top, targets = write_set.top, sorted(write_set.writes)
     try:
-        return landed_commit(top, head_before, f"Tx-Id: {tx_id}")
+        _check_plan(write_set, targets)
+        head_before = head_sha(top)
+        planned = index_blobs(top, targets)
+    except GitCommitError as exc:
+        raise ApplyError(f"cannot check the targets: {exc}") from exc
+    expected = {
+        target: frozenset({planned.get(Path(unicodedata.normalize("NFC", str(target.resolve())))), _blob_id(data)})
+        for target, data in write_set.writes.items()
+    }
+    try:
+        _write_manifest(manifest, write_set, write_set.paths, {**header, "head_before": head_before})
+    except OSError as exc:
+        raise ApplyError(f"cannot write the manifest {manifest}: {exc}") from exc
+    return head_before, expected
+
+
+def _landed(top: Path, head_before: str, tx_id: str, manifest: Path, targets: list[Path]) -> str | None:
+    try:
+        return landed_commit(top, head_before, f"Tx-Id: {tx_id}", targets)
     except GitCommitError as exc:
         raise RecoveryRequiredError(f"cannot tell whether the commit landed, kept {manifest}: {exc}") from exc
 
@@ -244,21 +275,19 @@ def apply_and_commit(
     """Write, recheck, commit exactly the write set, then store the record; return the commit sha.
 
     Raises:
-        ConcurrentChangeError: A target changed between plan and apply or commit; our writes are undone.
-        ApplyError: The commit failed; our writes are undone.
+        ConcurrentChangeError: A target or its index entry changed between plan and apply or commit;
+            our writes are undone and another writer's index entry is kept.
+        ApplyError: Git, the manifest write, a target write or the commit failed; our writes are undone.
         RecoveryRequiredError: Undoing failed; the manifest is kept.
         RecordPendingError: The commit landed but the record was not stored; the manifest is kept.
     """
     top, targets = write_set.top, sorted(write_set.writes)
-    _check_plan(write_set, targets)
-    head_before = head_sha(top)
     header: dict[str, object] = {
         "tx_id": tx_id,
         "subject": subject,
-        "head_before": head_before,
         "record": None if record is None else asdict(record),
     }
-    _write_manifest(manifest, write_set, paths, header)
+    head_before, expected = _begin(write_set, manifest, header)
     try:
         for target in targets:
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -266,17 +295,18 @@ def apply_and_commit(
         changed = [str(target) for target in targets if _read(target) != write_set.writes[target]]
         if changed:
             raise ConcurrentChangeError(f"targets changed before the commit: {', '.join(changed)}")
-        sha = commit_paths(top, targets, f"{subject}\n\nTx-Id: {tx_id}", identity)
+        sha = commit_paths(top, targets, f"{subject}\n\nTx-Id: {tx_id}", identity, expected=expected)
     except BaseException as exc:
-        landed = _landed(top, head_before, tx_id, manifest)
+        landed = _landed(top, head_before, tx_id, manifest, targets)
         if landed is not None:
             _finish(paths, record, manifest, landed)
             if isinstance(exc, GitCommitError):
                 return landed
             raise
         lines = _unwind(write_set, manifest)
-        if isinstance(exc, (GitCommitError, ConcurrentChangeError)):
-            error = ConcurrentChangeError if isinstance(exc, ConcurrentChangeError) else ApplyError
+        if isinstance(exc, (GitCommitError, ConcurrentChangeError, OSError)):
+            concurrent = isinstance(exc, (ConcurrentChangeError, IndexChangedError))
+            error = ConcurrentChangeError if concurrent else ApplyError
             raise error("; ".join([str(exc), *lines])) from exc
         raise
     _finish(paths, record, manifest, sha)
@@ -312,14 +342,14 @@ def _load_manifest(paths: TiromexPaths, manifest: Path) -> _Journal:
 
 
 def _undo_journal(top: Path, journal: _Journal) -> list[str]:
-    """Unstage and restore each target that still holds the bytes the interrupted apply wrote."""
+    """Unstage each target whose index entry holds our blob; restore each that still holds our bytes."""
     current = {target: _read(target) for target in journal.targets}
     ours = {
         target
         for target, (_, sha256, _) in journal.targets.items()
         if (data := current[target]) is not None and hashlib.sha256(data).hexdigest() == sha256
     }
-    _unstage_ours(top, {target: journal.targets[target][2] for target in ours})
+    _unstage_ours(top, {target: blob for target, (_, _, blob) in journal.targets.items()})
     lines: list[str] = []
     for target, (original, _, _) in journal.targets.items():
         line = _undo(target, target in ours, current[target], original)
@@ -346,7 +376,7 @@ def recover_interrupted(paths: TiromexPaths, top: Path) -> list[str]:
         journal = _load_manifest(paths, manifest)
         lines.append(f"recovered interrupted apply: {journal.subject}")
         try:
-            landed = landed_commit(top, journal.head_before, f"Tx-Id: {journal.tx_id}")
+            landed = landed_commit(top, journal.head_before, f"Tx-Id: {journal.tx_id}", list(journal.targets))
             if landed is None:
                 lines.extend(_undo_journal(top, journal))
         except (GitCommitError, OSError) as exc:
