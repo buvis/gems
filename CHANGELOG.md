@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: `bim tx ingest` no longer stops with a raw traceback when a folder is not writable: that source fails and the next one runs, and an unwritable state dir fails the run with a message naming it. It also keeps a commit only when it holds every planned note, leaves another writer's staged note alone, and uses the default voice with a warning when `voice.md` cannot be read.
 - **bim**: `bim tx ingest` no longer follows a `voice.md` symlink, so a linked private note never reaches the LLM backend; it uses the default voice and warns.
 - **bim**: `bim tx ingest` skips a source move, and keeps the old source record, when a note cites the source on one of several `- source::` lines or a note cannot be read, instead of leaving the old citation behind.
+- **bim**: `bim tx ingest PATH` refuses a source file larger than 1 MiB with a clear message, instead of reading the whole file into memory first.
 - **braid**: save completed stale-link removals even when sync later refuses a changed path, and skip state writes on unchanged syncs.
 - **dot**: print `dot run` output with bracketed paths and emoji codes intact, without a Rich markup crash.
 - **updater**: right after a release, `--update` and the automatic update no longer fail with "no version of buvis-gems[all]==X" when installed with mise or `uv tool`; the updater clears uv's cached index for buvis-gems before it upgrades, also on uv older than 0.8.20.

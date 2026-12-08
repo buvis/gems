@@ -198,8 +198,8 @@ def file_for_path(mirrors: MirrorRoots, path: Path) -> MirrorFile:
     longest root path.
 
     Raises:
-        SourcePathError: The path is missing or not a regular file, or is under
-            no present root.
+        SourcePathError: The path is missing or not a regular file, is under
+            no present root, or is larger than :data:`MAX_SOURCE_BYTES`.
     """
     if not path.is_file():
         msg = f"source not found: {path}"
@@ -222,4 +222,8 @@ def file_for_path(mirrors: MirrorRoots, path: Path) -> MirrorFile:
     name, root, resolved_root = best
     rel = PurePosixPath(resolved.relative_to(resolved_root).as_posix())
     target = root / rel
-    return MirrorFile(name, rel, target, _hash(target), target.stat().st_mtime)
+    stat = target.stat()
+    if stat.st_size > MAX_SOURCE_BYTES:
+        msg = f"source too large: {path} is larger than {MAX_SOURCE_BYTES} bytes"
+        raise SourcePathError(msg)
+    return MirrorFile(name, rel, target, _hash(target), stat.st_mtime)

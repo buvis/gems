@@ -562,6 +562,28 @@ class TestFileForPath:
         )
         assert target.read_bytes() == b"a"
 
+    def test_path_over_the_size_limit_is_refused_without_reading_it(
+        self, monkeypatch: pytest.MonkeyPatch, mirror: Mirror, roots: MirrorRoots
+    ) -> None:
+        big = mirror.write("git", "big.md", b"x" * (MAX_SOURCE_BYTES + 1))
+        edge = mirror.write("git", "edge.md", b"y" * MAX_SOURCE_BYTES)
+        assert file_for_path(roots, edge).sha256 == _sha(b"y" * MAX_SOURCE_BYTES)
+        opened: list[Path] = []
+        real_open = Path.open
+
+        def spy_open(self: Path, *args: Any, **kwargs: Any) -> Any:
+            opened.append(self)
+            return real_open(self, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "open", spy_open)
+
+        with pytest.raises(SourcePathError) as caught:
+            file_for_path(roots, big)
+
+        assert str(big) in str(caught.value)
+        assert str(MAX_SOURCE_BYTES) in str(caught.value)
+        assert big not in opened
+
     def test_path_that_resolves_outside_every_root_is_rejected(
         self, mirror: Mirror, roots: MirrorRoots, outside: Path
     ) -> None:
