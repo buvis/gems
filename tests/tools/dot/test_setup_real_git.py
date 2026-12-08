@@ -73,6 +73,21 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
 
 
 class TestSetupRealGit:
+    def test_setup_seeds_missing_local_settings(self, env: tuple[Path, Path]) -> None:
+        origin, home = env
+        config = origin / ".config/buvis"
+        (config / "host-links").write_text(".copilot/settings.json => .local/.copilot/settings.json\n")
+        (config / "host-link-seeds").write_text(".local/.copilot/settings.json => .config/buvis/seed.json\n")
+        (config / "seed.json").write_text('{"effortLevel":"high"}\n')
+        _run(["git", "add", ".config/buvis"], cwd=origin)
+        _run(["git", "commit", "-qm", "add settings seed"], cwd=origin)
+
+        result = CommandSetup(ShellAdapter(suppress_logging=True), str(home), str(origin)).execute()
+
+        assert result.success, result.error
+        assert (home / ".copilot/settings.json").is_symlink()
+        assert (home / ".copilot/settings.json").read_text() == '{"effortLevel":"high"}\n'
+
     def test_setup_into_empty_home_sets_hooks_path_upstream_files_and_links(self, env: tuple[Path, Path]) -> None:
         origin, home = env
 

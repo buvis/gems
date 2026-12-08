@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **dot**: seed missing host-specific files from tracked defaults without overwriting existing settings.
 - **engram**: engram extra with the ported Engram library; the engram command arrives with the cutover release
 - **engram**: read settings from buvis-engram.yaml through the gems config layers; a machine with only the old config.toml gets the equivalent YAML printed and exit 1
 - **sysup**: `sysup --unattended` runs daily maintenance from a shell hook without prompting or using sudo, and `elevation: never` in the machine-local `buvis-sysup.yaml` forbids sudo on that host for every run; work that needs sudo is skipped and reported, and the rest of the plan runs
@@ -21,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **dot**: preserve existing host links when pulling their removal from tracking.
 - **bim**: an empty path setting (`BUVIS_BIM_PATH_ZETTELKASTEN=`, or `path_archive: ""` in a config file) stops bim with a configuration error that names the setting. Before, bim silently read and wrote in the working directory.
 - **braid**: save completed stale-link removals even when sync later refuses a changed path, and skip state writes on unchanged syncs.
 - **config**: an environment variable for one nested key (for example `BUVIS_BIM_ADAPTERS__JIRA__SERVER`) now overrides only that key; YAML values beside it are kept. Before, the whole field was replaced, so bim lost the Jira `token` and fctracker showed the default currency symbol. A variable that sets the whole field still replaces it.

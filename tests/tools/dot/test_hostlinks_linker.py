@@ -80,6 +80,66 @@ class TestCreateJunction:
 
 
 class TestReconcileCreatesLinks:
+    def test_seeds_missing_host_file_before_linking(self, tmp_path: Path) -> None:
+        _write_manifest(tmp_path, ".copilot/settings.json => .local/.copilot/settings.json\n")
+        seed_map = tmp_path / ".config/buvis/host-link-seeds"
+        seed_map.write_text(".local/.copilot/settings.json => .config/buvis/copilot-seed.json\n")
+        (seed_map.parent / "copilot-seed.json").write_text('{"effortLevel":"high"}\n')
+
+        changes, problems = reconcile_links(tmp_path, apply=True)
+
+        assert problems == []
+        assert (tmp_path / ".copilot/settings.json").is_symlink()
+        assert (tmp_path / ".local/.copilot/settings.json").read_text() == '{"effortLevel":"high"}\n'
+        assert changes
+
+    def test_seed_never_overwrites_existing_host_file(self, tmp_path: Path) -> None:
+        _write_manifest(tmp_path, ".a => .local/a\n")
+        (tmp_path / ".config/buvis/host-link-seeds").write_text(".local/a => seed\n")
+        (tmp_path / "seed").write_text("default")
+        source = tmp_path / ".local/a"
+        source.parent.mkdir()
+        source.write_text("custom")
+
+        assert reconcile_links(tmp_path, apply=True)[1] == []
+        assert source.read_text() == "custom"
+        assert (tmp_path / ".a").read_text() == "custom"
+
+    def test_check_mode_does_not_seed(self, tmp_path: Path) -> None:
+        _write_manifest(tmp_path, ".a => .local/a\n")
+        (tmp_path / ".config/buvis/host-link-seeds").write_text(".local/a => seed\n")
+        (tmp_path / "seed").write_text("default")
+
+        reconcile_links(tmp_path, apply=False)
+
+        assert not (tmp_path / ".local/a").exists()
+
+    def test_missing_seed_reports_error_without_creating_source(self, tmp_path: Path) -> None:
+        _write_manifest(tmp_path, ".a => .local/a\n")
+        (tmp_path / ".config/buvis/host-link-seeds").write_text(".local/a => missing\n")
+
+        _changes, problems = reconcile_links(tmp_path, apply=True)
+
+        assert len(problems) == 1
+        assert "cannot seed from missing" in problems[0]
+        assert not (tmp_path / ".local/a").exists()
+        assert not (tmp_path / ".a").is_symlink()
+
+    def test_seed_does_not_replace_dangling_source_link(self, tmp_path: Path) -> None:
+        _write_manifest(tmp_path, ".a => .local/a\n")
+        (tmp_path / ".config/buvis/host-link-seeds").write_text(".local/a => seed\n")
+        (tmp_path / "seed").write_text("default")
+        (tmp_path / ".local").mkdir()
+        source = tmp_path / ".local/a"
+        source.symlink_to("missing")
+
+        _changes, problems = reconcile_links(tmp_path, apply=True)
+
+        assert problems
+        assert source.is_symlink()
+        assert source.readlink() == Path("missing")
+        assert not (tmp_path / ".local/missing").exists()
+
     def test_links_file_to_absolute_source(self, tmp_path: Path) -> None:
         _write_manifest(tmp_path, ".zshrc => .zshrc.work\n")
         (tmp_path / ".zshrc.work").write_text("work", encoding="utf-8")
