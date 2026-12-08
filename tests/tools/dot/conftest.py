@@ -71,6 +71,10 @@ def two_host_setup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Pat
     monkeypatch.setenv("GIT_AUTHOR_EMAIL", "test@test.local")
     monkeypatch.setenv("GIT_COMMITTER_NAME", "Test User")
     monkeypatch.setenv("GIT_COMMITTER_EMAIL", "test@test.local")
+    # Never sign test commits through the host's signing setup (an SSH agent may refuse)
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "commit.gpgsign")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "false")
 
     # Create bare origin
     origin = tmp_path / "origin.git"

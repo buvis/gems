@@ -87,3 +87,21 @@
 - The head llama-server build (`~/.local/share/llama-cpp-head`) no longer starts: it links `openssl@3`, which Homebrew replaced with `openssl@4`.
 - Code change found by the live run: the reply schema now encodes the per-concept-type claim rule (fd893f27), as a plain union because the Claude CLI's strict `--json-schema` rejects Pydantic's `discriminator` keyword (eb064acf).
 - Open LOW notes from Pat on task 10 (not fixed): the claude model is recorded only as the alias `sonnet`, and the runner's limits are not in the recorded settings; the llama.cpp model id is probed once per run, not per case.
+
+## 11: [D1] tx staging hardening (cycle 1 rework)
+
+- Landed means the Tx-Id line plus every target in the commit's changed-file list; byte equality is not checked. A target whose new bytes equal its committed bytes is absent from the commit, so after a crash its commit counts as not landed and is unwound (no data loss, the source re-ingests).
+- One index check, inside `commit_paths` right before its `git add`, covers every race moment; plan-time index entries are read right after `_check_plan`.
+- A failed run-journal commit is retried once before the next source or move transaction (`retry_journal`); the `_move` call has no test of its own.
+- `head_sha` still returns "" for an unborn HEAD; its GitCommitError path is wrapped but never raises today.
+- A run-level OSError (lock or state dir) returns "cannot use the tx state dir: <OSError text>"; the OSError text names the path, so `lock.py` is unchanged.
+- `load_voice` puts the exception text in its warning (cause pinned for UTF-8, permission and EIO; the directory case pins only the path).
+- Open LOW notes from Pat on task 11 (not fixed): `landed_commit`'s `if not out or not paths` double test; `commit_paths` raises a bare KeyError when `expected` omits a path.
+- Not covered by task 11: a run-level `GitCommitError` outside a source still escapes `CommandTxIngest.execute` (only OSError is caught there); left to the cycle 2 review.
+
+## 12-14: [D1] micro-lane fixes (cycle 1 rework)
+
+- 12: a `voice.md` symlink is never followed, live or dangling; the warning says "symlink". Only `voice.md` itself is checked, not a symlinked tiromex folder (the folder is configured by the owner).
+- 13: a move is refused, not repaired, when a citing note has several `- source::` lines or any note cannot be read; the old record stays, so the move retries on the next run once the note is fixed. The several-lines check is a substring test on the raw line, so it may refuse a note that names a longer citation with `old` as a prefix (safe side).
+- 14: `file_for_path` refuses a PATH over `MAX_SOURCE_BYTES` (1 MiB) before hashing. Open LOW from Pat (not fixed): the test's `Path.open` spy would not see an `os.open` read; the raised error already proves the order. Pat's CHANGELOG "1 MiB" LOW was rejected: the constant is 1_048_576.
+- The micro lane commits for 12-14 also touch CHANGELOG.md (a third file) because the changelog rule requires it.
