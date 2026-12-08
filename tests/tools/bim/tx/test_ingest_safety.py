@@ -18,6 +18,7 @@ from bim.commands.tx.ingest import CommandTxIngest, IngestLimits
 from bim.commands.tx.shared.git import GIT_REFUSAL
 from bim.commands.tx.shared.lock import lock_path
 from bim.commands.tx.shared.paths import TiromexPaths, resolve_tiromex
+from bim.commands.tx.shared.staging import manifest_dir
 from bim.commands.tx.shared.state import load_records, state_file
 from bim.shared.git_commit import GitIdentity
 from bim.shared.llm.base import LLMRequest
@@ -41,6 +42,8 @@ from tests.tools.bim.tx.fixtures.ingest import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
+
     from buvis.pybase.result import CommandResult
 
     from tests.tools.bim.tx.conftest import TxVault
@@ -50,6 +53,7 @@ NOW = dt.datetime(2027, 5, 1, 10, 0, tzinfo=dt.UTC)
 LIMITS = IngestLimits(max_sources=5, timeout_seconds=60, max_body_lines=12, settle_minutes=10)
 TX_IDENTITY = GitIdentity(name="Tess Ingest", email="tess@example.org")
 FOLDER_REL = "notes/tiromex"
+AS_ROOT = os.geteuid() == 0
 
 
 @pytest.fixture(autouse=True)
@@ -68,6 +72,21 @@ def paths(tx_vault: TxVault) -> TiromexPaths:
 @pytest.fixture
 def bed(tmp_path: Path, paths: TiromexPaths) -> IngestBed:
     return make_ingest_bed(paths, tmp_path.resolve() / "mirror-git")
+
+
+@pytest.fixture
+def read_only() -> Iterator[Callable[[Path, bool], None]]:
+    """Make a directory (created if missing) read-only or writable again; restore ``u+rwx`` on teardown."""
+    changed: list[Path] = []
+
+    def set_read_only(path: Path, locked: bool) -> None:
+        path.mkdir(parents=True, exist_ok=True)
+        path.chmod(0o555 if locked else 0o755)
+        changed.append(path)
+
+    yield set_read_only
+    for path in reversed(changed):
+        path.chmod(0o755)
 
 
 def _source(bed: IngestBed, rel: str, text: str) -> str:
@@ -237,3 +256,76 @@ class TestIngestCommitSafety:
         log = git(bed.top, "log", "--format=%an|%ae|%cn|%ce|%G?", f"{base}..HEAD").stdout.splitlines()
         expected = f"{identity.name}|{identity.email}|{identity.name}|{identity.email}|N"
         assert log == [expected]
+
+
+@pytest.mark.skipif(AS_ROOT, reason="root writes into read-only directories")
+class TestIngestOsErrors:
+    @pytest.mark.parametrize("where", ["tiromex-folder", "manifest-dir"])
+    def test_os_error_in_one_source_fails_only_that_source_and_the_next_still_commits(
+        self, bed: IngestBed, paths: TiromexPaths, read_only: Callable[[Path, bool], None], where: str
+    ) -> None:
+        alpha = _source(bed, "a.md", "Alpha text.\n")
+        beta = _source(bed, "ab.md", "Beta text.\n")  # shares alpha's prefix, sorts after it
+        locked = paths.folder if where == "tiromex-folder" else manifest_dir(paths)
+        base = head(bed.top)
+
+        def reply(request: LLMRequest) -> dict[str, object]:
+            if alpha in request.as_text():  # alpha's transaction runs with the directory read-only
+                read_only(locked, True)
+                return {"notes": [draft("Alpha thesis", "Alpha claim.")]}
+            read_only(locked, False)
+            return {"notes": [draft("Beta thesis", "Beta claim.")]}
+
+        backend = RecordingBackend(reply)
+        result = _ingest(bed, backend)
+
+        assert len(backend.requests) == 2
+        assert not result.success
+        assert result.error == "1 source(s) failed"
+        assert alpha in str(result.metadata["failed"])
+        assert beta not in str(result.metadata["failed"])
+        assert beta in str(result.metadata["committed"])
+        assert alpha not in str(result.metadata["committed"])
+        assert citing(paths, alpha) == {}
+        assert len(citing(paths, beta)) == 1
+        index = (paths.folder / f"{EPISTEMICS_ID}.md").read_text(encoding="utf-8")
+        assert "Beta thesis" in index
+        assert "Alpha thesis" not in index
+        assert set(load_records(paths)) == {beta}
+        assert git(bed.top, "status", "--porcelain", "--untracked-files=all", "--", FOLDER_REL).stdout == ""
+        assert list(manifest_dir(paths).glob("*.json")) == []
+        (journal,) = journals(paths)
+        assert subjects(bed.top, base) == [f"tx ingest: run journal {journal.stem}", f"tx ingest: {beta}"]
+        assert alpha in journal.read_text(encoding="utf-8")
+
+    @pytest.mark.parametrize("where", ["state-home", "lock-dir"])
+    def test_read_only_tx_state_dir_fails_the_run_with_a_message_instead_of_raising(
+        self,
+        bed: IngestBed,
+        paths: TiromexPaths,
+        tx_vault: TxVault,
+        read_only: Callable[[Path, bool], None],
+        where: str,
+    ) -> None:
+        alpha = _source(bed, "a.md", "Alpha text.\n")
+        assert lock_path(paths).is_relative_to(tx_vault.state_home)
+        locked = tx_vault.state_home if where == "state-home" else lock_path(paths).parent
+        read_only(locked, True)
+        base = head(bed.top)
+        backend = _alpha_backend()
+
+        result = _ingest(bed, backend)
+
+        assert not result.success
+        assert isinstance(result.error, str)
+        assert result.error.strip()
+        assert "Traceback" not in result.error
+        assert backend.requests == []
+        assert head(bed.top) == base
+        assert journals(paths) == []
+        assert citing(paths, alpha) == {}
+
+        read_only(locked, False)  # control: the same run succeeds once the directory is writable
+        retry = _ingest(bed, _alpha_backend())
+        assert retry.success, retry.error
+        assert set(load_records(paths)) == {alpha}
