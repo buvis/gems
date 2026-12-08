@@ -501,6 +501,23 @@ class TestLoadVoiceFallback:
         if cause is not None:
             assert cause in warning.replace(str(voice_path), "").lower()
 
+    @pytest.mark.parametrize("dangling", [False, True], ids=["to-a-private-note", "dangling"])
+    def test_symlinked_voice_is_never_read_so_no_outside_text_reaches_the_prompt(
+        self, tmp_path: Path, paths: TiromexPaths, dangling: bool
+    ) -> None:
+        private = tmp_path / "private.md"
+        if not dangling:
+            private.write_text("Private diary: the launch code is 0000.\n", encoding="utf-8")
+        voice_path = paths.folder / "voice.md"
+        voice_path.symlink_to(private)
+
+        voice, warning = load_voice(paths)
+
+        assert voice == DEFAULT_VOICE
+        assert isinstance(warning, str)
+        assert str(voice_path) in warning
+        assert "symlink" in warning.replace(str(voice_path), "")  # the tmp path itself holds the word
+
     def test_non_ascii_utf8_voice_is_used_without_warning(self, paths: TiromexPaths) -> None:
         text = "Píš jasně, krátké věty. Čeština je v pořádku.\n"
         (paths.folder / "voice.md").write_text(text, encoding="utf-8")

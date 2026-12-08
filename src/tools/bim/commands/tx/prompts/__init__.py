@@ -47,10 +47,13 @@ def load_voice(paths: TiromexPaths) -> tuple[str, str | None]:
 
     With front matter, the voice is the body without its H1. A missing file,
     empty text, or text holding :data:`STARTER_MARKER` gives
-    :data:`DEFAULT_VOICE` and a warning the caller should surface; so does a file
-    that cannot be read or is not UTF-8, with the cause in the warning.
+    :data:`DEFAULT_VOICE` and a warning the caller should surface; so does a
+    symlink, which is never followed, and a file that cannot be read or is not
+    UTF-8, with the cause in the warning.
     """
     voice_file = paths.folder / VOICE_FILE
+    if voice_file.is_symlink():  # the target may be a private note outside the folder; never send it
+        return DEFAULT_VOICE, f"{voice_file} is a symlink, not read; using the built-in default voice"
     if not voice_file.is_file():
         return DEFAULT_VOICE, f"no {VOICE_FILE} at {voice_file}; using the built-in default voice"
     try:
