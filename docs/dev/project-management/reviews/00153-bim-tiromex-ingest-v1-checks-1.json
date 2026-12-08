@@ -1,0 +1,16 @@
+[
+  {
+    "cycle": 1,
+    "finding": "The supplied suite result covers pytest. The PRD’s mypy exit gate and Task 9’s Sphinx build have no recorded results in the review evidence.",
+    "file": null,
+    "command": "uv run mypy src/lib/ src/tools/",
+    "source": "bob"
+  },
+  {
+    "cycle": 1,
+    "finding": "The supplied suite result covers pytest. The PRD’s mypy exit gate and Task 9’s Sphinx build have no recorded results in the review evidence.",
+    "file": null,
+    "command": "uv run sphinx-build -b html docs/source docs/build/html",
+    "source": "bob"
+  }
+]

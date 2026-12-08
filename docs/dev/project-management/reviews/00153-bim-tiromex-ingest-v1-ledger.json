@@ -1,0 +1,138 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "high",
+    "issue": "The live gate can pass the rejected-target case with an unexpected aporia against the accepted note. A test explicitly pins that false pass, so the recorded `3/3` results do not establish the PRD’s exact-shape criterion.",
+    "file": "tools/lib/qualify_bim_tx.py:169",
+    "reason": "deliberate, documented scoping: CASE_TARGETS (tools/lib/qualify_bim_tx.py:54-56) counts only links to the rejected baseline note because the fixture source also contradicts the accepted thesis, so a link there is a fair reading; the case tests the rejected-target drop"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Disk or permission errors escape `bim tx ingest` as raw tracebacks. `CommandTxIngest.execute` and `_run` catch only StateError, ApplyError and RecordPendingError. `apply_and_commit` re-raises a plain OSError (ENOSPC, EACCES) from `_write_manifest` and from `atomic_write_bytes` after the unwind. `load_voice` raises on a non-UTF-8 or unreadable voice.md. `file_for_path` raises from `_hash` or `stat` on an unreadable explicit PATH. A mid-run OSError also drops the uncommitted run journal. Fix: catch OSError in `CommandTxIngest._run` and `execute`, return `CommandResult(success=False, error=...)`, and add a test with a full or readonly state dir.",
+    "file": "src/tools/bim/commands/tx/ingest.py:103",
+    "reason": "same defect as R3 (raw OSError/GitCommitError escapes the per-source failure path), fixed by R3's task; single-voice duplicate at a different file"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The documented state rebuild promises no duplicates, but a cited source with a missing record can still commit new drafts. The recovery test only supplies edits, which leaves this behavior untested.",
+    "file": "src/tools/bim/commands/tx/shared/pipeline.py:80",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The journal interpolates multiline failure details directly into Markdown and stages the result without validation. A backend error containing an H1 can make a failed source’s journal invalid.",
+    "file": "src/tools/bim/commands/tx/shared/pipeline.py:134",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`_link_lines` repeats row traversal, handle conversion, provenance filtering, and rejected-target checks from `apply_links`. Record each journal entry where its link is applied so the two cannot drift.",
+    "file": "src/tools/bim/commands/tx/shared/ingest_steps.py:216",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`select_sources` rescans the records and all scanned files for each new candidate, even when no record can match. Index both sets by hash once and keep the existing selection order.",
+    "file": "src/tools/bim/commands/tx/shared/sources.py:134",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`select_sources` and `apply_and_commit` each measure 50 lines, at odds with the checklist’s under-50 rule. The selection lookup and transaction error handling give concrete boundaries for reducing both.",
+    "file": "N/A",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The assumptions update removes tracked decisions and open findings for PRDs 00152, 00162, and 00174. Preserve those entries and add the 00153 section.",
+    "file": "docs/dev/project-management/meta/assumptions.md:1",
+    "reason": "false positive: the assumptions ledger is per-plan by design (work/references/attempt-logging.md § Assumption ledger: replace the file on the first completed task of a full-plan pass); earlier PRDs' entries stay in git history"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The supplied fail-first replay reports five touched cases in `test_new_status.py` and three in `test_validator.py` passing against the base. These cases do not pin the changed behavior.",
+    "file": "tests/tools/bim/tx/test_new_status.py:165",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`--dry-run` drops the \"mirror root not on this host: <name>\" warning that a real run emits from `_start`. `_selection_only` returns only `selection.warnings`, so `selection.absent_roots` is ignored. bim.rst:1765 says the selection gives that warning.",
+    "file": "src/tools/bim/commands/tx/ingest.py:111",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The reject-target check is written twice: `apply_links` (conflicts.py:161) drops a conflict whose target is already rejected, and `_link_lines` repeats `assent != REJECTED` to build the conflicts list. A change to one rule can desync the journal from the notes. Have `LinkPlan` return the landed rows.",
+    "file": "src/tools/bim/commands/tx/shared/ingest_steps.py:216",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`_scan_root` calls `os.walk` without `onerror`, so an unreadable subdirectory vanishes silently with no warning. A hash-identical copy elsewhere could then pair with the vanished record as a false move. Pass `onerror` that appends a warning.",
+    "file": "src/tools/bim/commands/tx/shared/sources.py:86",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`test_suffix_outside_the_utc_minute_or_range_fails` passes against the pre-change code (fail-first replay), because it asserts a rejection the old validator also made. It only bounds the new rule; treated as a legitimate boundary test.",
+    "file": "tests/tools/bim/tx/test_validator.py:1284",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "A draft doubt with `target.to` set is not screened against the source's own provenance. `_resolve_draft_doubts` accepts a doubt that points at the same source's own note and writes a disagreement doubt there, while conflict and corroboration rows to own notes are dropped.",
+    "file": "src/tools/bim/commands/tx/shared/conflicts.py:123",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The \"split drafting/conflict calls when payload size fails\" fallback does not exist; an oversize prompt fails that source. The qualification passed 3/3, so it is not triggered.",
+    "file": "src/tools/bim/commands/tx/prompts/__init__.py:34",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The \"per-vault lock shared with maintain\" is only half checkable: `tx_lock` is reusable but `bim tx maintain` is not in this tree.",
+    "file": "src/tools/bim/commands/tx/shared/lock.py:30",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Prompt note handles are folder-relative path fragments, named \"opaque\" in the prompt. No vault root or absolute path reaches the backend.",
+    "file": "src/tools/bim/commands/tx/shared/conflicts.py:54",
+    "reason": "single-voice"
+  }
+]
