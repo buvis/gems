@@ -276,8 +276,17 @@ def move_writes(
     """Rewrite ``old`` to ``new`` in every citing note; return ``({}, why)`` when the move must not run."""
     for file in iter_note_files(paths):
         rel = to_vault_rel(paths, file)
-        if rel not in snapshots and old.encode("utf-8") in (_current(file) or b""):
+        if rel in snapshots:
+            continue
+        current = _current(file)
+        if current is None:
+            return {}, f"{rel}: unreadable note may cite it"
+        if old.encode("utf-8") in current:
             return {}, f"{rel}: unparseable note cites it"
+    for rel, snap in snapshots.items():
+        lines = [line for line in snap.raw.decode("utf-8").split("\n") if line.startswith(SOURCE_LINE)]
+        if len(lines) > 1 and any(old in line for line in lines):
+            return {}, f"{rel}: cites it on one of several {SOURCE_LINE} lines"
     citing = {rel: snap for rel, snap in snapshots.items() if old in sources(snap.note.data)}
     blocked = blocked_targets(top, paths, citing)
     if blocked:
