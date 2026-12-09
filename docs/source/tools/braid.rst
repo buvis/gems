@@ -11,6 +11,10 @@ into Claude Code, Kiro and generated Codex, Copilot, Pi and Gemini instruction
 files (see `Rules`_). It records what it manages in
 ``<agents_root>/.braid-state.json`` and only removes links it owns.
 
+Ownership boundary: braid manages skills, rules and generated agent
+instructions. Use dot host links for agent application settings, hooks and
+other host-specific configuration files.
+
 Usage
 -----
 
