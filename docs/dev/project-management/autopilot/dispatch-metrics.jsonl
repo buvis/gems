@@ -1925,3 +1925,9 @@
 {"id":"9b9bffcf","kind":"pat","task":"14","queued_at":1796723661,"prompt_bytes":8912}
 {"id":"9b9bffcf","ended_at":1796723673,"elapsed_s":12,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1796724456,"phase":"review","prd":"00153-bim-tiromex-ingest-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1796817623,"phase":"review","prd":"00153-bim-tiromex-ingest-v1.md"}
+{"id":"7bda31d4","kind":"bob","task":"review-00153c2","queued_at":1796817700,"prompt_bytes":32591}
+{"id":"75c27ebf","kind":"carl","task":"review-00153c2","queued_at":1796817700,"prompt_bytes":25639}
+{"id":"7bda31d4","ended_at":1796818219,"elapsed_s":519,"outcome":"ok","detail":null}
+{"id":"75c27ebf","ended_at":1796818222,"elapsed_s":522,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1796818437,"phase":"build","prd":"00153-bim-tiromex-ingest-v1.md"}
