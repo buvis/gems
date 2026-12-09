@@ -506,6 +506,10 @@ does not exist. It creates the source with private permissions and never
 replaces an existing file. Status checks do not create files. Upgrade dot on
 each host before relying on seed manifests; older versions do not read them.
 
+Use dot for host-specific application settings and hooks. Braid owns skills,
+rules and generated agent instruction files; do not list those paths in the
+dot host-links manifest.
+
 Without ``--hook``, ``dot materialize`` also installs the missing
 ``post-checkout``, ``post-merge`` and ``post-rewrite`` hooks into git
 ``core.hooksPath``, when that is set. It never changes an existing hook file.

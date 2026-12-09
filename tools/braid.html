@@ -131,6 +131,9 @@ once enrolled, Kiro (<code class="docutils literal notranslate"><span class="pre
 into Claude Code, Kiro and generated Codex, Copilot, Pi and Gemini instruction
 files (see <a class="reference internal" href="#rules">Rules</a>). It records what it manages in
 <code class="docutils literal notranslate"><span class="pre">&lt;agents_root&gt;/.braid-state.json</span></code> and only removes links it owns.</p>
+<p>Ownership boundary: braid manages skills, rules and generated agent
+instructions. Use dot host links for agent application settings, hooks and
+other host-specific configuration files.</p>
 <section id="usage">
 <h2>Usage<a class="headerlink" href="#usage" title="Link to this heading"></a></h2>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>braid<span class="w">                               </span><span class="c1"># sync links, backups and state</span>

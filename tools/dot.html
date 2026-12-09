@@ -565,6 +565,9 @@ maps a host-link source to a tracked seed, both relative to the dotfiles root:</
 does not exist. It creates the source with private permissions and never
 replaces an existing file. Status checks do not create files. Upgrade dot on
 each host before relying on seed manifests; older versions do not read them.</p>
+<p>Use dot for host-specific application settings and hooks. Braid owns skills,
+rules and generated agent instruction files; do not list those paths in the
+dot host-links manifest.</p>
 <p>Without <code class="docutils literal notranslate"><span class="pre">--hook</span></code>, <code class="docutils literal notranslate"><span class="pre">dot</span> <span class="pre">materialize</span></code> also installs the missing
 <code class="docutils literal notranslate"><span class="pre">post-checkout</span></code>, <code class="docutils literal notranslate"><span class="pre">post-merge</span></code> and <code class="docutils literal notranslate"><span class="pre">post-rewrite</span></code> hooks into git
 <code class="docutils literal notranslate"><span class="pre">core.hooksPath</span></code>, when that is set. It never changes an existing hook file.
