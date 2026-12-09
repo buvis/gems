@@ -13,6 +13,7 @@ code is 1 when a provider is missing or any run fails. A missing provider is a f
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import datetime as dt
 import importlib.util
 import json
@@ -42,7 +43,7 @@ if TYPE_CHECKING:
     from bim.shared.llm import Backend
 
 RUNS = 3
-QUAL_CLAUDE_MODEL = "sonnet"
+QUAL_CLAUDE_MODEL = "claude-sonnet-5-5"  # a full id: an alias like "sonnet" moves under the report
 LLAMACPP_ENDPOINT = "http://127.0.0.1:8080"
 EXPECTED_SHAPES: dict[str, tuple[str, ...]] = {
     "conflict-aporia-doubt": ("aporia",),
@@ -315,7 +316,10 @@ def qualify_claude(fixtures: ModuleType) -> ProviderResult:
 
 
 def qualify_llamacpp(fixtures: ModuleType, endpoint: str) -> ProviderResult:
-    """Probe and run the llama.cpp provider at ``endpoint`` with the first model it lists."""
+    """Probe and run the llama.cpp provider at ``endpoint`` with the first model it lists.
+
+    The model is probed again after the runs; a different model fails the provider.
+    """
     try:
         model, build = probe_llamacpp(endpoint)
         settings = HttpBackendSettings(kind="llamacpp", endpoint=endpoint, model=model)
@@ -323,7 +327,14 @@ def qualify_llamacpp(fixtures: ModuleType, endpoint: str) -> ProviderResult:
     except QualifyError as exc:
         recorded = {"kind": "llamacpp", "endpoint": endpoint}
         return ProviderResult("llamacpp", UNKNOWN, UNKNOWN, recorded, (), error=str(exc))
-    return ProviderResult("llamacpp", model, build, _recorded(settings), run_provider(fixtures, backend))
+    runs = run_provider(fixtures, backend)
+    # ponytail: a probe before and after the runs; a swap and swap-back between cases goes unseen
+    try:
+        after, _ = probe_llamacpp(endpoint)
+    except QualifyError as exc:
+        return ProviderResult("llamacpp", model, build, _recorded(settings), runs, error=f"after the runs: {exc}")
+    error = None if after == model else f"model changed during the runs: {model} -> {after}"
+    return ProviderResult("llamacpp", model, build, _recorded(settings), runs, error=error)
 
 
 def _all_passed(results: list[ProviderResult]) -> bool:
@@ -358,6 +369,7 @@ def render_report(results: list[ProviderResult], *, timestamp: str) -> str:
         "",
         f"Generated: {timestamp}",
         f"Result: {'PASS' if _all_passed(results) else 'FAIL'}",
+        f"Limits: {json.dumps(dataclasses.asdict(LIMITS), sort_keys=True)}",
         "",
     ]
     for result in results:

@@ -195,3 +195,40 @@ class TestIngestFailureDetail:
         assert token in result.detail
         assert f"{_citation(case)}: " in result.detail
         assert citing(_paths(work), _citation(case)) == {}
+
+
+def _passing_runs(qual: ModuleType, fx: ModuleType) -> tuple[object, ...]:
+    cases = tuple(qual.CaseResult(case=case, passed=True, detail="ok") for case in fx.CONFLICT_CASE_NAMES)
+    return tuple(qual.RunResult(run=n, cases=cases) for n in range(1, qual.RUNS + 1))
+
+
+class TestRecordedIdentity:
+    def test_claude_is_qualified_on_a_full_model_id_not_an_alias(self, qual: ModuleType) -> None:
+        assert qual.QUAL_CLAUDE_MODEL.startswith("claude-")
+
+    def test_report_records_the_run_limits(self, qual: ModuleType) -> None:
+        report = qual.render_report([], timestamp="2026-12-09T00:00:00+00:00")
+
+        limits = qual.LIMITS
+        assert (
+            f'Limits: {{"max_body_lines": {limits.max_body_lines}, "max_sources": {limits.max_sources}, '
+            f'"settle_minutes": {limits.settle_minutes}, "timeout_seconds": {limits.timeout_seconds}}}'
+        ) in report.splitlines()
+
+    @pytest.mark.parametrize(
+        ("after", "swapped"), [("model-b", True), ("model-a", False)], ids=["swapped", "unchanged"]
+    )
+    def test_a_model_swap_during_the_runs_fails_the_llamacpp_provider(
+        self, qual: ModuleType, fx: ModuleType, monkeypatch: pytest.MonkeyPatch, after: str, swapped: bool
+    ) -> None:
+        probes = iter([("model-a", "b1"), (after, "b1")])
+        monkeypatch.setattr(qual, "probe_llamacpp", lambda endpoint: next(probes))
+        monkeypatch.setattr(qual, "run_provider", lambda fixtures, backend: _passing_runs(qual, fx))
+
+        result = qual.qualify_llamacpp(fx, "http://127.0.0.1:1")
+
+        assert result.passed is not swapped
+        if swapped:
+            assert result.error is not None
+            assert "model-a" in result.error
+            assert "model-b" in result.error

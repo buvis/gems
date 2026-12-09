@@ -86,7 +86,7 @@
 - The report records model id, build and backend settings, not the server's sampling flags. The passing gemma server ran with `--temp 0.1 --ctx-size 32768 --flash-attn on --cache-type-k q8_0 --cache-type-v q8_0 --jinja`.
 - The head llama-server build (`~/.local/share/llama-cpp-head`) no longer starts: it links `openssl@3`, which Homebrew replaced with `openssl@4`.
 - Code change found by the live run: the reply schema now encodes the per-concept-type claim rule (fd893f27), as a plain union because the Claude CLI's strict `--json-schema` rejects Pydantic's `discriminator` keyword (eb064acf).
-- Open LOW notes from Pat on task 10 (not fixed): the claude model is recorded only as the alias `sonnet`, and the runner's limits are not in the recorded settings; the llama.cpp model id is probed once per run, not per case.
+- LOW notes from Pat on task 10, fixed 2026-12-09: the runner pins the full id `claude-sonnet-5-5` (not the alias `sonnet`), writes a `Limits:` line in the report, and probes the llama.cpp model again after the runs (a different model fails the provider). Not fixed: a swap and swap-back between two cases goes unseen. The PASS report of 2026-12-06 predates this change; the rerun that review-2 R8 asks for records the new lines.
 
 ## 11: [D1] tx staging hardening (cycle 1 rework)
 
