@@ -13,7 +13,7 @@ pyo3 = { version = "0.30", features = ["extension-module"] }
 serde = { version = "1", features = ["derive"] }
 serde_yml = "0.0.13"
 rayon = "1.10"
-walkdir = "2"
+walkdir = "3"
 regex = "1"
 chrono = { version = "0.4", features = ["serde"] }
 indexmap = { version = "2", features = ["serde"] }
