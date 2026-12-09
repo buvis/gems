@@ -16,14 +16,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim tx validate**: checks each concept note's `source::` citations against the configured mirror roots. A citation that escapes its root is an error (`source-escape`); a root not on this host prints an info line and a missing file prints a warning, and neither fails validation. `--json` lists them under `notices`.
 - **bim tx ingest**: `bim tx ingest [PATH] [--backend NAME] [--max-sources N] [--timeout SECONDS] [--dry-run]` turns settled mirror files into tiromex concept notes through a configured LLM backend. It reads mirror files in place, re-ingests a file when its hash changes (editing only that file's own notes), follows a renamed file without an LLM call, commits each source on its own under the tx git identity, never touches a file another writer has changed, writes one `tx-run` journal note per run that did any work, and `--dry-run` only lists what would happen. The reply schema sent to the backend carries the claim rule of each concept type, so a schema-constrained local model cannot return a thesis without claims.
 - **bim tx status**: a `sources:` line counts the mirror files waiting for ingest (pending, settling, moved and ambiguous), using the new `tx.mirror_settle_minutes` setting (default 10) to leave files changed in the last minutes alone.
+- **dot**: seed missing host-specific files from tracked defaults without overwriting existing settings.
 - **engram**: engram extra with the ported Engram library; the engram command arrives with the cutover release
+- **engram**: read settings from buvis-engram.yaml through the gems config layers; a machine with only the old config.toml gets the equivalent YAML printed and exit 1
+- **sysup**: `sysup --unattended` runs daily maintenance from a shell hook without prompting or using sudo, and `elevation: never` in the machine-local `buvis-sysup.yaml` forbids sudo on that host for every run; work that needs sudo is skipped and reported, and the rest of the plan runs
 
 ### Changed
 
 - **bim**: `bim create -t article` (CLI, TUI and the web UI) now stores the article original in the git mirror named by `mirror_articles_root`, under `articles/<YYYY>/<YYYYMM>00/<title>.md`, commits only that file as `bim <bim@localhost>` (never pushed), and cites it as `article:: mirror:<root>/<path>`. The mirror root must be a git work tree on this host. `path_articles` is no longer written; it is kept only so old configs load and the article migration can read it. If the commit fails, the note and the original are removed.
 - **bim**: `bim doc` LLM endpoints no longer follow HTTP redirects; configure the final URL
 - **bim**: `bim doc` LLM timeouts read `[timeout] <backend>: ...` in triage reasons
+- **sysup**: a pipx or uv tool that fails to move to a new python is skipped with a warning for 7 days, then retried, instead of failing every run
 - **bim**: note ids are the UTC digits of the note `date`, so they no longer depend on the time zone (this reverses the local-time ids of 0.20.0), and a note without a frontmatter `date` reads its file-name digits as UTC; notes created in the same UTC second get seconds `60` to `99`, and `bim create` never waits for a free id
+- **sysup**: the bundled `brew` entry upgrades formulae and casks in separate steps, and only the cask step runs on the terminal for its sudo prompt; formula output now goes to the run log
 
 ### Fixed
 
@@ -35,8 +40,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: `bim tx ingest` no longer follows a `voice.md` symlink, so a linked private note never reaches the LLM backend; it uses the default voice and warns.
 - **bim**: `bim tx ingest` skips a source move, and keeps the old source record, when a note cites the source on one of several `- source::` lines or a note cannot be read, instead of leaving the old citation behind.
 - **bim**: `bim tx ingest PATH` refuses a source file larger than 1 MiB with a clear message, instead of reading the whole file into memory first.
+- **dot**: preserve existing host links when pulling their removal from tracking.
+- **bim**: an empty path setting (`BUVIS_BIM_PATH_ZETTELKASTEN=`, or `path_archive: ""` in a config file) stops bim with a configuration error that names the setting. Before, bim silently read and wrote in the working directory.
 - **braid**: save completed stale-link removals even when sync later refuses a changed path, and skip state writes on unchanged syncs.
+- **config**: an environment variable for one nested key (for example `BUVIS_BIM_ADAPTERS__JIRA__SERVER`) now overrides only that key; YAML values beside it are kept. Before, the whole field was replaced, so bim lost the Jira `token` and fctracker showed the default currency symbol. A variable that sets the whole field still replaces it.
+- **config**: preserve numeric mapping keys when merging YAML files.
+- **config**: an environment variable for a nested key that the settings model lacks now logs a warning that names the setting. The YAML values for that setting are then ignored, as before, but no longer silently.
 - **dot**: print `dot run` output with bracketed paths and emoji codes intact, without a Rich markup crash.
+- **sysup**: print step labels, step messages, and attention lines with `[bracketed]` text intact.
+- **sysup**: a run entry with a skipped sudo step says that its other steps ran, so a skipped cask upgrade no longer hides a successful formula upgrade.
+- **sysup**: a failed uv tool Python move now waits a week before retrying, also when the rollback reinstall fails too. Before, a tool left broken by both steps was retried on every run.
 - **updater**: right after a release, `--update` and the automatic update no longer fail with "no version of buvis-gems[all]==X" when installed with mise or `uv tool`; the updater clears uv's cached index for buvis-gems before it upgrades, also on uv older than 0.8.20.
 - **updater**: two tools started at the same time no longer upgrade buvis-gems in parallel; the second one skips the update, and `--update` reports that another update is running.
 

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from buvis.pybase.configuration import GlobalSettings
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, ValidationInfo, field_validator, model_validator
 from pydantic_settings import SettingsConfigDict
 
 from bim.commands.doc.shared.llm import resolve_doc_route
@@ -53,3 +53,11 @@ class BimSettings(GlobalSettings):
         if self.doc is not None:
             resolve_doc_route(self.doc.classifier, self.llm)
         return self
+
+    @field_validator("path_zettelkasten", "path_archive", "path_projects", "path_daily", "path_articles")
+    @classmethod
+    def _reject_empty_path(cls, value: str, info: ValidationInfo) -> str:
+        if value.strip() == "":
+            msg = f"must not be empty; give a directory, or unset BUVIS_BIM_{str(info.field_name).upper()}"
+            raise ValueError(msg)
+        return value

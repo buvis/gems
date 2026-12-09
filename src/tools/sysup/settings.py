@@ -8,7 +8,7 @@ from pydantic_settings import SettingsConfigDict
 
 class SysupSettings(GlobalSettings):
     # Validated by SysupConfig after the runtime settings have been resolved.
-    config_deferred_keys: ClassVar[frozenset[str]] = frozenset({"commands", "prime", "ntfy", "expiry"})
+    config_deferred_keys: ClassVar[frozenset[str]] = frozenset({"elevation", "commands", "prime", "ntfy", "expiry"})
 
     model_config = SettingsConfigDict(
         env_prefix="BUVIS_SYSUP_",

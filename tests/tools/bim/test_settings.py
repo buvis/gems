@@ -7,10 +7,13 @@ from pathlib import Path
 import bim
 import pytest
 import yaml
+from bim.cli import cli
 from bim.commands.doc.shared.llm import DocLLMTarget, resolve_doc_route
 from bim.settings import BimSettings
 from bim.shared.llm import ClaudeBackendSettings, CommandBackendSettings, HttpBackendSettings
+from buvis.pybase.configuration.exceptions import ConfigurationError
 from buvis.pybase.configuration.resolver import ConfigResolver
+from click.testing import CliRunner
 from pydantic import ValidationError
 
 _LLM_CONFIG = {
@@ -235,3 +238,131 @@ class TestBimMirrorSettings:
 
         assert settings.path_articles == "~/old/articles/"
         assert (settings.mirrors, settings.mirror_articles_root) == ({}, "git")
+
+
+def _isolate_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    home = tmp_path / "home"
+    config_dir = tmp_path / "config"
+    home.mkdir()
+    config_dir.mkdir()
+    for name in [name for name in os.environ if name.upper().startswith("BUVIS_")]:
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("BUVIS_CONFIG_DIR", str(config_dir))
+    monkeypatch.setenv("BUVIS_DEV_MODE", "1")
+
+
+class TestBimRejectsEmptyPath:
+    @pytest.mark.parametrize("value", ["", "  "])
+    @pytest.mark.parametrize(
+        "field",
+        ["path_zettelkasten", "path_archive", "path_projects", "path_daily", "path_articles"],
+    )
+    def test_rejects_an_empty_path_variable(
+        self, field: str, value: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _isolate_env(tmp_path, monkeypatch)
+        variable = f"BUVIS_BIM_{field.upper()}"
+        monkeypatch.setenv(variable, value)
+
+        with pytest.raises(ConfigurationError) as excinfo:
+            ConfigResolver().resolve(BimSettings)
+
+        message = str(excinfo.value)
+        assert field in message
+        assert "must not be empty" in message
+        assert variable in message
+
+    @pytest.mark.parametrize("value", ["", "  "])
+    @pytest.mark.parametrize(
+        "field",
+        ["path_zettelkasten", "path_archive", "path_projects", "path_daily", "path_articles"],
+    )
+    def test_rejects_an_empty_path_in_direct_construction(
+        self, field: str, value: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _isolate_env(tmp_path, monkeypatch)
+
+        with pytest.raises(ValidationError) as excinfo:
+            BimSettings(**{field: value})
+
+        message = str(excinfo.value)
+        assert field in message
+        assert "must not be empty" in message
+        assert f"BUVIS_BIM_{field.upper()}" in message
+
+    def test_accepts_a_path_variable_that_is_not_empty(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        _isolate_env(tmp_path, monkeypatch)
+        monkeypatch.setenv("BUVIS_BIM_PATH_ARCHIVE", "/srv/archive")
+        monkeypatch.setenv("BUVIS_BIM_PATH_DAILY", " /srv/daily ")
+
+        settings = ConfigResolver().resolve(BimSettings)
+
+        assert settings.path_archive == "/srv/archive"
+        assert settings.path_daily == " /srv/daily "
+        assert settings.path_zettelkasten == "~/bim/notes/"
+
+    def test_rejects_an_empty_path_in_yaml(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        _isolate_env(tmp_path, monkeypatch)
+        config_file = tmp_path / "bim-empty.yaml"
+        config_file.write_text('path_daily: ""\n', encoding="utf-8")
+
+        with pytest.raises(ConfigurationError) as excinfo:
+            ConfigResolver().resolve(BimSettings, config_path=config_file)
+
+        message = str(excinfo.value)
+        assert "path_daily" in message
+        assert str(config_file) in message
+        assert "must not be empty" in message
+
+    def test_empty_path_variable_stops_bim_before_the_command_runs(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _isolate_env(tmp_path, monkeypatch)
+        vault = tmp_path / "vault"
+        elsewhere = tmp_path / "elsewhere"
+        vault.mkdir()
+        elsewhere.mkdir()
+        note = vault / "20260101120000.md"
+        note.write_text("---\nid: 20260101120000\ntitle: Keep me\n---\nbody\n", encoding="utf-8")
+        monkeypatch.setenv("BUVIS_BIM_PATH_ZETTELKASTEN", str(vault))
+        monkeypatch.setenv("BUVIS_BIM_PATH_ARCHIVE", "")
+        monkeypatch.chdir(elsewhere)
+
+        result = CliRunner().invoke(cli, ["archive", str(note)])
+
+        assert result.exit_code == 1
+        assert "Configuration validation failed:" in result.output
+        assert (
+            "  path_archive: Value error, must not be empty; give a directory, or unset BUVIS_BIM_PATH_ARCHIVE"
+        ) in result.output
+        assert "path_archive" in result.output
+        assert "BUVIS_BIM_PATH_ARCHIVE" in result.output
+        assert "Traceback" not in result.output
+        assert note.exists()
+        assert list(elsewhere.iterdir()) == []
+
+    def test_empty_path_in_yaml_stops_bim_before_the_command_runs(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _isolate_env(tmp_path, monkeypatch)
+        vault = tmp_path / "vault"
+        elsewhere = tmp_path / "elsewhere"
+        vault.mkdir()
+        elsewhere.mkdir()
+        note = vault / "20260101120000.md"
+        note.write_text("---\nid: 20260101120000\ntitle: Keep me\n---\nbody\n", encoding="utf-8")
+        config_file = tmp_path / "buvis-bim.yaml"
+        config_file.write_text(f'path_zettelkasten: "{vault}"\npath_daily: ""\n', encoding="utf-8")
+        monkeypatch.chdir(elsewhere)
+
+        result = CliRunner().invoke(cli, ["--config", str(config_file), "archive", str(note)])
+
+        assert result.exit_code == 1
+        assert "Configuration validation failed:" in result.output
+        assert "path_daily" in result.output
+        assert str(config_file) in result.output
+        assert "must not be empty; give a directory, or unset BUVIS_BIM_PATH_DAILY" in result.output
+        assert "Traceback" not in result.output
+        assert note.exists()
+        assert list(elsewhere.iterdir()) == []

@@ -504,7 +504,7 @@ class TestMirrorSettingsLoad:
 
         assert (settings.mirrors, settings.mirror_articles_root) == ({}, "git")
 
-    def test_environment_replaces_the_whole_mirror_map(
+    def test_environment_overrides_one_mirror_root_and_keeps_the_others(
         self, home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _write_yaml(home / ".config" / "buvis" / "buvis-bim.yaml", {"mirrors": {"git": None, "scans": "/x"}})
@@ -513,7 +513,7 @@ class TestMirrorSettingsLoad:
 
         settings = ConfigResolver().resolve(BimSettings)
 
-        assert settings.mirrors == {"git": str(tmp_path / "env-mirror")}
+        assert settings.mirrors == {"git": str(tmp_path / "env-mirror"), "scans": "/x"}
 
     def test_loaded_roots_drive_the_resolver(self, home: Path) -> None:
         (home / "mirror" / "articles").mkdir(parents=True)

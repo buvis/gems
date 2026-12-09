@@ -46,6 +46,7 @@ class RescuePlan:
         moves: Entries where target exists but source is missing.
         duplicates: Entries where target and source have identical bytes.
         collisions: Entries where target and source differ (or one is a dir).
+        links: Existing symbolic links that incoming commits delete.
         skipped: Reason rescue was skipped, or None if planned successfully.
         error: Error that prevented planning, or None.
     """
@@ -53,6 +54,7 @@ class RescuePlan:
     moves: list[HostLink] = dataclasses.field(default_factory=list)
     duplicates: list[HostLink] = dataclasses.field(default_factory=list)
     collisions: list[HostLink] = dataclasses.field(default_factory=list)
+    links: list[HostLink] = dataclasses.field(default_factory=list)
     skipped: str | None = None
     error: str | None = None
 
@@ -68,7 +70,7 @@ def _classify_entry(root: Path, link: HostLink) -> str | None:
 
     if not target_path.exists() or target_path.is_symlink():
         return None
-    if not source_path.exists():
+    if not source_path.exists() and not source_path.is_symlink():
         return "move"
     if target_path.is_file() and source_path.is_file():
         if filecmp.cmp(target_path, source_path, shallow=False):
@@ -96,13 +98,13 @@ def plan_rescue(root: Path, git_service: DotGitService) -> RescuePlan:
     upstream_by_target = {link.target: link for link in upstream_links}
     deleted_paths = set(git_service.upstream_deleted_paths())
 
-    buckets: dict[str, list[HostLink]] = {"move": [], "duplicate": [], "collision": []}
+    buckets: dict[str, list[HostLink]] = {"move": [], "duplicate": [], "collision": [], "link": []}
 
     for deleted in deleted_paths:
         for target, link in upstream_by_target.items():
             if deleted != target and not deleted.startswith(target + "/"):
                 continue
-            kind = _classify_entry(root, link)
+            kind = "link" if deleted == target and (root / target).is_symlink() else _classify_entry(root, link)
             if kind is not None and link not in buckets[kind]:
                 buckets[kind].append(link)
             break
@@ -111,6 +113,7 @@ def plan_rescue(root: Path, git_service: DotGitService) -> RescuePlan:
         moves=buckets["move"],
         duplicates=buckets["duplicate"],
         collisions=buckets["collision"],
+        links=buckets["link"],
     )
 
 

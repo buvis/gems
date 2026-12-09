@@ -1,6 +1,6 @@
 # Project Capsule: buvis-gems
 
-Generated: 2026-11-29 (catchup: feature/merge-klyreon-to-bim, PRD 00152); prior 2026-11-24 (PRD 00151; master merged 2026-11-25, bringing the 2026-11-13 feature/config-local-layer-braid entries)
+Generated: 2026-11-29 (catchup: feature/merge-klyreon-to-bim, PRD 00152); prior 2026-11-24 (PRD 00151; master merged 2026-11-25, bringing the 2026-11-13 feature/config-local-layer-braid entries); master merged 2026-12-09, bringing the 2026-12-05 bugfix/empty-path-setting and feature/engram-port-settings entries
 
 ## Key Invariants
 - Commands return `CommandResult`; only `cli.py`/adapters render via `console`. No print/click.echo/logging.
@@ -47,13 +47,29 @@ Generated: 2026-11-29 (catchup: feature/merge-klyreon-to-bim, PRD 00152); prior 
 - Branch base `18429bfe`; 00150 is the first code on the branch (work range `dcae39be..d6d788f2`).
 
 Observations: 00150 converged at cycle 2; suite 8006 passed, 17 skipped at `d6d788f`. One deferred medium item (a plain `bim tx new` note with a multi-line title is written malformed) is in `autopilot/deferred/202611160850-deferred.json`; intake 00164 (UTC ids and the collision suffix in `bim tx`) is a separate open item. Sonnet reviewer lanes fail in sessions without `CLAUDE_CODE_OAUTH_TOKEN`.
+
+### bugfix/empty-path-setting (worktree `~/git/src/worktrees/gems/bugfix-empty-path-setting`), batch 202611291445
+- [x] 00158-empty-path-setting-uses-cwd-v1 (1 cycle, lane full, design skip): `BimSettings` rejects an empty/whitespace `path_*` value (env, YAML, direct) with `must not be empty; give a directory, or unset BUVIS_BIM_<FIELD>`. fctracker `transactions_dir` deliberately unchanged (empty default means "not configured"). Branch forked from master `dd7acbf5`. Review converged, 0 critical/high, 8 medium/low discarded (ledger in `reviews/00158-…-ledger.json`); nothing deferred. Suite 9269 passed, 17 skipped at 2d86b01d.
+
+- [x] 00237-bim-empty-path-test-gaps-v1 (batch 202612051216, 1 cycle, lane full, design skip): tests only, closes 00158 review rows R2/R3 (direct `BimSettings` construction, exact CLI diagnostics, YAML case through the CLI). No `src/` change. Review converged; 4 single-voice Bob M/L findings discarded; nothing deferred. Gate 9510 passed, 17 skipped at c006edb5. Follow-ups done, so draft PR #313 can go to review.
+
+Observations: batch scoped to this worktree's one PRD; Eve (fable) lens lost, codex probe unhealthy (`~/.codex/codex-hook` missing), Bob ran on codex anyway.
+- Backlog has duplicate sequence numbers (two 00157, 00158, 00160, 00161, 00162): select by full filename, never by number.
+
+### feature/engram-port-settings (worktree `~/git/src/worktrees/gems/engram-port`), batch 202611290908
+- [x] 00196-engram-port-settings-v1 (2 cycles; 9 single-voice medium/low review findings fixed in c7ab24e1, cherry-picked from `bugfix/engram-settings-review-followups`; PR #316) (port Phase 2): `EngramSettings(GlobalSettings)` replaces `config.toml` reads; legacy-only TOML prints YAML and exits 1 for operator commands only (`nudge`/`mcp` keep their contracts); autouse conftest tripwire keeps every engram test off the real `~/.local/share/engram` and closes hold stub 00175 (R7). Phase 1 (00174) merged to master as #302 (4ab0e4f8).
+- Branch is master + the PRD-start and catchup commits; origin/master a4724231 (bim UTC ids, unrelated) merged in on 2026-11-29.
+- #297 (2397ef56) runs every test with auto-update disabled, so `BUVIS_DEV_MODE=1` is no longer needed for the full suite on this branch.
+- Next phases queued in backlog: 00197 (Click CLI + contract tests), 00198 (release/cutover); both eligibility-gated on the previous phase landing on master.
+
 ### feature/bim-utc-ids (batch 202611231043, then batch 202611242230)
 - [x] 00161-bim-utc-ids-v1.md (1 cycle): ids are UTC digits of `date`; same-second collisions take seconds `60`-`99`, no sleep. Python and Rust changed together; parity tests pin them.
-- [x] 00162-bim-migrate-ids-to-utc-v1.md (3 cycles, batch 202611242230; cycle 3 capped, R1/R2 fixed outside the cap, 24 findings deferred and 12 hold stubs 00166-00177 minted, several duplicates of each other): standalone script in `docs/dev/project-management/spikes/bim-migrate-ids/`, no bim import, no CHANGELOG; gate is `uv run pytest docs/dev/project-management/spikes/bim-migrate-ids`. It restates the 00161 UTC rule instead of importing it.
+- [x] 00162-bim-migrate-ids-to-utc-v1.md (3 cycles, batch 202611242230; cycle 3 capped, R1/R2 fixed outside the cap, 24 findings deferred and 12 hold stubs 00166-00177 minted, several duplicates of each other; on 2026-11-29 the seven whose numbers master already used moved to 00200-00206): standalone script in `docs/dev/project-management/spikes/bim-migrate-ids/`, no bim import, no CHANGELOG; gate is `uv run pytest docs/dev/project-management/spikes/bim-migrate-ids`. It restates the 00161 UTC rule instead of importing it.
 - [ ] 00165 intake (Prague rule: naive dates read in a configured zone) carries verified findings R6/R7/R8 from the 00161 review ledger.
 - [ ] 00122, 00123, 00156-00160 in backlog (other features).
 
 Observations: the dot two-host pull tests error in the agent sandbox (fixture git commit exits 128); deferred in `deferred/202611231043-deferred.json`. Rebuild and sign the `_core` `.so` before parity tests.
+
 ### feature/engram-port (worktree `~/git/src/worktrees/gems/engram-port`), batch 202611250726
 - [x] 00174-engram-port-core-library-v1 (1 cycle; 10 tasks; 1356 ported tests + Windows lock tests, coverage 96.65%). 3 deferred items in `autopilot/deferred/202611250726-deferred.json`; hold stub 00175 (rebuild test touches the live user store dir). Full suite needs `BUVIS_DEV_MODE=1` while this branch's version trails PyPI (auto-updater execvp's pytest).
 - Was: 00174 (port Phase 1: copy buvis/engram e413696 `src/engram` -> `src/tools/engram`, tests -> `tests/tools/engram`, `engram` extra with exact pins, deferred console script in `check_tool_wiring.py`). Behavior parity is the contract: no string/SQL/cache-key/default-path change; tree-sitter pinned 0.26.1 because chunk output keys the production cache.
@@ -118,11 +134,24 @@ Observations: Batch drained; all four tasks completed, including the cycle-2 Tai
 2026-11-23 (topic "merge klyreon to bim" / "bim shared schema-checked LLM backends"): engram skipped by `autopilot catchup-probe`; no harvest, no query, no hits, no staleness stamp.
 
 2026-11-16 (topic "merge klyreon to bim" / "bim tiromex: format and foundation commands"): engram skipped by `autopilot catchup-probe`; no harvest, no query, no hits, no staleness stamp.
+
+2026-12-05: topic "bim empty path test gaps". Portfolio query only (worktree repo index not run): hits are the PRD itself (master copy `prds/backlog/00237-…:7-10`, 0.033) and its parent `00158-empty-path-setting-uses-cwd-v1.md:81-86` (0.016); two unrelated cellar transcripts. No staleness stamp taken.
+
+2026-11-29: topic "empty path setting / An empty BUVIS_BIM_PATH_* variable makes bim act on the working directory". engram skipped per `autopilot catchup-probe` (skip list: engram); no query, no hits, no staleness stamp. Source evidence: `audit-results/agoge-2026-11-23.md` finding 11.
+
+2026-11-29: topic `engram port settings Gems settings`. Repo and portfolio queries returned the same hits:
+- `gems/.../prds/backlog/00196-engram-port-settings-v1.md:7-10` — 0.0328, this PRD (indexed from the master checkout).
+- `gems/.../prds/hold/00195-engram-correct-operating-documentation-v1.md:48-53` — 0.0317, held QA PRD on install/config docs; overlaps the configuration.rst edit here, do not pull its behavior changes in.
+- `gems/.../prds/done/00174-engram-port-core-library-v1.md:31-34` — 0.0161, Phase 1 library port contract.
+- `gems/.../prds/backlog/00197-engram-port-click-cli-v1.md:1-6` — 0.0156, next phase.
+Staleness (`engram status --scope portfolio`, exit 1): memory stale=5; transcripts dead=13848; prd stale=1 dead=83; code stale=29 dead=66, skipped=2464, excluded=6273. Review harvest skipped: no new review files on this branch.
+
 2026-11-24: topic `bim migrate ids to utc one-off script`. Portfolio hits are the PRD itself (`prds/backlog/00162-bim-migrate-ids-to-utc-v1.md:6-21`, ~0.016) and the 00161 PRD (`:121-129`); no prior migration code exists. Repo index not run (worktree unregistered). GitHub: 2 open issues (#272, #273), PR #275 (config layer) open; master CI green 2026-11-24.
 
 2026-11-23: topic `bim utc ids note id collision suffix`. Portfolio hits are the PRD itself (`prds/backlog/00161-bim-utc-ids-v1.md:6`, `:38`, ~0.016) and transcripts of the feature/improve-bim-from-skill-experience sessions (PRD 00118, the local-time rule this PRD reverses). Repo-scope index and status were not run (worktree unregistered, as before).
+
 2026-11-25: topic `engram port core library`, portfolio query (repo scope not indexed for this worktree):
-- `gems/docs/dev/project-management/discovery/00161-engram-port-plan.md:179-189` — 0.0164, phase ordering of the port.
+- `gems/docs/dev/project-management/discovery/00163-engram-port-plan.md:179-189` — 0.0164, phase ordering of the port.
 - `engram/src/engram/cli.py:1-42` — 0.0164, the source CLI module context being ported.
 - `gems/docs/dev/project-management/prds/hold/00166-engram-bound-indexing-to-repositories-v1.md:74-80` (now 00188) — 0.0161, a held QA correction (do not apply here).
 - Two cellar transcript hits, unrelated.
@@ -146,6 +175,9 @@ Previous (2026-10-29): No topic this session: catchup ran on master with no `prd
 - 2026-11-24: issues #272/#273 open, PR #275 unreviewed. Renovate #292/#293 merged to master (latest master Test green). 28 unreleased master commits since `gems-v0.20.0`; master moved by dependency bumps only, nothing on bim paths.
 - 2026-11-23: issues #272/#273 still open, PR #275 still unreviewed. New Renovate PRs #292/#293 (svelte 5.58.1/5.59.0) both have a failing Test run; not on this branch's path. 26 unreleased master commits since `gems-v0.20.0`. This branch has no CI runs (pushes to non-master branches do not trigger test.yml).
 - 2026-11-16: 2 open issues (#272 braid config, #273 machine-local config layer), both closed by open PR #275 (`feature/config-local-layer-braid`, no reviews yet). Latest release `gems-v0.20.0`, 13 unreleased master commits. Latest master Test run green; no runs for this branch (test.yml runs only on master pushes and PRs to master).
+- 2026-12-05: 2 open issues (#325 sysup bracketed labels lost to Rich markup, #308 pre-existing bim tests). Open PRs: #313 (this branch, draft), #316 (engram settings), #322 (Renovate cryptography 51). 39 unreleased master commits since `gems-v0.21.0`. Latest master Test green; no failures on this branch.
+- 2026-11-29: 1 open issue (#308, three bim regression tests fail on macOS 3.13 for source frontmatter and a missing notes directory, pre-existing); 0 open PRs. Latest release `gems-v0.21.0` (2026-11-25), 20 unreleased master commits. Latest Test on master green.
+- 2026-11-29: 1 open issue (#308 bim: three regression tests fail, pre-existing on macOS 3.13); 1 open PR #306 (bim UTC ids, now merged to master as a4724231). Latest release `gems-v0.21.0` (2026-11-25), 17 unreleased master commits. Last master Test failure 45572023833 (2026-11-25, tools matrix); later master runs green; a new master Test is queued. No runs failed on feature/engram-port-settings.
 - 2026-11-23: 2 open issues (#272 braid config in buvis yaml, #273 config reads `~/.local/.config/buvis`), both covered by open PR #275 (`feature/config-local-layer-braid`, PRDs 00122-00135). Latest release `gems-v0.20.0` (2026-11-10), 26 unreleased master commits. Latest master Test run green; no failures on this branch. PR #275 brings parity test `test_id_cut_from_the_file_creation_time_is_local_wall_clock`, which 00161 must flip to UTC if it lands first.
 - 2026-11-25: 2 open issues (#272 braid config in buvis yaml, #273 loader reads `~/.local/.config/buvis`); 0 open PRs. Latest release `gems-v0.20.0` (2026-11-10), 29 unreleased master commits. Latest Test on master green. No runs on feature/engram-port.
 - 2026-11-13: 2 open issues (#272 braid config, #273 loader machine-local read path, both addressed on this branch). Open PR #275 (this branch -> master), no reviews; its Test run was queued at catchup. Latest release `gems-v0.20.0` (2026-11-10); 8 master commits since (Renovate frontend bumps #276-#278, muc #274). Master Test green. Remote branches: renovate/patch-all-non-major-dependencies, renovate/lock-file-maintenance, claude/python-3.15-wheels.

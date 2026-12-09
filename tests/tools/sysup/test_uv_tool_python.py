@@ -1,12 +1,18 @@
 from __future__ import annotations
 
 import subprocess
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
 
 from sysup.capabilities import CAPABILITIES
 from sysup.capabilities.uv_tool_python import UvToolPython
+
+
+@pytest.fixture(autouse=True)
+def _state_home(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
 
 
 class TestUvToolPython:
@@ -462,3 +468,40 @@ class TestUvToolPython:
     def test_bundled_registry_exposes_capability_without_inputs(self) -> None:
         assert isinstance(CAPABILITIES["uv-tool-python"], UvToolPython)
         assert UvToolPython().inputs == {}
+
+    def test_failed_move_is_deferred_then_retried_after_a_week(self, mocker, tmp_path) -> None:
+        root = tmp_path / "tools"
+        self._receipt(root, "alpha", python="3.13")
+        target = ("/bin/uv", "tool", "upgrade", "--python", "3.14", "alpha")
+        self._fake_run(mocker, root, outcomes={target: [(1, "no wheel")]})
+        assert next(iter(UvToolPython().run())).success is False
+
+        mocker.stopall()
+        mock_run = self._fake_run(mocker, root)
+        step = next(iter(UvToolPython().run()))
+        assert (step.success, step.status) == (True, "warned")
+        assert list(target) not in self._installs(mock_run)
+
+        path = tmp_path / "state" / "sysup" / "uv_tool_python_deferred.json"
+        path.write_text(f'{{"alpha|3.14": "{(date.today() - timedelta(days=8)).isoformat()}"}}')
+        mocker.stopall()
+        mock_run = self._fake_run(mocker, root)
+        step = next(iter(UvToolPython().run()))
+        assert (step.success, step.status) == (True, "ok")
+        assert list(target) in self._installs(mock_run)
+        assert "alpha|3.14" not in path.read_text()
+
+    def test_failed_move_is_deferred_even_when_rollback_also_fails(self, mocker, tmp_path) -> None:
+        root = tmp_path / "tools"
+        self._receipt(root, "alpha", python="3.13")
+        target = ("/bin/uv", "tool", "upgrade", "--python", "3.14", "alpha")
+        rollback = ("/bin/uv", "tool", "upgrade", "--python", "3.13", "alpha")
+        self._fake_run(mocker, root, outcomes={target: [(1, "no wheel")], rollback: [(1, "reinstall denied")]})
+        step = next(iter(UvToolPython().run()))
+        assert step.success is False
+
+        mocker.stopall()
+        mock_run = self._fake_run(mocker, root)
+        step = next(iter(UvToolPython().run()))
+        assert (step.success, step.status) == (True, "warned")
+        assert list(target) not in self._installs(mock_run)

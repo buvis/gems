@@ -553,7 +553,7 @@ def test_index_rebuild_preserves_findings_with_freshly_embedded_vectors(tmp_path
     def fake_embed(texts, entry):
         return [Vector(fresh_vector_values, entry.id, 4) for _ in texts]
 
-    monkeypatch.setattr("engram.cli.DEFAULT_DB_PATH", fake_db_path)
+    monkeypatch.setattr("engram.cli._db_path", lambda: fake_db_path)
     monkeypatch.setattr("engram.cli.load_config", lambda *a, **k: config)
     monkeypatch.setattr("engram.cli.embed", fake_embed)
     monkeypatch.setattr(
@@ -594,7 +594,7 @@ def test_index_rebuild_succeeds_with_zero_findings_when_no_existing_database(tmp
     def fake_embed(texts, entry):
         return [Vector([9.0, 9.0, 9.0, 9.0], entry.id, 4) for _ in texts]
 
-    monkeypatch.setattr("engram.cli.DEFAULT_DB_PATH", fake_db_path)
+    monkeypatch.setattr("engram.cli._db_path", lambda: fake_db_path)
     monkeypatch.setattr("engram.cli.load_config", lambda *a, **k: config)
     monkeypatch.setattr("engram.cli.embed", fake_embed)
     monkeypatch.setattr(
@@ -638,7 +638,7 @@ def test_index_rebuild_reports_failure_when_findings_preservation_fails(tmp_path
     def failing_embed(texts, entry):
         raise RuntimeError("embedding server unreachable")
 
-    monkeypatch.setattr("engram.cli.DEFAULT_DB_PATH", fake_db_path)
+    monkeypatch.setattr("engram.cli._db_path", lambda: fake_db_path)
     monkeypatch.setattr("engram.cli.load_config", lambda *a, **k: config)
     monkeypatch.setattr("engram.cli.embed", failing_embed)
     monkeypatch.setattr(
@@ -679,7 +679,7 @@ def test_index_rebuild_failure_leaves_existing_database_untouched(tmp_path, monk
     def failing_embed(texts, entry):
         raise RuntimeError("embedding server unreachable")
 
-    monkeypatch.setattr("engram.cli.DEFAULT_DB_PATH", fake_db_path)
+    monkeypatch.setattr("engram.cli._db_path", lambda: fake_db_path)
     monkeypatch.setattr("engram.cli.load_config", lambda *a, **k: config)
     monkeypatch.setattr("engram.cli.embed", failing_embed)
     monkeypatch.setattr(
@@ -724,7 +724,7 @@ def test_index_rebuild_failure_removes_temporary_rebuild_database(tmp_path, monk
     def failing_embed(texts, entry):
         raise RuntimeError("embedding server unreachable")
 
-    monkeypatch.setattr("engram.cli.DEFAULT_DB_PATH", fake_db_path)
+    monkeypatch.setattr("engram.cli._db_path", lambda: fake_db_path)
     monkeypatch.setattr("engram.cli.load_config", lambda *a, **k: config)
     monkeypatch.setattr("engram.cli.embed", failing_embed)
     monkeypatch.setattr(

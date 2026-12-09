@@ -46,6 +46,8 @@ Configuration
 Env vars: ``BUVIS_BIM_PATH_ZETTELKASTEN``, ``BUVIS_BIM_PATH_ARCHIVE``,
 ``BUVIS_BIM_PATH_PROJECTS``, ``BUVIS_BIM_PATH_DAILY``, ``BUVIS_BIM_PATH_ARTICLES``,
 ``BUVIS_BIM_MIRRORS__<NAME>``, ``BUVIS_BIM_MIRROR_ARTICLES_ROOT``.
+An empty value for a path setting is a configuration error; unset the variable
+to use the config file or the default.
 
 Mirror roots
 ~~~~~~~~~~~~
@@ -72,8 +74,8 @@ files merge per key:
 - A root name starts with a letter or digit, holds only letters, digits,
   ``-`` and ``_``, and does not end with ``-``. A path is absolute or starts
   with ``~``. Anything else fails when the config loads.
-- An env var ``BUVIS_BIM_MIRRORS__<NAME>=/path`` replaces the whole
-  ``mirrors`` map, not one key: the roots from the config files are dropped.
+- An env var ``BUVIS_BIM_MIRRORS__<NAME>=/path`` sets that one root. The
+  other roots from the config files are kept.
 - A root counts only when its directory exists now. A root that is ``null``,
   absent from the map, or not a directory is *not on this host*. Every bim
   command still runs on such a host; only the commands that need the root

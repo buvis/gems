@@ -13,11 +13,11 @@ from engram.client import (
     EmbeddingModelIdentityError,
     EmbeddingPreflightError,
     EmbeddingServerError,
-    load_config,
 )
 from engram.corpora import GITA_REPOS_CSV
 from engram.harvest import _resolve_repo_for_path
 from engram.query import Pointer, query
+from engram.settings import load_config
 from engram.store import Scope, StoreModelMismatchError, open_store
 
 Search = Callable[[str, str, int], list[Pointer]]
