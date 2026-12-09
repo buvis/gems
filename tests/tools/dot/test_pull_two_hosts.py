@@ -52,8 +52,10 @@ class TestTwoHostLocalizeAndPull:
         assert not result.success
         assert "could not restore link" in result.error
         assert target.readlink() == Path("other")
-        backups = list(tmp_path.glob(".dot-link-*/link"))
+        # Python 3.11 glob skips a dangling symlink as its last component, so list the directories.
+        backups = [directory / "link" for directory in tmp_path.glob(".dot-link-*")]
         assert len(backups) == 1
+        assert backups[0].is_symlink()
         assert backups[0].readlink() == Path("original")
 
     def test_pull_preserves_existing_host_link_and_its_contents(self, two_host_setup: tuple[Path, Path, Path]) -> None:
