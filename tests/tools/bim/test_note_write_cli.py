@@ -406,3 +406,87 @@ class TestCreateScriptingContract:
         assert outcome.exit_code == 1
         assert json.loads(outcome.output) == {"error": "--list cannot be combined with --json"}
         mock_templates.assert_not_called()
+
+
+@contextmanager
+def _interactive_create(tmp_path: Path) -> Iterator[MagicMock]:
+    with (
+        patch(
+            "bim.note_write_cli.get_settings",
+            return_value=MagicMock(
+                path_zettelkasten=str(tmp_path),
+                path_projects=str(tmp_path / "projects"),
+                path_daily=str(tmp_path / "daily"),
+                path_articles=str(tmp_path / "articles"),
+            ),
+        ),
+        patch("bim.dependencies.get_repo"),
+        patch("bim.dependencies.get_hook_runner"),
+        patch("bim.dependencies.get_formatter"),
+        patch("bim.tui.create_note.CreateNoteApp") as mock_app,
+    ):
+        yield mock_app
+
+
+class TestCreateInteractiveDispatchValidation:
+    """-a key=value must be rejected when the key isn't a question of the chosen
+    template, even when no --title is given and the command would otherwise
+    launch the interactive TUI instead of the scripted path.
+    """
+
+    def test_rejects_undeclared_answer_key_without_title(self, runner, tmp_path):
+        with _interactive_create(tmp_path) as mock_app:
+            outcome = runner.invoke(cli, ["create", "-t", "note", "-a", "web=https://x"])
+
+        assert outcome.exit_code == 1
+        assert "web" in outcome.output
+        mock_app.assert_not_called()
+
+    def test_rejects_answer_key_that_is_a_prefix_of_a_declared_question(self, runner, tmp_path):
+        # "loc" is a near-miss of the real "location" question on meeting-minutes:
+        # it must not match via prefix/substring comparison.
+        with _interactive_create(tmp_path) as mock_app:
+            outcome = runner.invoke(cli, ["create", "-t", "meeting-minutes", "-a", "loc=webex"])
+
+        assert outcome.exit_code == 1
+        assert "loc" in outcome.output
+        mock_app.assert_not_called()
+
+    def test_rejects_when_one_of_several_answer_keys_is_undeclared(self, runner, tmp_path):
+        with _interactive_create(tmp_path) as mock_app:
+            outcome = runner.invoke(
+                cli,
+                ["create", "-t", "meeting-minutes", "-a", "location=webex", "-a", "web=https://x"],
+            )
+
+        assert outcome.exit_code == 1
+        assert "web" in outcome.output
+        mock_app.assert_not_called()
+
+    def test_declared_answer_key_still_dispatches_to_tui_without_title(self, runner, tmp_path):
+        with _interactive_create(tmp_path) as mock_app:
+            outcome = runner.invoke(
+                cli,
+                ["create", "-t", "meeting-minutes", "-a", "location=webex"],
+                catch_exceptions=False,
+            )
+
+        assert outcome.exit_code == 0
+        mock_app.return_value.run.assert_called_once_with()
+        assert mock_app.call_args.kwargs["extra_answers"] == {"location": "webex"}
+
+    def test_scripted_path_still_rejects_undeclared_answer_key_with_title(self, runner, tmp_path):
+        result = CommandResult(
+            success=False,
+            error="template 'note' has no question 'web'; use --backmatter web=... for a backmatter link",
+        )
+        with (
+            _scripted_create(tmp_path, result),
+            patch("bim.note_write_cli.console.failure") as mock_failure,
+        ):
+            outcome = runner.invoke(cli, ["create", "-t", "note", "-a", "web=https://x", "--title", "T"])
+
+        assert outcome.exit_code == 1
+        mock_failure.assert_called_once_with(
+            "template 'note' has no question 'web'; use --backmatter web=... for a backmatter link"
+        )
