@@ -37,24 +37,39 @@ class TestBackmatterWrite:
     @pytest.mark.parametrize(
         ("backmatter", "expected"),
         [
-            ({"video": "  https://y  "}, {"- video:: https://y"}),
-            ({"web": "https://x\n"}, {"- web:: https://x"}),
-            ({"web": "https://x", "src-2": "file:///a b"}, {"- web:: https://x", "- src-2:: file:///a b"}),
-            ({"0-a": "v", "a1": "w"}, {"- 0-a:: v", "- a1:: w"}),
+            ({"video": "  https://y  "}, ["- video:: https://y"]),
+            ({"web": "https://x\n"}, ["- web:: https://x"]),
+            ({"web": "https://x", "src-2": "file:///a b"}, ["- web:: https://x", "- src-2:: file:///a b"]),
+            ({"0-a": "v", "a1": "w"}, ["- 0-a:: v", "- a1:: w"]),
+            ({"web": " https://x ", "video": "v"}, ["- web:: https://x", "- video:: v"]),
+            ({"zz": "\tz\t", "aa": " a ", "mm": "m"}, ["- zz:: z", "- aa:: a", "- mm:: m"]),
         ],
-        ids=["strips-value", "strips-trailing-newline", "two-entries", "digit-keys"],
+        ids=["strips-value", "strips-trailing-newline", "two-entries", "digit-keys", "strips-first", "input-order"],
     )
     def test_create_writes_each_backmatter_entry_stripped(
-        self, scratch_vault: ScratchVault, backmatter: dict[str, str], expected: set[str]
+        self, scratch_vault: ScratchVault, backmatter: dict[str, str], expected: list[str]
     ) -> None:
         params = CreateNoteParams(zettel_type="note", title="T", backmatter=backmatter)
 
         result = create_command(scratch_vault, params).execute()
 
         assert result.success is True, result.error
-        lines = backmatter_lines(Path(result.metadata["path"]).read_text())
-        assert len(lines) == len(expected)
-        assert set(lines) == expected
+        assert backmatter_lines(Path(result.metadata["path"]).read_text()) == expected
+
+    @pytest.mark.parametrize("dry_run", [False, True], ids=["saved", "dry-run"])
+    def test_backmatter_works_for_a_template_not_named_note(self, scratch_vault: ScratchVault, dry_run: bool) -> None:
+        class ProjectTemplate(NoteTemplate):
+            name = "project"
+
+        params = CreateNoteParams(
+            zettel_type="note", title="T", backmatter={"web": " https://x ", "video": "v"}, dry_run=dry_run
+        )
+
+        result = create_command(scratch_vault, params, ProjectTemplate()).execute()
+
+        assert result.success is True, result.error
+        content = result.metadata["content"] if dry_run else Path(result.metadata["path"]).read_text()
+        assert backmatter_lines(content) == ["- web:: https://x", "- video:: v"]
 
     @pytest.mark.parametrize("backmatter", [None, {}], ids=["none", "empty"])
     def test_create_without_backmatter_writes_no_link(
@@ -89,7 +104,10 @@ class TestBackmatterWrite:
 
 
 class TestBackmatterValidation:
-    @pytest.mark.parametrize("key", ["Web Link", "Web", "web ", "-web", "", "web/x"])
+    @pytest.mark.parametrize(
+        "key",
+        ["Web Link", "Web", "web ", "-web", "", "web/x", "a:b", "a::b", "web.x", "wéb", "web\n", "web\t", "a=b"],
+    )
     def test_bad_backmatter_key_fails(self, scratch_vault: ScratchVault, key: str) -> None:
         params = CreateNoteParams(zettel_type="note", title="T", backmatter={key: "x"})
 
@@ -108,13 +126,33 @@ class TestBackmatterValidation:
         assert result.error == KEY_ERROR.format(key="my_key")
         assert written_notes(scratch_vault) == []
 
-    def test_one_bad_key_among_good_ones_fails(self, scratch_vault: ScratchVault) -> None:
-        params = CreateNoteParams(zettel_type="note", title="T", backmatter={"web": "https://x", "my_key": "y"})
+    @pytest.mark.parametrize(
+        "backmatter",
+        [{"web": "https://x", "my_key": "y"}, {"my_key": "y", "web": "https://x"}, {"a": "1", "B": "2", "c": "3"}],
+        ids=["bad-last", "bad-first", "bad-middle"],
+    )
+    def test_one_bad_key_among_good_ones_fails(self, scratch_vault: ScratchVault, backmatter: dict[str, str]) -> None:
+        params = CreateNoteParams(zettel_type="note", title="T", backmatter=backmatter)
+
+        result = create_command(scratch_vault, params).execute()
+
+        bad = next(key for key in backmatter if key in ("my_key", "B"))
+        assert result.success is False
+        assert result.error == KEY_ERROR.format(key=bad)
+        assert written_notes(scratch_vault) == []
+
+    @pytest.mark.parametrize(
+        "backmatter",
+        [{"web": "a\nb", "video": "v"}, {"web": " ", "video": "v"}, {"video": "v", "web": "", "src": "s"}],
+        ids=["multiline-first", "empty-first", "empty-middle"],
+    )
+    def test_one_bad_value_among_good_ones_fails(self, scratch_vault: ScratchVault, backmatter: dict[str, str]) -> None:
+        params = CreateNoteParams(zettel_type="note", title="T", backmatter=backmatter)
 
         result = create_command(scratch_vault, params).execute()
 
         assert result.success is False
-        assert result.error == KEY_ERROR.format(key="my_key")
+        assert result.error == VALUE_ERROR.format(key="web")
         assert written_notes(scratch_vault) == []
 
     @pytest.mark.parametrize(("key", "value"), [("web", "a\nb"), ("video", "a\r\nb"), ("web", "a\rb")])
@@ -137,13 +175,26 @@ class TestBackmatterValidation:
         assert result.error == VALUE_ERROR.format(key=key)
         assert written_notes(scratch_vault) == []
 
-    def test_invalid_backmatter_fails_in_dry_run(self, scratch_vault: ScratchVault) -> None:
-        params = CreateNoteParams(zettel_type="note", title="T", backmatter={"web": " "}, dry_run=True)
+    @pytest.mark.parametrize(
+        ("backmatter", "error"),
+        [
+            ({"web": " "}, VALUE_ERROR.format(key="web")),
+            ({"Web": "x"}, KEY_ERROR.format(key="Web")),
+            ({"my_key": "x", "web": "y"}, KEY_ERROR.format(key="my_key")),
+            ({"video": "a\nb", "web": "y"}, VALUE_ERROR.format(key="video")),
+        ],
+        ids=["empty-value", "bad-key", "bad-key-first", "multiline-first"],
+    )
+    def test_invalid_backmatter_fails_in_dry_run(
+        self, scratch_vault: ScratchVault, backmatter: dict[str, str], error: str
+    ) -> None:
+        params = CreateNoteParams(zettel_type="note", title="T", backmatter=backmatter, dry_run=True)
 
         result = create_command(scratch_vault, params).execute()
 
         assert result.success is False
-        assert result.error == VALUE_ERROR.format(key="web")
+        assert result.error == error
+        assert written_notes(scratch_vault) == []
 
 
 class TestUndeclaredAnswers:
@@ -155,6 +206,20 @@ class TestUndeclaredAnswers:
         assert result.success is False
         assert result.error == "template 'note' has no question 'web'; use --backmatter web=... for a backmatter link"
         assert list(scratch_vault[0].rglob("*.md")) == []
+        assert written_notes(scratch_vault) == []
+
+    @pytest.mark.parametrize(("name", "key"), [("note", "web"), ("project", "video")])
+    def test_undeclared_answer_fails_in_dry_run(self, scratch_vault: ScratchVault, name: str, key: str) -> None:
+        template = NoteTemplate()
+        template.name = name
+        params = CreateNoteParams(zettel_type="note", title="T", extra_answers={key: "https://x"}, dry_run=True)
+
+        result = create_command(scratch_vault, params, template).execute()
+
+        assert result.success is False
+        assert result.error == (
+            f"template '{name}' has no question '{key}'; use --backmatter {key}=... for a backmatter link"
+        )
         assert written_notes(scratch_vault) == []
 
     @pytest.mark.parametrize(
