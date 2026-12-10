@@ -99,7 +99,13 @@ docs = ["sphinx>=8,<10", "sphinx-rtd-theme>=3.0.2,<4"]
 constraint-dependencies = ["oauthlib>=4.0.0"]
 
 [tool.hatch.build.targets.wheel]
-artifacts = ["*.so", "*.pyd"]
+# The frontend builds are gitignored, so hatch ships them only as artifacts.
+artifacts = [
+  "*.so",
+  "*.pyd",
+  "src/tools/bim/commands/serve/static/**",
+  "src/tools/postup/adapters/web/frontend/build/**",
+]
 packages = [
   "src/lib/buvis",
   "src/tools/backup",
@@ -170,7 +176,7 @@ namespace_packages = true
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["jira.*", "inflection.*", "win32com.*", "ffmpeg.*", "ping3.*", "buvis.pybase.zettel._core", "tomli", "slugify", "markdownify", "sqlite_vec", "tree_sitter_language_pack"]
+module = ["jira.*", "inflection.*", "win32com.*", "ffmpeg.*", "ping3.*", "buvis.pybase.zettel._core", "slugify", "markdownify", "sqlite_vec", "tree_sitter_language_pack"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

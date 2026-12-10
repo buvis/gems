@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -77,10 +79,31 @@ class CommandPull:
         rescued = plan.moves + plan.duplicates + plan.collisions
         rescued_sources = [e.source for e in rescued]
         # Rescued targets now show as local deletions; divergence must not restore HEAD over them.
-        rescued_targets = [e.target for e in rescued]
+        rescued_targets = [e.target for e in rescued + plan.links]
 
-        # Execute pull; plan() already fetched.
-        pull_result = self.dot_git_service.pull(passphrase=passphrase, exclude=rescued_targets, fetched=True)
+        saved_links: list[tuple[Path, Path]] = []
+        try:
+            for entry in plan.links:
+                target = self._root / entry.target
+                directory = Path(tempfile.mkdtemp(prefix=".dot-link-", dir=target.parent))
+                backup = directory / "link"
+                try:
+                    target.rename(backup)
+                except OSError:
+                    directory.rmdir()
+                    raise
+                saved_links.append((target, backup))
+            pull_result = self.dot_git_service.pull(passphrase=passphrase, exclude=rescued_targets, fetched=True)
+        except OSError as exc:
+            pull_result = CommandResult(success=False, error=f"could not preserve host link: {exc}")
+        finally:
+            link_errors = self._restore_links(saved_links)
+        if link_errors:
+            return CommandResult(
+                success=False,
+                error="; ".join(filter(None, [pull_result.error, *link_errors])),
+                warnings=list(pull_result.warnings),
+            )
         if not pull_result.success:
             error = pull_result.error or "Pull failed"
             if rescued_sources:
@@ -107,3 +130,23 @@ class CommandPull:
             info=info,
             warnings=warnings,
         )
+
+    @staticmethod
+    def _restore_links(saved_links: list[tuple[Path, Path]]) -> list[str]:
+        errors: list[str] = []
+        for target, backup in saved_links:
+            try:
+                original = os.readlink(backup)
+                if target.is_symlink():
+                    current = os.readlink(target)
+                    if os.path.normpath(os.path.join(target.parent, current)) != os.path.normpath(
+                        os.path.join(target.parent, original)
+                    ):
+                        raise FileExistsError("a different link appeared during pull")
+                else:
+                    os.symlink(original, target, target_is_directory=(target.parent / original).is_dir())
+                backup.unlink()
+                backup.parent.rmdir()
+            except OSError as exc:
+                errors.append(f"{target}: could not restore link; saved at {backup}: {exc}")
+        return errors

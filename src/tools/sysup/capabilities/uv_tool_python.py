@@ -149,6 +149,7 @@ class UvToolPython:
         if error is None:
             _DEFERRALS.clear(key)
             return StepResult(label, success=True)
+        _DEFERRALS.record(key)
         # uv deletes the whole tool directory, receipt included, before it syncs the new environment.
         if saved is not None and not receipt.exists():
             try:
@@ -160,7 +161,6 @@ class UvToolPython:
             rollback.extend(["--python", old])
         recovery = _run_install([*rollback, tool])
         if recovery is None:
-            _DEFERRALS.record(key)
             state = f"kept on python {old}" if old else "kept unpinned"
         else:
             state = f"reinstall on python {old} also failed" if old else "unpinned reinstall also failed"

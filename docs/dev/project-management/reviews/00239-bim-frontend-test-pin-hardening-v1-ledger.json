@@ -1,0 +1,26 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The new test passes against the pre-change code, so the replay's [MECH] flag fires. This is by design: it pins state that already holds (script value and the one `date-widget.test.mjs`), and it fails if either one changes. The diff and review artifacts do not record the two scratch mutations the PRD task asked for (script value changed, glob suffix changed), so the fail-first claim is unverified from the diff alone.",
+    "file": "tests/dev/test_ci_workflow.py",
+    "reason": "verified: the [MECH] pass at base is a pin on state that already holds (PRD 00239 adds a test and no production code); the coordinator replay (docs/dev/tmp/review_replay_00239.py) records both independent scratch mutations at HEAD, scripts.test set to `true` and date-widget.test.mjs renamed to .test.js, each failing the new test, plus a glob-suffix script change and a move out of src/; all four pass the base test file, so the new test pins both PRD gaps"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Task 1 says to record two scratch mutations. The script `docs/dev/tmp/mutate_00239.sh` exists, but its output appears in neither the commit message nor the review context. Static reading shows mutation 1 (`scripts.test` set to `true`) breaks line 191 and mutation 2 (`.test.mjs` renamed to `.test.js`) empties the `rglob` on line 192. The runs themselves are not on record.",
+    "file": "tests/dev/test_ci_workflow.py",
+    "reason": "single-voice (Bob); resolved by the review-1 record: both mutations ran in scratch copies and failed the new test (coordinator replay, docs/dev/tmp/review_replay_00239.py)"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Cannot statically verify: Success Criterion 3 says the `frontend (bim)` job log for step \"Test frontend\" shows `tests 2`, `pass 2`, `fail 0`. That step only runs after the PR to master opens.",
+    "file": ".github/workflows/test.yml",
+    "reason": "single-voice (Bob); the BIM CI log check is the outer controller's post-push item by design (operator instruction for 00239), not a review-cycle task"
+  }
+]

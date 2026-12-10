@@ -1,0 +1,34 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`_ZonedZettel` has no direct test for its new contract. Nothing checks that assigning an attribute raises `AttributeError`, that an unknown attribute still raises through `__getattr__`, or that `repr` returns `_ZonedZettel(...)`. The docs added in this diff also claim `.data` and `get_data()` stay raw (UTC), and no test pins that claim. A small test would fix both gaps. It would also flag the change when PRD 00245 flips the `.data` behaviour on purpose.",
+    "file": "tests/tools/bim/test_query.py:447",
+    "reason": "single-voice (Alice); overlaps R4 (Bob) but the two rows cite different files. Low reach: __slots__ already refuses assignment to every name but _zettel (docs/dev/tmp/check_00243_view_copy.py), and the .data/get_data() raw claim is the behavior backlog PRD 00245 changes and must pin with its own tests"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The read-only contract of `_ZonedZettel` has no test. No test assigns through a view, and removing `__setattr__` would fail nothing. The override also adds little: `__slots__ = (\"_zettel\",)` already blocks assignment to any other name, so the override only stops reassignment of `_zettel`. It also makes `copy.copy`/`copy.deepcopy` of a view raise, because `copy._reconstruct` restores slot state with `setattr`. The design note says copying should be safe (\"no recursion on copy\"), so this goes against its intent.",
+    "file": "src/lib/buvis/pybase/zettel/application/use_cases/query_zettels_use_case.py",
+    "reason": "single-voice (Bob, Claude fallback); copy raising is true (docs/dev/tmp/check_00243_view_copy.py) but nothing on the query path copies a view (rg finds copy only in src/tools/bim/tui/edit_note.py), and the design's 'no recursion on copy' note is about __getattr__ recursion, not copy support"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "A method called on a lookup note (for example `other[0].get_data()` or any other method) returns raw UTC values, because `__getattr__` only converts what attribute reads return, not what method calls return. The PRD only requires property reads like `.date`, and the docs state the `.data` and `get_data()` limit. A custom note method that returns a datetime would still show UTC.",
+    "file": "src/lib/buvis/pybase/zettel/application/use_cases/query_zettels_use_case.py:258",
+    "reason": "single-voice (Blake); the design scopes the view to Zettel properties, the docs state the limit, and backlog PRD 00245 owns lookup-note .data/get_data() dates"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The docs contradict themselves. Line 555 still says the lookup is a `list[Zettel]` variable, and line 664 still says \"lists of full Zettel objects\". The next sentence then says that inside expressions they are read-only views, but lookups only exist inside expressions. \"Read-only\" also overstates it: `replace_data()`, `migrate()`, `ensure_consistency()` and the shared `.data` ZettelData still change the stored note through the view.",
+    "file": "docs/source/bim-query-examples.md",
+    "reason": "single-voice (Bob, Claude fallback); true in part (read-only means attribute assignment only), and backlog PRD 00245 rewrites the same lookup-note docs lines when it changes .data/get_data()"
+  }
+]

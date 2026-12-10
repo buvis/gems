@@ -1,7 +1,7 @@
 """FastAPI application factory for ``postup serve``.
 
-Builds the app that serves the committed SvelteKit build
-(``adapters/web/frontend/build/``, shipped from PRD 00065/00066) and the live
+Builds the app that serves the SvelteKit build
+(``adapters/web/frontend/build/``, made by ``hatch_build.py``) and the live
 payload plane. Mirrors the ``bim serve`` app-factory pattern: security wired
 first (``TrustedHostMiddleware`` + per-process token via
 :func:`install_security`), the API + SSE routers mounted under ``/api``, the

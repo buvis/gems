@@ -4,7 +4,7 @@ model_tier_rationale: docs-only change, one sentence replaced with exact text, c
 ---
 # `bim.rst` still says a failed command exits 0 "matching the rest of the bim CLI"
 
-Source: agoge run 2026-11-23, finding 21 of 21 (LOW, confirmed, lane wendy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md`.
+Source: agoge run 2026-11-23, finding 21 of 21 (LOW, confirmed, lane wendy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md` (link-ok: the report was not kept; it was never committed).
 
 ## Problem
 

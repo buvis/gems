@@ -5,7 +5,7 @@ model_tier_rationale: Two call sites get one named helper; every check fails lou
 ---
 # `bim doc rules validate` shows a mangled error for a malformed `issuers.yml`
 
-Source: agoge run 2026-11-23, finding 15 of 21 (LOW, verified, lane wendy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md`.
+Source: agoge run 2026-11-23, finding 15 of 21 (LOW, verified, lane wendy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md` (link-ok: the report was not kept; it was never committed).
 
 ## Problem
 
