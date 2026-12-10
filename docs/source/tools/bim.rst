@@ -69,8 +69,14 @@ configured zone. For example, ``9999-12-31T23:59:59Z`` in ``Europe/Prague``
 would be year 10000, and ``0001-01-01T00:00:00Z`` in ``America/Chicago`` would
 be year 0. bim then reports an error that names the date and the zone:
 ``bim query`` fails, the web UI's query and note views get HTTP 422, and a save
-(``bim edit``) leaves the note unchanged. To fix it, correct the value or
-choose a zone (``id_naive_timezone``) that can show it.
+(``bim edit``) leaves the note unchanged. ``bim show``, ``bim format``,
+``bim archive``, ``bim import`` and ``bim sync`` also report the error and
+leave the note unchanged. ``bim sync`` stops before it calls Jira, and with
+several notes the other notes still go through. ``-Q``/``-q`` note selection
+and the ``bim query`` refresh check report it too. The TUI edit and create
+previews show the error in place of the preview, and the web UI's
+``format``, ``archive`` and ``import`` actions get HTTP 422. To fix it,
+correct the value or choose a zone (``id_naive_timezone``) that can show it.
 
 Before you downgrade to a bim release without this setting, remove
 ``id_naive_timezone`` from ``buvis-bim.yaml`` (older releases reject unknown
