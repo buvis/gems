@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
-from .format import Assent, Relation, TxNote, WikiLink, format_links, parse_links, parse_note
+from .format import Assent, Relation, TxNote, WikiLink, format_links, parse_links, parse_note, scalar_text
 from .paths import confine
 from .payload import ConflictEntry, ConflictShape
 from .render import link_for
@@ -100,13 +100,13 @@ def require_claim(note: TxNote, claim: str | None, *, what: str) -> None:
         return
     claims = note.data.metadata.get("claims")
     items = claims if isinstance(claims, list) else []
-    ids = {str(item["id"]) for item in items if isinstance(item, dict) and "id" in item}
+    ids = {scalar_text(item["id"]) for item in items if isinstance(item, dict) and "id" in item}
     if claim not in ids:
         raise TargetError(f"{what}: claim {claim!r} is not on {note.path}")
 
 
 def _title(data: ZettelData) -> str:
-    return str(data.metadata["title"])
+    return scalar_text(data.metadata["title"])
 
 
 def _add_link(data: ZettelData, relation: Relation, link: WikiLink) -> None:

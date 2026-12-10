@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
 
-from .format import FORBIDDEN_TAGS, WikiLink, format_links, parse_note, serialize
+from .format import FORBIDDEN_TAGS, WikiLink, format_links, parse_note, scalar_text, serialize
 from .paths import iter_note_files
 from .validator import validate_note
 
@@ -168,7 +168,7 @@ def render_edit(
     """
     old = existing.data.metadata.get("claims")
     old_claims = old if isinstance(old, list) else []
-    old_ids = {str(claim["id"]) for claim in old_claims if isinstance(claim, dict) and "id" in claim}
+    old_ids = {scalar_text(claim["id"]) for claim in old_claims if isinstance(claim, dict) and "id" in claim}
     lost = sorted((old_ids & referenced_claims) - {claim.id for claim in edit.claims})
     if lost:
         raise RenderError(f"{existing.path}: edit drops claim ids named by a doubt target: {', '.join(lost)}")

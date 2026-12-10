@@ -8,6 +8,8 @@ from datetime import date, datetime
 from enum import Enum
 from typing import TYPE_CHECKING
 
+from buvis.pybase.zettel.naive_timezone import CalendarDate
+
 from bim.shared.mirrors import MIRROR_PREFIX
 
 from .paths import to_vault_rel
@@ -224,6 +226,11 @@ def h1_titles(body: str) -> list[str]:
 def body_lines(body: str) -> list[str]:
     """Return the non-blank lines of the body."""
     return [line for line in body.splitlines() if line.strip()]
+
+
+def scalar_text(value: object) -> str:
+    """Return a front-matter value as text; an unquoted date-only value gives its date (``2026-04-11``)."""
+    return value.date().isoformat() if isinstance(value, CalendarDate) else str(value)
 
 
 def as_datetime(value: object) -> datetime | None:

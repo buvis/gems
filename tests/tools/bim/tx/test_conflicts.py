@@ -228,6 +228,14 @@ class TestRequireClaim:
         with pytest.raises(TargetError):
             require_claim(only_c1, "c2", what="conflict target")
 
+    def test_date_only_claim_id_matches_its_date_text(self) -> None:
+        # export-claims shows an unquoted date-only id as 2026-04-12, so a target names it that way.
+        text = tiromex_concept(
+            ACCEPTED_ID, ACCEPTED_TITLE, assent="accepted", claims=[("2026-04-12", "One.")], citation="m:a"
+        )
+
+        assert require_claim(parse_note(text, ACCEPTED), "2026-04-12", what="doubt target") is None
+
     @pytest.mark.parametrize(
         ("claim", "what"),
         [("c3", "conflict target"), ("c", "doubt target"), ("c12", "new claim"), ("C1", "conflict target")],

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from .format import Assent, Lifecycle, NoteKind
+from .format import Assent, Lifecycle, NoteKind, scalar_text
 
 if TYPE_CHECKING:
     from .format import TxNote
@@ -44,8 +44,8 @@ def collect_claims(notes: list[TxNote]) -> list[dict[str, object]]:
                 "zettel": note.path,
                 "assent": assent,
                 "lifecycle": lifecycle,
-                "claim_id": str(claim["id"]),
-                "statement": str(claim["statement"]),
+                "claim_id": scalar_text(claim["id"]),
+                "statement": scalar_text(claim["statement"]),
             }
             for claim in claims
             if isinstance(claim, dict) and _filled(claim, "id") and _filled(claim, "statement")

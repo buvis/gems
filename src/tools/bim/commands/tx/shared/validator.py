@@ -38,6 +38,7 @@ from .format import (
     parse_links,
     read_note,
     relations,
+    scalar_text,
     sources,
 )
 from .paths import confine, iter_note_files, to_vault_rel
@@ -111,8 +112,9 @@ def _check_h1(note: TxNote) -> list[Diagnostic]:
     if len(titles) != 1:
         return [Diagnostic(note.path, "h1-exactly-one", f"body must have exactly one H1, found {len(titles)}")]
     title = note.data.metadata.get("title")
-    if _present(title) and titles[0] != str(title):
-        return [Diagnostic(note.path, "h1-title-mismatch", f"H1 {titles[0]!r} does not equal title {str(title)!r}")]
+    if _present(title) and titles[0] != scalar_text(title):
+        message = f"H1 {titles[0]!r} does not equal title {scalar_text(title)!r}"
+        return [Diagnostic(note.path, "h1-title-mismatch", message)]
     return []
 
 

@@ -700,6 +700,15 @@ class TestOddValues:
 
         assert _rules(text, STEMS[kind]) == []
 
+    def test_date_only_title_matches_its_h1(self, tx_notes: TxNoteBuilder) -> None:
+        # An unquoted date-only title parses as a date; the H1 holds its date text.
+        text = tx_notes.concept()
+        text = _swap(
+            _swap(text, f'title: "{CONCEPT_TITLE}"', "title: 2026-04-11"), f"# {CONCEPT_TITLE}\n", "# 2026-04-11\n"
+        )
+
+        assert _rules(text) == []
+
     @pytest.mark.parametrize(("tags", "expected"), [("[2026, knowledge]", []), ("[2026, book]", ["forbidden-tag"])])
     def test_non_string_tag_does_not_crash(self, tx_notes: TxNoteBuilder, tags: str, expected: list[str]) -> None:
         text = _swap(tx_notes.concept(), "tags: []", f"tags: {tags}")
