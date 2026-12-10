@@ -17,6 +17,9 @@ Agents that read `src/tools/bim/SKILL.md` make three avoidable mistakes when the
 1. They do not always link the original material. The skill says a web note "keeps the URL in `web::`, not only in the body" (`src/tools/bim/SKILL.md:266-267`), but it never says that every note made from source material must link its original, that supplied files must be kept as vault assets, or that the agent must ask for a missing permalink.
 2. They add a "Sources" section to the body. The skill does not forbid it, and it does not describe the two allowed in-text forms: an inline link ("go to") and a footnote ("see more").
 3. They believe `bim format PATH` rewrites the note. `src/tools/bim/SKILL.md:160-163` says "run `bim format PATH` to normalise frontmatter and spacing", but the command only prints the formatted note (`src/tools/bim/note_read_cli.py:27-63`); it writes only with `-o`. `docs/source/tools/bim.rst:378` says `-o` writes "instead of in-place", which suggests the default is in place.
+   A run on two or more notes is different: it rewrites each note in place and ignores `-o`. Neither document says so. The code is at
+   `src/tools/bim/commands/format_note/format_note.py:34-48`
+   and `test_batch_formats_all` pins it (amended 2026-12-10, pre-build study).
 
 ## Solution
 
@@ -29,7 +32,7 @@ Change the skill text and the Sphinx page only. Add a source-link rule to "Note 
 - SKILL.md states that every note made from source material links its original in backmatter, and names `web::`, `teams::` and `article::`.
 - SKILL.md tells the agent to ask the user for a missing permalink, and to keep a supplied file under `resources/<category>/` with a backmatter link to it.
 - SKILL.md forbids a `Sources`, `References` or `Links` section in the body, and describes the inline-link ("go to") and footnote ("see more") forms.
-- SKILL.md and `docs/source/tools/bim.rst` say that `bim format PATH` only prints and that `bim format PATH -o PATH` rewrites the note.
+- SKILL.md and `docs/source/tools/bim.rst` say that `bim format PATH` only prints, that `bim format PATH -o PATH` rewrites the note, and that a run on two or more notes rewrites every note in place.
 - Tests on `bim --skill` output pin each of these statements.
 
 ### Nice to have
@@ -61,8 +64,10 @@ Exact edits (wrap lines at about 78 characters like the rest of the file; wrappi
    Without a change flag `bim edit PATH` opens a TUI. Edit the body with your file
    tools, then run `bim format PATH -o PATH` to normalise frontmatter and spacing
    in place. `bim format PATH` alone only prints the formatted note and changes
-   nothing; `bim format PATH -d` shows the diff. Formatting keeps tags in place
-   and in order, and keeps the keys after `processed` in the note's own order.
+   nothing; `bim format PATH -d` shows the diff. With two or more notes (several
+   paths, or a query that matches more than one) `bim format` rewrites every note
+   in place and ignores `-o`. Formatting keeps tags in place and in order, and
+   keeps the keys after `processed` in the note's own order.
    ```
 
 3. In "Note anatomy", in the backmatter bullet, delete the sentence "A note that comes from a web page keeps the URL in `web::`, not only in the body." (`src/tools/bim/SKILL.md:266-267`) and add these two bullets directly after the backmatter bullet:
@@ -95,7 +100,7 @@ Exact edits (wrap lines at about 78 characters like the rest of the file; wrappi
 
 Exact edits:
 
-1. Replace `Format a note's metadata and content.` (`docs/source/tools/bim.rst:365`) with `Print a note with normalised metadata and spacing. Without ``-o`` the file does not change.`
+1. Replace `Format a note's metadata and content.` (`docs/source/tools/bim.rst:365`) with `Print a note with normalised metadata and spacing. Without ``-o`` the file does not change. With two or more notes (several paths, or a query that matches more than one), ``bim format`` rewrites every note in place and ignores ``-o``.`
 2. Replace the example line `bim format ~/bim/notes/my-note.md -o formatted.md` (`docs/source/tools/bim.rst:372`) with two lines: `bim format ~/bim/notes/my-note.md -o formatted.md` and `bim format ~/bim/notes/my-note.md -o ~/bim/notes/my-note.md   # rewrite in place`.
 3. Replace ``- ``-o, --output FILE`` — write to file instead of in-place`` (`docs/source/tools/bim.rst:378`) with ``- ``-o, --output FILE`` — write the formatted note to FILE; give the note's own path to rewrite it in place``.
 
@@ -108,9 +113,9 @@ Exact edits:
 
 In `tests/tools/bim/test_cli.py`, class `TestBimSkill`, add three tests. Each one runs `runner.invoke(cli, ["--skill"])`, asserts `exit_code == 0`, and normalises whitespace with `text = " ".join(result.output.split())` before the assertions, so line wrapping cannot break them:
 
-- `test_skill_requires_source_link_in_backmatter`: `"Every note made from source material links its original in the backmatter" in text`, `"ask the user for it before you create the note" in text`, `"resources/<category>/" in text`.
+- `test_skill_requires_source_link_in_backmatter`: `"Every note made from source material links its original in the backmatter" in text`, `"ask the user for it before you create the note" in text`, ``"`resources/<category>/` folder and link it from the backmatter" in text`` (the bare path is already in the "Layout" table, so it alone pins nothing).
 - `test_skill_forbids_sources_section_in_body`: `"Never add a `Sources`, `References` or `Links` section to the body" in text`, `'("go to")' in text`, `'("see more")' in text`, and `"not only in the body" not in text`.
-- `test_skill_says_format_without_output_changes_nothing`: `"`bim format PATH -o PATH`" in text`, `"`bim format PATH` alone only prints the formatted note and changes nothing" in text`, and `"run `bim format PATH` to normalise" not in text`.
+- `test_skill_says_format_without_output_changes_nothing`: `"`bim format PATH -o PATH`" in text`, `"`bim format PATH` alone only prints the formatted note and changes nothing" in text`, ``"`bim format` rewrites every note in place and ignores `-o`" in text``, and `"run `bim format PATH` to normalise" not in text`.
 
 In `tests/tools/bim/test_format_note.py`, class `TestCommandFormatNote`, add `test_output_to_same_path_rewrites_note_in_place`, modelled on `test_writes_to_output_file` (`tests/tools/bim/test_format_note.py:54-70`): pass `path_output=zettel_file` and assert `result.success is True`, `result.metadata["written_to"] == str(zettel_file)` and `zettel_file.read_text(encoding="utf-8") == "formatted content"`.
 
@@ -125,7 +130,7 @@ In `tests/tools/bim/test_format_note.py`, class `TestCommandFormatNote`, add `te
 ### Phase 0: Foundation
 
 - [ ] Apply the four SKILL.md edits in "Module: skill text" - `uv run pytest tests/tools/bim/test_cli.py -k TestBimSkill` passes once the Phase 1 tests exist; `rg -c "not only in the body" src/tools/bim/SKILL.md` prints nothing (exit 1).
-- [ ] Apply the three `docs/source/tools/bim.rst` edits in "Module: Sphinx page" - `rg -n "instead of in-place" docs/source/tools/bim.rst` exits 1 and `rg -n "rewrite it in place" docs/source/tools/bim.rst` finds one line.
+- [ ] Apply the three `docs/source/tools/bim.rst` edits in "Module: Sphinx page" - `rg -n "instead of in-place" docs/source/tools/bim.rst` exits 1, `rg -n "rewrite it in place" docs/source/tools/bim.rst` finds one line and `rg -n "rewrites every note in place" docs/source/tools/bim.rst` finds one line.
 
 ### Phase 1: Core
 
