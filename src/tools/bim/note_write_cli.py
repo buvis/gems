@@ -229,7 +229,28 @@ def _dispatch_create(
             as_json=as_json,
         )
         return
+    if not _check_interactive_answers(params):
+        return
     _create_note_interactive(path_zettelkasten, path_projects, path_daily, path_articles, params)
+
+
+def _check_interactive_answers(params: CreateNoteParams) -> bool:
+    if not params.extra_answers or not params.zettel_type:
+        return True
+    from bim.dependencies import get_templates
+
+    template = get_templates().get(params.zettel_type)
+    if template is None:
+        return True
+    declared = {question.key for question in template.questions()}
+    for key in params.extra_answers:
+        if key not in declared:
+            console.panic(
+                f"template '{params.zettel_type}' has no question '{key}'; "
+                f"use --backmatter {key}=... for a backmatter link"
+            )
+            return False
+    return True
 
 
 def _create_note_interactive(
