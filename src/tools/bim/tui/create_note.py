@@ -165,13 +165,13 @@ class CreateNoteApp(App[None]):
 
         try:
             data = self._current_template.build_data(answers)
+            zettel = Zettel(data)
+            zettel = ZettelFactory.create(zettel)
+            content = PrintZettelUseCase(get_formatter()).execute(zettel.get_data())
         except ValueError as exc:
             preview.update(str(exc))
             create_btn.disabled = True
             return
-        zettel = Zettel(data)
-        zettel = ZettelFactory.create(zettel)
-        content = PrintZettelUseCase(get_formatter()).execute(zettel.get_data())
         preview.update(content)
         create_btn.disabled = False
 
