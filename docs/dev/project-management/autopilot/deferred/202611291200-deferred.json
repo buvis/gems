@@ -293,6 +293,16 @@
       "cycle": 2,
       "prd": "00153-bim-tiromex-ingest-v1.md",
       "op_id": "ab839fb97754-dd21"
+    },
+    {
+      "type": "design-open-item",
+      "severity": "high",
+      "cycle": 1,
+      "issue": "bim tx recovery: three gaps left open by the design review of PRD 00254, for one follow-up PRD before feature/merge-klyreon-to-bim ships. (1) Recovery does not know the branch of the transaction: after a branch switch, since..HEAD holds no transaction commit and recovery reads not landed; a transaction that began on an unborn HEAD and then lost its branch reads the same. Fix idea: store the symbolic ref of HEAD in the manifest and stop when it differs. (2) landed_commit judges landed whole by changed names, not by tree content (design doc Alternatives option 5). (3) index_blobs and the expected map of commit_paths compare blob ids only, so a stage of the file mode only is replaced (option 6).",
+      "file": "docs/dev/project-management/designs/00254-bim-tx-ingest-recovery-hardening-v1-design.md",
+      "found_by": "codex design review dispatches 2 and 3",
+      "reason": "judged non-blocker for PRD 00254 with measured evidence; codex dispatch 3 accepted the three judgments",
+      "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md"
     }
   ]
 }
