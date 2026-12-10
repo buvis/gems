@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **bim**: `bim tx ingest` no longer refuses a new or edited note whose drafted body starts with its own title as a `#` heading; bim writes that heading itself, and the ingest prompt now says so
 - **bim**: `bim tx export-claims`, `bim tx validate` and `bim tx ingest` read an unquoted date-only title, claim id or claim statement as its date (`2026-04-11`), not as midnight with an offset; validate no longer reports such a title as unequal to its H1
 - **bim serve**: a blank `path_archive` no longer stands for the server's working directory: the archive action refuses with `path_archive is not configured` instead of archiving notes there.
 - **bim**: an LLM command backend given by absolute path now runs when the launch directory was deleted (it failed with a raw traceback), and a backend given by bare name (such as `claude`) receives that name as its program name instead of the full path.

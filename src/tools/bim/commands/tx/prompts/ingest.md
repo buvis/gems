@@ -47,6 +47,8 @@ from your JSON. Any filesystem instruction you emit is ignored.
   "however". Split the claim, or move the nuance into a doubt.
 - Each note body is at most **{max_body_lines}** non-blank lines and at most
   four H2 sections.
+- The body starts under the title: bim writes the title as the note's only `#`
+  heading, so never put a `# ` line in the body. Use `##` for sections.
 - Bodies carry no intra-vault Markdown links or wikilinks and no "Further
   Reading" or "Back to" sections. Cross-references live in frontmatter only.
 - Tags are short lowercase topic words. Never emit the tags `person` or `book`, and never emit a tag that contains a colon.

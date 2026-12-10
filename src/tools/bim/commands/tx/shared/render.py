@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
 
-from .format import FORBIDDEN_TAGS, WikiLink, format_links, parse_note, scalar_text, serialize
+from .format import FORBIDDEN_TAGS, WikiLink, format_links, h1_titles, parse_note, scalar_text, serialize
 from .paths import iter_note_files
 from .validator import validate_note
 
@@ -92,6 +92,15 @@ def _claims(claims: list[PayloadClaim]) -> list[dict[str, str]]:
     return [claim.model_dump() for claim in claims]
 
 
+def _body_under_title(title: str, body: str) -> str:
+    """Drop a leading body H1 that repeats the title: the note's H1 is written here, from the title.
+
+    Any other H1 stays, so validation still refuses it (``h1-exactly-one``).
+    """
+    first, _, rest = body.lstrip("\n").partition("\n")
+    return rest.lstrip("\n") if h1_titles(first) == [title.strip()] else body
+
+
 def validate_final(text: str, path: str, *, max_body_lines: int) -> None:
     """Parse and validate the final text of a new or edited note.
 
@@ -148,7 +157,8 @@ def render_draft(
             doubt.model_dump(mode="json", exclude=None if doubt.target else {"target"}) for doubt in draft.doubts
         ]
     reference = {"parent": format_links(parents), "source": citation}
-    rendered = RenderedNote(path, ZettelData(metadata, reference, [(f"# {draft.title}", draft.body)]))
+    sections = [(f"# {draft.title}", _body_under_title(draft.title, draft.body))]
+    rendered = RenderedNote(path, ZettelData(metadata, reference, sections))
     validate_final(rendered.text(), path, max_body_lines=max_body_lines)
     return rendered
 
@@ -182,7 +192,8 @@ def render_edit(
     }
     if edit.claims:
         metadata["claims"] = _claims(edit.claims)
-    data = ZettelData(metadata, dict(existing.data.reference), [(f"# {edit.title}", edit.body)])
+    sections = [(f"# {edit.title}", _body_under_title(edit.title, edit.body))]
+    data = ZettelData(metadata, dict(existing.data.reference), sections)
     rendered = RenderedNote(existing.path, data)
     validate_final(rendered.text(), existing.path, max_body_lines=max_body_lines)
     return rendered

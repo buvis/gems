@@ -113,6 +113,12 @@ class TestTemplate:
         lines = [line.lower() for line in template.splitlines()]
         assert any("person" in line and "book" in line and "emit" in line for line in lines)
 
+    def test_template_says_bim_writes_the_title_heading(self) -> None:
+        # Render adds "# <title>"; a body with its own H1 fails h1-exactly-one.
+        template = resources.files("bim.commands.tx.prompts").joinpath("ingest.md").read_text(encoding="utf-8")
+
+        assert "bim writes the title as the note's only `#` heading" in " ".join(template.split())
+
 
 class TestAssemblePrompt:
     @pytest.mark.parametrize(

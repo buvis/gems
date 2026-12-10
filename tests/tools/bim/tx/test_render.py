@@ -527,6 +527,8 @@ class TestRenderDraft:
             ("claims-required", {"claims": []}, {}),
             ("aporia-no-claims", {"concept-type": "aporia"}, {}),
             ("h1-exactly-one", {"body": "Belief needs reasons.\n\n# Second heading\n\nMore."}, {}),
+            ("h1-exactly-one", {"body": "# Another heading\n\nBelief needs reasons."}, {}),
+            ("empty-body", {"body": "# Knowledge is justified belief"}, {}),
             ("orphan-concept", {}, {"parents": []}),
             ("source-shape", {}, {"citation": "not-a-citation"}),
             ("oversized-body", {"body": "one\ntwo\nthree"}, {"max_body_lines": 2}),
@@ -548,6 +550,14 @@ class TestRenderDraft:
 
         assert "exceeds max 2" in str(caught.value)
         _clean(_render(paths, draft, max_body_lines=10))
+
+    @pytest.mark.parametrize("lead", ["# Knowledge is justified belief\n\n", "\n#   Knowledge is justified belief  \n"])
+    def test_a_leading_h1_that_repeats_the_title_is_dropped(self, paths: TiromexPaths, lead: str) -> None:
+        # Render writes the title H1 itself; a model that repeats it would fail h1-exactly-one.
+        rendered = _render(paths, _draft({"body": lead + "Belief needs reasons."}))
+
+        assert rendered.data.sections == [("# Knowledge is justified belief", "Belief needs reasons.")]
+        _clean(rendered)
 
     @pytest.mark.parametrize(
         ("overrides", "valid"),
@@ -730,6 +740,15 @@ class TestRenderEdit:
 
         assert "exceeds max 2" in str(caught.value)
         _clean(render_edit(edit, _existing(tx_notes), now=now, max_body_lines=10, referenced_claims=frozenset()))
+
+    def test_edit_drops_a_leading_h1_that_repeats_the_title(self, tx_notes: TxNoteBuilder) -> None:
+        edit = _edit({"body": "# Knowledge is warranted belief\n\nWarrant replaces justification."})
+        now = dt.datetime(2026, 11, 29, 16, 45, 0, tzinfo=PLUS_1)
+
+        rendered = render_edit(edit, _existing(tx_notes), now=now, max_body_lines=60, referenced_claims=frozenset())
+
+        assert rendered.data.sections == [("# Knowledge is warranted belief", "Warrant replaces justification.")]
+        _clean(rendered)
 
 
 class TestValidateFinal:
