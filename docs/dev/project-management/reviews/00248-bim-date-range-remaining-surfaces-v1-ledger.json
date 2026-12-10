@@ -1,0 +1,58 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟠",
+    "issue": "Jira initializes before the date check. The design records a network handshake during construction, so an unavailable Jira server can prevent the local date warning and an all-invalid batch can still contact Jira.",
+    "file": "src/tools/bim/commands/sync_note/sync_note.py:47",
+    "reason": "premise true, contract obeyed: the PRD and its tests define the pre-flight as no issue create or update; the design Review log accepted the read-only construction handshake; backlog PRD 00211 specifies adapter construction at the start of execute; docs and CHANGELOG wording tightened to match"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The archive failure test checks disk state only. It still passes if the command leaves the loaded note's `file_path` set to the destination after a failed save.",
+    "file": "tests/tools/bim/test_archive_note.py:149",
+    "reason": "single-voice; the loop drops the loaded note after a failed save, so the restored file_path is not observable; disk-state assertions pin the PRD's intent"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "All four create-preview exception cases in the fail-first replay pass against the base. Fold the propagation check into the regression that exercises the new preview error and recovery.",
+    "file": "tests/tools/bim/tui/test_create_note.py:286",
+    "reason": "propagation pins that pass on the old code by design; a mutation check (except widened to Exception) fails all four"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Ten test files failed collection in the base replay. They import helpers added to `date_range_cases.py` in this diff, so the replay did not reach their behavioral assertions.",
+    "file": "tests/tools/bim/date_range_cases.py:35",
+    "reason": "verified by a hand replay with the shared helper overlaid: 219 collected, 90 failed at base, failures in each of the ten touched files"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Show and archive duplicate the dated-note fixture and Prague constants. Move the identical setup into the existing shared date-range test module.",
+    "file": "tests/tools/bim/test_show_note.py:19",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Duplicated test helper _write_dated_note across test files; extract to date_range_cases.py",
+    "file": "tests/tools/bim/test_format_note.py:284",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Unrequested behavior-preserving extraction of `_write_output` from the single-path format branch (the PRD only asked to guard `printer.execute`). Harmless, but it is a diff line not traceable to the spec",
+    "file": "src/tools/bim/commands/format_note/format_note.py:77",
+    "reason": "single-voice; the assumptions ledger (task 2) records the reason: the extraction keeps execute within the return-count lint limit"
+  }
+]

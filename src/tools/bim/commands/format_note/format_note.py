@@ -10,6 +10,8 @@ from buvis.pybase.zettel.application.use_cases.print_zettel_use_case import Prin
 from bim.params.format_note import FormatNoteParams
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from buvis.pybase.zettel.domain.interfaces.zettel_formatter import ZettelFormatter
     from buvis.pybase.zettel.domain.interfaces.zettel_repository import ZettelRepository
 
@@ -38,7 +40,11 @@ class CommandFormatNote:
                     warnings.append(f"{path} doesn't exist")
                     continue
                 zettel = reader.execute(str(path))
-                formatted_content = printer.execute(zettel.get_data())
+                try:
+                    formatted_content = printer.execute(zettel.get_data())
+                except ValueError as exc:
+                    warnings.append(f"{path.name}: {exc}")
+                    continue
                 atomic_write_text(path, formatted_content)
                 formatted_count += 1
             return CommandResult(
@@ -53,25 +59,32 @@ class CommandFormatNote:
 
         original_content = path.read_text(encoding="utf-8")
         zettel = reader.execute(str(path))
-        formatted_content = printer.execute(zettel.get_data())
+        try:
+            formatted_content = printer.execute(zettel.get_data())
+        except ValueError as exc:
+            return CommandResult(success=False, error=str(exc))
 
         if path_output:
-            try:
-                atomic_write_text(path_output, formatted_content)
-            except OSError as exc:
-                return CommandResult(
-                    success=False,
-                    error=f"An error occurred while writing to the file: {exc}",
-                )
-            except UnicodeEncodeError:
-                return CommandResult(
-                    success=False,
-                    error="The text could not be encoded with UTF-8",
-                )
-            return CommandResult(success=True, metadata={"written_to": str(path_output)})
+            return _write_output(path_output, formatted_content)
 
         return CommandResult(
             success=True,
             output=formatted_content,
             metadata={"original": original_content},
         )
+
+
+def _write_output(path_output: Path, formatted_content: str) -> CommandResult:
+    try:
+        atomic_write_text(path_output, formatted_content)
+    except OSError as exc:
+        return CommandResult(
+            success=False,
+            error=f"An error occurred while writing to the file: {exc}",
+        )
+    except UnicodeEncodeError:
+        return CommandResult(
+            success=False,
+            error="The text could not be encoded with UTF-8",
+        )
+    return CommandResult(success=True, metadata={"written_to": str(path_output)})

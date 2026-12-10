@@ -7,11 +7,12 @@ format metadata into YAML, and handle string formatting in YAML outputs.
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from itertools import count
 from typing import Any
 
 import yaml
+from buvis.pybase.zettel.naive_timezone import CalendarDate, calendar_date, to_naive_timezone
 
 
 def process_metadata(
@@ -44,12 +45,63 @@ def convert_datetimes(full_metadata: dict[str, Any]) -> list[str]:
     Returns:
         List of keys for which the datetime values were converted.
     """
-    datetime_keys = [key for key in full_metadata if isinstance(full_metadata[key], datetime)]
+    datetime_keys: list[str] = []
+    memo: dict[int, Any] = {}
 
-    for key in datetime_keys:
-        full_metadata[key] = full_metadata[key].astimezone().replace(microsecond=0).isoformat()
+    for key, value in full_metadata.items():
+        if isinstance(value, datetime):
+            datetime_keys.append(key)
+            full_metadata[key] = _datetime_text(value)
+        else:
+            full_metadata[key] = _convert_nested(value, memo)
 
     return datetime_keys
+
+
+def _datetime_text(value: datetime) -> str:
+    local = to_naive_timezone(value)
+    # Only a value read from date-only text goes back as a date (PRD 00232).
+    # Compare in UTC: == on two values of one zone's gap is False for different tzinfo objects.
+    if isinstance(value, CalendarDate) and local.astimezone(timezone.utc) == calendar_date(local.date()).astimezone(
+        timezone.utc
+    ):
+        return local.date().isoformat()
+    result = local.replace(microsecond=0)
+    # PyYAML and the Rust core read no offset with seconds (LMT), so write those in UTC.
+    offset = result.utcoffset()
+    if offset and offset % timedelta(minutes=1):
+        result = result.astimezone(timezone.utc)
+    return result.isoformat()
+
+
+class _PlainDatetime(str):
+    """Datetime text that the YAML dumper writes unquoted."""
+
+
+def _convert_nested(value: Any, memo: dict[int, Any]) -> Any:
+    """Return a copy of ``value`` with nested datetimes as plain datetime text.
+
+    Shared lists and mappings stay shared in the copy, so YAML aliases survive.
+    """
+    if isinstance(value, datetime):
+        return _PlainDatetime(_datetime_text(value))
+    if id(value) in memo:
+        return memo[id(value)]
+    if isinstance(value, list):
+        converted_list: list[Any] = []
+        memo[id(value)] = converted_list
+        converted_list.extend(_convert_nested(item, memo) for item in value)
+        return converted_list
+    if isinstance(value, dict):
+        converted_dict: dict[Any, Any] = {}
+        memo[id(value)] = converted_dict
+        converted_dict.update({k: _convert_nested(v, memo) for k, v in value.items()})
+        return converted_dict
+    return value
+
+
+def _represent_plain_datetime(dumper: yaml.Dumper, data: _PlainDatetime) -> yaml.Node:
+    return dumper.represent_scalar("tag:yaml.org,2002:timestamp", str(data))
 
 
 def metadata_to_yaml(
@@ -72,6 +124,8 @@ def metadata_to_yaml(
         def generate_anchor(self, _node: yaml.Node) -> str:
             # Separate key dumps still share one YAML document's anchor namespace.
             return f"id{next(anchors):03d}"
+
+    MetadataDumper.add_representer(_PlainDatetime, _represent_plain_datetime)
 
     metadata_str = "\n".join(
         yaml.dump(

@@ -1,6 +1,139 @@
 from __future__ import annotations
 
+import json
+import os
+import subprocess
+import sys
+from typing import TYPE_CHECKING
+from unittest.mock import MagicMock, patch
+
 from bim.cli import SKILL_PATH, cli
+from buvis.pybase.result import CommandResult
+from buvis.pybase.zettel import _core
+from buvis.pybase.zettel.naive_timezone import get_naive_timezone, set_naive_timezone
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
+    from click.testing import CliRunner, Result
+
+
+_WORK_TARGETS = {
+    "show": "bim.commands.show_note.show_note.CommandShowNote",
+    "format": "bim.commands.format_note.format_note.CommandFormatNote",
+}
+
+
+def _invoke_with_zone(
+    runner: CliRunner,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    zone: str | None,
+    events: list[tuple[str, str]],
+    subcommand: str = "show",
+    config_zone: str | None = None,
+) -> Result:
+    """Run a cheap note subcommand with the zone from the env (``zone``) or a ``--config`` file.
+
+    The patched command records the zone it saw when it ran.
+    """
+    for name in [name for name in os.environ if name.upper().startswith("BUVIS_BIM_")]:
+        monkeypatch.delenv(name)
+    if zone is not None:
+        monkeypatch.setenv("BUVIS_BIM_ID_NAIVE_TIMEZONE", zone)
+    options: list[str] = []
+    if config_zone is not None:
+        config = tmp_path / "buvis-bim.yaml"
+        config.write_text(f"id_naive_timezone: {config_zone}\n", encoding="utf-8")
+        options = ["--config", str(config)]
+    note = tmp_path / "note.md"
+    note.write_text("# Test")
+
+    def run_work(*_args: object, **_kwargs: object) -> CommandResult:
+        events.append(("work", get_naive_timezone().key))
+        return CommandResult(success=True, output="# Note body")
+
+    with (
+        patch(_WORK_TARGETS[subcommand]) as mock_cmd,
+        patch("bim.dependencies.get_repo", return_value=MagicMock()),
+        patch("bim.dependencies.get_formatter", return_value=MagicMock()),
+    ):
+        mock_cmd.return_value.execute.side_effect = run_work
+        return runner.invoke(cli, [*options, subcommand, str(note)])
+
+
+def _spy_core_setter(
+    monkeypatch: pytest.MonkeyPatch,
+    events: list[tuple[str, str]],
+    reject: str | None = None,
+    error: Exception | None = None,
+) -> None:
+    """Record every core zone call; delegate to the real core unless the name is ``reject``.
+
+    A rejected name raises ``error``, or the core's ValueError when ``error`` is None.
+    """
+    original = _core.set_naive_timezone
+
+    def spy(name: str) -> None:
+        events.append(("core", name))
+        if name == reject:
+            raise error if error is not None else ValueError(f"unknown timezone: {name}")
+        original(name)
+
+    monkeypatch.setattr(_core, "set_naive_timezone", spy)
+
+
+def _refresh_child_script(directory: str) -> str:
+    from bim.shared import query_presentation
+
+    with patch("bim.shared.query_presentation.subprocess.Popen") as popen:
+        query_presentation._start_cache_refresh(directory)
+    argv = popen.call_args.args[0]
+    assert argv[:2] == [sys.executable, "-c"]
+    compile(argv[2], "<refresh-child>", "exec")
+    return argv[2]
+
+
+_FAKE_CORE_SITECUSTOMIZE = """\
+import json, sys, types
+
+
+def set_naive_timezone(name):
+    print(json.dumps(["set", name]))
+
+
+def refresh_cache(*args, **kwargs):
+    print(json.dumps(["refresh", *args, *[list(item) for item in kwargs.items()]]))
+    return ""
+
+
+core = types.ModuleType("buvis.pybase.zettel._core")
+core.set_naive_timezone = set_naive_timezone
+core.refresh_cache = refresh_cache
+sys.modules[core.__name__] = core
+"""
+
+
+def _run_refresh_child(tmp_path: Path, directory: str) -> list[tuple[object, ...]]:
+    """Run the refresh child's ``python -c`` script against a fake core; return the core calls in order."""
+    with patch("bim.shared.query_presentation.get_cache_path", return_value="/tmp/cache.bin"):
+        script = _refresh_child_script(directory)
+    fake_dir = tmp_path / "fake-core"
+    fake_dir.mkdir(exist_ok=True)
+    (fake_dir / "sitecustomize.py").write_text(_FAKE_CORE_SITECUSTOMIZE, encoding="utf-8")
+    env = {**os.environ, "PYTHONPATH": str(fake_dir)}
+    child = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True, text=True, check=False)
+    assert child.returncode == 0, child.stderr
+    return [tuple(json.loads(line)) for line in child.stdout.splitlines() if line.strip()]
+
+
+def _work_events(events: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    return [event for event in events if event[0] == "work"]
+
+
+def _flat(output: str) -> str:
+    return " ".join(output.split())
 
 
 class TestBimSkill:
@@ -82,3 +215,101 @@ class TestBimCliHelp:
         assert result.exit_code == 0
         for cmd in ("import", "format", "sync", "create", "query", "edit", "archive", "show", "delete", "serve"):
             assert cmd in result.output
+
+
+class TestBimNaiveTimezone:
+    def test_unknown_zone_name_is_refused(
+        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        for bad in ("Mars/Base", "Europe"):
+            events: list[tuple[str, str]] = []
+            result = _invoke_with_zone(runner, tmp_path, monkeypatch, bad, events)
+            assert result.exit_code != 0
+            assert bad in _flat(result.output)
+            assert _work_events(events) == []
+        assert "Mars/Base" not in _flat(result.output)
+
+        events = []
+        result = _invoke_with_zone(runner, tmp_path, monkeypatch, "America/Chicago", events)
+        assert result.exit_code == 0, result.output
+        assert events == [("work", "America/Chicago")]
+
+    def test_id_naive_timezone_setting_reaches_core(
+        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        events: list[tuple[str, str]] = []
+        _spy_core_setter(monkeypatch, events)
+        runs = (
+            ("show", "America/Chicago"),
+            ("show", "Australia/Sydney"),
+            ("format", "America/Chicago"),
+            ("format", "Pacific/Auckland"),
+        )
+        for subcommand, zone in runs:
+            events.clear()
+            result = _invoke_with_zone(runner, tmp_path, monkeypatch, zone, events, subcommand)
+            assert result.exit_code == 0, f"{subcommand}: {result.output}"
+            assert ("core", zone) in events, subcommand
+            assert events.index(("core", zone)) < events.index(("work", zone)), subcommand
+            assert _work_events(events) == [("work", zone)], subcommand
+
+        set_naive_timezone("America/Chicago")
+        assert _run_refresh_child(tmp_path, "/some/dir") == [
+            ("set", "America/Chicago"),
+            ("refresh", "/some/dir", "/tmp/cache.bin"),
+        ]
+        set_naive_timezone("Europe/Prague")
+        assert _run_refresh_child(tmp_path, "/other/dir") == [
+            ("set", "Europe/Prague"),
+            ("refresh", "/other/dir", "/tmp/cache.bin"),
+        ]
+
+    def test_id_naive_timezone_from_config_file_reaches_core(
+        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        events: list[tuple[str, str]] = []
+        _spy_core_setter(monkeypatch, events)
+
+        result = _invoke_with_zone(runner, tmp_path, monkeypatch, None, events, config_zone="Asia/Tokyo")
+
+        assert result.exit_code == 0, result.output
+        assert ("core", "Asia/Tokyo") in events
+        assert events.index(("core", "Asia/Tokyo")) < events.index(("work", "Asia/Tokyo"))
+        assert _work_events(events) == [("work", "Asia/Tokyo")]
+
+    def test_stale_core_reports_rebuild_error_without_traceback(
+        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        events: list[tuple[str, str]] = []
+        stale = RuntimeError("buvis.pybase.zettel._core is stale: rebuild it (no set_naive_timezone)")
+        _spy_core_setter(monkeypatch, events, reject="Asia/Tokyo", error=stale)
+
+        result = _invoke_with_zone(runner, tmp_path, monkeypatch, "Asia/Tokyo", events)
+
+        output = _flat(result.output)
+        assert result.exit_code != 0
+        assert not isinstance(result.exception, RuntimeError), "the stale-core error escaped the console"
+        assert "rebuild" in output
+        assert "unknown timezone" not in output
+        assert "Traceback" not in output
+        assert ("core", "Asia/Tokyo") in events
+        assert _work_events(events) == []
+
+    def test_core_zone_rejection_reports_startup_error(
+        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        events: list[tuple[str, str]] = []
+        _spy_core_setter(monkeypatch, events, reject="Asia/Tokyo")
+
+        result = _invoke_with_zone(runner, tmp_path, monkeypatch, "Asia/Tokyo", events)
+
+        assert result.exit_code != 0
+        assert "unknown timezone: Asia/Tokyo" in _flat(result.output)
+        assert ("core", "Asia/Tokyo") in events
+        assert _work_events(events) == []
+
+        events.clear()
+        result = _invoke_with_zone(runner, tmp_path, monkeypatch, "Asia/Seoul", events)
+        assert result.exit_code == 0, result.output
+        assert events.index(("core", "Asia/Seoul")) < events.index(("work", "Asia/Seoul"))
+        assert _work_events(events) == [("work", "Asia/Seoul")]
