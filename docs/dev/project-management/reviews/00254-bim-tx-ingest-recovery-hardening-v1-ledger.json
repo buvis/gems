@@ -102,5 +102,61 @@
     "issue": "The unchanged-write test combines landed and partial commits in one parameter table and branches on the expected outcome. Split those cases into two tests so each test name and body describe one rule.",
     "file": "tests/tools/bim/tx/test_staging_hardening.py:331",
     "reason": "single-voice medium; a style preference about parametrization. The PRD names this test and its cases, and test_staging_hardening.py is at 787 of 800 lines, so splitting it adds pressure on the file-size limit the PRD flags as a risk."
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Both dispatch logs record two terminal `ok` events for each of the same Bob and Carl dispatch IDs, with different end times and durations. This makes the recorded completion time ambiguous and can double-count completed dispatches.",
+    "file": "docs/dev/project-management/autopilot/dispatch-metrics.jsonl:2149",
+    "reason": "single-voice medium, and out of this PRD's scope: dispatch-metrics.jsonl is autopilot run telemetry, not bim tx code. 00254 names no task touching it. The duplicate rows come from the review harness closing a row twice, which is an autopilot defect to raise against the plugin, not a bim change."
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The repair text tells the owner to use `logs/refs/heads/<branch>` but never says how to learn `<branch>` or how to write the id back. In the damaged-ref state `git symbolic-ref -q HEAD` and `git branch --show-current` both exit 128 (measured on an emptied ref file). The owner must read `.git/HEAD` (`git rev-parse --git-path HEAD`). Name that file, and say to write the id with `git update-ref refs/heads/<branch> <id>`.",
+    "file": "docs/source/tools/bim.rst:1574",
+    "reason": "single-voice low documentation-detail request. The paragraph is a last-resort manual repair aimed at an owner already running git plumbing; naming the extra commands is an improvement, not a defect in the shipped behavior. Recorded against the same follow-up PRD the two high rows need."
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The HEAD-reflog fallback starts at \"the last `checkout: moving from X to <branch>` line\", but a branch that was never switched into has no such line. This covers a branch made by `git init`, a clone or `checkout --orphan`. A scratch `logs/HEAD` showed only `commit` and `branch: Created from` lines. Add a \"when no such line exists, start at the first line that names the branch's commits\" clause, or state that the fallback assumes the branch was checked out by name.",
+    "file": "docs/source/tools/bim.rst:1579",
+    "reason": "single-voice low. It names the same sentence as the unresolved high row R2, which is deferred as a cap-overflow regression, so the follow-up PRD that rewrites that fallback owns this clause too. Fixing it separately would touch the same lines twice."
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The cycle 1 summary reports five medium and nine low findings. Its table has seven medium and seven low findings.",
+    "file": "docs/dev/project-management/reviews/00254-bim-tx-ingest-recovery-hardening-v1-review-1.md:37",
+    "reason": "single-voice low, and it names a past review artifact rather than the product. A shipped review file is a record of what that cycle reported; editing its prose now would rewrite history. The miscount changed no classification: every cycle-1 row was classified from the table, not the summary."
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Cannot statically verify: the supplied Sphinx result covers cycle 1, before the recovery guide rework.",
+    "file": null,
+    "reason": "contradicts computed facts: this session ran `.venv/bin/sphinx-build -q -b html docs/source <scratch>` at this cycle's HEAD 77c8629b, exit 0 with no warnings, and Carl and Alice each built the docs clean too. The gap the row names is closed by measurement."
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Cycle 1 queued check carried no recorded result: `.venv/bin/mypy src/lib/ src/tools/`.",
+    "file": null,
+    "reason": "closed by measurement this cycle: `.venv/bin/mypy src/lib/ src/tools/` at HEAD 77c8629b exits 0, `Success: no issues found in 636 source files`. The row exists only so the unrecorded cycle-1 result was not silently dropped."
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Cycle 1 queued check carried no recorded result: `.venv/bin/sphinx-build -b html docs/source docs/build/html`.",
+    "file": null,
+    "reason": "closed by measurement this cycle: the Sphinx build at HEAD 77c8629b exits 0 with no warnings, and its result is recorded in 00254-bim-tx-ingest-recovery-hardening-v1-checks-2.json."
   }
 ]

@@ -321,6 +321,33 @@
       "found_by": "work phase, task 9 (Tess strengthen round)",
       "reason": "parser behavior outside the contract of PRD 00254 task 9; the design review covered the double-quoted whole-line case only",
       "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md"
+    },
+    {
+      "type": "stall",
+      "site": "cap_regression",
+      "detail": "cycle 2 hit the rework cap with two unresolved high rows that cap-check classifies as regressions of this cycle's own docs rework: R1 77c8629b, R2 e9fc4a42 (both docs/source/tools/bim.rst recovery-stop guidance). Seven single-voice medium/low rows discarded and ledgered; sphinx-build and mypy both exit 0 at HEAD 77c8629b.",
+      "op_id": "56e948796d9c",
+      "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md"
+    },
+    {
+      "type": "cap-overflow",
+      "issue": "Cycle 1 R2 remains open. An empty `git log --all --reflog` result shows only that the search found no matching commit. If reflogs are missing or expired, the new instructions can still direct the owner to a branch that shares the starting SHA, where recovery can roll back files and delete the manifest. (docs/source/tools/bim.rst:1565, task 12)",
+      "severity": "high",
+      "consensus": "1/4",
+      "reason": "rework cap reached with this finding unresolved",
+      "cycle": 2,
+      "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md",
+      "op_id": "56e948796d9c-dd0"
+    },
+    {
+      "type": "cap-overflow",
+      "issue": "The HEAD-reflog fallback treats the last reflog entry between two checkout messages as the damaged branch final tip. The branch can advance while this worktree is on another branch, so restoring that SHA can hide a landed transaction from recovery. (docs/source/tools/bim.rst:1579, task 12)",
+      "severity": "high",
+      "consensus": "1/4",
+      "reason": "rework cap reached with this finding unresolved",
+      "cycle": 2,
+      "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md",
+      "op_id": "56e948796d9c-dd1"
     }
   ]
 }

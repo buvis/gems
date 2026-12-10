@@ -1,0 +1,10 @@
+[
+  {
+    "cycle": 2,
+    "finding": "Confirm the reworked guide builds with `.venv/bin/sphinx-build -b html docs/source docs/build/html`.",
+    "file": "docs/source/tools/bim.rst",
+    "command": ".venv/bin/sphinx-build -b html docs/source docs/build/html",
+    "source": "bob",
+    "result": {"exit": 0}
+  }
+]
