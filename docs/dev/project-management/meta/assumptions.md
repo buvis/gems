@@ -12,6 +12,18 @@
 - Tess (strengthen): the delete-escape test does not assert an empty archive folder, because save already wrote the archive copy before delete raises; the contract is silent on that copy.
 - Ivan: none.
 
+## 2: Guard CommandFormatNote and CommandImportNote against the date-range ValueError
+
+- Tess: import messages for one path come "Imported ..." first, then "Removed ...", joined with a newline (current behavior).
+- Tess: the imported note's output file name is not pinned; tests read it from the zettelkasten directory.
+- Tess: a failed single-path format result specifies only `success` and `error`.
+- Tess: the multi-path good file is compared with the single-path `output` of an identical copy.
+- Tess (strengthen): the `UnicodeEncodeError` write case covers only multi-path format; single-path `path_output` already maps it to a failed result.
+- Tess (strengthen): a loader `ValueError` in a multi-path run leaves on the first note.
+- Tess (strengthen): APFS `st_mtime_ns` resolution is fine enough to show an in-place rewrite.
+- Ivan: none.
+- Orchestrator: moved the single-path `path_output` write into module helper `_write_output` so `execute` stays within ruff PLR0911 (6 returns).
+
 # Assumptions ledger: PRD 00247 bim-date-range-errors
 
 ## 1: Report zone conversion overflow as a contextual ValueError in to_naive_timezone

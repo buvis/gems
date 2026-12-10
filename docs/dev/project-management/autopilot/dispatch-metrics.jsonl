@@ -2236,3 +2236,15 @@
 {"id":"7624783a","kind":"pat","task":"1","queued_at":1796687851,"prompt_bytes":31686}
 {"id":"7624783a","ended_at":1796687862,"elapsed_s":11,"outcome":"error","detail":"sonnet-run.sh OAuth refresh failed; native autopilot:pat fallback"}
 {"id":"7624783a","ended_at":1796687877,"elapsed_s":26,"outcome":"ok","detail":"native autopilot:pat sonnet: 1 LOW"}
+{"id":"151a55ed","kind":"tess","task":"2","queued_at":1796903389,"prompt_bytes":26725}
+{"id":"151a55ed","ended_at":1796903592,"elapsed_s":203,"outcome":"ok","detail":null}
+{"id":"95e2d5d0","kind":"devon","task":"2","queued_at":1796903611,"prompt_bytes":3473}
+{"id":"95e2d5d0","ended_at":1796903746,"elapsed_s":135,"outcome":"ok","detail":"6 weak points"}
+{"id":"b2ba7b36","kind":"tess","task":"2","queued_at":1796903762,"prompt_bytes":5140}
+{"id":"b2ba7b36","ended_at":1796903903,"elapsed_s":141,"outcome":"ok","detail":null}
+{"id":"2169598f","kind":"ivan","task":"2","queued_at":1796903919,"prompt_bytes":57162}
+{"id":"2169598f","ended_at":1796903923,"elapsed_s":4,"outcome":"error","detail":"prompt 57162 B over budget; trimmed and re-rendered"}
+{"id":"c04b3318","kind":"ivan","task":"2","queued_at":1796903926,"prompt_bytes":42370}
+{"id":"c04b3318","ended_at":1796903953,"elapsed_s":27,"outcome":"ok","detail":null}
+{"id":"8c14eb03","kind":"pat","task":"2","queued_at":1796904027,"prompt_bytes":32836}
+{"id":"8c14eb03","ended_at":1796904051,"elapsed_s":24,"outcome":"ok","detail":"native autopilot:pat sonnet (sonnet-run.sh OAuth fault): 2 LOW"}
