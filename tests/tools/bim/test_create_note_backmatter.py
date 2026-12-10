@@ -1,10 +1,17 @@
 from __future__ import annotations
 
+import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 import pytest
+from bim.note_write_cli import create_note
 from bim.params.create_note import CreateNoteParams
+from buvis.pybase.result import CommandResult
 from buvis.pybase.zettel.domain.templates import Question
+from click.testing import CliRunner, Result
 
 from tests.tools.bim.create_note_helpers import NoteTemplate, ScratchVault, create_command
 
@@ -248,3 +255,122 @@ class TestUndeclaredAnswers:
         assert result.success is True, result.error
         assert {key: template.answers[key] for key in answers} == answers
         assert Path(result.metadata["path"]).is_file()
+
+
+@contextmanager
+def patched_create(tmp_path: Path) -> Iterator[tuple[MagicMock, MagicMock]]:
+    """Patch the create command and the TUI; yield ``(command class, TUI class)``."""
+    with (
+        patch("bim.note_write_cli.get_settings") as mock_settings,
+        patch("bim.commands.create_note.create_note.CommandCreateNote") as mock_cmd,
+        patch("bim.dependencies.get_repo"),
+        patch("bim.dependencies.get_templates"),
+        patch("bim.dependencies.get_hook_runner"),
+        patch("bim.dependencies.get_formatter"),
+        patch("bim.tui.create_note.CreateNoteApp") as mock_app,
+    ):
+        mock_settings.return_value = MagicMock(
+            path_zettelkasten=str(tmp_path),
+            path_projects=str(tmp_path),
+            path_daily=str(tmp_path),
+            path_articles=str(tmp_path),
+        )
+        mock_cmd.return_value.execute.return_value = CommandResult(success=True, output="Created note.md")
+        yield mock_cmd, mock_app
+
+
+def built_params(mock_cmd: MagicMock) -> CreateNoteParams:
+    mock_cmd.assert_called_once()
+    mock_cmd.return_value.execute.assert_called_once_with()
+    return mock_cmd.call_args.kwargs["params"]
+
+
+def assert_cli_failure(result: Result, message: str, as_json: bool) -> None:
+    assert result.exit_code == 1
+    if as_json:
+        assert json.loads(result.output) == {"error": message}
+    else:
+        assert message in " ".join(result.output.split())
+    assert "Traceback" not in result.output
+
+
+class TestCreateCli:
+    @pytest.mark.parametrize("as_json", [True, False], ids=["json", "console"])
+    @pytest.mark.parametrize(
+        ("answers", "bad"),
+        [(["-a", "web"], "web"), (["-a", "first=1", "-a", "video"], "video")],
+        ids=["only-item", "second-item"],
+    )
+    def test_answer_without_equals_fails(
+        self, runner: CliRunner, tmp_path: Path, answers: list[str], bad: str, as_json: bool
+    ) -> None:
+        args = ["-t", "note", "--title", "T", *answers, *(["--json"] if as_json else [])]
+        with patched_create(tmp_path) as (mock_cmd, mock_app):
+            result = runner.invoke(create_note, args, catch_exceptions=False)
+
+        assert_cli_failure(result, f"invalid --answer '{bad}': use key=value", as_json)
+        mock_cmd.assert_not_called()
+        mock_app.assert_not_called()
+
+    def test_answer_with_equals_reaches_params(self, runner: CliRunner, tmp_path: Path) -> None:
+        args = ["-t", "note", "--title", "T", "-a", "web=1", "-a", "video=two"]
+        with patched_create(tmp_path) as (mock_cmd, _):
+            result = runner.invoke(create_note, args, catch_exceptions=False)
+
+        assert result.exit_code == 0, result.output
+        assert built_params(mock_cmd).extra_answers == {"web": "1", "video": "two"}
+
+    @pytest.mark.parametrize("as_json", [True, False], ids=["json", "console"])
+    @pytest.mark.parametrize(
+        ("items", "bad"),
+        [(["--backmatter", "web"], "web"), (["--backmatter", "web=https://x", "--backmatter", "video"], "video")],
+        ids=["only-item", "second-item"],
+    )
+    def test_backmatter_without_equals_fails(
+        self, runner: CliRunner, tmp_path: Path, items: list[str], bad: str, as_json: bool
+    ) -> None:
+        args = ["-t", "note", "--title", "T", *items, *(["--json"] if as_json else [])]
+        with patched_create(tmp_path) as (mock_cmd, mock_app):
+            result = runner.invoke(create_note, args, catch_exceptions=False)
+
+        assert_cli_failure(result, f"invalid --backmatter '{bad}': use key=value", as_json)
+        mock_cmd.assert_not_called()
+        mock_app.assert_not_called()
+
+    @pytest.mark.parametrize("prefix", [["-t", "note", "--title", "T"], []], ids=["scripted", "no-type-no-title"])
+    @pytest.mark.parametrize(
+        ("items", "expected"),
+        [
+            (["--backmatter", "web=https://x"], [("web", "https://x")]),
+            (["--backmatter", "video=https://y"], [("video", "https://y")]),
+            (["--backmatter", "web=https://x?a=b"], [("web", "https://x?a=b")]),
+            (
+                ["--backmatter", "video=v", "--backmatter", "web=https://x", "--backmatter", "src-2=s"],
+                [("video", "v"), ("web", "https://x"), ("src-2", "s")],
+            ),
+        ],
+        ids=["web", "video", "first-equals-only", "three-in-order"],
+    )
+    def test_backmatter_option_reaches_params(
+        self,
+        runner: CliRunner,
+        tmp_path: Path,
+        prefix: list[str],
+        items: list[str],
+        expected: list[tuple[str, str]],
+    ) -> None:
+        with patched_create(tmp_path) as (mock_cmd, mock_app):
+            result = runner.invoke(create_note, [*prefix, *items], catch_exceptions=False)
+
+        assert result.exit_code == 0, result.output
+        params = built_params(mock_cmd)
+        assert params.backmatter == dict(expected)
+        assert list(params.backmatter.items()) == expected
+        mock_app.assert_not_called()
+
+    def test_create_without_backmatter_option_passes_none(self, runner: CliRunner, tmp_path: Path) -> None:
+        with patched_create(tmp_path) as (mock_cmd, _):
+            result = runner.invoke(create_note, ["-t", "note", "--title", "T"], catch_exceptions=False)
+
+        assert result.exit_code == 0, result.output
+        assert built_params(mock_cmd).backmatter is None

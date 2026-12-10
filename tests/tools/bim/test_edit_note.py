@@ -163,6 +163,23 @@ class TestEditCliCommand:
             )
             instance.execute.assert_called_once()
 
+    @pytest.mark.parametrize(
+        ("items", "bad"),
+        [(["-s", "custom"], "custom"), (["-s", "custom=val", "-s", "other"], "other")],
+        ids=["only-item", "second-item"],
+    )
+    def test_set_without_equals_fails(self, runner: CliRunner, zettel_file: Path, items: list[str], bad: str) -> None:
+        before = zettel_file.read_bytes()
+
+        with patch("bim.tui.edit_note.EditNoteApp") as mock_app:
+            result = runner.invoke(cli, ["edit", str(zettel_file), *items], catch_exceptions=False)
+
+        assert result.exit_code == 1
+        assert f"invalid --set '{bad}': use key=value" in " ".join(result.output.split())
+        assert "Traceback" not in result.output
+        assert zettel_file.read_bytes() == before
+        mock_app.assert_not_called()
+
     def test_edit_multiple_scripted(self, runner: CliRunner, tmp_path: Path, minimal_zettel: str) -> None:
         a = tmp_path / "a.md"
         b = tmp_path / "b.md"
