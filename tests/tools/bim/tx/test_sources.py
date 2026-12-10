@@ -9,11 +9,13 @@ mirror file keeps its bytes (checked when the ``mirror`` fixture tears down).
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import hashlib
 import os
 import subprocess
 from pathlib import Path, PurePosixPath
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -595,17 +597,35 @@ class TestFileForPath:
 
 
 class TestReadSource:
-    def test_read_source_stops_one_byte_past_the_cap(self, mirror: Mirror) -> None:
+    def test_read_source_stops_one_byte_past_the_cap(self, monkeypatch: pytest.MonkeyPatch, mirror: Mirror) -> None:
         grown = bytes(range(256)) * (MAX_SOURCE_BYTES // 256) + b"0123456789"
         files = {"grown.md": grown, "edge.md": b"e" * MAX_SOURCE_BYTES, "small.md": b"ten bytes!", "empty.md": b""}
         written = {name: mirror.write("git", name, data) for name, data in files.items()}
+        reads: dict[Path, list[tuple[int, int]]] = {}  # per path: (size asked, bytes returned) of each read
+        real_open = Path.open
+
+        def spy_open(self: Path, *args: Any, **kwargs: Any) -> Any:
+            handle, calls = real_open(self, *args, **kwargs), reads.setdefault(self, [])
+
+            def read(size: int = -1) -> bytes:
+                calls.append((size, len(data := handle.read(size))))
+                return data
+
+            return contextlib.closing(SimpleNamespace(read=read, close=handle.close))
 
         assert len(grown) == MAX_SOURCE_BYTES + 10
-        assert sources.read_source(written["grown.md"]) == grown[: MAX_SOURCE_BYTES + 1]
+        with monkeypatch.context() as patch:  # the mirror teardown reads through the real Path.open
+            patch.setattr(Path, "open", spy_open)
+            got = {name: sources.read_source(path) for name, path in written.items()}
+            with pytest.raises(FileNotFoundError):
+                sources.read_source(mirror.root("git") / "grown.md.missing")
+        assert got["grown.md"] == grown[: MAX_SOURCE_BYTES + 1]
         for name in ("edge.md", "small.md", "empty.md"):
-            assert sources.read_source(written[name]) == files[name]
-        with pytest.raises(FileNotFoundError):
-            sources.read_source(mirror.root("git") / "grown.md.missing")
+            assert got[name] == files[name]
+        for path in written.values():
+            assert reads.get(path), path
+            assert all(0 < size <= MAX_SOURCE_BYTES + 1 for size, _ in reads[path]), reads[path]
+            assert sum(count for _, count in reads[path]) <= MAX_SOURCE_BYTES + 1, path
 
 
 @pytest.mark.usefixtures("no_git")

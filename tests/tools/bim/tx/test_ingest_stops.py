@@ -4,7 +4,8 @@ The vault and the state home come from ``conftest.py``; every git repository and
 root lives under ``tmp_path``, and git never sees the host's config. Faults come from a
 wrapper on ``pipeline.apply_and_commit`` that raises for chosen subjects and passes every
 other call to the real function. A source that changes during the run comes from a
-wrapper on ``pipeline.select_pending`` that grows the file after the real selection.
+wrapper on ``pipeline.select_pending`` that writes the file after the real selection; the
+bytes a source read returns come from a wrapper on ``pipeline.read_source``.
 """
 
 from __future__ import annotations
@@ -51,7 +52,7 @@ LIMITS = IngestLimits(max_sources=5, timeout_seconds=60, max_body_lines=12, sett
 IDENTITY = GitIdentity(name="Tess Ingest", email="tess@example.org")
 IDENTITY_VARS = ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL")
 ALPHA, BETA, GAMMA = "mirror:git/a.md", "mirror:git/b.md", "mirror:git/c.md"
-M2 = "mirror:git/m2.md"
+M1, M2 = "mirror:git/m1.md", "mirror:git/m2.md"
 JOURNAL = "tx ingest: run journal "
 NOT_COMMITTED = "run journal not committed:"
 BACKEND_FAILURE = "backend failed (timeout): no answer in 60 s"
@@ -247,48 +248,175 @@ class TestJournalRetryStops:
         assert f"{NOT_COMMITTED} {UNREADABLE}" in warnings
 
 
+def _answer_reads(monkeypatch: pytest.MonkeyPatch, answers: dict[Path, bytes | OSError]) -> list[Path]:
+    """Wrap ``pipeline.read_source``; return every path it got, resolved, in call order.
+
+    A path named in ``answers`` gets its bytes or raises its error; every other path goes to
+    the real function. Before ``read_source`` exists the lookup of the real function fails.
+    """
+    real = pipeline.read_source
+    seen: list[Path] = []
+
+    def wrapper(path: Path) -> bytes:
+        seen.append(path.resolve())
+        answer = answers.get(path.resolve())
+        if isinstance(answer, OSError):
+            raise answer
+        return real(path) if answer is None else answer
+
+    monkeypatch.setattr(pipeline, "read_source", wrapper)
+    return seen
+
+
+def _guard_read_bytes(monkeypatch: pytest.MonkeyPatch, guarded: Path) -> None:
+    """Make ``Path.read_bytes`` raise ``AssertionError`` for ``guarded`` only."""
+    real_read = Path.read_bytes
+
+    def guarded_read(self: Path) -> bytes:
+        if self.resolve() == guarded:
+            raise AssertionError(f"source read whole: {self}")
+        return real_read(self)
+
+    monkeypatch.setattr(Path, "read_bytes", guarded_read)
+
+
+def _after_selection(monkeypatch: pytest.MonkeyPatch, source: Path, data: bytes) -> list[list[str]]:
+    """Write ``data`` to ``source`` right after the real selection; return the pending citations of each."""
+    real_select = pipeline.select_pending
+    selected: list[list[str]] = []
+
+    def select_then_write(*args: object, **kwargs: object) -> Selection:
+        selection = real_select(*args, **kwargs)
+        selected.append([file.citation for file in selection.pending])
+        source.write_bytes(data)
+        return selection
+
+    monkeypatch.setattr(pipeline, "select_pending", select_then_write)
+    return selected
+
+
+def _beta_only_backend() -> RecordingBackend:
+    def reply(request: LLMRequest) -> dict[str, object]:
+        if "Alpha source" in request.as_text():
+            raise AssertionError("backend asked for a source that changed")
+        return {"notes": [draft("Beta thesis", "Beta claim.")]}
+
+    return RecordingBackend(reply)
+
+
+def _committed_journals(bed: IngestBed) -> str:
+    return "".join(
+        git(bed.top, "show", f"HEAD:{path.relative_to(bed.top).as_posix()}").stdout for path in journals(bed.paths)
+    )
+
+
+def _assert_alpha_failed_beta_committed(
+    bed: IngestBed, base: str, result: CommandResult, backend: RecordingBackend, line: str
+) -> None:
+    """``a.md`` failed with ``line`` (result and committed journal) and left nothing; ``b.md`` committed."""
+    assert not result.success
+    assert result.error == "1 source(s) failed"
+    assert line in [str(entry) for entry in result.metadata["failed"]]
+    assert line in _committed_journals(bed)
+    log = subjects(bed.top, base)
+    assert log.count(f"tx ingest: {BETA}") == 1
+    assert f"tx ingest: {ALPHA}" not in log
+    assert len(backend.requests) == 1
+    assert "Beta source" in backend.prompts[0]
+    records = load_records(bed.paths)
+    assert citing(bed.paths, ALPHA) == {}
+    assert ALPHA not in records
+    assert len(citing(bed.paths, BETA)) == 1
+    assert BETA in records
+
+
+ALPHA_RAW = TEXTS["a.md"].encode()
+LOCKED_SOURCE = PermissionError("source locked by the mirror")
+JUDGED = [
+    pytest.param(ALPHA_RAW[:-2] + b"?" + ALPHA_RAW[-1:], f"{ALPHA}: {CHANGED}", "unreadable", id="same-size-edit"),
+    pytest.param(b"\xff\xfe" + ALPHA_RAW, f"{ALPHA}: {CHANGED}", "unreadable", id="changed-and-not-utf8"),
+    pytest.param(LOCKED_SOURCE, f"{ALPHA}: unreadable: {LOCKED_SOURCE}", CHANGED, id="read-error"),
+]
+MOVE_CHECKS = [
+    pytest.param({"m1.md": b"Other bytes.\n"}, False, id="bytes-differ"),
+    pytest.param({"m1.md": LOCKED_SOURCE}, False, id="read-error"),
+    pytest.param({}, True, id="unchanged"),
+]
+
+
 class TestSourceReads:
     def test_source_that_grows_after_the_scan_is_not_read_whole(
         self, bed: IngestBed, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _sources(bed, "a.md")
+        _sources(bed, "a.md", "b.md")
         source = (bed.mirror / "a.md").resolve()
-        grown = TEXTS["a.md"].encode() + b"x" * MAX_SOURCE_BYTES
-        real_select, real_read = pipeline.select_pending, Path.read_bytes
-        selected: list[list[str]] = []
-
-        def select_then_grow(*args: object, **kwargs: object) -> Selection:
-            selection = real_select(*args, **kwargs)
-            selected.append([file.citation for file in selection.pending])
-            source.write_bytes(grown)
-            return selection
-
-        def guarded_read(self: Path) -> bytes:
-            if self.resolve() == source:
-                raise AssertionError(f"source read whole: {self}")
-            return real_read(self)
-
-        def no_backend(request: LLMRequest) -> dict[str, object]:
-            raise AssertionError("backend asked for a source that changed")
-
-        monkeypatch.setattr(pipeline, "select_pending", select_then_grow)
-        monkeypatch.setattr(Path, "read_bytes", guarded_read)
-        backend = RecordingBackend(no_backend)
+        grown = ALPHA_RAW + b"x" * MAX_SOURCE_BYTES
+        reads = _answer_reads(monkeypatch, {})
+        selected = _after_selection(monkeypatch, source, grown)
+        _guard_read_bytes(monkeypatch, source)
+        backend = _beta_only_backend()
         base = head(bed.top)
 
         result = _ingest(bed, backend, now=NOW)
 
-        assert selected == [[ALPHA]]
-        assert backend.requests == []
-        assert not result.success
-        assert result.error == "1 source(s) failed"
-        assert any(ALPHA in str(line) and CHANGED in str(line) for line in result.metadata["failed"])
-        log = subjects(bed.top, base)
-        assert log
-        assert all(subject.startswith(JOURNAL) for subject in log)
-        (journal,) = journals(bed.paths)
-        journal_rel = journal.relative_to(bed.top).as_posix()
-        assert f"{ALPHA}: {CHANGED}" in git(bed.top, "show", f"HEAD:{journal_rel}").stdout
-        assert citing(bed.paths, ALPHA) == {}
-        assert ALPHA not in load_records(bed.paths)
+        assert selected == [[ALPHA, BETA]]
+        assert reads == [source, (bed.mirror / "b.md").resolve()]
+        _assert_alpha_failed_beta_committed(bed, base, result, backend, f"{ALPHA}: {CHANGED}")
         assert source.stat().st_size == len(grown)
+
+    @pytest.mark.parametrize(("answer", "line", "not_said"), JUDGED)
+    def test_source_is_judged_by_the_bytes_of_its_one_read(
+        self, bed: IngestBed, monkeypatch: pytest.MonkeyPatch, answer: bytes | OSError, line: str, not_said: str
+    ) -> None:
+        _sources(bed, "a.md", "b.md")
+        source = (bed.mirror / "a.md").resolve()
+        _answer_reads(monkeypatch, {source: answer})
+        backend = _beta_only_backend()
+        base = head(bed.top)
+
+        result = _ingest(bed, backend, now=NOW)
+
+        _assert_alpha_failed_beta_committed(bed, base, result, backend, line)
+        assert not any(ALPHA in str(entry) and not_said in str(entry) for entry in result.metadata["failed"])
+        assert source.read_bytes() == ALPHA_RAW
+
+    def test_source_text_and_hash_come_from_the_one_read(self, bed: IngestBed, monkeypatch: pytest.MonkeyPatch) -> None:
+        _sources(bed, "a.md", "b.md")
+        source = (bed.mirror / "a.md").resolve()
+        _answer_reads(monkeypatch, {source: ALPHA_RAW})
+        _after_selection(monkeypatch, source, ALPHA_RAW.replace(b"Alpha", b"Omega"))
+        backend = RecordingBackend(
+            [{"notes": [draft("Alpha thesis", "Alpha claim.")]}, {"notes": [draft("Beta thesis", "Beta claim.")]}]
+        )
+        base = head(bed.top)
+
+        result = _ingest(bed, backend, now=NOW)
+
+        assert result.success, result.error
+        assert TEXTS["a.md"] in backend.prompts[0]
+        assert "Omega" not in backend.prompts[0]
+        assert subjects(bed.top, base).count(f"tx ingest: {ALPHA}") == 1
+        assert len(citing(bed.paths, ALPHA)) == 1
+        assert ALPHA in load_records(bed.paths)
+
+    @pytest.mark.parametrize(("answers", "moves"), MOVE_CHECKS)
+    def test_move_check_judges_the_new_file_by_one_bounded_read(
+        self, bed: IngestBed, monkeypatch: pytest.MonkeyPatch, answers: dict[str, bytes | OSError], moves: bool
+    ) -> None:
+        _ingest_then_rename(bed)
+        new = (bed.mirror / "m1.md").resolve()
+        reads = _answer_reads(monkeypatch, {(bed.mirror / name).resolve(): answer for name, answer in answers.items()})
+        _guard_read_bytes(monkeypatch, new)
+        base = head(bed.top)
+
+        _ingest(bed, RecordingBackend([]), now=LATER)
+
+        assert new in reads
+        assert subjects(bed.top, base).count(f"tx ingest: move {ALPHA} -> {M1}") == int(moves)
+        assert (f"skipped move: {ALPHA} (changed)" in _committed_journals(bed)) is not moves
+        holder, other = (M1, ALPHA) if moves else (ALPHA, M1)
+        assert len(citing(bed.paths, holder)) == 1
+        assert citing(bed.paths, other) == {}
+        records = load_records(bed.paths)
+        assert holder in records
+        assert other not in records
