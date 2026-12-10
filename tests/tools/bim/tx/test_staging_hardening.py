@@ -467,6 +467,35 @@ class TestApplyErrorsAreUndone:
         assert not (top / N_REL).exists()
         assert not state_file(paths).exists()
 
+    @pytest.mark.parametrize(
+        ("name", "error_type", "code"),
+        [("a.md", PermissionError, errno.EACCES), ("sub/n.md", OSError, errno.EIO)],
+        ids=["permission-on-the-edited-target", "io-error-on-the-new-target"],
+    )
+    def test_unreadable_target_fails_only_that_source(
+        self, monkeypatch: pytest.MonkeyPatch, top: Path, paths: TiromexPaths, name: str, error_type: type, code: int
+    ) -> None:
+        locked, real_read = (paths.folder / name).resolve(), staging._read
+        error = error_type(code, os.strerror(code), str(locked))
+
+        def read(path: Path) -> bytes | None:
+            if Path(path).resolve() == locked:
+                raise error
+            return real_read(path)
+
+        monkeypatch.setattr(staging, "_read", read)
+        state_before = _git_state(top)  # the status covers a.md's bytes and the untracked sub/n.md
+
+        with pytest.raises(ApplyError) as raised:
+            _apply(_write_set(top, paths), paths)
+
+        assert type(raised.value) is ApplyError  # neither RecoveryRequiredError nor ConcurrentChangeError
+        assert str(raised.value) == f"cannot read the targets: {error}"
+        assert raised.value.__cause__ is error
+        assert _git_state(top) == state_before
+        assert not state_file(paths).exists()
+        assert list(manifest_dir(paths).glob("*.json")) == []
+
 
 MOMENTS = ["before-first-write", "after-a-write", "after-n-write", "in-commit-before-git-add"]
 
@@ -566,6 +595,37 @@ class TestIndexRace:
         assert git(top, "show", f"{sha}:{N_REL}").stdout == "n new\n"
         assert load_records(paths)[CITATION].sha256 == SOURCE_SHA
         assert not _manifest(paths).exists()
+
+    @pytest.mark.parametrize(
+        ("rel", "data"),
+        [(A_REL, b"a theirs\n"), (A_REL, b"A NEW\n"), (N_REL, b"n theirs\n"), (N_REL, OURS[N_REL])],
+        ids=["edited-target", "near-miss-of-ours", "new-target", "our-own-bytes-pin"],
+    )
+    def test_entry_staged_right_after_the_plan_check_is_refused_and_kept(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, top: Path, paths: TiromexPaths, rel: str, data: bytes
+    ) -> None:
+        before, real_check = head(top), staging._check_plan
+        staged: list[str] = []
+
+        def check_then_stage(*args: Any, **kwargs: Any) -> None:
+            real_check(*args, **kwargs)
+            if not staged:  # another writer stages once, right after the real check returned
+                (tmp_path / "theirs.bin").write_bytes(data)
+                staged.append(git(top, "hash-object", "-w", str(tmp_path / "theirs.bin")).stdout.strip())
+                git(top, "update-index", "--add", "--cacheinfo", f"100644,{staged[0]},{rel}")
+
+        monkeypatch.setattr(staging, "_check_plan", check_then_stage)
+        if data == OURS[rel]:  # our own blob staged by someone else still commits
+            sha = _apply(_write_set(top, paths), paths)
+            assert git(top, "show", f"{sha}:{N_REL}").stdout == "n new\n" and sha == head(top) != before
+            return
+        with pytest.raises(ConcurrentChangeError):
+            _apply(_write_set(top, paths), paths)
+
+        assert staged == [_blob(data)]
+        assert (head(top), _index_blob(top, rel)) == (before, _blob(data))
+        assert (top / A_REL).read_bytes() == b"a old\n" and not (top / N_REL).exists()
+        assert (load_records(paths), _manifest(paths).exists()) == ({}, False)
 
 
 class TestRecoveryUnstagesByIndexOwnership:
