@@ -3,18 +3,21 @@
 The vault and the state home come from ``conftest.py``; every git repository and mirror
 root lives under ``tmp_path``, and git never sees the host's config. Faults come from a
 wrapper on ``pipeline.apply_and_commit`` that raises for chosen subjects and passes every
-other call to the real function.
+other call to the real function. A source that changes during the run comes from a
+wrapper on ``pipeline.select_pending`` that grows the file after the real selection.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
 from bim.commands.tx.ingest import CommandTxIngest, IngestLimits
 from bim.commands.tx.shared import pipeline
 from bim.commands.tx.shared.paths import resolve_tiromex
+from bim.commands.tx.shared.sources import MAX_SOURCE_BYTES
 from bim.commands.tx.shared.staging import ApplyError, RecoveryRequiredError
 from bim.commands.tx.shared.state import load_records
 from bim.shared.git_commit import GitIdentity
@@ -36,8 +39,7 @@ from tests.tools.bim.tx.fixtures.ingest import (
 )
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
+    from bim.commands.tx.shared.sources import Selection
     from bim.shared.llm.base import LLMRequest
     from buvis.pybase.result import CommandResult
 
@@ -56,6 +58,7 @@ BACKEND_FAILURE = "backend failed (timeout): no answer in 60 s"
 DISK_FULL = "journal disk full"
 UNREADABLE = "journal index unreadable"
 LOCKED = "move index locked"
+CHANGED = "changed during the run"
 TEXTS = {
     "a.md": "Alpha source: evidence piles up.\n",
     "b.md": "Beta source: doubt stays.\n",
@@ -242,3 +245,50 @@ class TestJournalRetryStops:
         warnings = _not_committed(result)
         assert f"{NOT_COMMITTED} {DISK_FULL}" in warnings
         assert f"{NOT_COMMITTED} {UNREADABLE}" in warnings
+
+
+class TestSourceReads:
+    def test_source_that_grows_after_the_scan_is_not_read_whole(
+        self, bed: IngestBed, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _sources(bed, "a.md")
+        source = (bed.mirror / "a.md").resolve()
+        grown = TEXTS["a.md"].encode() + b"x" * MAX_SOURCE_BYTES
+        real_select, real_read = pipeline.select_pending, Path.read_bytes
+        selected: list[list[str]] = []
+
+        def select_then_grow(*args: object, **kwargs: object) -> Selection:
+            selection = real_select(*args, **kwargs)
+            selected.append([file.citation for file in selection.pending])
+            source.write_bytes(grown)
+            return selection
+
+        def guarded_read(self: Path) -> bytes:
+            if self.resolve() == source:
+                raise AssertionError(f"source read whole: {self}")
+            return real_read(self)
+
+        def no_backend(request: LLMRequest) -> dict[str, object]:
+            raise AssertionError("backend asked for a source that changed")
+
+        monkeypatch.setattr(pipeline, "select_pending", select_then_grow)
+        monkeypatch.setattr(Path, "read_bytes", guarded_read)
+        backend = RecordingBackend(no_backend)
+        base = head(bed.top)
+
+        result = _ingest(bed, backend, now=NOW)
+
+        assert selected == [[ALPHA]]
+        assert backend.requests == []
+        assert not result.success
+        assert result.error == "1 source(s) failed"
+        assert any(ALPHA in str(line) and CHANGED in str(line) for line in result.metadata["failed"])
+        log = subjects(bed.top, base)
+        assert log
+        assert all(subject.startswith(JOURNAL) for subject in log)
+        (journal,) = journals(bed.paths)
+        journal_rel = journal.relative_to(bed.top).as_posix()
+        assert f"{ALPHA}: {CHANGED}" in git(bed.top, "show", f"HEAD:{journal_rel}").stdout
+        assert citing(bed.paths, ALPHA) == {}
+        assert ALPHA not in load_records(bed.paths)
+        assert source.stat().st_size == len(grown)

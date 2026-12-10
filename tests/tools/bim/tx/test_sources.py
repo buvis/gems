@@ -17,6 +17,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from bim.commands.tx.shared import sources
 from bim.commands.tx.shared.paths import TiromexPaths, resolve_tiromex
 from bim.commands.tx.shared.settings import TxSettings
 from bim.commands.tx.shared.sources import (
@@ -591,6 +592,20 @@ class TestFileForPath:
             file_for_path(roots, mirror.root("git") / "out-dir" / "secret.md")
 
         assert (outside / "secret.md").read_bytes() == b"secret"
+
+
+class TestReadSource:
+    def test_read_source_stops_one_byte_past_the_cap(self, mirror: Mirror) -> None:
+        grown = bytes(range(256)) * (MAX_SOURCE_BYTES // 256) + b"0123456789"
+        files = {"grown.md": grown, "edge.md": b"e" * MAX_SOURCE_BYTES, "small.md": b"ten bytes!", "empty.md": b""}
+        written = {name: mirror.write("git", name, data) for name, data in files.items()}
+
+        assert len(grown) == MAX_SOURCE_BYTES + 10
+        assert sources.read_source(written["grown.md"]) == grown[: MAX_SOURCE_BYTES + 1]
+        for name in ("edge.md", "small.md", "empty.md"):
+            assert sources.read_source(written[name]) == files[name]
+        with pytest.raises(FileNotFoundError):
+            sources.read_source(mirror.root("git") / "grown.md.missing")
 
 
 @pytest.mark.usefixtures("no_git")
