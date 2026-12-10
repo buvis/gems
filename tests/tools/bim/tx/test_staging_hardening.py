@@ -31,7 +31,7 @@ from bim.commands.tx.shared.staging import (
     recover_interrupted,
 )
 from bim.commands.tx.shared.state import load_records, state_file
-from bim.shared.git_commit import GitIdentity
+from bim.shared.git_commit import GitCommitError, GitIdentity
 
 from tests.tools.bim.tx.fixtures.ingest import commit_file, git, git_env, head, init_git_vault
 
@@ -118,10 +118,10 @@ def _write_set(top: Path, paths: TiromexPaths, extra: dict[str, bytes] | None = 
     return write_set
 
 
-def _apply(write_set: WriteSet, paths: TiromexPaths) -> str:
+def _apply(write_set: WriteSet, paths: TiromexPaths, record: RecordUpdate | None = RECORD) -> str:
     manifest = _manifest(paths)
     return apply_and_commit(
-        write_set, subject=SUBJECT, tx_id=TX_ID, identity=IDENTITY, manifest=manifest, paths=paths, record=RECORD
+        write_set, subject=SUBJECT, tx_id=TX_ID, identity=IDENTITY, manifest=manifest, paths=paths, record=record
     )
 
 
@@ -184,7 +184,7 @@ def _assert_partial_commit_kept(top: Path, paths: TiromexPaths, sha: str, messag
     assert sha in message
     assert "lacks:" in message
     lacks = message.split("lacks:", 1)[1]
-    for name in ("a.md", "n.md", "c.md"):
+    for name in ("a.md", "n.md", "c.md", lacking):
         assert (name in lacks) == (name == lacking), (name, message)
     assert _manifest(paths).exists()
     assert (top / A_REL).read_bytes() == b"a new\n"
@@ -280,6 +280,18 @@ class TestLandedNeedsEveryTarget:
 PARTIAL_SHAPES = pytest.mark.parametrize(
     "rels", [[A_REL], [A_REL, UNRELATED_REL]], ids=["missing-a-target", "unrelated-file-instead-of-a-target"]
 )
+SAME_C = {"c.md": (b"c same\n", b"c same\n")}  # extra write: name -> (new bytes, original bytes or None)
+# Rows: extra writes, the target the crash commit lacks (None: the commit counts as landed), error, record.
+UNCHANGED_ROWS = [
+    pytest.param(SAME_C, None, KeyboardInterrupt, RECORD, id="unchanged"),
+    pytest.param({**SAME_C, "d.md": (b"d same\n", b"d same\n")}, None, KeyboardInterrupt, RECORD, id="two-unchanged"),
+    pytest.param(SAME_C, None, GitCommitError, RECORD, id="unchanged-git-error-after-the-commit"),
+    pytest.param(SAME_C, None, KeyboardInterrupt, None, id="unchanged-without-record"),
+    pytest.param({"c.md": (b"c SAME\n", b"c same\n")}, "c.md", KeyboardInterrupt, RECORD, id="changed-same-length"),
+    pytest.param({"c.md": (b"c same \n", b"c same\n")}, "c.md", KeyboardInterrupt, RECORD, id="whitespace-only"),
+    pytest.param({"c.md": (b"c same", b"c same\n")}, "c.md", KeyboardInterrupt, RECORD, id="final-newline-dropped"),
+    pytest.param({"empty.md": (b"", None)}, "empty.md", KeyboardInterrupt, RECORD, id="new-empty-file"),
+]
 
 
 class TestPartialCommitStopsRecovery:
@@ -315,42 +327,55 @@ class TestPartialCommitStopsRecovery:
 
         _assert_partial_commit_kept(top, paths, seen["sha"], str(raised.value), "n.md")
 
-    @pytest.mark.parametrize(
-        ("c_new", "landed"), [(b"c same\n", True), (b"c SAME\n", False)], ids=["unchanged", "changed-same-length"]
-    )
+    @pytest.mark.parametrize(("extra", "lacking", "error", "record"), UNCHANGED_ROWS)
     def test_unchanged_write_does_not_make_a_landed_commit_partial(
-        self, monkeypatch: pytest.MonkeyPatch, top: Path, paths: TiromexPaths, c_new: bytes, landed: bool
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        top: Path,
+        paths: TiromexPaths,
+        extra: dict[str, tuple[bytes, bytes | None]],
+        lacking: str | None,
+        error: type[BaseException],
+        record: RecordUpdate | None,
     ) -> None:
-        commit_file(top, C_REL, "c same\n", "feat: c")
         write_set = _write_set(top, paths)
-        write_set.add(paths.folder / "c.md", c_new, b"c same\n")
+        for name, (data, original) in extra.items():
+            if original is not None:
+                commit_file(top, f"notes/tiromex/{name}", original.decode(), f"feat: {name}")
+            write_set.add(paths.folder / name, data, original)
         seen = _crash_in_commit(monkeypatch, top, paths, [A_REL, N_REL], TX_LINE)
-        if not landed:  # a changed write the commit lacks still makes it partial
+        seen["error"] = error("crash after the commit")
+        if lacking is not None:  # a write whose bytes change, missing from the commit, makes it partial
             with pytest.raises(RecoveryRequiredError) as stopped:
-                _apply(write_set, paths)
-            _assert_partial_commit_kept(top, paths, seen["sha"], str(stopped.value), "c.md")
+                _apply(write_set, paths, record)
+            original = extra[lacking][1]  # another writer puts it back: recovery reads the manifest, not the disk
+            if original is None:
+                (paths.folder / lacking).unlink()
+            else:
+                (paths.folder / lacking).write_bytes(original)
+            _assert_partial_commit_kept(top, paths, seen["sha"], str(stopped.value), lacking)
             return
-
-        with pytest.raises(KeyboardInterrupt) as raised:
-            _apply(write_set, paths)
-
-        assert raised.value is seen["error"]
-        assert head(top) == seen["sha"]
+        stored = {} if record is None else {CITATION: SOURCE_SHA}
+        if error is GitCommitError:  # the commit landed, then git failed: the apply returns the commit
+            assert _apply(write_set, paths, record) == seen["sha"]
+        else:
+            with pytest.raises(KeyboardInterrupt) as raised:
+                _apply(write_set, paths, record)
+            assert raised.value is seen["error"]
         assert _committed_files(top, seen["sha"]) == [A_REL, N_REL]
-        assert load_records(paths)[CITATION].sha256 == SOURCE_SHA
+        assert {key: value.sha256 for key, value in load_records(paths).items()} == stored
         assert not _manifest(paths).exists()
         # The recovery path: rebuild what a SIGKILL right after the commit leaves, the manifest and no record.
         _manifest(paths).write_bytes(seen["manifest"])
-        state_file(paths).unlink()
-
+        state_file(paths).unlink(missing_ok=True)
         assert f"recovered interrupted apply: {SUBJECT}" in recover_interrupted(paths, top)
-
-        assert load_records(paths)[CITATION].sha256 == SOURCE_SHA
+        assert {key: value.sha256 for key, value in load_records(paths).items()} == stored
         assert not _manifest(paths).exists()
         assert head(top) == seen["sha"]
         assert (top / A_REL).read_bytes() == b"a new\n"
         assert (top / N_REL).read_bytes() == b"n new\n"
-        assert (top / C_REL).read_bytes() == b"c same\n"
+        for name, (data, _) in extra.items():
+            assert (paths.folder / name).read_bytes() == data
 
     @pytest.mark.parametrize("fault", ["probe-timeout", "lost-branch"])
     def test_probe_failure_after_a_landed_commit_keeps_files_and_manifest(
