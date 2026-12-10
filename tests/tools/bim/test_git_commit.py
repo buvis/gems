@@ -691,12 +691,80 @@ class TestLandedCommitPaths:
         assert landed_commit(repo, base, NEEDLE, [a, b]) == sha
         assert landed_commit(repo / "vault", "", NEEDLE, [b]) == sha
         assert landed_commit(repo, base, NEEDLE) == sha
+        assert landed_commit(repo, sha, NEEDLE, [a]) is None  # the range sha..HEAD is empty
+        assert landed_commit(repo, base, "Tx-Id: other", [a]) is None
         with pytest.raises(GitCommitError) as one_missing:
             landed_commit(repo, base, NEEDLE, [a, seed])
+        with pytest.raises(GitCommitError) as only_path_missing:
+            landed_commit(repo, base, NEEDLE, [seed])
         with pytest.raises(GitCommitError) as two_missing:
             landed_commit(repo / "vault", "", NEEDLE, [near, b, basename])
 
         assert str(one_missing.value) == f"{partial}{seed}"
+        assert str(only_path_missing.value) == f"{partial}{seed}"
         assert str(two_missing.value) == f"{partial}{near}, {basename}"
         assert _head(repo) == sha
         assert _status(repo) == {}
+
+    def test_checks_the_needle_commit_not_a_later_head(self, repo: Path) -> None:
+        _seed(repo, "seed.md")
+        base = _head(repo)
+        _write(repo / "a.md")
+        git(repo, "add", "a.md")
+        sha = _commit_with_needle(repo, "b.md")
+        _seed(repo, "c.md")
+        later = _head(repo)
+        a, b, c = repo / "a.md", repo / "b.md", repo / "c.md"
+
+        assert later != sha
+        assert landed_commit(repo, base, NEEDLE, [a, b]) == sha
+        with pytest.raises(GitCommitError) as raised:
+            landed_commit(repo, base, NEEDLE, [a, c])
+
+        assert str(raised.value) == f"commit {sha} holds only part of the transaction; it lacks: {c}"
+        assert later not in str(raised.value)
+
+    def test_checks_the_newest_of_two_needle_commits(self, repo: Path) -> None:
+        _seed(repo, "seed.md")
+        base = _head(repo)
+        older = _commit_with_needle(repo, "a.md")
+        newer = _commit_with_needle(repo, "b.md")
+        a, b = repo / "a.md", repo / "b.md"
+
+        assert older != newer
+        assert landed_commit(repo, base, NEEDLE, [b]) == newer
+        with pytest.raises(GitCommitError) as raised:
+            landed_commit(repo, base, NEEDLE, [a])
+
+        assert str(raised.value) == f"commit {newer} holds only part of the transaction; it lacks: {a}"
+
+    def test_nfd_and_nfc_forms_of_a_committed_name_both_match(self, repo: Path) -> None:
+        nfc = "Čaj s mlékem.md"
+        nfd = unicodedata.normalize("NFD", nfc)
+        assert nfd != nfc
+        _seed(repo, "seed.md")
+        base = _head(repo)
+        sha = _commit_with_needle(repo, nfd)
+        missing = repo / "seed.md"
+
+        assert landed_commit(repo, base, NEEDLE, [repo / nfc]) == sha
+        assert landed_commit(repo, base, NEEDLE, [repo / nfd]) == sha
+        with pytest.raises(GitCommitError) as raised:
+            landed_commit(repo, base, NEEDLE, [repo / nfc, repo / nfd, missing])
+
+        assert str(raised.value) == f"commit {sha} holds only part of the transaction; it lacks: {missing}"
+
+    def test_symlinked_and_dotted_paths_to_a_committed_file_match(self, tmp_path: Path, repo: Path) -> None:
+        _seed(repo, "seed.md")
+        base = _head(repo)
+        sha = _commit_with_needle(repo, "vault/a.md")
+        alias = tmp_path / "alias"
+        create_symlink(alias, repo / "vault", target_is_directory=True)
+        dotted = repo / "vault" / ".." / "vault" / "a.md"
+        missing = repo / "seed.md"
+
+        assert landed_commit(repo, base, NEEDLE, [alias / "a.md", dotted]) == sha
+        with pytest.raises(GitCommitError) as raised:
+            landed_commit(repo, base, NEEDLE, [alias / "a.md", dotted, missing])
+
+        assert str(raised.value) == f"commit {sha} holds only part of the transaction; it lacks: {missing}"
