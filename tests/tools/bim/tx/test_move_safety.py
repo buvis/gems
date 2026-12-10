@@ -21,8 +21,28 @@ if TYPE_CHECKING:
     from tests.tools.bim.tx.conftest import TxVault
 
 OLD, NEW, OTHER = "mirror:git/a.md", "mirror:git/renamed.md", "mirror:git/other.md"
+THIRD = "mirror:git/third.md"
 NOTE_ID = "20260302090000"
 NOTE_REL = f"notes/tiromex/{NOTE_ID}.md"
+SEVERAL = f"{NOTE_REL}: cites it on one of several - source:: lines"
+CITING_REL = "notes/tiromex/20260304090000.md"
+
+# Citations that hold the text of OLD but name another path: longer at the end or at the front.
+LONGER = [f"{OLD}.bak", f"{OLD}.old", f"{OLD}x", f"{OLD}/x.md", f"mirror:scans/{OLD}"]
+# Where the longer citation sits among the source lines of the bystander note ("L" marks it).
+LONGER_LAYOUTS = {
+    "longer-on-the-first-line": ("L", OTHER),
+    "longer-on-the-last-line": (OTHER, "L"),
+    "longer-on-the-middle-of-three": (OTHER, "L", THIRD),
+}
+# Source lines of a note that cites OLD on one of several lines.
+CITES_OLD = {
+    "quoted-on-the-first-line": (f'"{OLD}"', OTHER),
+    "quoted-on-the-last-line": (OTHER, f'"{OLD}"'),
+    "in-a-comma-list": (f"{OTHER}, {OLD}", THIRD),
+    "plain-on-the-middle-of-three": (OTHER, OLD, THIRD),
+    "quoted-on-the-middle-of-three": (OTHER, f'"{OLD}"', THIRD),
+}
 
 
 @pytest.fixture(autouse=True)
@@ -47,6 +67,29 @@ def _note(citation: str) -> str:
     return tiromex_concept(NOTE_ID, "Two sources agree", assent="accepted", claims=[("c1", "Both.")], citation=citation)
 
 
+def _several(*values: str) -> str:
+    """Return the note with one ``- source::`` line for each value, in order."""
+    first, *rest = values
+    return _note(first) + "".join(f"- source:: {value}\n" for value in rest)
+
+
+def _assert_only_the_citing_note_moves(top: Path, paths: TiromexPaths, bystander: str) -> None:
+    commit_file(top, NOTE_REL, bystander, "owner: a bystander note on several source lines")
+    citing = tiromex_concept("20260304090000", "One source", assent="accepted", claims=[("c1", "One.")], citation=OLD)
+    commit_file(top, CITING_REL, citing, "owner: a note citing the old path")
+    snapshots, _ = read_snapshots(paths)
+
+    writes, why = move_writes(top, paths, snapshots, OLD, NEW)
+
+    assert why is None
+    assert set(writes) == {CITING_REL}
+    new, original = writes[CITING_REL]
+    assert original == citing.encode()
+    assert new == citing.replace(f"- source:: {OLD}\n", f"- source:: {NEW}\n").encode()
+    assert new != original
+    assert (top / NOTE_REL).read_text(encoding="utf-8") == bystander
+
+
 class TestMoveRefusesIncompleteRewrites:
     @pytest.mark.parametrize("first", [OLD, OTHER], ids=["old-on-the-first-line", "old-on-the-last-line"])
     def test_note_with_several_source_lines_blocks_the_move_and_writes_nothing(
@@ -64,43 +107,30 @@ class TestMoveRefusesIncompleteRewrites:
         assert NOTE_REL in why
         assert (top / NOTE_REL).read_text(encoding="utf-8") == text
 
-    @pytest.mark.parametrize("longer_first", [True, False], ids=["longer-on-the-first-line", "longer-on-the-last-line"])
-    def test_longer_citation_does_not_block_a_move(self, top: Path, paths: TiromexPaths, longer_first: bool) -> None:
-        longer = f"{OLD}.bak"
-        first, second = (longer, OTHER) if longer_first else (OTHER, longer)
-        bystander = _note(first) + f"- source:: {second}\n"
-        commit_file(top, NOTE_REL, bystander, "owner: a note citing a longer path on two source lines")
-        citing_rel = "notes/tiromex/20260304090000.md"
-        citing = tiromex_concept(
-            "20260304090000", "One source", assent="accepted", claims=[("c1", "One.")], citation=OLD
-        )
-        commit_file(top, citing_rel, citing, "owner: a note citing the old path")
-        snapshots, _ = read_snapshots(paths)
-
-        writes, why = move_writes(top, paths, snapshots, OLD, NEW)
-
-        assert why is None
-        assert set(writes) == {citing_rel}
-        new, original = writes[citing_rel]
-        assert original == citing.encode()
-        assert new == citing.replace(f"- source:: {OLD}\n", f"- source:: {NEW}\n").encode()
-        assert new != original
-        assert (top / NOTE_REL).read_text(encoding="utf-8") == bystander
-
-    @pytest.mark.parametrize("quoted_first", [True, False], ids=["quoted-on-the-first-line", "quoted-on-the-last-line"])
-    def test_quoted_citation_on_one_of_several_source_lines_blocks_the_move(
-        self, top: Path, paths: TiromexPaths, quoted_first: bool
+    @pytest.mark.parametrize("layout", list(LONGER_LAYOUTS.values()), ids=list(LONGER_LAYOUTS))
+    @pytest.mark.parametrize("longer", LONGER)
+    def test_longer_citation_does_not_block_a_move(
+        self, top: Path, paths: TiromexPaths, longer: str, layout: tuple[str, ...]
     ) -> None:
-        quoted = f'"{OLD}"'
-        first, second = (quoted, OTHER) if quoted_first else (OTHER, quoted)
-        text = _note(first) + f"- source:: {second}\n"
-        commit_file(top, NOTE_REL, text, "owner: a note citing the old path in quotes on one of two source lines")
+        bystander = _several(*(longer if value == "L" else value for value in layout))
+
+        _assert_only_the_citing_note_moves(top, paths, bystander)
+
+    def test_quoted_citation_of_another_path_does_not_block_a_move(self, top: Path, paths: TiromexPaths) -> None:
+        _assert_only_the_citing_note_moves(top, paths, _several(f'"{OTHER}"', THIRD))
+
+    @pytest.mark.parametrize("values", list(CITES_OLD.values()), ids=list(CITES_OLD))
+    def test_quoted_citation_on_one_of_several_source_lines_blocks_the_move(
+        self, top: Path, paths: TiromexPaths, values: tuple[str, ...]
+    ) -> None:
+        text = _several(*values)
+        commit_file(top, NOTE_REL, text, "owner: a note citing the old path on one of several source lines")
         snapshots, _ = read_snapshots(paths)
 
         writes, why = move_writes(top, paths, snapshots, OLD, NEW)
 
         assert writes == {}
-        assert why == f"{NOTE_REL}: cites it on one of several - source:: lines"
+        assert why == SEVERAL
         assert (top / NOTE_REL).read_text(encoding="utf-8") == text
 
     def test_single_source_line_still_moves(self, top: Path, paths: TiromexPaths) -> None:
