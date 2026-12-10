@@ -1551,16 +1551,20 @@ transaction left in git. It keeps the transaction manifest under
 
 - ``HEAD named commit <sha> when the transaction began and names no commit now``
 
-  Check out that commit by its SHA (``git checkout <sha>``), not a branch.
-  Several branches can hold the same commit; checking out the wrong one can
-  make ingest miss the landed transaction, roll back files, and delete the
-  manifest. This leaves the worktree on a detached HEAD. Run
-  ``bim tx ingest`` again there; it commits on the detached HEAD. Afterward,
-  point the branch you intend to keep working on at the new commit and check
-  that branch out (for example ``git branch -f <branch> HEAD`` then
-  ``git checkout <branch>``), or the commit stays reachable only from the
-  detached HEAD and can later be lost to ``git gc``. Do not delete the
-  manifest.
+  The branch that HEAD names lost its ref after the transaction began (a
+  deleted branch, ``git checkout --orphan``, or a directory at the ref path),
+  and the transaction commit can be on that lost branch. Do not check out
+  ``<sha>`` itself: ingest then finds no transaction commit after it, rolls
+  back files and deletes the manifest. Find the transaction commit first. The
+  manifest file that the error names holds the transaction id (``tx_id``):
+  ``git log --all --reflog --format=%H -E --grep='^Tx-Id: <tx_id>$' --``
+
+  When this prints a commit, check out a branch that holds it
+  (``git branch --contains <commit>`` lists them; when none does, make one
+  with ``git branch <name> <commit>``). When it prints nothing, the
+  transaction did not land; check out a branch that holds ``<sha>``. Then run
+  ``bim tx ingest`` again. It keeps a landed commit and stores its record, or
+  undoes a transaction that did not land. Do not delete the manifest.
 
 - ``cannot tell an unborn HEAD from a broken branch ref: git symbolic-ref failed: <git error>``
 
