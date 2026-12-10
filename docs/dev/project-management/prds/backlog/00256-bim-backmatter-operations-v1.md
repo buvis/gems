@@ -25,7 +25,7 @@ The request asks `bim create` and `bim edit` to write any backmatter field with 
 Decisions (made by the agent on 2026-12-10 under the user's standing authorization; reversible before the build):
 
 - The new flags follow 00250's `--backmatter`: `--backmatter-add` and `--backmatter-del`, not the `--ref-*` names the request suggested.
-- Several values are repeated lines (`- us:: A`, `- us:: B`). Both parsers already read that form as a list, and the one multi-value note in the vault uses it. No vault note puts several links on one line (measured 2026-12-10).
+- Several values are repeated lines (`- us:: A`, `- us:: B`). Both parsers already read that form as a list, and the one note in the vault with several `us::` values uses it. Three vault notes join plain values on one line with a space, for example `- psd:: 800328 800329` (measured 2026-12-10). bim keeps such a line as one value and does not split on spaces, because link text has spaces. `--backmatter-add` adds a new line beside a joined line, and a value inside the joined line counts as new.
 - `--backmatter` sets a field: its values become exactly the values given. `--backmatter-add` extends. Values compare as stripped text. An empty slot (`- us::`) counts as no value.
 - `bim create` gets no `--backmatter-add` or `--backmatter-del`. A repeated `--backmatter` covers extend there, and the request's script keeps the template's fields.
 - One `bim edit` call makes one kind of change, as 00250 already rules for `--backmatter` (one save writes one target).
