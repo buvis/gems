@@ -205,6 +205,65 @@ second:
         assert reparsed.reference["us"] == ["A", "B"]
         assert MarkdownZettelFormatter.format(reparsed) == formatted
 
+    @pytest.mark.parametrize(
+        ("lines", "expected_reference"),
+        [
+            pytest.param(["- source:: X", "- source:: Y"], {"source": ["X", "Y"]}, id="another-key"),
+            pytest.param(
+                ["- us:: A", "- us:: B", "- us:: C", "- web:: W"],
+                {"us": ["A", "B", "C"], "web": "W"},
+                id="three-items-then-single",
+            ),
+            pytest.param(["- us:: B", "- us:: A"], {"us": ["B", "A"]}, id="reverse-order"),
+            pytest.param(["- us:: A", "- us:: A"], {"us": ["A", "A"]}, id="duplicate-values"),
+            pytest.param(
+                ["- web:: W", "- us:: A", "- us:: B", "- src:: S"],
+                {"web": "W", "us": ["A", "B"], "src": "S"},
+                id="plain-key-first",
+            ),
+            pytest.param(
+                ["- n:: 2", "- n:: 1", "- q:: it's", '- q:: say "hi"', "- s:: a', 'b", "- s:: c"],
+                {"n": [2, 1], "q": ["it's", 'say "hi"'], "s": ["a', 'b", "c"]},
+                id="numbers-and-quotes",
+            ),
+            pytest.param(["- web:: W", "- src:: S"], {"web": "W", "src": "S"}, id="no-repeated-key"),
+        ],
+    )
+    def test_repeated_reference_keys_are_written_back_one_line_per_item_in_order(
+        self, lines: list[str], expected_reference: dict[str, object]
+    ) -> None:
+        note = "---\ntitle: P\n---\n\n# P\n\n---\n\n" + "\n".join(lines) + "\n"
+        parsed = MarkdownZettelFileParser.parse(note)
+        assert parsed.reference == expected_reference
+        assert list(parsed.reference) == list(expected_reference)
+
+        formatted = MarkdownZettelFormatter.format(parsed)
+
+        assert formatted.endswith("\n---\n\n" + "\n".join(lines) + "\n")
+        reparsed = MarkdownZettelFileParser.parse(formatted)
+        assert reparsed.reference == expected_reference
+        assert MarkdownZettelFormatter.format(reparsed) == formatted
+
+    @pytest.mark.parametrize(
+        ("reference", "lines"),
+        [
+            pytest.param({"us": []}, ["- us::"], id="empty-list"),
+            pytest.param({"us": ["A", None]}, ["- us:: A", "- us::"], id="none-item"),
+            pytest.param({"us": ["", "B"]}, ["- us::", "- us:: B"], id="empty-string-item"),
+            pytest.param({"one": ["solo"]}, ["- one:: solo"], id="one-item-list"),
+            pytest.param({"n": [3, 1, 2], "m": 7}, ["- n:: 3", "- n:: 1", "- n:: 2", "- m:: 7"], id="integer-items"),
+            pytest.param({"plain": None, "num": 7}, ["- plain::", "- num:: 7"], id="non-list-values"),
+        ],
+    )
+    def test_list_reference_values_write_every_item_and_empty_items_as_bare_key(
+        self, reference: dict[str, object], lines: list[str]
+    ) -> None:
+        formatted = MarkdownZettelFormatter.format(
+            ZettelData(metadata={"title": "P"}, sections=[], reference=reference)
+        )
+
+        assert formatted.endswith("\n---\n\n" + "\n".join(lines) + "\n")
+
 
 VAULT_STYLE_NOTE = """---
 id: 20260105093012
