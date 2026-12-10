@@ -84,6 +84,7 @@ class TestCreateNoteApp:
             await pilot.pause()
             await pilot.click("#cancel-btn")
             await pilot.pause()
+        assert app.return_code == 0
 
     @pytest.mark.anyio
     async def test_gather_answers_collects_form_values(self, mocker):
