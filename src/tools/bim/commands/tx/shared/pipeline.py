@@ -21,7 +21,7 @@ from bim.commands.tx.shared.ingest_steps import (
 from bim.commands.tx.shared.journal import RUNS_DIR, RunJournal
 from bim.commands.tx.shared.payload import IngestPayload
 from bim.commands.tx.shared.render import IdAllocator, RenderError
-from bim.commands.tx.shared.sources import Selection, scan_mirrors, select_sources
+from bim.commands.tx.shared.sources import Selection, read_source, scan_mirrors, select_sources
 from bim.commands.tx.shared.staging import (
     ApplyError,
     RecordPendingError,
@@ -229,7 +229,7 @@ def _move_still_valid(mirrors: MirrorRoots, move: Move) -> bool:
     """The old citation is still missing, the new file is unchanged and no other file gained its hash."""
     try:
         missing = mirrors.resolve(parse_citation(move.old)).status is MirrorStatus.MISSING
-        same = hashlib.sha256(move.new.path.read_bytes()).hexdigest() == move.new.sha256
+        same = hashlib.sha256(read_source(move.new.path)).hexdigest() == move.new.sha256
     except (MirrorCitationError, OSError):
         return False
     peers = [file for file in scan_mirrors(mirrors).files if file.sha256 == move.new.sha256]
@@ -281,12 +281,15 @@ def _ask_backend(runner: _Runner, file: MirrorFile) -> tuple[IngestPayload, dict
     """
     ctx, citation = runner.ctx, file.citation
     try:
-        raw = file.path.read_bytes()
-        source_text = raw.decode("utf-8")
-    except (OSError, UnicodeDecodeError) as exc:
+        raw = read_source(file.path)
+    except OSError as exc:
         return f"unreadable: {exc}"
     if hashlib.sha256(raw).hexdigest() != file.sha256:
         return "changed during the run"
+    try:
+        source_text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        return f"unreadable: {exc}"
     snapshots, warnings = read_snapshots(ctx.paths)
     runner.warn(warnings)
     provenance, claim_set, own_notes = prompt_inputs(ctx.paths, snapshots, citation)

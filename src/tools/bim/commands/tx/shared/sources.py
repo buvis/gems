@@ -81,6 +81,12 @@ def _hash(path: Path) -> str:
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
+def read_source(path: Path) -> bytes:
+    """Read a source, at most ``MAX_SOURCE_BYTES + 1`` bytes, so a file that grew is never read whole."""
+    with path.open("rb") as handle:
+        return handle.read(MAX_SOURCE_BYTES + 1)
+
+
 def _scan_root(name: str, root: Path, files: list[MirrorFile], warnings: list[str]) -> None:
     resolved_root = root.resolve()
     for dirpath, dirnames, filenames in os.walk(root):
