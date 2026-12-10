@@ -95,6 +95,10 @@ JSON has `errors`, the note exists but a follow-up step (moving the source to
   note is written. Never combine the two.
 - `-a key=value` answers a template question; a missing required answer fails
   with `Missing required answer: <key>`.
+- Backmatter: on `note`, end the `--body-file` with a line `---`, a blank
+  line, then one `- key:: value` line per link (`- web:: https://...`).
+  bim keeps it as the note's backmatter. `-a web=...` works only on
+  `article`; other templates have no `web` answer.
 - Tags: comma-separated, `#` optional, lowercased, deduplicated. Use letters,
   digits, `-` and `_`, and `/` to nest; a tag with spaces or only digits fails.
   `person` and `book` belong to contacts and books, are added automatically
@@ -158,9 +162,12 @@ bim edit -q '{filter: {field: type, op: eq, value: note}}' --processed
 ```
 
 Without a change flag `bim edit PATH` opens a TUI. Edit the body with your file
-tools, then run `bim format PATH` to normalise frontmatter and spacing;
-`bim format PATH -d` shows the diff first. Both keep tags in place and in
-order, and keep the keys after `processed` in the note's own order.
+tools, then run `bim format PATH -o PATH` to normalise frontmatter and spacing
+in place. `bim format PATH` alone only prints the formatted note and changes
+nothing; `bim format PATH -d` shows the diff. With two or more notes (several
+paths, or a query that matches more than one) `bim format` rewrites every note
+in place and ignores `-o`. Formatting keeps tags in place and in order, and
+keeps the keys after `processed` in the note's own order.
 
 ## Import
 
@@ -187,6 +194,8 @@ pipeline; both have their own `--help`.
 - Never run `bim create`, `bim edit PATH` or `bim import FILE` without flags in
   automation: they open a TUI or a prompt and hang.
 - Do not invent ids and do not edit `id` or `date` by hand.
+- Every note made from source material links its original in the
+  backmatter; see "Note anatomy".
 - Delete only when the user asked for deletion; archive otherwise.
 - Write procedures, how-tos, and any other instructions in Simplified Technical
   English (ASD-STE100): one instruction per sentence, imperative mood, present
@@ -263,9 +272,18 @@ Body in Markdown.
   wikilink. bim omits the rule when the backmatter is empty. Common keys:
   `parent`, `project`, `ticket`, `sr`, `us`, `psd`, `web`, `teams`, `article`,
   `book`, `referral`, `twitter`, `intranet`, `repo`, `shop`. Put Microsoft
-  Teams URLs in `teams::`, never `web::`. A note that comes from a web page
-  keeps the URL in `web::`, not only in the body. Keep every key you do not
+  Teams URLs in `teams::`, never `web::`. Keep every key you do not
   recognise when you rewrite a note.
+- Every note made from source material links its original in the backmatter:
+  `web::` for a web page, `teams::` for a Teams message, `article::` for an
+  archived article, or another common key that fits. When you do not have the
+  permalink, ask the user for it before you create the note. Put a file the
+  user supplies (a PDF, a screenshot, a cover) in the matching
+  `resources/<category>/` folder and link it from the backmatter.
+- Never add a `Sources`, `References` or `Links` section to the body: sources
+  belong in the backmatter. When the text refers to a source, use an inline
+  Markdown link when the reader should go there now ("go to"), or a footnote
+  (`[^1]`) when it is further reading ("see more").
 - `type` is a closed vocabulary: the bundled templates plus `configuration`,
   `customizing`, `project-tracker`, `tracker`, `index`, `toc`, `ai-prompt`,
   `budget`, `meter-reading`, `itinerary`, `poem`, `joke` and `application`
