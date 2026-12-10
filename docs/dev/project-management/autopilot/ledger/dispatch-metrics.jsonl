@@ -2141,3 +2141,4 @@
 {"id":"ef442b61","kind":"ivan","task":"11","queued_at":1796916066,"prompt_bytes":14453}
 {"id":"ef442b61","ended_at":1796916153,"elapsed_s":87,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1796916581,"phase":"review","prd":"00254-bim-tx-ingest-recovery-hardening-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1796926944,"phase":"review","prd":"00254-bim-tx-ingest-recovery-hardening-v1.md"}
