@@ -234,9 +234,7 @@ def _finish_refresh(
         stdout, _ = proc.communicate()
         summary = stdout.decode().strip()
 
-        if not summary:
-            stale = False
-        else:
+        if summary:
             try:
                 new_rows = use_case.execute(spec)
             except ValueError as exc:
