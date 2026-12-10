@@ -11,6 +11,7 @@ import errno
 import hashlib
 import io
 import os
+import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -172,16 +173,44 @@ def _land_without_record(top: Path, paths: TiromexPaths, extra: dict[str, bytes]
     return raised.value.sha
 
 
+def _assert_partial_commit_kept(top: Path, paths: TiromexPaths, sha: str, message: str, lacking: str) -> None:
+    """After a Tx-Id commit that holds only part of the targets everything stays until the manifest goes.
+
+    ``message`` is the raised error's text: it names the manifest, the commit and, after ``lacks:``,
+    only the ``lacking`` file. Recovery refuses again without touching git; with the manifest gone it
+    has nothing to do.
+    """
+    assert str(_manifest(paths)) in message
+    assert sha in message
+    assert "lacks:" in message
+    lacks = message.split("lacks:", 1)[1]
+    for name in ("a.md", "n.md", "c.md"):
+        assert (name in lacks) == (name == lacking), (name, message)
+    assert _manifest(paths).exists()
+    assert (top / A_REL).read_bytes() == b"a new\n"
+    assert (top / N_REL).read_bytes() == b"n new\n"
+    assert head(top) == sha
+    assert load_records(paths) == {}
+    kept = _git_state(top)
+    with pytest.raises(RecoveryRequiredError) as again:
+        recover_interrupted(paths, top)
+    assert str(_manifest(paths)) in str(again.value)
+    assert _git_state(top) == kept
+    assert _manifest(paths).exists()
+    assert load_records(paths) == {}
+    _manifest(paths).unlink()
+    assert recover_interrupted(paths, top) == []
+    assert git(top, "ls-files", "-s").stdout == kept[0]
+    assert head(top) == sha
+    assert (top / A_REL).read_bytes() == b"a new\n"
+    assert (top / N_REL).read_bytes() == b"n new\n"
+
+
 class TestLandedNeedsEveryTarget:
     @pytest.mark.parametrize(
         ("rels", "tx_line", "landed"),
-        [
-            ([A_REL], TX_LINE, False),
-            ([A_REL, UNRELATED_REL], TX_LINE, False),
-            ([A_REL, N_REL], f"{TX_LINE}0", False),
-            ([A_REL, N_REL], TX_LINE, True),
-        ],
-        ids=["tx-id-commit-missing-a-target", "unrelated-file-instead-of-a-target", "near-miss-tx-id", "every-target"],
+        [([A_REL, N_REL], f"{TX_LINE}0", False), ([A_REL, N_REL], TX_LINE, True)],
+        ids=["near-miss-tx-id", "every-target"],
     )
     def test_interrupted_apply_keeps_only_a_commit_holding_every_target(
         self,
@@ -209,18 +238,16 @@ class TestLandedNeedsEveryTarget:
         assert (top / A_REL).read_bytes() == b"a old\n"
         assert not (top / N_REL).exists()
         assert load_records(paths) == {}
-        if N_REL not in rels:
-            assert _index_blob(top, N_REL) is None
 
     @pytest.mark.parametrize(
-        ("rels", "landed"),
-        [([A_REL], False), ([A_REL, UNRELATED_REL], False), ([A_REL, N_REL], True)],
-        ids=["missing-a-target", "unrelated-file-instead-of-a-target", "every-target"],
+        ("tx_line", "landed"),
+        [(f"{TX_LINE}0", False), (TX_LINE, True)],
+        ids=["near-miss-tx-id", "every-target"],
     )
     def test_recovery_treats_a_tx_id_commit_missing_a_target_as_not_landed(
-        self, monkeypatch: pytest.MonkeyPatch, top: Path, paths: TiromexPaths, rels: list[str], landed: bool
+        self, monkeypatch: pytest.MonkeyPatch, top: Path, paths: TiromexPaths, tx_line: str, landed: bool
     ) -> None:
-        seen = _crash_in_commit(monkeypatch, top, paths, rels, TX_LINE)
+        seen = _crash_in_commit(monkeypatch, top, paths, [A_REL, N_REL], tx_line)
         with pytest.raises(KeyboardInterrupt):
             _apply(_write_set(top, paths), paths)
         # Rebuild the state a SIGKILL inside the commit leaves: the manifest, our bytes, our blobs staged.
@@ -244,8 +271,133 @@ class TestLandedNeedsEveryTarget:
             return
         assert (top / A_REL).read_bytes() == b"a old\n"
         assert not (top / N_REL).exists()
-        assert _index_blob(top, N_REL) is None
+        # The near-miss commit holds both files, so the index entries return to its blobs.
+        assert _index_blob(top, A_REL) == _blob(b"a new\n")
+        assert _index_blob(top, N_REL) == _blob(b"n new\n")
         assert load_records(paths) == {}
+
+
+PARTIAL_SHAPES = pytest.mark.parametrize(
+    "rels", [[A_REL], [A_REL, UNRELATED_REL]], ids=["missing-a-target", "unrelated-file-instead-of-a-target"]
+)
+
+
+class TestPartialCommitStopsRecovery:
+    @PARTIAL_SHAPES
+    def test_partial_commit_keeps_the_manifest_and_every_file(
+        self, monkeypatch: pytest.MonkeyPatch, top: Path, paths: TiromexPaths, rels: list[str]
+    ) -> None:
+        seen = _crash_in_commit(monkeypatch, top, paths, rels, TX_LINE)
+
+        with pytest.raises(RecoveryRequiredError) as raised:
+            _apply(_write_set(top, paths), paths)
+
+        assert _committed_files(top, seen["sha"]) == sorted(rels)
+        _assert_partial_commit_kept(top, paths, seen["sha"], str(raised.value), "n.md")
+
+    @PARTIAL_SHAPES
+    def test_recovery_stops_at_a_partial_commit_until_the_manifest_is_removed(
+        self, monkeypatch: pytest.MonkeyPatch, top: Path, paths: TiromexPaths, rels: list[str]
+    ) -> None:
+        seen = _crash_in_commit(monkeypatch, top, paths, rels, TX_LINE)
+        with pytest.raises(RecoveryRequiredError):
+            _apply(_write_set(top, paths), paths)
+        # Rebuild the state a SIGKILL inside the commit leaves: the manifest, our bytes, our blobs staged.
+        _manifest(paths).write_bytes(seen["manifest"])
+        (top / A_REL).write_bytes(b"a new\n")
+        (top / N_REL).parent.mkdir(exist_ok=True)
+        (top / N_REL).write_bytes(b"n new\n")
+        git(top, "add", "--", A_REL, N_REL)
+        state_file(paths).unlink(missing_ok=True)
+
+        with pytest.raises(RecoveryRequiredError) as raised:
+            recover_interrupted(paths, top)
+
+        _assert_partial_commit_kept(top, paths, seen["sha"], str(raised.value), "n.md")
+
+    @pytest.mark.parametrize(
+        ("c_new", "landed"), [(b"c same\n", True), (b"c SAME\n", False)], ids=["unchanged", "changed-same-length"]
+    )
+    def test_unchanged_write_does_not_make_a_landed_commit_partial(
+        self, monkeypatch: pytest.MonkeyPatch, top: Path, paths: TiromexPaths, c_new: bytes, landed: bool
+    ) -> None:
+        commit_file(top, C_REL, "c same\n", "feat: c")
+        write_set = _write_set(top, paths)
+        write_set.add(paths.folder / "c.md", c_new, b"c same\n")
+        seen = _crash_in_commit(monkeypatch, top, paths, [A_REL, N_REL], TX_LINE)
+        if not landed:  # a changed write the commit lacks still makes it partial
+            with pytest.raises(RecoveryRequiredError) as stopped:
+                _apply(write_set, paths)
+            _assert_partial_commit_kept(top, paths, seen["sha"], str(stopped.value), "c.md")
+            return
+
+        with pytest.raises(KeyboardInterrupt) as raised:
+            _apply(write_set, paths)
+
+        assert raised.value is seen["error"]
+        assert head(top) == seen["sha"]
+        assert _committed_files(top, seen["sha"]) == [A_REL, N_REL]
+        assert load_records(paths)[CITATION].sha256 == SOURCE_SHA
+        assert not _manifest(paths).exists()
+        # The recovery path: rebuild what a SIGKILL right after the commit leaves, the manifest and no record.
+        _manifest(paths).write_bytes(seen["manifest"])
+        state_file(paths).unlink()
+
+        assert f"recovered interrupted apply: {SUBJECT}" in recover_interrupted(paths, top)
+
+        assert load_records(paths)[CITATION].sha256 == SOURCE_SHA
+        assert not _manifest(paths).exists()
+        assert head(top) == seen["sha"]
+        assert (top / A_REL).read_bytes() == b"a new\n"
+        assert (top / N_REL).read_bytes() == b"n new\n"
+        assert (top / C_REL).read_bytes() == b"c same\n"
+
+    @pytest.mark.parametrize("fault", ["probe-timeout", "lost-branch"])
+    def test_probe_failure_after_a_landed_commit_keeps_files_and_manifest(
+        self, monkeypatch: pytest.MonkeyPatch, top: Path, paths: TiromexPaths, fault: str
+    ) -> None:
+        sha = _land_without_record(top, paths)
+        index = git(top, "ls-files", "-s").stdout
+        branch = git(top, "symbolic-ref", "HEAD").stdout.strip()
+        real_run = subprocess.run
+        probes: list[list[str]] = []
+
+        def fake_run(*args: Any, **kwargs: Any) -> Any:
+            argv = [str(part) for part in (args[0] if args else kwargs["args"])]
+            if "rev-parse" in argv and "--verify" in argv:
+                probes.append(argv)
+                raise subprocess.TimeoutExpired(argv, 1)
+            return real_run(*args, **kwargs)
+
+        with monkeypatch.context() as patched:
+            if fault == "probe-timeout":
+                patched.setattr(subprocess, "run", fake_run)
+            else:
+                git(top, "symbolic-ref", "HEAD", "refs/heads/nowhere")  # a branch with no ref
+            with pytest.raises(RecoveryRequiredError) as raised:
+                recover_interrupted(paths, top)
+
+        assert str(_manifest(paths)) in str(raised.value)
+        if fault == "probe-timeout":
+            assert probes
+            assert probes[0][probes[0].index("-C") + 1] == str(top)
+        assert git(top, "ls-files", "-s").stdout == index
+        assert _manifest(paths).exists()
+        assert (top / A_REL).read_bytes() == b"a new\n"
+        assert (top / N_REL).read_bytes() == b"n new\n"
+        assert load_records(paths) == {}
+        git(top, "symbolic-ref", "HEAD", branch)
+        assert head(top) == sha
+
+        lines = recover_interrupted(paths, top)
+
+        assert f"recovered interrupted apply: {SUBJECT}" in lines
+        assert load_records(paths)[CITATION].sha256 == SOURCE_SHA
+        assert not _manifest(paths).exists()
+        assert head(top) == sha
+        assert git(top, "ls-files", "-s").stdout == index
+        assert (top / A_REL).read_bytes() == b"a new\n"
+        assert (top / N_REL).read_bytes() == b"n new\n"
 
 
 class TestApplyErrorsAreUndone:
