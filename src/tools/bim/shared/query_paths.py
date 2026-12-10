@@ -67,7 +67,11 @@ def resolve_query_paths(
         spec.source.directory = default_directory
 
     repo = get_repo(extensions=spec.source.extensions)
-    rows = QueryZettelsUseCase(repo, get_evaluator()).execute(spec)
+    try:
+        rows = QueryZettelsUseCase(repo, get_evaluator()).execute(spec)
+    except ValueError as exc:
+        console.failure(str(exc))
+        return None
 
     if not rows:
         console.warning("Query returned no results")

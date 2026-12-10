@@ -228,6 +228,8 @@ def _finish_refresh(
     if proc is None:
         return
 
+    failure: str | None = None
+    stale = False
     with console.status("Checking for updates..."):
         stdout, _ = proc.communicate()
         summary = stdout.decode().strip()
@@ -235,11 +237,19 @@ def _finish_refresh(
         if not summary:
             stale = False
         else:
-            new_rows = use_case.execute(spec)
-            if original_rows is None:
-                stale = bool(new_rows)
+            try:
+                new_rows = use_case.execute(spec)
+            except ValueError as exc:
+                failure = str(exc)
             else:
-                stale = not _results_match(original_rows, new_rows)
+                if original_rows is None:
+                    stale = bool(new_rows)
+                else:
+                    stale = not _results_match(original_rows, new_rows)
+
+    if failure is not None:
+        console.failure(failure)
+        return
 
     if stale:
         console.warning("Updates found — re-run for latest results")
