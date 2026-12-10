@@ -25,6 +25,7 @@ class TestBimSkill:
         assert result.exit_code == 0
         text = " ".join(result.output.split())
         assert "Every note made from source material links its original in the backmatter" in text
+        assert "`web::` for a web page, `teams::` for a Teams message, `article::` for an archived article" in text
         assert "ask the user for it before you create the note" in text
         assert "`resources/<category>/` folder and link it from the backmatter" in text
 

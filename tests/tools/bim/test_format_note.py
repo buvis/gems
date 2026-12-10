@@ -107,6 +107,31 @@ class TestCommandFormatNote:
         assert a.read_text(encoding="utf-8") == "formatted content"
         assert b.read_text(encoding="utf-8") == "formatted content"
 
+    def test_batch_ignores_output_path(
+        self,
+        tmp_path: Path,
+        minimal_zettel: str,
+        format_note_dependencies,
+    ) -> None:
+        a = tmp_path / "a.md"
+        b = tmp_path / "b.md"
+        out = tmp_path / "out.md"
+        a.write_text(minimal_zettel, encoding="utf-8")
+        b.write_text(minimal_zettel, encoding="utf-8")
+
+        cmd = CommandFormatNote(
+            params=FormatNoteParams(paths=[a, b], path_output=out),
+            repo=format_note_dependencies["repo"],
+            formatter=format_note_dependencies["formatter"],
+        )
+        result = cmd.execute()
+        assert result.success is True
+        assert result.metadata["formatted_count"] == 2
+        assert a.read_text(encoding="utf-8") == "formatted content"
+        assert b.read_text(encoding="utf-8") == "formatted content"
+        assert not out.exists()
+        assert "written_to" not in result.metadata
+
     def test_batch_skips_missing(
         self,
         tmp_path: Path,
