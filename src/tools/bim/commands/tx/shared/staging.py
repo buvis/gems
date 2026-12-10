@@ -278,7 +278,8 @@ def apply_and_commit(
         ConcurrentChangeError: A target or its index entry changed between plan and apply or commit;
             our writes are undone and another writer's index entry is kept.
         ApplyError: Git, the manifest write, a target write or the commit failed; our writes are undone.
-        RecoveryRequiredError: Undoing failed; the manifest is kept.
+        RecoveryRequiredError: Undoing failed, or a commit with the transaction id holds only part
+            of the transaction; the manifest is kept.
         RecordPendingError: The commit landed but the record was not stored; the manifest is kept.
     """
     top, targets = write_set.top, sorted(write_set.writes)
@@ -288,6 +289,7 @@ def apply_and_commit(
         "record": None if record is None else asdict(record),
     }
     head_before, expected = _begin(write_set, manifest, header)
+    must_land = [target for target in targets if write_set.writes[target] != write_set.originals[target]]
     try:
         for target in targets:
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -297,7 +299,7 @@ def apply_and_commit(
             raise ConcurrentChangeError(f"targets changed before the commit: {', '.join(changed)}")
         sha = commit_paths(top, targets, f"{subject}\n\nTx-Id: {tx_id}", identity, expected=expected)
     except BaseException as exc:
-        landed = _landed(top, head_before, tx_id, manifest, targets)
+        landed = _landed(top, head_before, tx_id, manifest, must_land)
         if landed is not None:
             _finish(paths, record, manifest, landed)
             if isinstance(exc, GitCommitError):
@@ -366,7 +368,8 @@ def recover_interrupted(paths: TiromexPaths, top: Path) -> list[str]:
     Raises:
         ApplyError: A manifest is unreadable or names a path ``confine_write`` refuses; it is kept.
         RecordPendingError: A landed commit's record could not be stored; its manifest is kept.
-        RecoveryRequiredError: Git or the restore failed; the manifest is kept.
+        RecoveryRequiredError: Git or the restore failed, or a commit with the transaction id holds
+            only part of the transaction; the manifest is kept.
     """
     folder = manifest_dir(paths)
     if not folder.is_dir():
@@ -375,8 +378,13 @@ def recover_interrupted(paths: TiromexPaths, top: Path) -> list[str]:
     for manifest in sorted(folder.glob("*.json")):
         journal = _load_manifest(paths, manifest)
         lines.append(f"recovered interrupted apply: {journal.subject}")
+        must_land = [
+            target
+            for target, (original, sha256, _) in journal.targets.items()
+            if original is None or hashlib.sha256(original).hexdigest() != sha256
+        ]
         try:
-            landed = landed_commit(top, journal.head_before, f"Tx-Id: {journal.tx_id}", list(journal.targets))
+            landed = landed_commit(top, journal.head_before, f"Tx-Id: {journal.tx_id}", must_land)
             if landed is None:
                 lines.extend(_undo_journal(top, journal))
         except (GitCommitError, OSError) as exc:
