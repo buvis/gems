@@ -34,9 +34,27 @@ class TestBimSkill:
         assert result.exit_code == 0
         text = " ".join(result.output.split())
         assert "Never add a `Sources`, `References` or `Links` section to the body" in text
-        assert '("go to")' in text
-        assert '("see more")' in text
+        assert 'use an inline Markdown link when the reader should go there now ("go to")' in text
+        assert 'a footnote (`[^1]`) when it is further reading ("see more")' in text
         assert "not only in the body" not in text
+
+    def test_skill_teaches_backmatter_option(self, runner) -> None:
+        result = runner.invoke(cli, ["--skill"])
+        assert result.exit_code == 0
+        text = " ".join(result.output.split())
+        assert "`--backmatter key=value` (repeatable) writes `- key:: value` after a `---` rule on any template" in text
+        assert "`--backmatter web=https://...` for a web page" in text
+        assert "`--backmatter teams=https://...` for a Teams message" in text
+        assert "The value is written as given." in text
+        assert "Never hand-write the rule into `--body-file`" in text
+        assert "A key the template does not ask for fails with `template '<name>' has no question '<key>'`." in text
+        assert "bim edit PATH --backmatter web=https://example.com/post" in text
+        assert (
+            "`--backmatter` adds or replaces backmatter lines; `-s` writes frontmatter. Run them as separate calls."
+            in text
+        )
+        assert "Backmatter: on `note`, end the `--body-file` with a line `---`" not in text
+        assert "other templates have no `web` answer" not in text
 
     def test_skill_says_format_without_output_changes_nothing(self, runner) -> None:
         result = runner.invoke(cli, ["--skill"])
@@ -44,7 +62,10 @@ class TestBimSkill:
         text = " ".join(result.output.split())
         assert "`bim format PATH -o PATH`" in text
         assert "`bim format PATH` alone only prints the formatted note and changes nothing" in text
-        assert "`bim format` rewrites every note in place and ignores `-o`" in text
+        assert (
+            "With two or more notes (several paths, or a query that matches more than one) "
+            "`bim format` rewrites every note in place and ignores `-o`"
+        ) in text
         assert "run `bim format PATH` to normalise" not in text
 
 
