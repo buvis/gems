@@ -29,10 +29,15 @@ class CreateZettelUseCase:
         """Warnings the hooks reported during the last ``execute``."""
 
     def prepare(
-        self, template: ZettelTemplate, answers: dict[str, Any], *, body: str | None = None
+        self,
+        template: ZettelTemplate,
+        answers: dict[str, Any],
+        *,
+        body: str | None = None,
+        backmatter: dict[str, str] | None = None,
     ) -> tuple[Path, Zettel]:
         """Build a note and choose its path without saving or running hooks."""
-        zettel = _build(template, answers, body)
+        zettel = _build(template, answers, body, backmatter)
         candidates = self._candidate_paths(template, zettel)
         base_path = next(candidates)
         for path in chain([base_path], candidates):
@@ -65,9 +70,16 @@ class CreateZettelUseCase:
             raise ValueError(f"Note destination must be inside {self.zettelkasten_path}")
         return path
 
-    def execute(self, template: ZettelTemplate, answers: dict[str, Any], *, body: str | None = None) -> Path:
+    def execute(
+        self,
+        template: ZettelTemplate,
+        answers: dict[str, Any],
+        *,
+        body: str | None = None,
+        backmatter: dict[str, str] | None = None,
+    ) -> Path:
         self.warnings = []
-        zettel = _build(template, answers, body)
+        zettel = _build(template, answers, body, backmatter)
         candidates = self._candidate_paths(template, zettel)
         base_path = next(candidates)
         for path in chain([base_path], candidates):
@@ -111,9 +123,13 @@ def _suffixed_id(base_id: int, seconds: int) -> int:
     return int(f"{str(base_id)[:12]}{seconds:02d}")
 
 
-def _build(template: ZettelTemplate, answers: dict[str, Any], body: str | None) -> Zettel:
+def _build(
+    template: ZettelTemplate, answers: dict[str, Any], body: str | None, backmatter: dict[str, str] | None
+) -> Zettel:
     data = template.build_data(answers)
     _append_body(data, template, answers, body)
+    if backmatter:
+        data.reference = {**data.reference, **backmatter}
     return ZettelFactory.create(Zettel(data))
 
 
