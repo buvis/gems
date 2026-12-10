@@ -13,14 +13,22 @@ from buvis.pybase.zettel.domain.value_objects.query_spec import QueryColumn, Que
 from buvis.pybase.zettel.infrastructure.query.expression_engine import python_eval
 from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 
-from tests.tools.bim.date_range_cases import DATE_RANGE, date_zettel
+from tests.tools.bim.date_range_cases import DATE_RANGE, DATE_RANGE_THREE_ZONES, date_zettel
 
 QUERY = "source:\n  directory: /notes\ncolumns:\n  - field: date\n  - field: file_path\n"
 OTHER_ERRORS = pytest.mark.parametrize(
     "error",
-    [OSError("disk gone"), KeyboardInterrupt(), TypeError("not a date"), KeyError("unrelated")],
-    ids=["os", "interrupt", "type", "key"],
+    [
+        OSError("disk gone"),
+        KeyboardInterrupt(),
+        TypeError("not a date"),
+        KeyError("unrelated"),
+        RuntimeError("x"),
+        AttributeError("x"),
+    ],
+    ids=["os", "interrupt", "type", "key", "runtime", "attribute"],
 )
+UPDATES = "Updates found — re-run for latest results"
 
 
 def _repo(*whens: datetime) -> MagicMock:
@@ -36,27 +44,36 @@ def _resolve(mocker, repo: MagicMock) -> tuple[list[Path] | None, MagicMock, Mag
 
 
 class TestResolveQueryPathsDateRange:
-    @DATE_RANGE
+    @DATE_RANGE_THREE_ZONES
     def test_query_paths_date_range_reports_failure_and_returns_none(
         self, mocker, zone: str, other_zone: str, value: datetime, near: datetime, message: str
     ) -> None:
         set_naive_timezone(zone)
         for whens in [(value,), (near, value)]:
-            paths, console, _ = _resolve(mocker, _repo(*whens))
+            repo = _repo(*whens)
+            paths, console, _ = _resolve(mocker, repo)
             assert paths is None
-            assert console.failure.call_args_list == [call(message)]
-            console.warning.assert_not_called()
+            assert console.mock_calls == [call.failure(message)]
+            repo.find_all.assert_called_once()
+
+    def test_query_paths_date_range_reports_any_query_value_error_text(self, mocker) -> None:
+        repo = MagicMock()
+        repo.find_all.side_effect = ValueError("some other text")
+        paths, console, _ = _resolve(mocker, repo)
+        assert paths is None
+        assert console.mock_calls == [call.failure("some other text")]
 
     @DATE_RANGE
     def test_query_paths_date_range_near_miss_returns_every_path(
         self, mocker, zone: str, other_zone: str, value: datetime, near: datetime, message: str
     ) -> None:
         set_naive_timezone(zone)
-        paths, console, get_repo = _resolve(mocker, _repo(near, near))
+        repo = _repo(near, near)
+        paths, console, get_repo = _resolve(mocker, repo)
         assert paths == [Path("/notes/n0.md"), Path("/notes/n1.md")]
-        console.failure.assert_not_called()
-        console.warning.assert_not_called()
+        assert console.mock_calls == []
         get_repo.assert_called_once_with(extensions=parse_query_string(QUERY).source.extensions)
+        repo.find_all.assert_called_once()
 
     @DATE_RANGE
     def test_query_paths_date_range_other_zone_accepts_same_note(
@@ -66,13 +83,12 @@ class TestResolveQueryPathsDateRange:
         set_naive_timezone(other_zone)
         paths, console, _ = _resolve(mocker, _repo(near, value))
         assert paths == [Path("/notes/n0.md"), Path("/notes/n1.md")]
-        console.failure.assert_not_called()
+        assert console.mock_calls == []
 
     def test_query_paths_date_range_empty_query_warns_without_failure(self, mocker) -> None:
         paths, console, _ = _resolve(mocker, _repo())
         assert paths is None
-        assert console.warning.call_args_list == [call("Query returned no results")]
-        console.failure.assert_not_called()
+        assert console.mock_calls == [call.warning("Query returned no results")]
 
     @OTHER_ERRORS
     def test_query_paths_date_range_handling_lets_other_errors_raise(self, mocker, error: BaseException) -> None:
@@ -81,6 +97,15 @@ class TestResolveQueryPathsDateRange:
         with pytest.raises(type(error)) as raised:
             _resolve(mocker, repo)
         assert raised.value is error
+
+    def test_query_paths_date_range_guard_excludes_get_repo(self, mocker) -> None:
+        error = ValueError("repo")
+        mocker.patch("bim.shared.query_paths.get_repo", side_effect=error)
+        console = mocker.patch("bim.shared.query_paths.console")
+        with pytest.raises(ValueError, match="^repo$") as raised:
+            resolve_query_paths(None, QUERY, "/default")
+        assert raised.value is error
+        assert console.mock_calls == []
 
 
 def _spec() -> QuerySpec:
@@ -99,21 +124,55 @@ def _refresh(mocker, repo: MagicMock, original_rows, stdout: bytes = b"1") -> Ma
     return console
 
 
+def _status_then(*after) -> list:
+    # The status block exits cleanly (None, None, None), so no error escaped through it.
+    return [
+        call.status("Checking for updates..."),
+        call.status().__enter__(),
+        call.status().__exit__(None, None, None),
+        *after,
+    ]
+
+
 class TestFinishRefreshDateRange:
-    @DATE_RANGE
+    @DATE_RANGE_THREE_ZONES
     def test_refresh_date_range_reports_failure_after_status_exits(
         self, mocker, zone: str, other_zone: str, value: datetime, near: datetime, message: str
     ) -> None:
         set_naive_timezone(zone)
         for whens in [(value,), (near, value)]:
-            console = _refresh(mocker, _repo(*whens), [{"date": near}])
-            assert console.failure.call_args_list == [call(message)]
-            console.success.assert_not_called()
-            console.warning.assert_not_called()
-            names = [name for name, _, _ in console.mock_calls]
-            assert names.index("failure") > names.index("status().__exit__")
-            # The status block exits cleanly, so the error never escaped through it.
-            assert console.status.return_value.__exit__.call_args == call(None, None, None)
+            repo = _repo(*whens)
+            console = _refresh(mocker, repo, [{"date": near}])
+            assert console.mock_calls == _status_then(call.failure(message))
+            repo.find_all.assert_called_once()
+
+    @DATE_RANGE_THREE_ZONES
+    def test_refresh_date_range_unknown_original_rows_reports_failure(
+        self, mocker, zone: str, other_zone: str, value: datetime, near: datetime, message: str
+    ) -> None:
+        set_naive_timezone(zone)
+        repo = _repo(near, value)
+        console = _refresh(mocker, repo, None)
+        assert console.mock_calls == _status_then(call.failure(message))
+        repo.find_all.assert_called_once()
+
+    @DATE_RANGE
+    def test_refresh_date_range_unknown_original_rows_empty_query_is_up_to_date(
+        self, mocker, zone: str, other_zone: str, value: datetime, near: datetime, message: str
+    ) -> None:
+        set_naive_timezone(zone)
+        repo = _repo()
+        console = _refresh(mocker, repo, None)
+        assert console.mock_calls == _status_then(call.success("Up to date"))
+        repo.find_all.assert_called_once()
+
+    def test_refresh_date_range_reports_any_query_value_error_text(self, mocker) -> None:
+        console = mocker.patch("bim.shared.query_presentation.console")
+        use_case = MagicMock()
+        use_case.execute.side_effect = ValueError("some other text")
+        _finish_refresh(_proc(b"1"), [], use_case, _spec())
+        use_case.execute.assert_called_once()
+        assert console.mock_calls == _status_then(call.failure("some other text"))
 
     @DATE_RANGE
     def test_refresh_date_range_near_miss_keeps_success_paths(
@@ -121,23 +180,24 @@ class TestFinishRefreshDateRange:
     ) -> None:
         set_naive_timezone(zone)
         original = QueryZettelsUseCase(_repo(near, near), python_eval).execute(_spec())
-        same = _refresh(mocker, _repo(near, near), original)
-        assert same.success.call_args_list == [call("Up to date")]
-        same.warning.assert_not_called()
-        same.failure.assert_not_called()
-        changed = _refresh(mocker, _repo(near), original)
-        assert changed.warning.call_args_list == [call("Updates found — re-run for latest results")]
-        changed.success.assert_not_called()
-        changed.failure.assert_not_called()
+        same_repo = _repo(near, near)
+        same = _refresh(mocker, same_repo, original)
+        assert same.mock_calls == _status_then(call.success("Up to date"))
+        same_repo.find_all.assert_called_once()
+        changed_repo = _repo(near)
+        changed = _refresh(mocker, changed_repo, original)
+        assert changed.mock_calls == _status_then(call.warning(UPDATES))
+        changed_repo.find_all.assert_called_once()
 
     @DATE_RANGE
     def test_refresh_date_range_other_zone_accepts_same_note(
         self, mocker, zone: str, other_zone: str, value: datetime, near: datetime, message: str
     ) -> None:
         set_naive_timezone(other_zone)
-        console = _refresh(mocker, _repo(near, value), None)
-        assert console.warning.call_args_list == [call("Updates found — re-run for latest results")]
-        console.failure.assert_not_called()
+        repo = _repo(near, value)
+        console = _refresh(mocker, repo, None)
+        assert console.mock_calls == _status_then(call.warning(UPDATES))
+        repo.find_all.assert_called_once()
 
     @DATE_RANGE
     def test_refresh_date_range_empty_summary_never_queries(
@@ -147,8 +207,7 @@ class TestFinishRefreshDateRange:
         repo = _repo(value)
         console = _refresh(mocker, repo, [{"date": near}], stdout=b"  \n")
         repo.find_all.assert_not_called()
-        assert console.success.call_args_list == [call("Up to date")]
-        console.failure.assert_not_called()
+        assert console.mock_calls == _status_then(call.success("Up to date"))
 
     def test_refresh_date_range_without_process_does_nothing(self, mocker) -> None:
         console = mocker.patch("bim.shared.query_presentation.console")
@@ -165,3 +224,12 @@ class TestFinishRefreshDateRange:
         with pytest.raises(type(error)) as raised:
             _finish_refresh(_proc(b"1"), [], use_case, _spec())
         assert raised.value is error
+
+    def test_refresh_date_range_guard_excludes_stdout_decode(self, mocker) -> None:
+        console = mocker.patch("bim.shared.query_presentation.console")
+        use_case = MagicMock()
+        with pytest.raises(UnicodeDecodeError):
+            _finish_refresh(_proc(b"\xff"), [], use_case, _spec())
+        use_case.execute.assert_not_called()
+        names = [name for name, _, _ in console.mock_calls]
+        assert names == ["status", "status().__enter__", "status().__exit__"]
