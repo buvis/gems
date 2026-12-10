@@ -35,6 +35,12 @@
 - Tess (strengthen): `atomic_write_text` leaves no temp file, so an exact directory listing is safe.
 - Ivan: none. The create path now formats the note twice (pre-flight and write), as the design asks.
 
+## 4: Prove the serve format, archive and import actions answer 422 for an out-of-range note
+
+- Ivan: the `minimal_zettel` note id never yields the file name `inbox-note.md`, so import's 422 is the date error, not "already exists" (the message assertion guards this).
+- Ivan: "error contains the expected text" is a substring check, as the brief said.
+- Orchestrator: replaced an `exists() or empty` hedge with `glob("*") == []` after the tautology detector flagged it.
+
 # Assumptions ledger: PRD 00247 bim-date-range-errors
 
 ## 1: Report zone conversion overflow as a contextual ValueError in to_naive_timezone
