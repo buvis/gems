@@ -192,6 +192,19 @@ second:
         assert parsed.reference["parent"] == "[[100]]"
         assert parsed.reference["related"] == "[[200]]"
 
+    def test_repeated_reference_key_round_trips_as_lines(self) -> None:
+        note = "---\ntitle: P\n---\n\n# P\n\n---\n\n- us:: A\n- us:: B\n- psd::\n"
+        parsed = MarkdownZettelFileParser.parse(note)
+
+        formatted = MarkdownZettelFormatter.format(parsed)
+
+        assert parsed.reference["us"] == ["A", "B"]
+        assert "\n---\n\n- us:: A\n- us:: B\n- psd::" in formatted
+        assert "['A', 'B']" not in formatted
+        reparsed = MarkdownZettelFileParser.parse(formatted)
+        assert reparsed.reference["us"] == ["A", "B"]
+        assert MarkdownZettelFormatter.format(reparsed) == formatted
+
 
 VAULT_STYLE_NOTE = """---
 id: 20260105093012
