@@ -548,6 +548,31 @@ class TestFileForPath:
 
         assert str(caught.value) == f"source not found: {target}"
 
+    @pytest.mark.skipif(os.geteuid() == 0, reason="root reads mode-000 files and searches mode-000 directories")
+    @pytest.mark.parametrize(
+        ("root", "rel", "locked_parent"),
+        [("scans", "2026/locked.md", False), ("git", "locked/a.md", True)],
+        ids=["mode-000-file", "mode-000-parent-directory"],
+    )
+    def test_unreadable_explicit_path_is_a_source_path_error(
+        self, mirror: Mirror, roots: MirrorRoots, root: str, rel: str, locked_parent: bool
+    ) -> None:
+        target = mirror.write(root, rel, b"locked body")
+        open_file = mirror.write(root, "open.md", b"open")
+        locked = target.parent if locked_parent else target
+        locked.chmod(0)
+        try:
+            with pytest.raises(SourcePathError) as caught:
+                file_for_path(roots, target)
+            readable = file_for_path(roots, open_file)
+        finally:
+            locked.chmod(0o755 if locked_parent else 0o644)
+
+        assert str(caught.value).startswith(f"source unreadable: {target}: ")
+        assert "Permission denied" in str(caught.value)
+        assert isinstance(caught.value.__cause__, PermissionError)
+        assert readable == mirror.file(root, "open.md")
+
     @pytest.mark.parametrize("folder", ["m-gitx", "elsewhere"])
     def test_file_under_no_present_root_names_the_config_to_edit(
         self, mirror: Mirror, roots: MirrorRoots, folder: str
