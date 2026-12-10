@@ -283,11 +283,8 @@ def apply_and_commit(
         RecordPendingError: The commit landed but the record was not stored; the manifest is kept.
     """
     top, targets = write_set.top, sorted(write_set.writes)
-    header: dict[str, object] = {
-        "tx_id": tx_id,
-        "subject": subject,
-        "record": None if record is None else asdict(record),
-    }
+    stored_record = None if record is None else asdict(record)
+    header: dict[str, object] = {"tx_id": tx_id, "subject": subject, "record": stored_record}
     head_before, expected = _begin(write_set, manifest, header)
     must_land = [target for target in targets if write_set.writes[target] != write_set.originals[target]]
     try:
