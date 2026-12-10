@@ -47,7 +47,11 @@ def resolve_query_paths(
 ) -> list[Path] | None:
     """Run a query and return file paths from results. None on error."""
     if query_file:
-        resolved = resolve_query_file(query_file, bundled_dir=BUNDLED_QUERY_DIR)
+        try:
+            resolved = resolve_query_file(query_file, bundled_dir=BUNDLED_QUERY_DIR)
+        except FileNotFoundError as exc:
+            console.panic(str(exc))
+            return None
         spec = parse_query_file(str(resolved))
     elif query_string:
         import yaml
@@ -85,6 +89,5 @@ def resolve_query_paths(
 
     if not paths:
         console.failure("Query results have no file_path column")
-        return None
 
-    return paths
+    return paths or None

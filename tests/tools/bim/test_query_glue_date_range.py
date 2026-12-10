@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import MagicMock, call
 
@@ -106,6 +106,13 @@ class TestResolveQueryPathsDateRange:
             resolve_query_paths(None, QUERY, "/default")
         assert raised.value is error
         assert console.mock_calls == []
+
+    def test_query_paths_without_a_file_path_column_fails_and_returns_none(self, mocker) -> None:
+        mocker.patch("bim.shared.query_paths.get_repo", return_value=_repo(datetime(2024, 1, 15, tzinfo=UTC)))
+        console = mocker.patch("bim.shared.query_paths.console")
+        paths = resolve_query_paths(None, "source:\n  directory: /notes\ncolumns:\n  - field: date\n", "/default")
+        assert paths is None
+        assert console.mock_calls == [call.failure("Query results have no file_path column")]
 
 
 def _spec() -> QuerySpec:
