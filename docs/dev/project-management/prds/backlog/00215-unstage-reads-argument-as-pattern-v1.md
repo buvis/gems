@@ -5,7 +5,7 @@ model_tier_rationale: One flag on two command strings with exact text; every che
 ---
 # `dot unstage` reads its argument as a git pattern and unstages other files
 
-Source: agoge run 2026-11-23, finding 10 of 21 (LOW, verified, lane trudy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md`.
+Source: agoge run 2026-11-23, finding 10 of 21 (LOW, verified, lane trudy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md` (link-ok: the report was not kept; it was never committed).
 
 ## Problem
 

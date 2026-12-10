@@ -4,7 +4,7 @@ model_tier_rationale: docs-only change, one exact sentence appended to one CHANG
 ---
 # `bim serve` under `nohup` no longer stops on SIGHUP, and the changelog does not say so
 
-Source: agoge run 2026-11-23, finding 17 of 21 (LOW, confirmed, lane wendy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md`.
+Source: agoge run 2026-11-23, finding 17 of 21 (LOW, confirmed, lane wendy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md` (link-ok: the report was not kept; it was never committed).
 
 ## Problem
 

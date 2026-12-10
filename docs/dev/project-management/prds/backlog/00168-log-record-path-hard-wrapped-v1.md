@@ -5,7 +5,7 @@ model_tier_rationale: One handler flag with an exact render rule and a measured 
 ---
 # A log record with a long path is hard-wrapped in the middle of a word
 
-Source: agoge run 2026-11-23, finding 19 of 21 (LOW, verified, lane wendy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md`.
+Source: agoge run 2026-11-23, finding 19 of 21 (LOW, verified, lane wendy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md` (link-ok: the report was not kept; it was never committed).
 
 ## Problem
 
