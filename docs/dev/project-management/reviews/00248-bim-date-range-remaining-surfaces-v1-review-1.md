@@ -86,6 +86,14 @@ The build session listed eight open items for this review. Each has a dispositio
 7. The preview guard is in both `EditNoteApp` and `EditScreen`: rejected. The two classes were full duplicates before this PRD, the design pins one guard per method, and no reviewer raised it.
 8. `test_cancel_exits` without an assertion: fixed (R6, R7). The Pyright note about `console.info` at `query_presentation.py:180`: rejected. Pyright does not resolve the project imports in this environment; mypy is the project's type gate.
 
+## Close-out (after the decision gate)
+
+- R10: `3c258bfa` (`fix(bim)`). The regression test failed first with the `FileNotFoundError`. The commit also folds the last failure return of `resolve_query_paths` into `return paths or None` to stay within the return-count lint limit, and adds a test that pins that branch.
+- R1 wording: `3c258bfa` (CHANGELOG) and `5142ecab` (`docs/source/tools/bim.rst`).
+- R6: `038e9037` (task 9). R7: `cb289056` (task 10). Both ran in the micro lane (orchestrator edit, one line each). Each new assertion fails when the cancel action is removed (`assert None == 0`). The per-task reviewer closed both findings as resolved and reported no findings.
+- Merge of `origin/master`: `7cfffc00`. The one conflict was `CHANGELOG.md`; both sides were kept.
+- Final verification at `7cfffc00` (`autopilot verify`, full suite): 10565 passed, 0 failed, 17 skipped. mypy on `src/lib/` and `src/tools/`: no issues in 599 files. `ruff check src tests`: clean.
+
 ## Alice
 
 [ALICE] ✅ No issues found. Verdicts: R1-R4 pass, R6-R13 pass.

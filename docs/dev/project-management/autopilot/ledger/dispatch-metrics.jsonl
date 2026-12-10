@@ -2298,3 +2298,9 @@
 {"id":"110312fc","ended_at":1796927673,"elapsed_s":426,"outcome":"ok","detail":null}
 {"id":"080e1d69","ended_at":1796928036,"elapsed_s":789,"outcome":"ok","detail":null}
 {"id":"110312fc","ended_at":1796928036,"elapsed_s":789,"outcome":"ok","detail":null}
+{"id":"c7e29df1","kind":"pat","task":"9","queued_at":1796928488,"prompt_bytes":5137}
+{"id":"c7e29df1","ended_at":1796928511,"elapsed_s":23,"outcome":"ok","detail":null}
+{"id":"6f137ce3","kind":"pat","task":"10","queued_at":1796928629,"prompt_bytes":5095}
+{"id":"6f137ce3","ended_at":1796928647,"elapsed_s":18,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1796929002,"phase":"done","prd":"00248-bim-date-range-remaining-surfaces-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1796929010,"phase":"done","prd":"00248-bim-date-range-remaining-surfaces-v1.md"}

@@ -4,6 +4,8 @@
 
 Each needs a disposition in the review: fix, backlog PRD (follow-ups gate ship), or reject.
 
+**Closed 2026-12-10 (review cycle 1).** Each item has a disposition in `docs/dev/project-management/reviews/00248-bim-date-range-remaining-surfaces-v1-review-1.md`, section "Build open items". Items 1 and 8 (the cancel tests) are fixed. The others are rejected or accepted with a reason. No backlog PRD was made. One question stays with the owner: the exit status 0 of a failed `-Q`/`-q` selection (item 4).
+
 - Out of scope, real bug: `resolve_query_paths` does not catch `FileNotFoundError` from `resolve_query_file` (`src/tools/bim/shared/query_paths.py:50`), so `bim show -Q missing-query` prints a traceback (design Review log).
 - Observation: an imported note dated `9999-12-31T22:59:59+00:00` gets the file name `99991231225959.md`, the UTC wall clock, not Prague local time (task 5 Tess). Likely intended under the UTC-ids branch; confirm.
 - Design decision to confirm: every guard catches any `ValueError` from the format/query call, not only the date-range one (C0); an unrelated query `ValueError` shows its own text.
