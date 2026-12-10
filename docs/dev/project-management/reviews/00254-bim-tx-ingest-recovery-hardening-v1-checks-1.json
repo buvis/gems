@@ -1,0 +1,16 @@
+[
+  {
+    "cycle": 1,
+    "finding": "Confirm the final non-test gate with `.venv/bin/mypy src/lib/ src/tools/` and `.venv/bin/sphinx-build -b html docs/source docs/build/html`.",
+    "file": null,
+    "command": ".venv/bin/mypy src/lib/ src/tools/",
+    "source": "bob"
+  },
+  {
+    "cycle": 1,
+    "finding": "Confirm the final non-test gate with `.venv/bin/mypy src/lib/ src/tools/` and `.venv/bin/sphinx-build -b html docs/source docs/build/html`.",
+    "file": null,
+    "command": ".venv/bin/sphinx-build -b html docs/source docs/build/html",
+    "source": "bob"
+  }
+]

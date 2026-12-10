@@ -1,0 +1,106 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "low",
+    "issue": "Task 9 regresses one narrow case and records it only in the deferred ledger. A note with several `- source::` lines that cites the old path in single quotes used to be refused by the raw-substring guard. The parsed-list guard now misses it, so the move runs, the source record moves, and that note keeps the stale citation. The design chose the parsed list on purpose and the ledger holds the entry, but I found no backlog PRD for the follow-up (rg for \"00254\" in prds/ finds only the wip PRD and 00252). Open the follow-up PRD, or have the next PRD strip single quotes in the citation parse",
+    "file": "src/tools/bim/commands/tx/shared/ingest_steps.py:288",
+    "reason": "already a settled deferral: the single-quoted-citation limit is an out-of-scope-finding row of docs/dev/project-management/autopilot/deferred/202611291200-deferred.json, and the PRD's own wording (Feature: Whole-citation move guard) chose the parsed list deliberately. The follow-up PRD is a done-gate item for this branch, not a cycle-1 rework task."
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Three pin tests pass against the pre-change code and the PRD does not name them as pins: `test_quoted_citation_of_another_path_does_not_block_a_move` (tests/tools/bim/tx/test_move_safety.py:1584 in the diff), `test_path_under_a_file_dangling_link_or_nul_byte_is_not_a_source` (tests/tools/bim/tx/test_sources.py:552), and the widened timeout assert in `test_calls_are_scoped_never_push_or_write_config` (tests/tools/bim/test_git_commit.py:481). Each guards behavior kept across a changed implementation, so they are legitimate. A one-line \"pin\" comment on each would stop the next fail-first replay from flagging them",
+    "file": "tests/tools/bim/tx/test_move_safety.py:1584",
+    "reason": "single-voice; the raiser herself calls all three legitimate, and a comment-only edit changes no behavior"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The `stored_record` refactor of the `header` dict in `apply_and_commit` has no PRD task. It keeps the function at 48 lines (the 50-line limit), so I accept it, but it is churn outside the contract",
+    "file": "src/tools/bim/commands/tx/shared/staging.py:288",
+    "reason": "single-voice; the refactor is what keeps the function inside the 50-line limit, so reverting it would break R12"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`unstage_paths` now raises when the HEAD probe fails, so the cleanup in `create_note` and `migrate_articles` leaves the index entry staged after it deletes the file. Both callers catch the error and report it (`cleanup failed:` in `create_note`; `contextlib.suppress` in `migrate_articles`), so nothing is silent. Say in the PRD or the docs that this is accepted",
+    "file": "src/tools/bim/commands/create_note/create_note.py:168",
+    "reason": "single-voice; a raising probe is the PRD's intended behavior (R4: a failed probe must not write the index), and both callers surface the error"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Deleting the manifest does not necessarily leave the source without an ingest record. A source ingested earlier can retain its previous record.",
+    "file": "docs/source/tools/bim.rst:1550",
+    "reason": "single-voice; the sentence describes this transaction's record, and the paragraph already states that the next run takes the source again"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The supplied replay records 15 passing baseline cases. Those cases are controls for behavior that should stay the same, including the PRD's explicit pins, so they cannot serve as fail-first evidence.",
+    "file": null,
+    "reason": "single-voice, and the raiser's own KNOWN bucket accepts it: the PRD declares these cases controls and pins, so a baseline pass is their purpose"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "1 touched test(s) pass against the pre-change code: test_journal_retry_that_fails_again_rides_the_next_commit | File: tests/tools/bim/tx/test_ingest_stops.py | Task: general",
+    "file": "tests/tools/bim/tx/test_ingest_stops.py",
+    "reason": "single-voice mechanical replay row stating a computed fact; the PRD names this test as the third stop test, whose point is that a retry failing with ApplyError again still rides the next commit - pre-change behavior it pins on purpose"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "4 touched test(s) pass against the pre-change code: test_interrupted_apply_keeps_only_a_commit_holding_every_target, test_recovery_treats_a_tx_id_commit_missing_a_target_as_not_landed | File: tests/tools/bim/tx/test_staging_hardening.py | Task: general",
+    "file": "tests/tools/bim/tx/test_staging_hardening.py",
+    "reason": "single-voice mechanical replay row; the PRD keeps both tests as their near-miss and every-target cases while moving their partial cases to the new tests, so the retained cases pin unchanged behavior by design"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "A source can grow to 1 MiB plus one byte between the initial size check and hashing. If selection records the larger file’s hash, the bounded reread returns those same bytes and sends the oversized source to the backend.",
+    "file": "src/tools/bim/commands/tx/shared/pipeline.py:287",
+    "reason": "single-voice medium; the PRD's Bounded source read feature caps the read at MAX_SOURCE_BYTES + 1 by design and treats a grown file as changed. The remaining window (growth between the size check and the first hash) is narrower than the cap the PRD specifies and no review row asks for it."
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The partial-commit recovery test first calls `apply_and_commit` and requires the new error. Against the base, it fails in setup before reaching the recovery call it claims to test.",
+    "file": "tests/tools/bim/tx/test_staging_hardening.py:311",
+    "reason": "single-voice medium, raised from a static sandbox with no ability to run the replay. The test does fail against the old code, which is the PRD's success metric; where in the test the base fails is test mechanics, not a defect in the shipped behavior."
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The partial-commit recovery test snapshots the index after the first recovery attempt. A regression that unstages our entries on that attempt can pass the second-call comparison.",
+    "file": "tests/tools/bim/tx/test_staging_hardening.py:193",
+    "reason": "single-voice medium; test-strengthening suggestion, not a defect in the change. The index-kept assertion exists and the suite is green."
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The grown-source regression test fails on the base at the lookup of `pipeline.read_source`. That failure occurs before the file grows or the old code reaches the guarded `Path.read_bytes` call.",
+    "file": "tests/tools/bim/tx/test_ingest_stops.py:348",
+    "reason": "single-voice medium about replay mechanics: a test that spies a newly added helper necessarily fails at that lookup against the base. The PRD requires the fault test to fail against the old code, which it does."
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The unchanged-write test combines landed and partial commits in one parameter table and branches on the expected outcome. Split those cases into two tests so each test name and body describe one rule.",
+    "file": "tests/tools/bim/tx/test_staging_hardening.py:331",
+    "reason": "single-voice medium; a style preference about parametrization. The PRD names this test and its cases, and test_staging_hardening.py is at 787 of 800 lines, so splitting it adds pressure on the file-size limit the PRD flags as a risk."
+  }
+]
