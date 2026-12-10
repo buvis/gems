@@ -206,3 +206,121 @@ Ivan:
 - The docs "Engram" heading uses the `~` underline, the same level as "Tool-Specific Configuration Files" (the file has no deeper level).
 
 Orchestrator: the self-deslop pass removed an unreachable TypeError/KeyError handler in settings._legacy_mapping (it probed 27 wrong shapes; all raise ValidationError). Pat's LOW (a quoted TOML key containing a newline would break the one-line comment) is left for the PRD-level review.
+
+# Assumptions ledger: PRD 00254 (bim tx ingest recovery hardening)
+
+## 1: Add ok_codes and the three-step HEAD probe _has_head; use it in landed_commit and unstage_paths
+
+- Tess: `landed_commit(root, "", needle)` searches all of HEAD and returns the matching sha; with `since` it returns a commit after `since` (both read from `test_run_safety.py`).
+- Tess: the empty-ref message is pinned as the exact prefix plus one non-space character; the `<git error>` text is not pinned.
+- Tess: the lost-branch test checks two `since` values (the base commit and the needle commit); the brief named only the base.
+- Tess: the probe tests pass `since=""`, so the `since` rule cannot make them pass by accident.
+- Tess (after the adversary round): a `blob-id-ref` case was added (a ref that holds a blob id raises `HEAD names an object that is not a commit`); every git call except `commit` must get `GIT_TIMEOUT_SECONDS`, and the lost-branch test checks that `symbolic-ref` ran.
+- Ivan: the inline comment on `top = _toplevel(root)` was shortened to `# outside a work tree this raises` (the old text named the removed unborn-HEAD check).
+- Orchestrator: Devon named 8 weak points; 2 were strengthened, 6 are outside this task or bound by `test_run_safety.py` (Tess's answers are in the attempt record). Not bound by any test and outside this PRD: `head_sha` (returns "" for every input would pass), `commit_paths(expected=...)` in this test file, `dirty_paths` past 200 paths.
+- Orchestrator: every `fix(bim)` commit of this PRD carries its own CHANGELOG line (changelog rule); task 11 then checks the list against the design's seven statements.
+- Orchestrator: the Sonnet reviewer runner (`sonnet-run.sh`) failed on OAuth refresh ("can't save to the Keychain"); Pat ran through the native route (worker-opus wrapper, model sonnet) with the same rendered prompt.
+- Open LOW note from Pat on task 1 (not fixed): two timeout tests hardcode "120s" in the expected text while they compare the timeout to `GIT_TIMEOUT_SECONDS`.
+
+## 2: Raise GitCommitError from landed_commit for a commit that lacks a changed path
+
+- Tess: the error lists each missing path as `str()` of the path the caller gave, in the order given, joined by ", " (read from the contract code).
+- Tess: a subdirectory of the work tree is a supported `root` (the contract joins `diff-tree` names to the work-tree top).
+- Tess (after the adversary round): the strengthened tests were checked against the contract body through a scratch pytest plugin, not against real code; `tmp_path` is taken as already resolved.
+- Ivan: the error names the paths as given, not in resolved form (the contract code and the tests agree).
+- Orchestrator: Devon named 8 weak points; 6 were strengthened (which commit is checked, one path, no needle commit with paths, NFC, resolved paths, newest of two needle commits), 2 are bound by `test_run_safety.py` (whole-line needle, `since` bounds the range).
+- Orchestrator: between this task and task 3, `tests/tools/bim/tx/test_staging_hardening.py` holds cases that expect the old "partial commit means not landed" result; task 3 moves them. The file was not run in this task.
+- Pat on task 2: no findings.
+
+## 3: Pass only the changed targets to the landed check in apply_and_commit and recover_interrupted
+
+- Tess: in the recovery partial test, the apply raises `RecoveryRequiredError` during setup (pinned apply-path behavior); the test then rebuilds the SIGKILL state, so recovery is tested on its own.
+- Tess: the `lacks:` part of the message is matched on file names (`a.md`, `n.md`, `c.md`), not on full paths.
+- Tess: the reject rows of the unchanged-write test (changed bytes of the same length, whitespace only, dropped final newline, new empty file) are her addition; the brief names only the unchanged case.
+- Tess: the unchanged-write test also checks the recovery path (rebuilt manifest), because the task changes both paths.
+- Tess (after the adversary round): an extra write's file sits at `notes/tiromex/<name>`; a landed apply with `record=None` and a KeyboardInterrupt re-raises the interrupt and stores no record; "another writer puts the file back" means deletion for a new file.
+- Tess (quality gate): the recovery test of `TestLandedNeedsEveryTarget` got a `near-miss-tx-id` case, so its not-landed branch still runs after the partial cases moved.
+- Ivan: the added `Raises` text wraps over two lines in each docstring; the wording is the contract's.
+- Ivan (style fix): `apply_and_commit` was 51 lines after the change (limit 50); the header dict now takes 2 lines in place of 5 (commit 7ce16dcd), with no behavior change.
+- Orchestrator: Devon named 6 weak points; all 6 were strengthened as parameter rows of `test_unchanged_write_does_not_make_a_landed_commit_partial`.
+- Orchestrator: the CHANGELOG line of this task says that recovery keeps a landed commit when a note was written with the same bytes.
+- Open LOW notes from Pat on task 3 (not fixed, for the PRD-level review): `test_unchanged_write_does_not_make_a_landed_commit_partial` holds three flows and its name does not fit the changed-bytes rows; `_assert_partial_commit_kept` repeats the HEAD and byte asserts at its end; its name loop repeats a name when `lacking` is one of the three fixed names; the name `test_recovery_treats_a_tx_id_commit_missing_a_target_as_not_landed` no longer fits its cases (the PRD names the test, so it was kept).
+
+## 4: Read the index baseline before the plan check in _begin and map a target read error to ApplyError
+
+- Tess: the unreadable-target test checks the exact type (`type(...) is ApplyError`), her reading of the contract snippet.
+- Tess: the staging test holds one accept row (`our-own-bytes-pin`); it passed on the old code until the order assert was added.
+- Tess: `_check_plan` may run more than once per apply, so the wrapper stages only on the first call.
+- Tess (after the adversary round): `index_blobs` and `head_sha` take positional arguments only; the order assert expects exactly one `index_blobs` call and no `head_sha` call before the plan check; the forbidden undo helpers call `pytest.fail` (a `BaseException`).
+- Ivan: none.
+- Orchestrator: Devon named 5 weak points; all 5 were strengthened. For the "index reset on a read error" point the test forbids the undo helpers; it does not stage a target first, because a staged target makes the plan check itself refuse the apply.
+- Orchestrator: the `Raises` line of `_begin` now names the target read ("Git, a target read or the manifest write failed"); the contract gave only the first docstring line.
+- Orchestrator: before this task, an `OSError` from a target read was caught by the ingest command as `cannot use the tx state dir: <os error>` and stopped the whole run. The CHANGELOG line says so.
+- Orchestrator: the test file has 785 lines (limit 800). The brief to Tess gave 765, then 785 for the strengthening round.
+- Open LOW notes from Pat on task 4 (not fixed, for the PRD-level review): the test file is 785 lines, over the first 765 budget; `test_entry_staged_right_after_the_plan_check_is_refused_and_kept` holds one accept row behind an early return, and its chained assert is hard to read; `test_unreadable_target_fails_only_that_source` and the CHANGELOG line say that the run continues with the next source, but the test stops at `ApplyError` from the staging call (the continue step lives in the ingest pipeline, which already fails one source on `ApplyError`).
+
+## 5: Add the documented index limit paragraph to the commit_paths docstring
+
+- Ivan: the code spans of the contract paragraph (`expected`, `git commit`, `paths`) use double backticks, as the other docstrings of the file do; the words are the contract's.
+- Ivan: the paragraph wraps at about 110 characters (the file already has lines of about 117).
+- Ivan: the paragraph sits after the `expected` paragraph, so "the `expected` check above" points at it.
+- Orchestrator: docs-only task: no Tess, no Devon, no red-check, no Pat. Verify: `rg -c "index lock"` printed 1 and `tests/tools/bim/test_git_commit.py` gave 48 passed.
+
+## 6: Stop the run after a journal retry that needs recovery, in _commit_source and _move
+
+- Tess: the backend is called once per source, in citation order (a, b, c); the fake backend fails the first call by count.
+- Tess: the warning `run journal not committed: <error>` holds `str(exc)`; a `RecoveryRequiredError` on the retry adds the same warning.
+- Tess: a move whose `apply_and_commit` raises before the real call leaves the note files untouched; only the notes of move 2 are checked byte for byte.
+- Tess: she used no helper from `test_staging_hardening.py` or `test_git_commit.py` (the plan listed them as reusable); the new file imports only from `fixtures/ingest.py`.
+- Tess (after the adversary round): `result.metadata["failed"]` and `["moved"]` are checked by substring; in the stop tests the list of not-committed warnings is exactly the two journal failures.
+- Tess (after the adversary round): in the pin test, a third `run journal not committed: git commit failed: ` warning appears before the third source. It is current behavior, not a contract, so the test checks membership of the two expected warnings only.
+- Ivan: none.
+- Orchestrator: Devon named 8 weak points; all 8 were strengthened.
+- Orchestrator: the spurious third warning is a defect outside this PRD (`journal_pending` is never cleared after the journal rides a source commit). It is recorded as an `out-of-scope-finding` row (severity low) in `docs/dev/project-management/autopilot/deferred/202611291200-deferred.json`, for the follow-up PRD.
+- Pat on task 6: no findings.
+
+## 7: Add read_source and use it in _move_still_valid and _ask_backend, hash check before decode
+
+- Tess: the journal note holds the literal text `mirror:git/a.md: changed during the run`; `result.error` is exactly `1 source(s) failed`.
+- Tess: the edge (file exactly at the cap), empty and missing-file cases of `read_source` come from the contract, not from the test detail of the task.
+- Tess (after the adversary round): `result.metadata["failed"]` holds the plain line `<citation>: <reason>`; after a move commits, the record moves from the old citation to the new one. A run with the contract code patched in memory confirmed both (73 passed).
+- Tess (after the adversary round): the move test blocks `Path.read_bytes` for the new path in all three rows (the brief asked for one row); the read-error row uses `PermissionError("source locked by the mirror")`.
+- Ivan: none.
+- Orchestrator: Devon named 8 weak points; all 8 were strengthened. The tests now wrap `pipeline.read_source`, so they bind the import line of the contract.
+- Orchestrator: the implementor's prompt held `test_ingest_stops.py` whole and only the `TestReadSource` class of `test_sources.py` (prompt size).
+- Open LOW notes from Pat on task 7 (not fixed, for the PRD-level review): `test_sources.py` grew by 35 lines against the 25 of the first brief (the `Path.open` spy is kept on purpose: it kills two of Devon's wrong versions); the walrus in `spy_open` (`calls.append((size, len(data := handle.read(size))))`) is hard to read; `TestSourceReads` holds four tests and five helpers where the task named one test (kept on purpose after the adversary round).
+
+## 8: Raise SourcePathError for an unreadable explicit PATH in file_for_path
+
+- Tess: the `<os error>` part of the message is `str(exc)` of the real `PermissionError`; the test asserts `__cause__` because the contract says `raise ... from exc`.
+- Tess (after the adversary round): the existing `file_for_path` tests stay "without an edit", so the three pins (path under a file, dangling symlink, NUL byte) went into a new test; all lock rows use the `scans` root; in the `Path.stat` patch every path other than the target calls `os.stat`.
+- Tess (after the adversary round): she did not build the wrong version "probe only the direct parent"; the grandparent row is there to catch it, but she did not see that version fail.
+- Ivan: none.
+- Orchestrator: Devon named 6 weak points; all 6 were strengthened. A run with the contract code patched in memory gave 73 passed.
+- Orchestrator: `tests/tools/bim/tx/test_sources.py` has 794 lines (hard limit 800). No later task of this plan edits it.
+- Open LOW notes from Pat on task 8 (not fixed, for the PRD-level review): the file grew by about 65 lines against the 30 of the first brief and has 6 lines of headroom (the extra rows are kept on purpose after the adversary round; a later change to this file must split it first); `test_path_under_a_file_dangling_link_or_nul_byte_is_not_a_source` branches on its parameter for the symlink setup.
+
+## 9: Match whole citations in the several-lines guard of move_writes
+
+- Tess: the longer-citation test adds a second note that cites the old path on one line, so the test checks the real output of the move (one rewrite); the brief does not say what `move_writes` returns when no note cites the old path.
+- Tess: both tests are parametrized on the place of the line; the second note uses the synthetic id `20260304090000`.
+- Tess (after the adversary round): a row whose note parses but whose parsed list does not hold the old path was dropped, not turned into a "does not block" row, because that would pin the quote handling of the parser.
+- Tess (after the adversary round): the front-longer citation `mirror:scans/mirror:git/a.md` uses the root `scans`; the parser accepted it as one entry.
+- Ivan: none.
+- Orchestrator: Devon named 7 weak points; 6 were strengthened. Point 5 (single quotes) cannot be closed: the parser keeps single quotes on a citation, so `'mirror:git/a.md'` is not a citation of the old path in the parsed list and the contract guard does not refuse it. A quoted entry in a comma list is either unparseable or one entry. Both are recorded as one `out-of-scope-finding` row (low) in `deferred/202611291200-deferred.json` for the follow-up PRD.
+- Orchestrator: a run with the contract guard patched in memory gave 25 passed; the red check gave 15 failed, 10 passed; after the implementation `tests/tools/bim/tx` gave 1415 passed, 1 skipped.
+- Pat on task 9: no findings.
+
+## 10: Tighten two existing staging tests: exact error class with a rule name (R14) and a scoped root skip (R12)
+
+- Ivan: he kept the one-line signature of the renamed test that `ruff format` produced.
+- Orchestrator: test-only task, so no test author, no adversary, no red check and no per-task review ran. The premise held (the root skip count printed 1 before the edit). The file has 787 lines (hard limit 800); 61 passed. Nobody ran the file as root, so the scoped root skip itself was not exercised.
+
+## 11: Document the stops, limits and refusals of bim tx ingest in bim.rst and add the CHANGELOG entries
+
+- Ivan: the docs give an exit code only for the partial-commit stop (the contract says "exits 1" only there); for `source unreadable` the text says "stops with", as the CHANGELOG does.
+- Ivan: the lead sentence of "Recovery stops" ("ingest stops with an error when it cannot tell what a transaction left in git") is his own summary of the three stops.
+- Ivan: the voice statement is a new "Voice:" paragraph after "Backend:"; the section did not mention `voice.md` before.
+- Ivan: for the branch-ref stop the docs say "the text after `git symbolic-ref failed:`"; the contract says "after the colon", but the exact message has two colons before the git error.
+- Ivan: he left the older CHANGELOG line that also mentions staged notes and `voice.md` unchanged, because it states separate effects.
+- Orchestrator: CHANGELOG.md needed no edit in this task. Tasks 1 to 9 each added their line in their own `fix` commit, and all seven effects of the contract have a line (effect 1 has three lines, for three separate defects). Docs-only task, so no test author, no adversary, no red check and no per-task review ran.

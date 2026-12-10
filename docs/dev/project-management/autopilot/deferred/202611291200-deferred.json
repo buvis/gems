@@ -303,6 +303,24 @@
       "found_by": "codex design review dispatches 2 and 3",
       "reason": "judged non-blocker for PRD 00254 with measured evidence; codex dispatch 3 accepted the three judgments",
       "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md"
+    },
+    {
+      "type": "out-of-scope-finding",
+      "severity": "low",
+      "issue": "bim tx ingest: journal_pending is never cleared after a failed journal commit rides the next source commit. The run then tries an empty journal commit before every later transaction; git refuses it, and the run adds a third warning with an empty reason (run journal not committed: git commit failed: ). The later sources still commit. Measured 2026-12-10 by the task 6 test author with three sources (a fails in the backend, two journal commits fail with ApplyError, b and c commit). Fix idea (not verified): clear journal_pending in _Runner.apply after a transaction that commits the journal. Belongs in the follow-up PRD for bim tx recovery.",
+      "file": "src/tools/bim/commands/tx/shared/pipeline.py",
+      "found_by": "work phase, task 6 (Tess strengthen round)",
+      "reason": "outside the contract of PRD 00254 task 6 (only two early returns are new); behavior is the same before and after the task",
+      "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md"
+    },
+    {
+      "type": "out-of-scope-finding",
+      "severity": "low",
+      "issue": "bim tx: the note parser keeps single quotes on a source citation. A line - source:: followed by the old path in single quotes parses to a citation that still holds the quote characters, so bim does not see that the note cites the path. After PRD 00254 task 9 the several-lines guard of move_writes asks the parsed list, so such a note no longer blocks a move and keeps its text; before task 9 the raw substring guard refused the move. A quoted entry after a comma (x.md, then the old path in double quotes) parses as one entry in the same way. Measured 2026-12-10 by the task 9 test author with a probe that prints the parsed citation list. Fix idea (not verified): strip single quotes in the citation parse, or refuse a citation that holds a quote character. Belongs in the follow-up PRD for bim tx recovery.",
+      "file": "src/tools/bim/commands/tx/shared/ingest_steps.py",
+      "found_by": "work phase, task 9 (Tess strengthen round)",
+      "reason": "parser behavior outside the contract of PRD 00254 task 9; the design review covered the double-quoted whole-line case only",
+      "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md"
     }
   ]
 }

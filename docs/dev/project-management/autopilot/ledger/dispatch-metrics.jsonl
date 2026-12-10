@@ -2047,3 +2047,97 @@
 {"id":"50b8b147","ended_at":1795965818,"elapsed_s":196,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1795965838,"phase":"done","prd":"00196-engram-port-settings-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1796037290,"phase":"done","prd":"00196-engram-port-settings-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1796851408,"phase":"build","prd":"00254-bim-tx-ingest-recovery-hardening-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1796906263,"phase":"build","prd":"00254-bim-tx-ingest-recovery-hardening-v1.md"}
+{"id":"f5e37932","kind":"tess","task":"1","queued_at":1796908403,"prompt_bytes":42140}
+{"id":"f5e37932","ended_at":1796908556,"elapsed_s":153,"outcome":"ok","detail":null}
+{"id":"5c83d3d7","kind":"devon","task":"1","queued_at":1796908626,"prompt_bytes":32019}
+{"id":"5c83d3d7","ended_at":1796908805,"elapsed_s":179,"outcome":"ok","detail":"exploit: 8 weak points"}
+{"id":"6abeef61","kind":"tess","task":"1","queued_at":1796908848,"prompt_bytes":22574}
+{"id":"6abeef61","ended_at":1796908975,"elapsed_s":127,"outcome":"ok","detail":null}
+{"id":"93f66f76","kind":"ivan","task":"1","queued_at":1796909027,"prompt_bytes":42466}
+{"id":"93f66f76","ended_at":1796909088,"elapsed_s":61,"outcome":"ok","detail":null}
+{"id":"9fdce54e","kind":"pat","task":"1","queued_at":1796909204,"prompt_bytes":29163}
+{"id":"9fdce54e","ended_at":1796909234,"elapsed_s":30,"outcome":"error","detail":"sonnet-run.sh exit 1: OAuth refresh cannot save to the Keychain; native reviewer route follows"}
+{"id":"9fdce54e","ended_at":1796909268,"elapsed_s":64,"outcome":"ok","detail":"native reviewer route (worker-opus wrapper, model sonnet)"}
+{"id":"a30aa15d","kind":"tess","task":"2","queued_at":1796909321,"prompt_bytes":39899}
+{"id":"a30aa15d","ended_at":1796909379,"elapsed_s":58,"outcome":"ok","detail":null}
+{"id":"31060923","kind":"devon","task":"2","queued_at":1796909432,"prompt_bytes":34660}
+{"id":"31060923","ended_at":1796909621,"elapsed_s":189,"outcome":"ok","detail":"exploit: 8 weak points"}
+{"id":"41c2471f","kind":"tess","task":"2","queued_at":1796909635,"prompt_bytes":14728}
+{"id":"41c2471f","ended_at":1796909775,"elapsed_s":140,"outcome":"ok","detail":null}
+{"id":"c875afcc","kind":"ivan","task":"2","queued_at":1796909832,"prompt_bytes":39838}
+{"id":"c875afcc","ended_at":1796909883,"elapsed_s":51,"outcome":"ok","detail":null}
+{"id":"85c17cf5","kind":"pat","task":"2","queued_at":1796909953,"prompt_bytes":17890}
+{"id":"85c17cf5","ended_at":1796909996,"elapsed_s":43,"outcome":"ok","detail":null}
+{"id":"8f7e9395","kind":"tess","task":"3","queued_at":1796910074,"prompt_bytes":42327}
+{"id":"8f7e9395","ended_at":1796910319,"elapsed_s":245,"outcome":"ok","detail":null}
+{"id":"141939fb","kind":"tess","task":"3","queued_at":1796910391,"prompt_bytes":14645}
+{"id":"141939fb","ended_at":1796910445,"elapsed_s":54,"outcome":"ok","detail":null}
+{"id":"fcec8d58","kind":"devon","task":"3","queued_at":1796910472,"prompt_bytes":39404}
+{"id":"fcec8d58","ended_at":1796910652,"elapsed_s":180,"outcome":"ok","detail":"exploit: 6 weak points"}
+{"id":"06081800","kind":"tess","task":"3","queued_at":1796910659,"prompt_bytes":18403}
+{"id":"06081800","ended_at":1796910860,"elapsed_s":201,"outcome":"ok","detail":null}
+{"id":"9ec05613","kind":"ivan","task":"3","queued_at":1796910904,"prompt_bytes":40873}
+{"id":"9ec05613","ended_at":1796910969,"elapsed_s":65,"outcome":"ok","detail":null}
+{"id":"66fffdae","kind":"ivan","task":"3","queued_at":1796911084,"prompt_bytes":11034}
+{"id":"66fffdae","ended_at":1796911142,"elapsed_s":58,"outcome":"ok","detail":null}
+{"id":"926a5ed6","kind":"pat","task":"3","queued_at":1796911204,"prompt_bytes":32722}
+{"id":"926a5ed6","ended_at":1796911253,"elapsed_s":49,"outcome":"ok","detail":null}
+{"id":"494226c8","kind":"tess","task":"4","queued_at":1796911302,"prompt_bytes":21834}
+{"id":"494226c8","ended_at":1796911468,"elapsed_s":166,"outcome":"ok","detail":null}
+{"id":"ed8d2842","kind":"devon","task":"4","queued_at":1796911567,"prompt_bytes":45492}
+{"id":"ed8d2842","ended_at":1796911846,"elapsed_s":279,"outcome":"ok","detail":"exploit: 5 weak points"}
+{"id":"47cf1cc2","kind":"tess","task":"4","queued_at":1796911923,"prompt_bytes":13245}
+{"id":"47cf1cc2","ended_at":1796912102,"elapsed_s":179,"outcome":"ok","detail":null}
+{"id":"97c97cac","kind":"ivan","task":"4","queued_at":1796912150,"prompt_bytes":42969}
+{"id":"97c97cac","ended_at":1796912196,"elapsed_s":46,"outcome":"ok","detail":null}
+{"id":"e9bd6697","kind":"pat","task":"4","queued_at":1796912295,"prompt_bytes":19473}
+{"id":"e9bd6697","ended_at":1796912344,"elapsed_s":49,"outcome":"ok","detail":null}
+{"id":"96a66404","kind":"ivan","task":"5","queued_at":1796912391,"prompt_bytes":7886}
+{"id":"96a66404","ended_at":1796912436,"elapsed_s":45,"outcome":"ok","detail":null}
+{"id":"306674f9","kind":"tess","task":"6","queued_at":1796912504,"prompt_bytes":26986}
+{"id":"306674f9","ended_at":1796912662,"elapsed_s":158,"outcome":"ok","detail":null}
+{"id":"03ab6dbb","kind":"devon","task":"6","queued_at":1796912719,"prompt_bytes":19602}
+{"id":"03ab6dbb","ended_at":1796912918,"elapsed_s":199,"outcome":"ok","detail":"exploit: 8 weak points"}
+{"id":"c5d77bdd","kind":"tess","task":"6","queued_at":1796912983,"prompt_bytes":13372}
+{"id":"c5d77bdd","ended_at":1796913143,"elapsed_s":160,"outcome":"ok","detail":null}
+{"id":"f5fa909b","kind":"ivan","task":"6","queued_at":1796913174,"prompt_bytes":18727}
+{"id":"f5fa909b","ended_at":1796913215,"elapsed_s":41,"outcome":"ok","detail":null}
+{"id":"e8ebd3c6","kind":"pat","task":"6","queued_at":1796913336,"prompt_bytes":24223}
+{"id":"e8ebd3c6","ended_at":1796913370,"elapsed_s":34,"outcome":"ok","detail":null}
+{"id":"046a8809","kind":"tess","task":"7","queued_at":1796913403,"prompt_bytes":30897}
+{"id":"046a8809","ended_at":1796913531,"elapsed_s":128,"outcome":"ok","detail":null}
+{"id":"ee9384e4","kind":"devon","task":"7","queued_at":1796913588,"prompt_bytes":26421}
+{"id":"ee9384e4","ended_at":1796913766,"elapsed_s":178,"outcome":"ok","detail":"exploit: 8 weak points"}
+{"id":"b47a0d85","kind":"tess","task":"7","queued_at":1796913888,"prompt_bytes":18523}
+{"id":"b47a0d85","ended_at":1796914176,"elapsed_s":288,"outcome":"ok","detail":null}
+{"id":"fdc21c9d","kind":"ivan","task":"7","queued_at":1796914228,"prompt_bytes":29885}
+{"id":"fdc21c9d","ended_at":1796914270,"elapsed_s":42,"outcome":"ok","detail":null}
+{"id":"8be6b272","kind":"pat","task":"7","queued_at":1796914397,"prompt_bytes":29154}
+{"id":"8be6b272","ended_at":1796914442,"elapsed_s":45,"outcome":"ok","detail":null}
+{"id":"bf063b51","kind":"tess","task":"8","queued_at":1796914484,"prompt_bytes":16889}
+{"id":"bf063b51","ended_at":1796914528,"elapsed_s":44,"outcome":"ok","detail":null}
+{"id":"7338f4e7","kind":"devon","task":"8","queued_at":1796914571,"prompt_bytes":7639}
+{"id":"7338f4e7","ended_at":1796914737,"elapsed_s":166,"outcome":"ok","detail":"exploit: 6 weak points"}
+{"id":"1da40dbd","kind":"tess","task":"8","queued_at":1796914745,"prompt_bytes":12900}
+{"id":"1da40dbd","ended_at":1796914974,"elapsed_s":229,"outcome":"ok","detail":null}
+{"id":"bef2909f","kind":"ivan","task":"8","queued_at":1796915009,"prompt_bytes":42188}
+{"id":"bef2909f","ended_at":1796915047,"elapsed_s":38,"outcome":"ok","detail":null}
+{"id":"66baa952","kind":"pat","task":"8","queued_at":1796915112,"prompt_bytes":17512}
+{"id":"66baa952","ended_at":1796915154,"elapsed_s":42,"outcome":"ok","detail":null}
+{"id":"72f065a7","kind":"tess","task":"9","queued_at":1796915188,"prompt_bytes":15562}
+{"id":"72f065a7","ended_at":1796915260,"elapsed_s":72,"outcome":"ok","detail":null}
+{"id":"76af742f","kind":"devon","task":"9","queued_at":1796915299,"prompt_bytes":12807}
+{"id":"76af742f","ended_at":1796915449,"elapsed_s":150,"outcome":"ok","detail":"exploit: 7 weak points"}
+{"id":"1d10cac4","kind":"tess","task":"9","queued_at":1796915457,"prompt_bytes":12325}
+{"id":"1d10cac4","ended_at":1796915639,"elapsed_s":182,"outcome":"ok","detail":null}
+{"id":"ed12dfa9","kind":"ivan","task":"9","queued_at":1796915682,"prompt_bytes":14561}
+{"id":"ed12dfa9","ended_at":1796915716,"elapsed_s":34,"outcome":"ok","detail":null}
+{"id":"7447a37c","kind":"pat","task":"9","queued_at":1796915778,"prompt_bytes":16484}
+{"id":"7447a37c","ended_at":1796915818,"elapsed_s":40,"outcome":"ok","detail":null}
+{"id":"b7edc19a","kind":"ivan","task":"10","queued_at":1796915935,"prompt_bytes":9752}
+{"id":"b7edc19a","ended_at":1796915999,"elapsed_s":64,"outcome":"ok","detail":null}
+{"id":"ef442b61","kind":"ivan","task":"11","queued_at":1796916066,"prompt_bytes":14453}
+{"id":"ef442b61","ended_at":1796916153,"elapsed_s":87,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1796916581,"phase":"review","prd":"00254-bim-tx-ingest-recovery-hardening-v1.md"}
