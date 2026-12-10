@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -7,8 +8,12 @@ from unittest.mock import MagicMock
 import pytest
 from bim.tui.edit_note import EditNoteApp, EditScreen, _gather_changes
 from buvis.pybase.result import CommandResult
+from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 from textual.app import App, ComposeResult
-from textual.widgets import Button, Checkbox, Input, Select
+from textual.screen import Screen
+from textual.widgets import Button, Checkbox, Input, Select, Static
+
+from tests.tools.bim.date_range_cases import DATE_RANGE, with_date
 
 
 def _fake_zettel_data(
@@ -305,3 +310,120 @@ class TestEditScreen:
         notify_mock.assert_any_call("stale.md doesn't exist", severity="warning")
         assert all(call.kwargs.get("severity") != "information" for call in notify_mock.call_args_list)
         assert app.result == {"file_path": "/tmp/test.md"}
+
+
+def _write_dated_note(tmp_path: Path, minimal_zettel: str, when: datetime) -> Path:
+    path = tmp_path / "dated-note.md"
+    path.write_text(with_date(minimal_zettel, when.isoformat()), encoding="utf-8")
+    return path
+
+
+def _preview_text(root: App[Any] | Screen[Any]) -> str:
+    return str(root.query_one("#preview", Static).render())
+
+
+class TestEditNoteAppDateRange:
+    @DATE_RANGE
+    @pytest.mark.anyio
+    async def test_date_range_error_shows_message_in_preview_and_keeps_save_enabled(
+        self, tmp_path, minimal_zettel, zone, other_zone, value, near, message
+    ):
+        set_naive_timezone(zone)
+        app = EditNoteApp(_write_dated_note(tmp_path, minimal_zettel, value))
+        async with app.run_test(size=(100, 50)) as pilot:
+            await pilot.pause()
+            assert _preview_text(app) == message
+            assert app.query_one("#save-btn", Button).disabled is False
+            assert app.is_running is True
+
+            app.query_one("#edit-title", Input).value = "Changed Title"
+            await pilot.pause()
+            assert _preview_text(app) == message
+            assert app.query_one("#save-btn", Button).disabled is False
+            assert app.is_running is True
+
+    @DATE_RANGE
+    @pytest.mark.anyio
+    async def test_date_range_near_miss_shows_formatted_note(
+        self, tmp_path, minimal_zettel, zone, other_zone, value, near, message
+    ):
+        set_naive_timezone(zone)
+        app = EditNoteApp(_write_dated_note(tmp_path, minimal_zettel, near))
+        async with app.run_test(size=(100, 50)) as pilot:
+            await pilot.pause()
+            text = _preview_text(app)
+            assert "Original Title" in text
+            assert "outside the calendar range" not in text
+
+            app.query_one("#edit-title", Input).value = "Changed Title"
+            await pilot.pause()
+            text = _preview_text(app)
+            assert "Changed Title" in text
+            assert "outside the calendar range" not in text
+
+    @DATE_RANGE
+    @pytest.mark.anyio
+    async def test_date_range_zone_where_instant_fits_shows_formatted_note(
+        self, tmp_path, minimal_zettel, zone, other_zone, value, near, message
+    ):
+        set_naive_timezone(other_zone)
+        app = EditNoteApp(_write_dated_note(tmp_path, minimal_zettel, value))
+        async with app.run_test(size=(100, 50)) as pilot:
+            await pilot.pause()
+            text = _preview_text(app)
+            assert "Original Title" in text
+            assert "outside the calendar range" not in text
+
+
+class TestEditScreenDateRange:
+    @DATE_RANGE
+    @pytest.mark.anyio
+    async def test_date_range_error_shows_message_in_preview_and_keeps_save_enabled(
+        self, tmp_path, minimal_zettel, zone, other_zone, value, near, message
+    ):
+        set_naive_timezone(zone)
+        app = EditHost(_write_dated_note(tmp_path, minimal_zettel, value))
+        async with app.run_test(size=(100, 50)) as pilot:
+            await pilot.pause()
+            assert isinstance(app.screen, EditScreen)
+            assert _preview_text(app.screen) == message
+            assert app.screen.query_one("#save-btn", Button).disabled is False
+            assert app.is_running is True
+
+            app.screen.query_one("#edit-title", Input).value = "Changed Title"
+            await pilot.pause()
+            assert _preview_text(app.screen) == message
+            assert app.screen.query_one("#save-btn", Button).disabled is False
+            assert app.is_running is True
+
+    @DATE_RANGE
+    @pytest.mark.anyio
+    async def test_date_range_near_miss_shows_formatted_note(
+        self, tmp_path, minimal_zettel, zone, other_zone, value, near, message
+    ):
+        set_naive_timezone(zone)
+        app = EditHost(_write_dated_note(tmp_path, minimal_zettel, near))
+        async with app.run_test(size=(100, 50)) as pilot:
+            await pilot.pause()
+            text = _preview_text(app.screen)
+            assert "Original Title" in text
+            assert "outside the calendar range" not in text
+
+            app.screen.query_one("#edit-title", Input).value = "Changed Title"
+            await pilot.pause()
+            text = _preview_text(app.screen)
+            assert "Changed Title" in text
+            assert "outside the calendar range" not in text
+
+    @DATE_RANGE
+    @pytest.mark.anyio
+    async def test_date_range_zone_where_instant_fits_shows_formatted_note(
+        self, tmp_path, minimal_zettel, zone, other_zone, value, near, message
+    ):
+        set_naive_timezone(other_zone)
+        app = EditHost(_write_dated_note(tmp_path, minimal_zettel, value))
+        async with app.run_test(size=(100, 50)) as pilot:
+            await pilot.pause()
+            text = _preview_text(app.screen)
+            assert "Original Title" in text
+            assert "outside the calendar range" not in text
