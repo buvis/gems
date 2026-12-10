@@ -1,11 +1,20 @@
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
 from bim.shared.import_helpers import interactive_import
+from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 from pytest_mock import MockerFixture
+
+from tests.tools.bim.date_range_cases import DATE_RANGE_THREE_ZONES, with_date
+
+PRAGUE_MESSAGE = "date 9999-12-31T23:59:59+00:00 is outside the calendar range of time zone Europe/Prague"
+PRINT_EXECUTE = "buvis.pybase.zettel.application.use_cases.print_zettel_use_case.PrintZettelUseCase.execute"
+NO_OLLAMA = SimpleNamespace(ollama_model=None, ollama_url=None)
 
 
 def _make_note(note_id: str = "202401151030") -> MagicMock:
@@ -62,3 +71,153 @@ class TestInteractiveImport:
             interactive_import(path_note, path_zettelkasten, global_settings)
 
         assert output_path.read_text(encoding="utf-8") == "old content"
+
+
+def _dirs(tmp_path: Path) -> tuple[Path, Path]:
+    inbox = tmp_path / "inbox"
+    zettels = tmp_path / "zettels"
+    inbox.mkdir(exist_ok=True)
+    zettels.mkdir(exist_ok=True)
+    return inbox, zettels
+
+
+def _write_note(inbox: Path, text: str) -> Path:
+    path_note = inbox / "note.md"
+    path_note.write_bytes(text.encode("utf-8"))
+    return path_note
+
+
+def _without_tags(zettel: str) -> str:
+    return zettel.replace("tags:\n  - alpha\n  - beta\n", "", 1)
+
+
+class TestInteractiveImportDateRange:
+    def test_date_range_error_on_first_format_reports_bare_message_and_writes_nothing(
+        self, tmp_path: Path, mocker: MockerFixture, minimal_zettel: str
+    ) -> None:
+        inbox, zettels = _dirs(tmp_path)
+        path_note = _write_note(inbox, with_date(minimal_zettel, "9999-12-31T23:59:59+00:00"))
+        before = path_note.read_bytes()
+        console = mocker.patch("bim.shared.import_helpers.console")
+        console.confirm.return_value = True
+
+        interactive_import(path_note, zettels, NO_OLLAMA)
+
+        console.failure.assert_called_once_with(PRAGUE_MESSAGE)
+        console.confirm.assert_not_called()
+        console.print_side_by_side.assert_not_called()
+        console.success.assert_not_called()
+        assert list(zettels.iterdir()) == []
+        assert path_note.read_bytes() == before
+
+    def test_date_range_near_miss_in_prague_still_imports(
+        self, tmp_path: Path, mocker: MockerFixture, minimal_zettel: str
+    ) -> None:
+        inbox, zettels = _dirs(tmp_path)
+        path_note = _write_note(inbox, with_date(minimal_zettel, "9999-12-31T22:59:59+00:00"))
+        console = mocker.patch("bim.shared.import_helpers.console")
+        console.confirm.return_value = True
+
+        interactive_import(path_note, zettels, NO_OLLAMA)
+
+        console.failure.assert_not_called()
+        written = list(zettels.iterdir())
+        assert len(written) == 1
+        assert "Original Title" in written[0].read_text(encoding="utf-8")
+        console.success.assert_any_call(f"Note imported as {written[0]}")
+
+    @DATE_RANGE_THREE_ZONES
+    def test_date_range_follows_the_configured_zone(
+        self,
+        tmp_path: Path,
+        mocker: MockerFixture,
+        minimal_zettel: str,
+        zone: str,
+        other_zone: str,
+        value: datetime,
+        near: datetime,
+        message: str,
+    ) -> None:
+        inbox, zettels = _dirs(tmp_path)
+        path_note = _write_note(inbox, with_date(minimal_zettel, value.isoformat()))
+        before = path_note.read_bytes()
+        console = mocker.patch("bim.shared.import_helpers.console")
+        console.confirm.return_value = True
+
+        set_naive_timezone(zone)
+        interactive_import(path_note, zettels, NO_OLLAMA)
+
+        console.failure.assert_called_once_with(message)
+        console.confirm.assert_not_called()
+        assert list(zettels.iterdir()) == []
+        assert path_note.read_bytes() == before
+
+        console.reset_mock()
+        set_naive_timezone(other_zone)
+        interactive_import(path_note, zettels, NO_OLLAMA)
+
+        console.failure.assert_not_called()
+        written = list(zettels.iterdir())
+        assert len(written) == 1
+        console.success.assert_any_call(f"Note imported as {written[0]}")
+
+    def test_date_range_error_on_second_format_after_tag_suggestion_writes_nothing(
+        self, tmp_path: Path, mocker: MockerFixture, minimal_zettel: str
+    ) -> None:
+        inbox, zettels = _dirs(tmp_path)
+        path_note = _write_note(inbox, _without_tags(minimal_zettel))
+        before = path_note.read_bytes()
+        console = mocker.patch("bim.shared.import_helpers.console")
+        console.confirm.return_value = True
+        suggest = mocker.patch("bim.shared.suggest_tags.suggest_tags", return_value=["gamma", "delta"])
+        mocker.patch(PRINT_EXECUTE, side_effect=["---\ntitle: Formatted\n---\n", ValueError(PRAGUE_MESSAGE)])
+        settings = SimpleNamespace(ollama_model="llama3", ollama_url="http://localhost:11434")
+
+        interactive_import(path_note, zettels, settings)
+
+        suggest.assert_called_once()
+        console.failure.assert_called_once_with(PRAGUE_MESSAGE)
+        console.success.assert_not_called()
+        questions = [c.args[0] for c in console.confirm.call_args_list]
+        assert "Do you want to remove the original?" not in questions
+        assert list(zettels.iterdir()) == []
+        assert path_note.read_bytes() == before
+
+    @pytest.mark.parametrize(
+        "error",
+        [RuntimeError("x"), TypeError("x"), OSError("x"), KeyboardInterrupt()],
+        ids=["runtime", "type", "os", "keyboard-interrupt"],
+    )
+    def test_date_range_guard_lets_other_format_errors_propagate(
+        self, tmp_path: Path, mocker: MockerFixture, minimal_zettel: str, error: BaseException
+    ) -> None:
+        inbox, zettels = _dirs(tmp_path)
+        path_note = _write_note(inbox, with_date(minimal_zettel, "9999-12-31T22:59:59+00:00"))
+        before = path_note.read_bytes()
+        console = mocker.patch("bim.shared.import_helpers.console")
+        console.confirm.return_value = True
+        mocker.patch(PRINT_EXECUTE, side_effect=error)
+
+        with pytest.raises(type(error)) as excinfo:
+            interactive_import(path_note, zettels, NO_OLLAMA)
+
+        assert excinfo.value is error
+        console.failure.assert_not_called()
+        assert list(zettels.iterdir()) == []
+        assert path_note.read_bytes() == before
+
+    def test_date_range_guard_leaves_a_load_value_error_unhandled(
+        self, tmp_path: Path, mocker: MockerFixture, minimal_zettel: str
+    ) -> None:
+        inbox, zettels = _dirs(tmp_path)
+        path_note = _write_note(inbox, with_date(minimal_zettel, "9999-12-31T23:59:59+00:00"))
+        console = mocker.patch("bim.shared.import_helpers.console")
+        error = ValueError(PRAGUE_MESSAGE)
+        mocker.patch("buvis.pybase.zettel.ReadZettelUseCase").return_value.execute.side_effect = error
+
+        with pytest.raises(ValueError) as excinfo:
+            interactive_import(path_note, zettels, NO_OLLAMA)
+
+        assert excinfo.value is error
+        console.failure.assert_not_called()
+        assert list(zettels.iterdir()) == []
