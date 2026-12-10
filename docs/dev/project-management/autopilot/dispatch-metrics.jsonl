@@ -2225,3 +2225,14 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1796684500,"phase":"done","prd":"00247-bim-date-range-errors-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1796685443,"phase":"done","prd":"00247-bim-date-range-errors-v1.md"}
 {"kind":"handoff","site":"build","edge":"resume","at":1796686381,"phase":"build","prd":"00248-bim-date-range-remaining-surfaces-v1.md"}
+{"id":"9144ed53","kind":"tess","task":"1","queued_at":1796687303,"prompt_bytes":15172}
+{"id":"9144ed53","ended_at":1796687488,"elapsed_s":185,"outcome":"ok","detail":null}
+{"id":"0f568296","kind":"devon","task":"1","queued_at":1796687516,"prompt_bytes":3372}
+{"id":"0f568296","ended_at":1796687651,"elapsed_s":135,"outcome":"ok","detail":"6 weak points"}
+{"id":"3738b1dc","kind":"tess","task":"1","queued_at":1796687668,"prompt_bytes":5390}
+{"id":"3738b1dc","ended_at":1796687748,"elapsed_s":80,"outcome":"ok","detail":null}
+{"id":"ef9b97aa","kind":"ivan","task":"1","queued_at":1796687779,"prompt_bytes":42286}
+{"id":"ef9b97aa","ended_at":1796687810,"elapsed_s":31,"outcome":"ok","detail":null}
+{"id":"7624783a","kind":"pat","task":"1","queued_at":1796687851,"prompt_bytes":31686}
+{"id":"7624783a","ended_at":1796687862,"elapsed_s":11,"outcome":"error","detail":"sonnet-run.sh OAuth refresh failed; native autopilot:pat fallback"}
+{"id":"7624783a","ended_at":1796687877,"elapsed_s":26,"outcome":"ok","detail":"native autopilot:pat sonnet: 1 LOW"}

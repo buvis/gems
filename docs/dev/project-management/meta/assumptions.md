@@ -1,3 +1,17 @@
+# Assumptions ledger: PRD 00248 bim-date-range-remaining-surfaces
+
+## 1: Guard CommandShowNote and CommandArchiveNote against the date-range ValueError
+
+- Tess: show output includes the note title, so a title string identifies which note was shown.
+- Tess: single-failure warnings follow path order.
+- Tess: an `OSError` or `KeyboardInterrupt` from save happens before the source is deleted, so the source bytes stay.
+- Tess: the formatter method is `format`, as in the existing show tests.
+- Tess (strengthen): `DATE_RANGE` stays unchanged (four other test files use it); the Tokyo case lives in a new `DATE_RANGE_THREE_ZONES`.
+- Tess (strengthen): the Tokyo near-miss value 9999-12-31T14:00Z (23:00 in Tokyo) is her choice.
+- Tess (strengthen): the undo test creates `tmp_path/zettelkasten` before the run; undo does not create it.
+- Tess (strengthen): the delete-escape test does not assert an empty archive folder, because save already wrote the archive copy before delete raises; the contract is silent on that copy.
+- Ivan: none.
+
 # Assumptions ledger: PRD 00247 bim-date-range-errors
 
 ## 1: Report zone conversion overflow as a contextual ValueError in to_naive_timezone
