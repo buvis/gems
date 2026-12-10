@@ -51,8 +51,13 @@ class CommandArchiveNote:
             source = data.file_path
             data.file_path = str(dest)
 
-            update_use_case.execute(zettel, changes)
-            data.file_path = source
+            try:
+                update_use_case.execute(zettel, changes)
+            except ValueError as exc:
+                warnings.append(f"{path.name}: {exc}")
+                continue
+            finally:
+                data.file_path = source
             delete_use_case.execute(zettel)
 
             action = "Archived" if archive else "Unarchived"

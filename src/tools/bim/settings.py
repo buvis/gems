@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
 from buvis.pybase.configuration import GlobalSettings
 from pydantic import Field, ValidationInfo, field_validator, model_validator
 from pydantic_settings import SettingsConfigDict
@@ -31,6 +33,7 @@ class BimSettings(GlobalSettings):
     llm: dict[str, LLMBackendSettings] = Field(default_factory=dict)
     mirrors: dict[str, str | None] = Field(default_factory=dict)
     mirror_articles_root: str = DEFAULT_ARTICLES_ROOT
+    id_naive_timezone: str = "Europe/Prague"
 
     @field_validator("mirrors")
     @classmethod
@@ -53,6 +56,15 @@ class BimSettings(GlobalSettings):
         if self.doc is not None:
             resolve_doc_route(self.doc.classifier, self.llm)
         return self
+
+    @field_validator("id_naive_timezone")
+    @classmethod
+    def _check_zone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError, OSError):
+            raise ValueError(f"unknown timezone: {value}") from None
+        return value
 
     @field_validator("path_zettelkasten", "path_archive", "path_projects", "path_daily", "path_articles")
     @classmethod

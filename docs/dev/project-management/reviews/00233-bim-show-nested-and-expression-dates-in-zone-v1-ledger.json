@@ -1,0 +1,42 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`_show_in_zone` now rebuilds every list, tuple and dict in the expression variables, for every expression column of every row. The variables include the lookup pools (`dict[str, list[Zettel]]` from `_compute_lookup_context`, merged in through `extra_variables`). Each expression column therefore copies each pool list once per row, which was free before. A query with a large or cross-joined lookup pays rows x expression columns x pool size. Return the original object when nothing inside it changed (or skip containers that hold no datetime). That keeps the behaviour and drops the copies.",
+    "file": "src/lib/buvis/pybase/zettel/application/use_cases/query_zettels_use_case.py",
+    "reason": "single-voice (Alice only); true, but the PRD Risks section accepts this cost (\"variables are copied once per expression column per row\"), and the copy is a shallow list rebuild of Zettel references, smaller than the per-candidate match evaluation `_compute_lookup_context` already does for every row"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "Expression filters still run on UTC values. This covers the `_matches` expr filter (query_zettels_use_case.py:133), the `expand.filter` (query_zettels_use_case.py:221) and the lookup `match` (query_zettels_use_case.py:317). A filter that formats a date, such as `str(date)[:10] == '2026-12-02'`, now picks a different day than the same expression shows as a column. The PRD reason \"filters compare instants\" holds for operator filters only, not for expression filters that build text.",
+    "file": "src/lib/buvis/pybase/zettel/application/use_cases/query_zettels_use_case.py",
+    "reason": "verified true (docs/dev/tmp/check_00233_expr_paths.py: column shows 2026-12-02, the filter on 2026-12-02 keeps 0 rows); out of 00233's scope (the PRD says do not touch `_matches` or `_expand`); owned by follow-up backlog PRD 00243-bim-expression-filters-and-lookups-in-zone-v1, which gates the branch ship"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "low",
+    "issue": "Datetimes read through a lookup zettel (for example `match[0].date`) still reach expressions in UTC. Only values held in dicts, lists and tuples are converted. `_show_in_zone` does not look into `Zettel` objects, and no test pins this limit. The PRD scope names lists, tuples and dicts, so this is not a defect. A one-line note in the PRD or the docs would stop it surprising users.",
+    "file": "src/lib/buvis/pybase/zettel/application/use_cases/query_zettels_use_case.py",
+    "reason": "verified true (docs/dev/tmp/check_00233_expr_paths.py: `str(other[0].date)[:10]` shows 2026-12-01 in Prague); same defect as Bob's lookup-note row; out of 00233's scope (lists, tuples and dicts only); owned by follow-up backlog PRD 00243-bim-expression-filters-and-lookups-in-zone-v1, which gates the branch ship"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "low",
+    "issue": "`_show_in_zone` goes only into lists, tuples and dicts. A Zettel object inside the expression variables (a lookup pool list, query_zettels_use_case.py:245) keeps its attributes as they are. So an expression such as `proj[0].date.strftime(...)` still shows UTC, although the PRD says every datetime an expression reads is shown in the zone.",
+    "file": "src/lib/buvis/pybase/zettel/application/use_cases/query_zettels_use_case.py",
+    "reason": "verified true; same defect as Alice's lookup-note row; owned by follow-up backlog PRD 00243-bim-expression-filters-and-lookups-in-zone-v1, which gates the branch ship"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "No test covers the nested `plain` branch of `_serialize_value` (an object with `plain` inside a list or dict). The top-level `plain` branch had no test before this change either, and no type in lib or bim exposes `plain`.",
+    "file": "src/tools/bim/commands/serve/_routes.py",
+    "reason": "single-voice (Bob only); the PRD sets no contract for nested `plain` values, and no note value type has a `plain` attribute (rg over src finds `.plain` only on Rich text in the dot TUI and in `_routes.py` itself)"
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The rewrite of `docs/dev/project-management/meta/assumptions.md` deletes the 00165, 00228 and 00229 entries (about 113 lines) in a PRD 00232 diff. Confirm these were archived elsewhere. If not, restore them and append the 00232 sections",
+    "file": "docs/dev/project-management/meta/assumptions.md:1",
+    "reason": "single-voice; also contradicts the documented contract: work/references/attempt-logging.md:119 makes the assumptions ledger per-plan (the first completed task of a full-plan pass replaces the file); the earlier entries stay in git at c482b31e"
+  }
+]

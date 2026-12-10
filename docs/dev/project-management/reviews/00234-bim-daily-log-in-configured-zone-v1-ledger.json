@@ -1,0 +1,42 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The three rewritten tests (`test_daily_log_runs_after_save`, `test_daily_log_failure_keeps_success_and_cleans_source`, `test_article_archive_error_creates_no_note`) pass against the pre-change code. They compare against `to_naive_timezone`, which matches the host zone on a Prague host, so on their own they do not pin the fix. The PRD mandates the rewrite and `TestDailyLogZone` pins the behavior, so this is optional. Running the first test under the `utc_host` fixture would make it deterministic.",
+    "file": "tests/tools/bim/test_create_note_vault.py",
+    "reason": "by design (replay row, PRD intent): PRD Must have 3 and task 2 rewrite these expectations only so the suite stays green on a UTC CI runner; TestDailyLogZone pins the fix with fixed instants (4 failed at base in the replay). Running the real-clock test under utc_host would not pin it either: UTC and Prague dates differ only 23:00-24:00 UTC in winter. Both raisers call it optional (Alice) or KNOWN (Bob)."
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "low",
+    "issue": "The new docs sentence puts backticks on the wrong \"date\". It reads \"The daily-note ``date`` and the log time are the note's date\". The front-matter key `date` is the note's date, not the daily note's. The line is also 103 characters long, while the paragraph around it wraps near 78.",
+    "file": "docs/source/tools/bim.rst",
+    "reason": "verified true (bim.rst:228); the PRD task text (\"double backticks around date\") did not say which date; owned by follow-up backlog PRD 00244-bim-docs-create-zone-wording-v1, which gates the branch ship"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "low",
+    "issue": "The docs do not say that the article archive month folder (`<YYYY>/<YYYYMM>00`) is now picked in the configured zone. The PRD title and its first Must-have requirement include the archive folder, but only the daily-log rule appears in bim.rst.",
+    "file": "docs/source/tools/bim.rst",
+    "reason": "verified true (bim.rst:247-253 names the archive path but no zone); PRD task 4 dictated only the daily-log sentence; owned by follow-up backlog PRD 00244-bim-docs-create-zone-wording-v1, which gates the branch ship"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The new `utc_host` fixture is a 6th copy of the same set-TZ, tzset and restore pattern. The other copies are in test_markdown_zettel_formatter.py, test_set_default_id.py, test_set_default_date.py, test_zettel_file_parser.py and test_rust_python_parity.py.",
+    "file": "tests/tools/bim/test_create_note_vault.py",
+    "reason": "single-voice (Bob only); the PRD dictates the fixture text verbatim, and sharing the six TZ fixtures through a conftest touches lib and tool test trees outside this PRD"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Host-zone `datetime.now().astimezone()` remains in the create path's templates. These are src/lib/buvis/pybase/zettel/domain/templates/project.py:28 and src/lib/buvis/pybase/zettel/domain/templates/meeting_minutes.py:35. A meeting-minutes title or project log date made by `bim serve` on a UTC host still uses UTC.",
+    "file": "src/lib/buvis/pybase/zettel/domain/templates/meeting_minutes.py",
+    "reason": "single-voice (Bob only); out of 00234's scope (create_note.py only); already owned by backlog PRD 00242-bim-template-dates-in-configured-zone-v1, which names both lines and gates the branch ship"
+  }
+]

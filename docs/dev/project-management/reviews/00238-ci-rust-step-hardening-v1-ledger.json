@@ -1,0 +1,26 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The `cargo fmt` ban matches only the literal substring \"cargo fmt\". It would miss `cargo +nightly fmt`, `cargo  fmt` and `cargo-fmt`. The spec does not ask for more, so this is a robustness gap only.",
+    "file": "tests/dev/test_ci_workflow.py",
+    "reason": "verified: the merged [MECH] part (fmt test passes at base) is a ban on a compliant tree, and the coordinator base-file replay shows the widened scan is pinned (cargo fmt in publish.yml or a new extra.yaml passes the old test and fails the new one); the substring part is out of spec (PRD must-have names `cargo fmt` literally), a missed variant still turns CI red on the crate's existing fmt drift, and a bare rustfmt match would false-positive on `rustup component add rustfmt`; Bob files it KNOWN, Blake calls it within spec"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "I did not run the Linux CI success criterion (\"test result: ok. 81 passed\" on ubuntu-latest). It can only be confirmed after the first push.",
+    "file": ".github/workflows/test.yml",
+    "reason": "single-voice (Blake); the Linux CI run is the outer controller's post-push item by design; the expected count is 104, not 81 (R3, coordinator cargo test at d76abbd1)"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The PRD requires the step to run first, so a Rust compile, link or test failure now stops the `lint` job before the audit, ruff, mypy and `tests/dev` steps run. A Linux link failure is still an open risk, because pyo3 0.30 uses `features = [\"extension-module\"]`. Before this change, the cargo step ran last, so those results stayed visible.",
+    "file": ".github/workflows/test.yml",
+    "reason": "single-voice (Bob, who files it KNOWN); the PRD requires this placement so `--locked` sees the committed lock; the Linux link risk is already in the PRD Risks, owned by a new PRD if the link fails"
+  }
+]

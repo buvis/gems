@@ -70,7 +70,7 @@ Fail-first: run the first test against the current code and paste the failing ou
 - [ ] Add the three tests above; watch the first one fail on the current code - Acceptance: `uv run pytest tests/lib/pybase/configuration/test_resolver.py -k "alias"` fails on the unmodified code for the first test.
 - [ ] Add `_env_name` and use it in `_env_set_fields`, `_env_nested_paths`, `_merge_overrides` and `_track_sources` (depends on: previous task) - Acceptance: `uv run pytest tests/lib/pybase/configuration/` passes.
 - [ ] Fix the warning text in the `else` branch of `_merge_overrides` (depends on: previous task) - Acceptance: the second test passes.
-- [ ] Add the docs paragraph and the CHANGELOG line - Acceptance: `rg -n "alias" docs/source/configuration.rst` prints a match and `rg -n "aliased settings field" CHANGELOG.md` prints a match.
+- [ ] Add the docs paragraph and the CHANGELOG line - Acceptance: `rg -n "alias" docs/source/configuration.rst` prints a match and `rg -n "settings field with an alias" CHANGELOG.md` prints a match.
 - [ ] Run the lib and tool suites that load configuration (`uv run pytest -m lib`, `uv run pytest -m "not bim"`) and `uv run mypy src/lib/ src/tools/` - Acceptance: both pass; report the counts.
 
 ## Success Criteria

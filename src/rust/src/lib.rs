@@ -15,5 +15,6 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(pybridge::load_filtered, m)?)?;
     m.add_function(wrap_pyfunction!(pybridge::search, m)?)?;
     m.add_function(wrap_pyfunction!(pybridge::refresh_cache, m)?)?;
+    m.add_function(wrap_pyfunction!(pybridge::set_naive_timezone, m)?)?;
     Ok(())
 }

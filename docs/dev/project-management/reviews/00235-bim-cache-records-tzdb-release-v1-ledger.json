@@ -1,0 +1,18 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "New test line `bytes.extend(rmp_serde::to_vec(&(\"Europe/Prague\", &cache)).expect(\"encode two-field cache\"));` is 101 characters, so it breaks the rustfmt 100-column default. It is the only line in the file over the limit. CI runs `cargo test`, not `cargo fmt --check`",
+    "file": "src/rust/src/scanner.rs",
+    "reason": "single-voice (Bob only); verified true (scanner.rs:750 is 101 columns), but `cargo fmt --check` is no gate in CI or this project and scanner.rs already carries older rustfmt drift from PRD 00165 (lines 564 and 571); a style-only test line with no behavior impact"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The tzdb check covers only the Rust (chrono-tz `IANA_TZDB_VERSION`) side. The Python path reads offset-free dates with `ZoneInfo`, which uses the host or `tzdata` package release, so Rust and Python can still disagree on offsets after a rule change. This is a parity gap outside this PRD",
+    "file": "N/A",
+    "reason": "single-voice (Bob only, who marks it KNOWN); already settled by the 00165 design Risks 'Timezone data compatibility policy' (designs/00165-bim-naive-timezone-v1-design.md:224): the Python/chrono-tz IANA skew is accepted because the production read path is Rust; this PRD's scope is the Rust cache body only"
+  }
+]

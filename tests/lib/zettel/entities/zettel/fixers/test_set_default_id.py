@@ -7,6 +7,7 @@ from buvis.pybase.zettel.domain.entities.zettel.fixers.set_default_id import (
     set_default_id,
 )
 from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
+from buvis.pybase.zettel.naive_timezone import DEFAULT_NAIVE_TIMEZONE, set_naive_timezone
 
 
 class TestSetDefaultId:
@@ -67,21 +68,45 @@ class TestSetDefaultId:
     @pytest.mark.skipif(not hasattr(time, "tzset"), reason="time.tzset is not available on this platform")
     @pytest.mark.parametrize("local_zone", ["America/Chicago", "Asia/Kolkata", "UTC"])
     @pytest.mark.parametrize(
-        ("date", "expected_id"),
+        ("naive_zone", "date", "expected_id"),
         [
-            (datetime(2026, 11, 17, 8, 37, 39), 20261117083739),
-            (datetime(2022, 3, 4, 23, 6, 7, 987654), 20220304230607),
+            ("Europe/Prague", datetime(2026, 11, 17, 8, 37, 39), 20261117073739),
+            ("Europe/Prague", datetime(2026, 7, 1, 8, 0, 0), 20260701060000),
+            ("Europe/Prague", datetime(2026, 12, 1), 20261130230000),
+            ("Europe/Prague", datetime(2022, 3, 4, 23, 6, 7, 987654), 20220304220607),
+            ("America/Chicago", datetime(2026, 11, 17, 8, 37, 39), 20261117143739),
+            ("America/Chicago", datetime(2026, 7, 1, 8, 0, 0), 20260701130000),
+            ("Europe/Prague", datetime(2026, 10, 25, 2, 30), 20261025003000),
+            ("Europe/Prague", datetime(2026, 3, 29, 2, 30), 20260329013000),
+            ("Asia/Kolkata", datetime(2026, 11, 17, 8, 37, 39), 20261117030739),
         ],
-        ids=["morning", "late-evening-with-microseconds"],
+        ids=[
+            "prague-winter",
+            "prague-summer",
+            "prague-midnight-crosses-back-a-day",
+            "prague-microseconds-truncated",
+            "chicago-winter",
+            "chicago-summer",
+            "prague-dst-overlap-first-occurrence",
+            "prague-dst-gap-offset-before-gap",
+            "kolkata",
+        ],
     )
-    def test_naive_date_keeps_its_digits(
-        self, monkeypatch: pytest.MonkeyPatch, local_zone: str, date: datetime, expected_id: int
+    def test_naive_date_read_in_configured_zone(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        local_zone: str,
+        naive_zone: str,
+        date: datetime,
+        expected_id: int,
     ) -> None:
         monkeypatch.setenv("TZ", local_zone)
         time.tzset()
         try:
             if local_zone != "UTC":
                 assert date.astimezone().utcoffset() != timedelta(0)
+            if naive_zone != DEFAULT_NAIVE_TIMEZONE:
+                set_naive_timezone(naive_zone)
             zettel_data = ZettelData()
             zettel_data.metadata = {"date": date, "title": "Keep title"}
 
@@ -105,12 +130,11 @@ class TestSetDefaultId:
             pytest.param(date(2024, 9, 13), id="date-only"),
         ],
     )
-    def test_raises_on_invalid_date(self, date: object) -> None:
+    def test_non_date_value_leaves_id_unset(self, date: object) -> None:
         zettel_data = ZettelData()
         zettel_data.metadata = {"date": date}
 
-        with pytest.raises(ValueError, match="^Invalid date format$"):
-            set_default_id(zettel_data)
+        set_default_id(zettel_data)
 
         assert "id" not in zettel_data.metadata
 
@@ -123,8 +147,7 @@ class TestSetDefaultId:
         zettel_data = ZettelData()
         zettel_data.metadata = {"date": date, "title": "Keep title"}
 
-        with pytest.raises(ValueError, match="^Invalid date format$"):
-            set_default_id(zettel_data)
+        set_default_id(zettel_data)
 
         assert zettel_data.metadata == {"date": date, "title": "Keep title"}
         assert zettel_data.metadata["date"] is date

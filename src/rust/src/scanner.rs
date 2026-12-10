@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
+use chrono_tz::Tz;
 use indexmap::IndexMap;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -10,7 +11,7 @@ use walkdir::WalkDir;
 use crate::consistency;
 use crate::migration;
 use crate::parser;
-use crate::types::{YamlValue, ZettelData};
+use crate::types::{naive_timezone, YamlValue, ZettelData};
 
 /// Parsed notes plus `(path, error)` for each file that failed to parse.
 type ScanResult = Result<(Vec<ZettelData>, Vec<(String, String)>), String>;
@@ -47,13 +48,14 @@ fn metadata_matches(
 /// Scan a directory for markdown files, parse all in parallel with migration + consistency.
 /// Returns (results, errors) where errors are (path, message) pairs.
 pub fn load_all(directory: &str, extensions: &[String]) -> ScanResult {
+    let tz = naive_timezone();
     let files = collect_files(directory, extensions)?;
 
     let results: Vec<Result<ZettelData, (String, String)>> = files
         .par_iter()
         .map(|path| {
-            let mut data =
-                parser::parse_file(path).map_err(|e| (path.to_string_lossy().to_string(), e))?;
+            let mut data = parser::parse_file(path, tz)
+                .map_err(|e| (path.to_string_lossy().to_string(), e))?;
             process_zettel(&mut data);
             Ok(data)
         })
@@ -78,13 +80,14 @@ pub fn load_filtered(
     extensions: &[String],
     conditions: &[(String, MetaFilterValue)],
 ) -> ScanResult {
+    let tz = naive_timezone();
     let files = collect_files(directory, extensions)?;
 
     let results: Vec<Result<Option<ZettelData>, (String, String)>> = files
         .par_iter()
         .map(|path| {
-            let mut data =
-                parser::parse_file(path).map_err(|e| (path.to_string_lossy().to_string(), e))?;
+            let mut data = parser::parse_file(path, tz)
+                .map_err(|e| (path.to_string_lossy().to_string(), e))?;
             process_zettel(&mut data);
             if metadata_matches(&data.metadata, conditions) {
                 Ok(Some(data))
@@ -109,7 +112,7 @@ pub fn load_filtered(
 
 // ── Metadata cache ──────────────────────────────────────────────────────
 
-const CACHE_VERSION: u8 = 5;
+const CACHE_VERSION: u8 = 6;
 
 #[derive(Serialize, Deserialize)]
 struct CacheEntry {
@@ -121,7 +124,23 @@ struct CacheEntry {
 
 type Cache = HashMap<String, CacheEntry>;
 
-fn load_cache(path: &Path) -> Cache {
+/// Cache file body: the naive zone and IANA release the entries were parsed with, then the entries.
+#[derive(Serialize, Deserialize)]
+struct CacheFile {
+    zone: String,
+    tzdb: String,
+    entries: Cache,
+}
+
+/// Borrowed form of `CacheFile`, so saving does not clone the cache.
+#[derive(Serialize)]
+struct CacheFileRef<'a> {
+    zone: &'a str,
+    tzdb: &'a str,
+    entries: &'a Cache,
+}
+
+fn load_cache(path: &Path, zone: Tz) -> Cache {
     let bytes = match fs::read(path) {
         Ok(b) => b,
         Err(_) => return Cache::new(),
@@ -129,15 +148,25 @@ fn load_cache(path: &Path) -> Cache {
     if bytes.is_empty() || bytes[0] != CACHE_VERSION {
         return Cache::new();
     }
-    rmp_serde::from_slice(&bytes[1..]).unwrap_or_default()
+    match rmp_serde::from_slice::<CacheFile>(&bytes[1..]) {
+        Ok(file) if file.zone == zone.name() && file.tzdb == chrono_tz::IANA_TZDB_VERSION => {
+            file.entries
+        }
+        _ => Cache::new(),
+    }
 }
 
-fn save_cache(path: &Path, cache: &Cache) {
+fn save_cache(path: &Path, cache: &Cache, zone: Tz) {
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
     }
     let mut bytes = vec![CACHE_VERSION];
-    if let Ok(encoded) = rmp_serde::to_vec(cache) {
+    let file = CacheFileRef {
+        zone: zone.name(),
+        tzdb: chrono_tz::IANA_TZDB_VERSION,
+        entries: cache,
+    };
+    if let Ok(encoded) = rmp_serde::to_vec(&file) {
         bytes.extend(encoded);
         let _ = fs::write(path, bytes);
     }
@@ -161,11 +190,12 @@ pub fn load_cached(
     conditions: &[(String, MetaFilterValue)],
     cache_path: &str,
 ) -> ScanResult {
+    let tz = naive_timezone();
     let cp = Path::new(cache_path);
-    let cache = load_cache(cp);
+    let cache = load_cache(cp, tz);
 
     if cache.is_empty() {
-        return load_cached_cold(directory, extensions, conditions, cp);
+        return load_cached_cold(directory, extensions, conditions, cp, tz);
     }
 
     // Warm path: filter on cached metadata, no stat calls
@@ -179,8 +209,8 @@ pub fn load_cached(
     let results: Vec<Result<ZettelData, (String, String)>> = match_paths
         .par_iter()
         .map(|path| {
-            let mut data =
-                parser::parse_file(path).map_err(|e| (path.to_string_lossy().to_string(), e))?;
+            let mut data = parser::parse_file(path, tz)
+                .map_err(|e| (path.to_string_lossy().to_string(), e))?;
             process_zettel(&mut data);
             Ok(data)
         })
@@ -205,14 +235,15 @@ fn load_cached_cold(
     extensions: &[String],
     conditions: &[(String, MetaFilterValue)],
     cache_path: &Path,
+    tz: Tz,
 ) -> ScanResult {
     let files = collect_files_opt(directory, extensions, false)?;
 
     let parsed: Vec<ParsedEntry> = files
         .par_iter()
         .map(|path| {
-            let mut data =
-                parser::parse_file(path).map_err(|e| (path.to_string_lossy().to_string(), e))?;
+            let mut data = parser::parse_file(path, tz)
+                .map_err(|e| (path.to_string_lossy().to_string(), e))?;
             process_zettel(&mut data);
             let key = path.to_string_lossy().to_string();
             let (secs, nanos) = get_mtime(path).unwrap_or((0, 0));
@@ -246,7 +277,7 @@ fn load_cached_cold(
         }
     }
 
-    save_cache(cache_path, &cache);
+    save_cache(cache_path, &cache, tz);
     Ok((results, errors))
 }
 
@@ -257,8 +288,9 @@ pub fn refresh_cache(
     extensions: &[String],
     cache_path: &str,
 ) -> Result<String, String> {
+    let tz = naive_timezone();
     let cp = Path::new(cache_path);
-    let old_cache = load_cache(cp);
+    let old_cache = load_cache(cp, tz);
     let files = collect_files(directory, extensions)?;
 
     let old_keys: std::collections::HashSet<&str> = old_cache.keys().map(|k| k.as_str()).collect();
@@ -302,8 +334,8 @@ pub fn refresh_cache(
     let new_entries: Vec<Result<(String, CacheEntry), (String, String)>> = stale_or_new
         .par_iter()
         .map(|path| {
-            let mut data =
-                parser::parse_file(path).map_err(|e| (path.to_string_lossy().to_string(), e))?;
+            let mut data = parser::parse_file(path, tz)
+                .map_err(|e| (path.to_string_lossy().to_string(), e))?;
             process_zettel(&mut data);
             let key = path.to_string_lossy().to_string();
             let (secs, nanos) = get_mtime(path).unwrap_or((0, 0));
@@ -331,7 +363,7 @@ pub fn refresh_cache(
     }
     // Remove deleted
     cache.retain(|k, _| new_keys.contains(k));
-    save_cache(cp, &cache);
+    save_cache(cp, &cache, tz);
 
     // Build summary
     let mut parts = Vec::new();
@@ -422,14 +454,15 @@ fn matches_query(data: &ZettelData, query_lower: &str) -> bool {
 /// Full-text search: scan directory, parse in parallel, return matches.
 /// Searches raw content first, only runs migration+consistency on matches.
 pub fn search(directory: &str, query: &str, extensions: &[String]) -> ScanResult {
+    let tz = naive_timezone();
     let files = collect_files(directory, extensions)?;
     let query_lower = query.to_lowercase();
 
     let results: Vec<Result<Option<ZettelData>, (String, String)>> = files
         .par_iter()
         .map(|path| {
-            let mut data =
-                parser::parse_file(path).map_err(|e| (path.to_string_lossy().to_string(), e))?;
+            let mut data = parser::parse_file(path, tz)
+                .map_err(|e| (path.to_string_lossy().to_string(), e))?;
 
             // Search on raw parsed data (before expensive pipeline)
             if !matches_query(&data, &query_lower) {
@@ -480,5 +513,244 @@ fn process_zettel(data: &mut ZettelData) {
     consistency::ensure_consistency(data);
     if is_project {
         consistency::ensure_project_consistency(data);
+    }
+}
+
+#[cfg(test)]
+mod cache_zone_tests {
+    use super::*;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+    fn temp_cache_path() -> PathBuf {
+        let n = COUNTER.fetch_add(1, Ordering::SeqCst);
+        std::env::temp_dir().join(format!(
+            "buvis-cache-zone-test-{}-{}.bin",
+            std::process::id(),
+            n
+        ))
+    }
+
+    fn entry(mtime_secs: i64, mtime_nanos: u32) -> CacheEntry {
+        CacheEntry {
+            mtime_secs,
+            mtime_nanos,
+            metadata: indexmap::IndexMap::new(),
+            reference: indexmap::IndexMap::new(),
+        }
+    }
+
+    fn string_at<'a>(map: &'a IndexMap<String, YamlValue>, key: &str) -> Option<&'a str> {
+        match map.get(key) {
+            Some(YamlValue::String(s)) => Some(s.as_str()),
+            _ => None,
+        }
+    }
+
+    fn two_entry_cache() -> Cache {
+        // mtimes past i32 seconds, at the u32 nanos edge, and before the epoch.
+        let mut a = entry(4_000_000_000, 999_999_999);
+        a.metadata
+            .insert("type".to_string(), YamlValue::String("note".to_string()));
+        a.reference
+            .insert("source".to_string(), YamlValue::String("book".to_string()));
+        let mut cache = Cache::new();
+        cache.insert("/vault/a.md".to_string(), a);
+        cache.insert("/vault/b.md".to_string(), entry(-1_234_567, 22));
+        cache
+    }
+
+    fn assert_two_entries(loaded: &Cache) {
+        assert_eq!(loaded.len(), 2);
+        let a = loaded.get("/vault/a.md").expect("entry a survives the round trip");
+        assert_eq!((a.mtime_secs, a.mtime_nanos), (4_000_000_000, 999_999_999));
+        assert_eq!(string_at(&a.metadata, "type"), Some("note"));
+        assert_eq!(string_at(&a.reference, "source"), Some("book"));
+        let b = loaded.get("/vault/b.md").expect("entry b survives the round trip");
+        assert_eq!((b.mtime_secs, b.mtime_nanos), (-1_234_567, 22));
+        assert!(b.metadata.is_empty());
+        assert!(b.reference.is_empty());
+    }
+
+    #[test]
+    fn cache_saved_in_a_zone_loads_back_in_the_same_zone() {
+        let path = temp_cache_path();
+        save_cache(&path, &two_entry_cache(), chrono_tz::Europe::Prague);
+        let prague = load_cache(&path, chrono_tz::Europe::Prague);
+        save_cache(&path, &two_entry_cache(), chrono_tz::America::Chicago);
+        let chicago = load_cache(&path, chrono_tz::America::Chicago);
+        let _ = std::fs::remove_file(&path);
+        assert_two_entries(&prague);
+        assert_two_entries(&chicago);
+    }
+
+    #[test]
+    fn saved_cache_starts_with_version_six_and_records_the_zone_name() {
+        let path = temp_cache_path();
+        save_cache(&path, &two_entry_cache(), chrono_tz::America::Chicago);
+        let bytes = std::fs::read(&path).expect("cache file is written");
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(bytes[0], 6);
+        let has = |needle: &[u8]| bytes.windows(needle.len()).any(|w| w == needle);
+        assert!(has(b"America/Chicago"));
+        assert!(!has(b"Europe/Prague"));
+    }
+
+    #[test]
+    fn cache_saved_in_one_zone_is_empty_when_loaded_in_another_zone() {
+        let path = temp_cache_path();
+        save_cache(&path, &two_entry_cache(), chrono_tz::Europe::Prague);
+        let chicago = load_cache(&path, chrono_tz::America::Chicago);
+        // Same "Europe/" prefix: a prefix match on the zone name must not pass.
+        let paris = load_cache(&path, chrono_tz::Europe::Paris);
+        // Same name length as "Europe/Prague": a length check must not pass.
+        let berlin = load_cache(&path, chrono_tz::Europe::Berlin);
+        let prague = load_cache(&path, chrono_tz::Europe::Prague);
+        let _ = std::fs::remove_file(&path);
+        assert!(chicago.is_empty());
+        assert!(paris.is_empty());
+        assert!(berlin.is_empty());
+        assert_two_entries(&prague);
+    }
+
+    #[test]
+    fn zone_is_read_from_the_recorded_zone_not_from_entry_keys() {
+        let path = temp_cache_path();
+        let mut cache = Cache::new();
+        cache.insert("/vault/America/Chicago/x.md".to_string(), entry(1, 2));
+        save_cache(&path, &cache, chrono_tz::Europe::Prague);
+        let chicago = load_cache(&path, chrono_tz::America::Chicago);
+        let prague = load_cache(&path, chrono_tz::Europe::Prague);
+        let _ = std::fs::remove_file(&path);
+        assert!(chicago.is_empty());
+        let x = prague
+            .get("/vault/America/Chicago/x.md")
+            .expect("entry loads back in the saving zone");
+        assert_eq!((x.mtime_secs, x.mtime_nanos), (1, 2));
+    }
+
+    #[test]
+    fn zone_names_must_match_exactly_not_by_prefix() {
+        let path = temp_cache_path();
+        save_cache(&path, &two_entry_cache(), chrono_tz::Etc::GMTPlus1);
+        let plus10_from_plus1 = load_cache(&path, chrono_tz::Etc::GMTPlus10);
+        let plus1 = load_cache(&path, chrono_tz::Etc::GMTPlus1);
+        save_cache(&path, &two_entry_cache(), chrono_tz::Etc::GMTPlus10);
+        let plus1_from_plus10 = load_cache(&path, chrono_tz::Etc::GMTPlus1);
+        let plus10 = load_cache(&path, chrono_tz::Etc::GMTPlus10);
+        let _ = std::fs::remove_file(&path);
+        assert!(plus10_from_plus1.is_empty());
+        assert!(plus1_from_plus10.is_empty());
+        assert_two_entries(&plus1);
+        assert_two_entries(&plus10);
+    }
+
+    #[test]
+    fn save_creates_a_missing_parent_directory() {
+        let n = COUNTER.fetch_add(1, Ordering::SeqCst);
+        let dir = std::env::temp_dir().join(format!(
+            "buvis-cache-zone-test-dir-{}-{}",
+            std::process::id(),
+            n
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("cache.bin");
+        save_cache(&path, &two_entry_cache(), chrono_tz::Europe::Prague);
+        let exists = path.is_file();
+        let loaded = load_cache(&path, chrono_tz::Europe::Prague);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(exists);
+        assert_two_entries(&loaded);
+    }
+
+    #[test]
+    fn empty_cache_round_trips_as_empty() {
+        let path = temp_cache_path();
+        save_cache(&path, &Cache::new(), chrono_tz::Europe::Prague);
+        let loaded = load_cache(&path, chrono_tz::Europe::Prague);
+        let bytes = std::fs::read(&path).expect("cache file is written");
+        let _ = std::fs::remove_file(&path);
+        assert!(loaded.is_empty());
+        assert_eq!(bytes[0], 6);
+    }
+
+    #[test]
+    fn cache_file_with_a_header_other_than_six_is_empty() {
+        let path = temp_cache_path();
+        save_cache(&path, &two_entry_cache(), chrono_tz::Europe::Prague);
+        let valid = std::fs::read(&path).expect("cache file is written");
+        for header in [0u8, 4, 5, 7, 255] {
+            let mut bytes = valid.clone();
+            bytes[0] = header;
+            std::fs::write(&path, &bytes).expect("rewrite header");
+            let loaded = load_cache(&path, chrono_tz::Europe::Prague);
+            assert!(loaded.is_empty(), "header {header} must load as empty");
+        }
+        std::fs::write(&path, &valid).expect("restore header");
+        let restored = load_cache(&path, chrono_tz::Europe::Prague);
+        let _ = std::fs::remove_file(&path);
+        assert_two_entries(&restored);
+    }
+
+    #[test]
+    fn empty_file_and_missing_file_load_as_empty() {
+        let empty = temp_cache_path();
+        std::fs::write(&empty, b"").expect("write empty file");
+        let from_empty = load_cache(&empty, chrono_tz::Europe::Prague);
+        let _ = std::fs::remove_file(&empty);
+        let missing = temp_cache_path();
+        let _ = std::fs::remove_file(&missing);
+        let from_missing = load_cache(&missing, chrono_tz::Europe::Prague);
+        assert!(from_empty.is_empty());
+        assert!(from_missing.is_empty());
+    }
+
+    #[test]
+    fn version_six_header_with_garbage_body_is_empty() {
+        let path = temp_cache_path();
+        std::fs::write(&path, [6u8, 0xc1, 0xff, 0x00, 0x13, 0x37]).expect("write garbage");
+        let garbage = load_cache(&path, chrono_tz::Europe::Prague);
+        std::fs::write(&path, [6u8]).expect("write header only");
+        let header_only = load_cache(&path, chrono_tz::Europe::Prague);
+        let _ = std::fs::remove_file(&path);
+        assert!(garbage.is_empty());
+        assert!(header_only.is_empty());
+    }
+
+    #[test]
+    fn cache_saved_with_another_tzdb_release_is_empty() {
+        let path = temp_cache_path();
+        let cache = two_entry_cache();
+        let old = CacheFileRef {
+            zone: "Europe/Prague",
+            tzdb: "1970a",
+            entries: &cache,
+        };
+        let mut bytes = vec![CACHE_VERSION];
+        bytes.extend(rmp_serde::to_vec(&old).expect("encode old release cache"));
+        std::fs::write(&path, bytes).expect("write old release cache");
+        let stale = load_cache(&path, chrono_tz::Europe::Prague);
+        save_cache(&path, &cache, chrono_tz::Europe::Prague);
+        let fresh = load_cache(&path, chrono_tz::Europe::Prague);
+        let saved = std::fs::read(&path).expect("cache file is written");
+        let _ = std::fs::remove_file(&path);
+        assert!(stale.is_empty());
+        assert_two_entries(&fresh);
+        let release = chrono_tz::IANA_TZDB_VERSION.as_bytes();
+        assert!(saved.windows(release.len()).any(|w| w == release));
+    }
+
+    #[test]
+    fn cache_file_without_a_tzdb_release_is_empty() {
+        let path = temp_cache_path();
+        let cache = two_entry_cache();
+        let mut bytes = vec![CACHE_VERSION];
+        bytes.extend(rmp_serde::to_vec(&("Europe/Prague", &cache)).expect("encode two-field cache"));
+        std::fs::write(&path, bytes).expect("write two-field cache");
+        let loaded = load_cache(&path, chrono_tz::Europe::Prague);
+        let _ = std::fs::remove_file(&path);
+        assert!(loaded.is_empty());
     }
 }

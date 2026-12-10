@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 from buvis.pybase.result import CommandResult
 from buvis.pybase.zettel.application.use_cases.create_zettel_use_case import CreateZettelUseCase
 from buvis.pybase.zettel.application.use_cases.print_zettel_use_case import PrintZettelUseCase
+from buvis.pybase.zettel.naive_timezone import to_naive_timezone
 
 from bim.shared.article_archive import archive_original, archive_rel_path, archive_text
 from bim.shared.git_commit import BIM_GIT_IDENTITY, GitCommitError, commit_paths, unstage_paths, work_tree_top
@@ -88,7 +89,7 @@ class CommandCreateNote:
         if self.params.zettel_type not in self.templates:
             return CommandResult(success=False, error=f"Unknown template: {self.params.zettel_type}")
         template = self.templates[self.params.zettel_type]
-        now = datetime.now().astimezone().replace(microsecond=0)
+        now = to_naive_timezone(datetime.now(timezone.utc)).replace(microsecond=0)
         plan = _Plan(template, title, self._answers(template, title), body, source, now)
         if template.name == "article":
             plan.original, plan.body = self._article_inputs(body)
@@ -119,7 +120,7 @@ class CommandCreateNote:
         if plan.linked:
             metadata["linked_contacts"] = plan.linked
         if self.params.daily_log and self.path_daily is not None:
-            entry = daily_log_entry((zettel.date or plan.now).astimezone(), metadata["wikilink"])
+            entry = daily_log_entry(to_naive_timezone(zettel.date or plan.now), metadata["wikilink"])
             metadata["daily_log"] = {"status": "not written (dry run)", "entry": entry}
         return CommandResult(success=True, metadata=metadata)
 
@@ -149,8 +150,8 @@ class CommandCreateNote:
             metadata["archive"] = {"path": str(target), "citation": str(citation), "commit": sha}
         if plan.linked:
             metadata["linked_contacts"] = plan.linked
-        # The parsed date comes back in UTC; the daily note and its log line live in local time.
-        self._after_save(metadata, (saved.date or plan.now).astimezone(), plan.source)
+        # The parsed date comes back in UTC; the daily note and its log line use the configured zone.
+        self._after_save(metadata, to_naive_timezone(saved.date or plan.now), plan.source)
         return CommandResult(success=True, output=f"Created {path}", metadata=metadata, warnings=use_case.warnings)
 
     def _commit_original(self, root: Path, target: Path, citation: MirrorCitation, note: Path) -> str | CommandResult:

@@ -144,3 +144,49 @@ class TestGroupedTests:
         assert "tests/tools/broken --cov=src/tools/broken" in result.stdout
         assert "tests/tools/pinger --cov=src/tools/pinger" in result.stdout
         assert result.stdout.count("--cov-fail-under=50") == 2
+
+
+class TestRustUnitTests:
+    def test_lint_job_runs_cargo_test_after_toolchain_and_python_before_install(self):
+        workflow = yaml.safe_load(WORKFLOW.read_text())
+        jobs = workflow["jobs"]
+        steps = jobs["lint"]["steps"]
+        uses = [step.get("uses", "") for step in steps]
+        toolchain = next(i for i, use in enumerate(uses) if use.startswith("dtolnay/rust-toolchain@"))
+        python = next(i for i, use in enumerate(uses) if use.startswith("actions/setup-python@"))
+        install = next(i for i, step in enumerate(steps) if step.get("name") == "Install dependencies")
+        index, step = next((i, step) for i, step in enumerate(steps) if step.get("name") == "Run Rust unit tests")
+        assert step == {"name": "Run Rust unit tests", "run": "cargo test --locked --manifest-path src/rust/Cargo.toml"}
+        assert not {"if", "continue-on-error", "defaults", "env", "container"} & jobs["lint"].keys()
+        assert "defaults" not in workflow
+        assert index > max(toolchain, python)
+        assert index < install
+        assert (WORKFLOW.parents[2] / "src/rust/Cargo.lock").is_file()
+
+    def test_no_workflow_runs_cargo_fmt_while_the_crate_has_fmt_drift(self):
+        files = sorted([*WORKFLOW.parent.glob("*.yml"), *WORKFLOW.parent.glob("*.yaml")])
+        runs = [
+            step.get("run", "")
+            for path in files
+            for job in yaml.safe_load(path.read_text())["jobs"].values()
+            for step in job.get("steps", [])
+        ]
+        assert not any("cargo fmt" in run for run in runs), "scanner.rs, fixers.rs, migration have fmt drift"
+
+
+class TestFrontendJob:
+    def test_every_frontend_package_runs_npm_test(self):
+        job = yaml.safe_load(WORKFLOW.read_text())["jobs"]["frontend"]
+        step = next(step for step in job["steps"] if step.get("name") == "Test frontend")
+        assert "if" not in step
+        assert step["run"] == "npm test"
+        root = WORKFLOW.parents[2]
+        for entry in job["strategy"]["matrix"]["include"]:
+            package = json.loads((root / entry["directory"] / "package.json").read_text())
+            assert "test" in package["scripts"], entry["tool"]
+
+    def test_bim_test_script_selects_widget_tests(self):
+        frontend = WORKFLOW.parents[2] / "src/tools/bim/commands/serve/frontend"
+        scripts = json.loads((frontend / "package.json").read_text())["scripts"]
+        assert scripts["test"] == "node --test 'src/**/*.test.mjs'"
+        assert list((frontend / "src").rglob("*.test.mjs")), "BIM npm test would run zero tests"

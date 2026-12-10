@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime
+from unittest.mock import patch
 
 import pytest
 from buvis.pybase.zettel.domain.templates.meeting_minutes import MeetingMinutesTemplate
+from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 
 TITLE_SHAPE = re.compile(r"^\d{4}-\d{2}-\d{2} \| .+ meeting minutes$")
 
@@ -62,3 +65,16 @@ class TestMeetingMinutesTemplate:
     def test_empty_subject_is_rejected(self, title: str) -> None:
         with pytest.raises(ValueError, match="meeting title needs a subject, not just 'meeting minutes'"):
             MeetingMinutesTemplate().build_data({"title": title, "location": "teams"})
+
+    @pytest.mark.usefixtures("utc_host")
+    @pytest.mark.parametrize(
+        ("zone", "stamp"),
+        [("Europe/Prague", "2026-12-01T00:30:00+01:00"), ("America/Chicago", "2026-11-30T17:30:00-06:00")],
+    )
+    def test_title_date_follows_the_configured_zone(self, frozen_clock: type[datetime], zone: str, stamp: str) -> None:
+        set_naive_timezone(zone)
+        with patch("buvis.pybase.zettel.domain.templates.meeting_minutes.datetime", frozen_clock):
+            data = MeetingMinutesTemplate().build_data({"title": "Retro", "location": "teams"})
+
+        assert data.metadata["date"].isoformat() == stamp
+        assert data.metadata["title"] == f"{stamp[:10]} | Retro meeting minutes"

@@ -1,0 +1,10 @@
+[
+  {
+    "cycle": 1,
+    "finding": "The PRD and replay record expect `81 passed`, but the static count is 104 `#[test]` functions. — Run `cargo test --locked --manifest-path src/rust/Cargo.toml` locally (scratchpad `CARGO_HOME` runner) and record N from `test result: ok. N passed; 0 failed`. On the first CI push, confirm that the `lint` job step `Run Rust unit tests` on ubuntu-latest prints the same N with 0 failed. Update the expected count in the review record to N instead of 81.",
+    "file": "docs/dev/project-management/prds/wip/00238-ci-rust-step-hardening-v1.md",
+    "command": "env CARGO_HOME=/Users/bob/git/src/worktrees/gems/feature-bim-utc-ids/docs/dev/tmp/ordered-autopilot/cargo-home CARGO_TARGET_DIR=/Users/bob/git/src/worktrees/gems/feature-bim-utc-ids/docs/dev/tmp/ordered-autopilot/cargo-target BUVIS_SKIP_FRONTEND=1 /Users/bob/.cargo/bin/cargo test --locked --manifest-path src/rust/Cargo.toml",
+    "source": "bob",
+    "result": {"exit": 0}
+  }
+]

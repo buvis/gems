@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from buvis.pybase.zettel.domain.templates import Hook, Question
 from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
+from buvis.pybase.zettel.naive_timezone import to_naive_timezone
 
 POST_PROCESSING = (
     "Don't forget to write a summary into frontmatter!\n\n"
@@ -32,7 +33,7 @@ class MeetingMinutesTemplate:
         ]
 
     def build_data(self, answers: dict[str, Any]) -> ZettelData:
-        now = datetime.now().astimezone().replace(microsecond=0)
+        now = to_naive_timezone(datetime.now(timezone.utc)).replace(microsecond=0)
         subject = re.sub(r"\s*meeting minutes$", "", str(answers.get("title", "")).strip(), flags=re.IGNORECASE)
         if not subject:
             raise ValueError("meeting title needs a subject, not just 'meeting minutes'")

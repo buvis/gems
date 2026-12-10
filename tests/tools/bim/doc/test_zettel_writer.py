@@ -17,6 +17,7 @@ from bim.commands.doc.shared.zettel_writer import (
 from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository import (
     MarkdownZettelRepository,
 )
+from buvis.pybase.zettel.naive_timezone import to_naive_timezone
 from pydantic import ValidationError
 
 SAMPLE_SHA = "3f4a8c2b91e7d5" + ("0" * (64 - len("3f4a8c2b91e7d5")))
@@ -248,7 +249,8 @@ class TestBuildZettelBody:
         long_ocr = "x" * 200
         settings = ZettelSettings(ocr_text_max_chars=50)
         body = build_zettel_body(frontmatter, long_ocr, settings=settings)
-        assert ("…" in body) or ("[truncated]" in body)
+        assert "> " + "x" * 50 + "…\n" in body
+        assert "[truncated]" not in body
         assert ("x" * 200) not in body
         assert "> [!quote]- Full text" in body
 
@@ -289,7 +291,7 @@ class TestZettelWriter:
         assert meta["issuer"] == "ČEZ a.s."
         assert meta["doc-type"] == "invoice"
         assert meta["doc-number"] == 7102105594  # round-trip-safe int
-        assert str(meta["doc-date"]).startswith("2021-03-11")
+        assert to_naive_timezone(meta["doc-date"]).date() == date(2021, 3, 11)
         # file-path is now a double-quoted Markdown link wrapping an absolute URL.
         # The URL inside, decoded, points at an absolute filesystem path with no
         # legacy ``~/`` prefix. Legitimate iCloud tildes inside path components
@@ -422,7 +424,7 @@ class TestZettelWriter:
         target = writer.write(fm, body, issuer_slug="cez-as")
         block = _frontmatter_block(target.read_text(encoding="utf-8"))
         # PyYAML auto-quotes a string that would re-parse as a number.
-        assert re.search(r"doc-number:\s*['\"]007['\"]", block) is not None, block
+        assert "doc-number: '007'\n" in block, block
 
     def test_yaml_sha256_starting_with_digits_emits_as_string(self, tmp_path: Path) -> None:
         digit_sha = "1234567890" + ("0" * (64 - len("1234567890")))
@@ -435,9 +437,8 @@ class TestZettelWriter:
         body = build_zettel_body(fm, SAMPLE_OCR_TEXT)
         target = writer.write(fm, body, issuer_slug="cez-as")
         block = _frontmatter_block(target.read_text(encoding="utf-8"))
-        # Either bare (PyYAML detects the hex letters) or quoted; both keep the value addressable
-        # as a string. The important assertion is that it round-trips intact.
-        assert digit_sha in block
+        # PyYAML quotes a hex string made only of digits, so it stays a string.
+        assert f"file-sha256: '{digit_sha}'\n" in block, block
 
     def test_yaml_serialisation_preserves_unicode_for_issuer(
         self, tmp_path: Path, frontmatter: DocumentZettelFrontmatter
@@ -510,12 +511,13 @@ class TestZettelWriter:
         # ``datetime.fromisoformat`` parses both space- and T-separated forms.
         match = re.search(r"^ingested-at:\s*(.+)$", block, re.MULTILINE)
         assert match is not None, block
-        value = match.group(1).strip().strip("'\"")
+        value = match.group(1).strip()
+        assert value == "2026-05-04 14:30:22+02:00"
         parsed = datetime.fromisoformat(value)
         assert parsed.tzinfo is not None
         assert parsed == SAMPLE_INGESTED_AT
 
-    def test_write_doc_number_none_serialises_as_null_or_omitted(self, tmp_path: Path) -> None:
+    def test_write_doc_number_none_serialises_as_null(self, tmp_path: Path) -> None:
         fm = DocumentZettelFrontmatter(**_frontmatter_kwargs(doc_number=None))
         writer = ZettelWriter(
             repo=None,
@@ -525,8 +527,7 @@ class TestZettelWriter:
         body = build_zettel_body(fm, SAMPLE_OCR_TEXT)
         target = writer.write(fm, body, issuer_slug="cez-as")
         block = _frontmatter_block(target.read_text(encoding="utf-8"))
-        if "doc-number:" in block:
-            assert "doc-number: null" in block or "doc-number: ~" in block
+        assert "doc-number: null\n" in block, block
 
 
 _FIXTURES_DIR = Path(__file__).parent / "fixtures" / "zettel_writer"
@@ -648,7 +649,7 @@ class TestZettelWriterPerVariantFixtures:
         # Criterion 5 (proxy): ingested-at parses with fromisoformat and is tz-aware.
         match = re.search(r"^ingested-at:\s*(.+)$", block, re.MULTILINE)
         assert match is not None, block
-        parsed = datetime.fromisoformat(match.group(1).strip().strip("'\""))
+        parsed = datetime.fromisoformat(match.group(1).strip())
         assert parsed.tzinfo is not None, parsed
 
         # Variant-specific shape:
@@ -656,14 +657,14 @@ class TestZettelWriterPerVariantFixtures:
         if has_doc_number:
             assert "doc-number: 7102105594\n" in block
         else:
-            assert "doc-number: null" in block or "doc-number: ~" in block
+            assert "doc-number: null\n" in block
         # - doc-amount numeric when present, ``null`` when absent
         if has_doc_amount:
-            assert re.search(r"^doc-amount:\s*4218(\.0)?\s*$", block, re.MULTILINE) is not None, block
+            assert "doc-amount: 4218.0\n" in block, block
         else:
-            assert "doc-amount: null" in block or "doc-amount: ~" in block
+            assert "doc-amount: null\n" in block
         # - doc-language ``cs`` when present, ``null`` when absent
         if has_doc_language:
             assert "doc-language: cs\n" in block
         else:
-            assert "doc-language: null" in block or "doc-language: ~" in block
+            assert "doc-language: null\n" in block

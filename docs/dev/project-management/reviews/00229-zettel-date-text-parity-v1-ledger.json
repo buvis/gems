@@ -1,0 +1,74 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The statement `result.astimezone(timezone.utc)` discards its value and is used only to raise `OverflowError` for the range check. A one-line comment saying so would stop a reader mistaking it for dead code.",
+    "file": "src/lib/buvis/pybase/zettel/infrastructure/persistence/file_parsers/parsers/markdown/helpers.py:129",
+    "reason": "single-voice (Alice only); a comment request on parse_date_text's range check, no behavior effect"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`DATE_TEXT_RE` is a private `static` in `src/rust/src/types.rs`, not an exported symbol. The PRD lists it under Exports. Nothing outside `types.rs` uses it, so this has no effect on behavior.",
+    "file": "src/rust/src/types.rs:131",
+    "reason": "single-voice (Blake only); DATE_TEXT_RE is used only inside types.rs, so a pub export would add an unused symbol; no behavior effect"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The new `bim.rst` paragraph lists only `Z` or `+HH:MM` offsets. The rule also reads `+HHMM` and `HH:MM` with a leading space, which is accepted but undocumented. This matches the PRD's own docs wording, so it is not a defect.",
+    "file": "docs/source/tools/bim.rst:52",
+    "reason": "single-voice (Blake only); the bim.rst paragraph follows the PRD's verbatim docs contract (Blake: not a defect)"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The `_normalize_datetime` docstring is now stale. It says the naive branch \"remains only for back-matter and in-memory values\", but after this PRD back matter never yields a datetime in either runtime.",
+    "file": "tests/lib/zettel/parity/test_rust_python_parity.py:154",
+    "reason": "single-voice (Bob only); stale wording in a test helper docstring, no code or test effect"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The supplied gate is pytest only (9846 passed, 17 skipped). No `cargo test` result is in evidence, but the PRD exit criteria for Phase 0 and Phase 2 require it.",
+    "file": "src/rust/src/types.rs",
+    "reason": "single-voice (Bob only); verified in the gate session: cargo test --manifest-path src/rust/Cargo.toml 95 passed, 0 failed, including the 7 date_text tests and back_matter_values_keep_their_text"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The gate reports 17 skips, and nothing shows that none of them is a parity test. The parity tests skip when `_core` is missing, and the PRD says a parity skip counts as a failure.",
+    "file": "tests/lib/zettel/parity/test_rust_python_parity.py",
+    "reason": "single-voice (Bob only); verified in the gate session: tests/lib/zettel/parity PASS 111 FAIL 0 SKIP 0; gate log 16 skipped + 1 xfailed, none a parity test; no new xfail or skip marker in the diff"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Fail-first replay: 87 touched parametrized cases pass against the pre-change code. They are accepted padded forms and rejects that were already strings, so they pin preserved behavior on purpose. Every new test function also has cases that fail at base.",
+    "file": "tests/lib/zettel/infrastructure/test_markdown_parser.py",
+    "reason": "single-voice (Bob, mech-check); replay passes at base by design: the PRD keeps padded forms as dates and already-string rejects as strings; 55 touched cases fail at base and pin the new rule"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "More Python front-matter `date` values now stay strings, for example unquoted `2026-11-17T08:37:39`. When such a note has no stored id, Python `set_default_id` raises `Invalid date format`, while Rust leaves the id unset.",
+    "file": "src/lib/buvis/pybase/zettel/domain/entities/zettel/fixers/set_default_id.py:25",
+    "reason": "single-voice (Bob only); PRD Risks hands this to backlog PRD 00230-zettel-string-date-leaves-id-unset-v1; this PRD's string cases carry a stored id on purpose"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "An explicit `!!timestamp` tag still skips the shared rule in Python. The `date` and `datetime` branches have no year or calendar gate, while Rust reads the tagged text through `DATE_TEXT_RE`.",
+    "file": "src/lib/buvis/pybase/zettel/infrastructure/persistence/file_parsers/parsers/markdown/helpers.py:92",
+    "reason": "single-voice (Bob only); verified pre-existing divergence the PRD keeps (explicit !!timestamp crashes or differs in Python); owned by follow-up PRD 00241-zettel-timestamp-tag-follows-date-text-rule-v1 on the branch ship gate"
+  }
+]

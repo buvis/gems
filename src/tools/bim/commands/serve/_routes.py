@@ -8,6 +8,7 @@ from typing import Any
 from buvis.pybase.result import CommandResult
 from buvis.pybase.zettel.application.use_cases.query_zettels_use_case import QueryZettelsUseCase
 from buvis.pybase.zettel.domain.value_objects.property_schema import BUILTIN_SCHEMA
+from buvis.pybase.zettel.naive_timezone import to_naive_timezone
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -51,7 +52,11 @@ def _run_query(spec: Any, directory: str) -> dict[str, Any]:
         spec.source.directory = directory
     repo = get_repo(extensions=spec.source.extensions)
     use_case = QueryZettelsUseCase(repo, get_evaluator())
-    rows = use_case.execute(spec)
+    try:
+        rows = use_case.execute(spec)
+        serialized_rows = [_serialize_row(r) for r in rows]
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     columns = [dataclasses.asdict(c) for c in spec.columns] if spec.columns else []
     dashboard = dataclasses.asdict(spec.dashboard) if spec.dashboard else None
 
@@ -63,7 +68,7 @@ def _run_query(spec: Any, directory: str) -> dict[str, Any]:
     actions = [dataclasses.asdict(a) for a in spec.actions] if spec.actions else []
 
     return {
-        "rows": [_serialize_row(r) for r in rows],
+        "rows": serialized_rows,
         "columns": columns,
         "dashboard": dashboard,
         "count": len(rows),
@@ -74,28 +79,26 @@ def _run_query(spec: Any, directory: str) -> dict[str, Any]:
     }
 
 
+def _serialize_value(v: Any) -> Any:
+    if isinstance(v, datetime):
+        return to_naive_timezone(v).isoformat()
+    if isinstance(v, date):
+        return v.isoformat()
+    if hasattr(v, "plain"):
+        return v.plain
+    if isinstance(v, (list, tuple)):
+        return [_serialize_value(i) for i in v]
+    if isinstance(v, dict):
+        return {k: _serialize_value(i) for k, i in v.items()}
+    return v
+
+
 def _serialize_row(row: dict[str, Any]) -> dict[str, Any]:
-    out: dict[str, Any] = {}
-    for k, v in row.items():
-        if isinstance(v, datetime | date):
-            out[k] = v.isoformat()
-        elif hasattr(v, "plain"):
-            out[k] = v.plain
-        else:
-            out[k] = v
-    return out
+    return {k: _serialize_value(v) for k, v in row.items()}
 
 
 def _serialize_dict(d: dict[str, Any]) -> dict[str, Any]:
-    out: dict[str, Any] = {}
-    for k, v in d.items():
-        if isinstance(v, datetime | date):
-            out[k] = v.isoformat()
-        elif hasattr(v, "plain"):
-            out[k] = v.plain
-        else:
-            out[k] = v
-    return out
+    return {k: _serialize_value(v) for k, v in d.items()}
 
 
 @router.get("/health")
@@ -180,9 +183,14 @@ async def get_zettel(file_path: str, request: Request) -> dict[str, Any]:
     repo = get_repo()
     zettel = repo.find_by_location(str(fp))
     data = zettel.get_data()
+    try:
+        metadata = _serialize_dict(data.metadata)
+        reference = _serialize_dict(data.reference)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {
-        "metadata": _serialize_dict(data.metadata),
-        "reference": _serialize_dict(data.reference),
+        "metadata": metadata,
+        "reference": reference,
         "sections": [{"heading": h, "body": b} for h, b in data.sections],
         "file_path": data.file_path,
     }
