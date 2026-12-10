@@ -175,6 +175,10 @@ class TestEditBackmatter:
             (["--backmatter", "web=a\nb"], VALUE_ERROR.format(key="web")),
             (["--backmatter", "web=a\rb"], VALUE_ERROR.format(key="web")),
             (["--backmatter", "web=https://x", "--backmatter", "src= "], VALUE_ERROR.format(key="src")),
+            (["--backmatter", "us=A", "--backmatter", "us=a\nb"], VALUE_ERROR.format(key="us")),
+            (["--backmatter", "us=a\nb", "--backmatter", "us=A"], VALUE_ERROR.format(key="us")),
+            (["--backmatter", "us=A", "--backmatter", "us= ", "--backmatter", "us=B"], VALUE_ERROR.format(key="us")),
+            (["--backmatter", "us=A", "--backmatter", "us=B", "--backmatter", "us=a\rb"], VALUE_ERROR.format(key="us")),
         ],
         ids=[
             "no-equals",
@@ -193,6 +197,10 @@ class TestEditBackmatter:
             "multiline-value",
             "carriage-return-value",
             "second-blank-value",
+            "repeated-key-multiline-second",
+            "repeated-key-multiline-first",
+            "repeated-key-blank-middle",
+            "repeated-key-carriage-return-third",
         ],
     )
     def test_edit_bad_backmatter_fails_and_leaves_file(
@@ -235,6 +243,37 @@ class TestEditBackmatterKinds:
         content = field_note.read_text(encoding="utf-8")
         assert stripped_backmatter(content) == ["- us:: A", "- us:: B", "- us:: C", "- psd::", "- web:: W"]
         assert "Body." in content.rsplit("\n---\n", 1)[0]
+
+    def test_backmatter_add_appends_values_in_given_order(self, runner: CliRunner, field_note: Path) -> None:
+        result = edit(
+            runner, field_note, "--backmatter-add", "us=Z", "--backmatter-add", "us=Y", "--backmatter-add", "us=X"
+        )
+
+        assert result.exit_code == 0, result.output
+        content = field_note.read_text(encoding="utf-8")
+        assert stripped_backmatter(content) == ["- us:: A", "- us:: Z", "- us:: Y", "- us:: X", "- psd::"]
+
+    def test_backmatter_add_edits_every_given_path(self, runner: CliRunner, field_note: Path, tmp_path: Path) -> None:
+        other = tmp_path / "202401151034 Other field note.md"
+        other.write_text(FIELD_NOTE, encoding="utf-8")
+
+        result = edit(runner, field_note, str(other), "--backmatter-add", "us=B")
+
+        assert result.exit_code == 0, result.output
+        for path in (field_note, other):
+            assert stripped_backmatter(path.read_text(encoding="utf-8")) == ["- us:: A", "- us:: B", "- psd::"]
+
+    def test_backmatter_del_edits_every_given_path(self, runner: CliRunner, field_note: Path, tmp_path: Path) -> None:
+        other = tmp_path / "202401151034 Other field note.md"
+        other.write_text(FIELD_NOTE, encoding="utf-8")
+
+        result = edit(runner, field_note, str(other), "--backmatter-del", "psd")
+
+        assert result.exit_code == 0, result.output
+        for path in (field_note, other):
+            content = path.read_text(encoding="utf-8")
+            assert "psd::" not in content
+            assert stripped_backmatter(content) == ["- us:: A"]
 
     @pytest.mark.parametrize("value", ["PSD-1", "PSD-2"])
     def test_backmatter_add_fills_empty_field(self, runner: CliRunner, field_note: Path, value: str) -> None:
@@ -284,6 +323,29 @@ class TestEditBackmatterKinds:
         assert stripped_backmatter(content) == ["- us:: X", "- us:: Y", "- psd::"]
 
     @pytest.mark.parametrize(
+        ("items", "expected"),
+        [
+            (["--backmatter", "us=Y", "--backmatter", "us=X"], ["- us:: Y", "- us:: X", "- psd::"]),
+            (
+                ["--backmatter", "us=X", "--backmatter", "us=Y", "--backmatter", "us=Z"],
+                ["- us:: X", "- us:: Y", "- us:: Z", "- psd::"],
+            ),
+            (
+                ["--backmatter", "us=Z", "--backmatter", "us=Y", "--backmatter", "us=X", "--backmatter", "us=W"],
+                ["- us:: Z", "- us:: Y", "- us:: X", "- us:: W", "- psd::"],
+            ),
+        ],
+        ids=["given-order", "three-values", "four-reversed"],
+    )
+    def test_backmatter_set_keeps_every_value_in_given_order(
+        self, runner: CliRunner, field_note: Path, items: list[str], expected: list[str]
+    ) -> None:
+        result = edit(runner, field_note, *items)
+
+        assert result.exit_code == 0, result.output
+        assert stripped_backmatter(field_note.read_text(encoding="utf-8")) == expected
+
+    @pytest.mark.parametrize(
         "items",
         [
             ["--backmatter-add", "us=B", "--backmatter-del", "psd"],
@@ -291,8 +353,28 @@ class TestEditBackmatterKinds:
             ["--backmatter", "us=X", "--backmatter-del", "psd"],
             ["--backmatter-add", "us=B", "-s", "a=b"],
             ["--title", "X", "--backmatter-del", "psd"],
+            ["--backmatter", "us=X", "-s", "a=b"],
+            ["--backmatter", "us=X", "--tags", "a"],
+            ["--tags", "a", "--backmatter-add", "us=B"],
+            ["--backmatter-add", "us=B", "--publish"],
+            ["--backmatter-del", "psd", "-s", "a=b"],
+            ["--backmatter-del", "psd", "--processed"],
+            ["--type", "project", "--backmatter-del", "psd"],
         ],
-        ids=["add-del", "set-add", "set-del", "add-set-flag", "title-del"],
+        ids=[
+            "add-del",
+            "set-add",
+            "set-del",
+            "add-set-flag",
+            "title-del",
+            "set-set-flag",
+            "set-tags",
+            "tags-add",
+            "add-publish",
+            "del-set-flag",
+            "del-processed",
+            "type-del",
+        ],
     )
     def test_two_kinds_of_change_fail(self, runner: CliRunner, field_note: Path, items: list[str]) -> None:
         before = field_note.read_bytes()
@@ -312,8 +394,27 @@ class TestEditBackmatterKinds:
             (["--backmatter-add", "us"], "invalid --backmatter-add 'us': use key=value"),
             (["--backmatter-add", "Us=B"], KEY_ERROR.format(key="Us")),
             (["--backmatter-add", "us=B", "--backmatter-add", "psd= "], VALUE_ERROR.format(key="psd")),
+            (["--backmatter-del", "web/x"], KEY_ERROR.format(key="web/x")),
+            (["--backmatter-del", "a::b"], KEY_ERROR.format(key="a::b")),
+            (["--backmatter-del", "-web"], KEY_ERROR.format(key="-web")),
+            (["--backmatter-del", "wéb"], KEY_ERROR.format(key="wéb")),
+            (["--backmatter-add", "us=a\nb"], VALUE_ERROR.format(key="us")),
+            (["--backmatter-add", "us=a\rb"], VALUE_ERROR.format(key="us")),
         ],
-        ids=["del-uppercase", "del-second-bad", "del-underscore", "add-no-equals", "add-bad-key", "add-blank-value"],
+        ids=[
+            "del-uppercase",
+            "del-second-bad",
+            "del-underscore",
+            "add-no-equals",
+            "add-bad-key",
+            "add-blank-value",
+            "del-slash",
+            "del-double-colon",
+            "del-leading-dash",
+            "del-accented",
+            "add-multiline-value",
+            "add-carriage-return-value",
+        ],
     )
     def test_invalid_del_key_fails(self, runner: CliRunner, field_note: Path, items: list[str], message: str) -> None:
         before = field_note.read_bytes()

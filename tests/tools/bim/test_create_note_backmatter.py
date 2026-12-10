@@ -115,8 +115,11 @@ class TestBackmatterWrite:
             ({"us": ["A", "B", "A"]}, ["- us:: A", "- us:: B"]),
             ({"us": [" C ", "D", "C"], "web": "https://x"}, ["- us:: C", "- us:: D", "- web:: https://x"]),
             ({"web": "https://x", "us": ["E"]}, ["- web:: https://x", "- us:: E"]),
+            ({"us": ["B", "A"]}, ["- us:: B", "- us:: A"]),
+            ({"us": ["A", "B", "C"]}, ["- us:: A", "- us:: B", "- us:: C"]),
+            ({"us": ["Z", "Y", "X", "W"]}, ["- us:: Z", "- us:: Y", "- us:: X", "- us:: W"]),
         ],
-        ids=["dedup", "stripped-then-string", "one-item-list"],
+        ids=["dedup", "stripped-then-string", "one-item-list", "given-order", "three-values", "four-reversed"],
     )
     def test_repeated_backmatter_key_writes_one_line_per_value(
         self, scratch_vault: ScratchVault, backmatter: dict[str, str | list[str]], expected: list[str]
@@ -131,6 +134,18 @@ class TestBackmatterWrite:
         assert backmatter_lines(content) == expected
         for line in expected:
             assert content.count(line) == 1
+
+    def test_dry_run_shows_every_value_of_a_repeated_key(self, scratch_vault: ScratchVault) -> None:
+        params = CreateNoteParams(
+            zettel_type="note", title="T", backmatter={"us": ["C", " A ", "B", "A"], "web": "W"}, dry_run=True
+        )
+
+        result = create_command(scratch_vault, params, NoteTemplate()).execute()
+
+        assert result.success is True, result.error
+        expected = ["- us:: C", "- us:: A", "- us:: B", "- web:: W"]
+        assert backmatter_lines(result.metadata["content"]) == expected
+        assert written_notes(scratch_vault) == []
 
 
 class TestBackmatterValidation:
@@ -183,6 +198,28 @@ class TestBackmatterValidation:
 
         assert result.success is False
         assert result.error == VALUE_ERROR.format(key="web")
+        assert written_notes(scratch_vault) == []
+
+    @pytest.mark.parametrize(
+        "backmatter",
+        [
+            {"us": ["A", "a\nb"]},
+            {"us": ["A", " "]},
+            {"us": ["", "A"]},
+            {"us": ["A", "B", "a\rb"]},
+            {"web": "W", "us": ["A", "B", "C", "\n"]},
+        ],
+        ids=["multiline-second", "blank-second", "empty-first", "carriage-return-third", "newline-fourth"],
+    )
+    def test_every_value_of_a_repeated_key_is_checked(
+        self, scratch_vault: ScratchVault, backmatter: dict[str, str | list[str]]
+    ) -> None:
+        params = CreateNoteParams(zettel_type="note", title="T", backmatter=backmatter)
+
+        result = create_command(scratch_vault, params, NoteTemplate()).execute()
+
+        assert result.success is False
+        assert result.error == VALUE_ERROR.format(key="us")
         assert written_notes(scratch_vault) == []
 
     @pytest.mark.parametrize(("key", "value"), [("web", "a\nb"), ("video", "a\r\nb"), ("web", "a\rb")])
