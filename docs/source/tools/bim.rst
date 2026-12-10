@@ -1457,8 +1457,11 @@ Options:
 - ``PATH`` - ingest this one file only. It must be a file under a mirror root
   of this host (see "Mirror roots"), else the command exits 1. bim reads the
   file in place and never copies it. ``PATH`` skips the settle window and the
-  source cap. When the file is unchanged since its last ingest, the command
-  warns ``unchanged, nothing to ingest: <citation>`` and does nothing.
+  source cap. The 1 MiB size limit still applies: ``PATH`` refuses a file over
+  1 MiB. When bim cannot read the file or search its directory, the command
+  stops with ``source unreadable: <PATH>: <os error>``. ``<PATH>`` is the path
+  as you gave it. When the file is unchanged since its last ingest, the
+  command warns ``unchanged, nothing to ingest: <citation>`` and does nothing.
 - ``--backend NAME`` - the ``llm:`` entry to use (default: ``tx.backend``)
 - ``--max-sources N`` - most sources to ingest in this run (default:
   ``tx.max_sources_per_run``)
@@ -1484,7 +1487,9 @@ warning ``mirror root not on this host: <name>``. Each file lands in one group:
 - move: a new path holds the same content as a file that is gone from its
   recorded path. Ingest repoints the ``source::`` citations of the notes that
   cite the old path, with no LLM call, in its own commit
-  ``tx ingest: move <old> -> <new>``.
+  ``tx ingest: move <old> -> <new>``. Ingest refuses the move when a note
+  that cites the old path has several ``source::`` lines, or when it cannot
+  read a note.
 - ambiguous: the content matches a gone file, but not one to one. Ingest
   skips the file and lists it. Run ``bim tx ingest PATH`` to ingest it as a
   new source.
@@ -1511,10 +1516,54 @@ the backend call), ingest does not touch it. The journal gets the line
 lands. When the skipped note is one of the source's own notes, the source
 stays pending and the next run tries it again.
 
+Ingest also checks the git index after the plan check. When another writer
+staged new content for one of the notes, ingest refuses the transaction. The
+staged content stays in the index, and bim restores its own writes.
+
+Limit: git has no compare-and-stage command. A stage by another writer that
+lands after that check, and before ``git commit`` takes the index lock, is
+replaced by the commit. A work-tree write to one of the notes in that window
+is committed with it. The replaced content stays in the git object store until
+git prunes it. The check compares content only. A stage that changes nothing
+but the file mode is not seen, at any time, and is replaced too.
+
 A source fails when bim cannot read it, when it changes during the run, or
 when the backend fails or returns a reply that bim cannot use. The run goes on
 with the next source. At the end the command exits 1 with
 ``<n> source(s) failed``.
+
+Recovery stops: ingest stops with an error when it cannot tell what a
+transaction left in git. It keeps the transaction manifest under
+``$XDG_STATE_HOME/bim/tx/staging/<digest>/``. Three stops need your action:
+
+- ``commit <sha> holds only part of the transaction; it lacks: <path>, <path>``
+
+  The run exits 1 and restores no note. To clear the stop:
+
+  1. Look at the named commit and the notes that it lacks.
+  2. Commit or restore those notes by hand. The manifest file holds the bytes
+     that each note had before the run (``paths[].original``, base64).
+  3. Delete the named manifest file last, when the vault is in the state that
+     you want.
+
+  After the deletion, bim has no ingest record for that source. The next run
+  takes the source again and can change its notes again.
+
+- ``HEAD named commit <sha> when the transaction began and names no commit now``
+
+  Check out the branch that holds that commit. Then run ``bim tx ingest``
+  again. Do not delete the manifest.
+
+- ``cannot tell an unborn HEAD from a broken branch ref: git symbolic-ref failed: <git error>``
+
+  The text after ``git symbolic-ref failed:`` is the error of git. When it is
+  ``No such ref: HEAD``, the branch ref is damaged. Restore the branch ref to
+  its last commit. ``git rev-parse --git-path logs/HEAD`` prints the file that
+  lists the last commit ids. Then run ``bim tx ingest`` again. For a different
+  git error, correct that error and run again. Do not delete the manifest.
+
+  ``HEAD names an object that is not a commit`` is the same damage. Repair it
+  in the same way.
 
 Journal: each run that commits, moves, skips or fails something writes one
 ``tx-run`` note under ``<tiromex>/runs/``. It lists the sources committed,
@@ -1534,6 +1583,9 @@ entry of the ``llm:`` map (see `Shared LLM backends`_). ``claude`` works
 without an entry. Ingest runs as an unattended run, so a ``command`` backend
 needs ``unattended: true``. An unknown name, or a ``command`` backend without
 that flag, stops the command with exit 1.
+
+Voice: when ``voice.md`` is a symlink or bim cannot read it, ingest uses the
+default voice and prints a warning.
 
 State: ingest records the content hash of each source it committed in
 ``$XDG_STATE_HOME/bim/tx/sources-<digest>.json`` (else
