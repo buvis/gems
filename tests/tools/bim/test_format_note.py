@@ -69,6 +69,22 @@ class TestCommandFormatNote:
         assert result.metadata["written_to"] == str(output_path)
         assert output_path.read_text(encoding="utf-8") == "formatted content"
 
+    def test_output_to_same_path_rewrites_note_in_place(
+        self,
+        zettel_file: Path,
+        format_note_dependencies,
+    ) -> None:
+        cmd = CommandFormatNote(
+            params=FormatNoteParams(paths=[zettel_file], path_output=zettel_file),
+            repo=format_note_dependencies["repo"],
+            formatter=format_note_dependencies["formatter"],
+        )
+        result = cmd.execute()
+
+        assert result.success is True
+        assert result.metadata["written_to"] == str(zettel_file)
+        assert zettel_file.read_text(encoding="utf-8") == "formatted content"
+
     def test_batch_formats_all(
         self,
         tmp_path: Path,

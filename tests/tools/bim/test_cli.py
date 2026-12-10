@@ -20,6 +20,32 @@ class TestBimSkill:
         assert result.exit_code == 0
         assert "bim --skill" in result.output
 
+    def test_skill_requires_source_link_in_backmatter(self, runner) -> None:
+        result = runner.invoke(cli, ["--skill"])
+        assert result.exit_code == 0
+        text = " ".join(result.output.split())
+        assert "Every note made from source material links its original in the backmatter" in text
+        assert "ask the user for it before you create the note" in text
+        assert "`resources/<category>/` folder and link it from the backmatter" in text
+
+    def test_skill_forbids_sources_section_in_body(self, runner) -> None:
+        result = runner.invoke(cli, ["--skill"])
+        assert result.exit_code == 0
+        text = " ".join(result.output.split())
+        assert "Never add a `Sources`, `References` or `Links` section to the body" in text
+        assert '("go to")' in text
+        assert '("see more")' in text
+        assert "not only in the body" not in text
+
+    def test_skill_says_format_without_output_changes_nothing(self, runner) -> None:
+        result = runner.invoke(cli, ["--skill"])
+        assert result.exit_code == 0
+        text = " ".join(result.output.split())
+        assert "`bim format PATH -o PATH`" in text
+        assert "`bim format PATH` alone only prints the formatted note and changes nothing" in text
+        assert "`bim format` rewrites every note in place and ignores `-o`" in text
+        assert "run `bim format PATH` to normalise" not in text
+
 
 class TestBimCliHelp:
     def test_help(self, runner) -> None:
