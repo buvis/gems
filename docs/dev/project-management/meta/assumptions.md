@@ -41,6 +41,15 @@
 - Ivan: "error contains the expected text" is a substring check, as the brief said.
 - Orchestrator: replaced an `exists() or empty` hedge with `glob("*") == []` after the tautology detector flagged it.
 
+## 5: Guard interactive_import and _suggest_tags against the date-range ValueError
+
+- Tess: near-miss and other-zone imports assert success with `assert_any_call`, because a True remove answer adds a second `success` ("... was removed").
+- Tess: added the load-`ValueError` propagation test (C0, load stays outside the guard) and `OSError`/`KeyboardInterrupt`/`KeyError`/`AttributeError`/`ZeroDivisionError` propagation cases.
+- Tess: on the second-format error path, console output before the guard (side-by-side, tag prompts) is legitimate; "only one `console.failure`" applies after the last tag prompt.
+- Tess: the test derives the expected id and formatted text with the real `ReadZettelUseCase(get_repo())` and `PrintZettelUseCase(get_formatter())`.
+- Tess (observation, not asserted): the near-miss import `9999-12-31T22:59:59+00:00` writes `99991231225959.md`, the UTC wall clock, not Prague local time. Recorded for the PRD review.
+- Ivan: none.
+
 # Assumptions ledger: PRD 00247 bim-date-range-errors
 
 ## 1: Report zone conversion overflow as a contextual ValueError in to_naive_timezone
