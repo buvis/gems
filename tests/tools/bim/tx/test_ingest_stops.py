@@ -48,10 +48,19 @@ LATER = NOW + dt.timedelta(days=1)
 LIMITS = IngestLimits(max_sources=5, timeout_seconds=60, max_body_lines=12, settle_minutes=10)
 IDENTITY = GitIdentity(name="Tess Ingest", email="tess@example.org")
 IDENTITY_VARS = ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL")
-ALPHA, BETA = "mirror:git/a.md", "mirror:git/b.md"
+ALPHA, BETA, GAMMA = "mirror:git/a.md", "mirror:git/b.md", "mirror:git/c.md"
+M2 = "mirror:git/m2.md"
 JOURNAL = "tx ingest: run journal "
 NOT_COMMITTED = "run journal not committed:"
 BACKEND_FAILURE = "backend failed (timeout): no answer in 60 s"
+DISK_FULL = "journal disk full"
+UNREADABLE = "journal index unreadable"
+LOCKED = "move index locked"
+TEXTS = {
+    "a.md": "Alpha source: evidence piles up.\n",
+    "b.md": "Beta source: doubt stays.\n",
+    "c.md": "Gamma source: a third view arrives.\n",
+}
 
 
 @pytest.fixture(autouse=True)
@@ -72,21 +81,23 @@ def _ingest(bed: IngestBed, backend: RecordingBackend, *, now: dt.datetime) -> C
     return command.execute()
 
 
-def _two_sources(bed: IngestBed) -> None:
-    mtime = (NOW - dt.timedelta(hours=1)).timestamp()
-    write_source(bed.mirror, "a.md", "Alpha source: evidence piles up.\n", mtime)
-    write_source(bed.mirror, "b.md", "Beta source: doubt stays.\n", mtime)
+def _sources(bed: IngestBed, *names: str, now: dt.datetime = NOW) -> None:
+    """Write mirror sources an hour older than ``now``, so a run at ``now`` takes them."""
+    mtime = (now - dt.timedelta(hours=1)).timestamp()
+    for name in names:
+        write_source(bed.mirror, name, TEXTS[name], mtime)
 
 
 def _alpha_fails_backend() -> RecordingBackend:
-    """Fail the first request (source ``a.md``, taken first) and draft a note for every later one."""
+    """Fail the first request (source ``a.md``, taken first); draft Beta, then Gamma, for the later ones."""
+    later = [draft("Beta thesis", "Beta claim."), draft("Gamma thesis", "Gamma claim differs.")]
     calls: list[int] = []
 
     def reply(request: LLMRequest) -> dict[str, object]:
         calls.append(1)
         if len(calls) == 1:
             raise BackendError("timeout", "no answer in 60 s", backend="recording")
-        return {"notes": [draft("Beta thesis", "Beta claim.")]}
+        return {"notes": [later[len(calls) - 2]]}
 
     return RecordingBackend(reply)
 
@@ -117,89 +128,117 @@ def _not_committed(result: CommandResult) -> list[str]:
     return [warning for warning in result.warnings if warning.startswith(NOT_COMMITTED)]
 
 
+def _assert_stopped_clean(bed: IngestBed, base: str, result: CommandResult) -> None:
+    """No commit after ``base``, a clean work tree, a failed result that reports no commit."""
+    assert head(bed.top) == base
+    assert subjects(bed.top, base) == []
+    assert git(bed.top, "status", "--porcelain").stdout == ""
+    assert not result.success
+    assert result.metadata["commits"] == []
+    assert _not_committed(result) == [f"{NOT_COMMITTED} {UNREADABLE}"] * 2
+
+
+def _ingest_then_rename(bed: IngestBed) -> dict[str, bytes]:
+    """Ingest a.md and b.md, rename them to m1.md and m2.md; return Beta's notes as bytes."""
+    _sources(bed, "a.md", "b.md")
+    backend = RecordingBackend(
+        [{"notes": [draft("Alpha thesis", "Alpha claim.")]}, {"notes": [draft("Beta thesis", "Beta claim.")]}]
+    )
+    assert _ingest(bed, backend, now=NOW).success
+    beta_notes = {handle: (bed.paths.folder / f"{handle}.md").read_bytes() for handle in citing(bed.paths, BETA)}
+    assert len(beta_notes) == 1
+    (bed.mirror / "a.md").rename(bed.mirror / "m1.md")
+    (bed.mirror / "b.md").rename(bed.mirror / "m2.md")
+    return beta_notes
+
+
 class TestJournalRetryStops:
     def test_journal_retry_that_needs_recovery_stops_before_the_next_source(
         self, bed: IngestBed, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _two_sources(bed)
+        _sources(bed, "a.md", "b.md", "c.md")
         base = head(bed.top)
-        seen = _fault(
-            monkeypatch,
-            {JOURNAL: [ApplyError("journal disk full"), RecoveryRequiredError("journal index unreadable")]},
-        )
+        seen = _fault(monkeypatch, {JOURNAL: [ApplyError(UNREADABLE), RecoveryRequiredError(UNREADABLE)]})
+        backend = _alpha_fails_backend()
 
-        result = _ingest(bed, _alpha_fails_backend(), now=NOW)
+        result = _ingest(bed, backend, now=NOW)
 
-        assert head(bed.top) == base
-        assert subjects(bed.top, base) == []
+        _assert_stopped_clean(bed, base, result)
         assert len(seen) == 2
         assert all(subject.startswith(JOURNAL) for subject in seen)  # no source transaction started
-        assert citing(bed.paths, BETA) == {}
-        assert citing(bed.paths, ALPHA) == {}
+        assert len(backend.requests) == 2  # a and b; the run never reached c
+        assert "Alpha source" in backend.prompts[0]
+        assert "Beta source" in backend.prompts[1]
         records = load_records(bed.paths)
-        assert BETA not in records
-        assert ALPHA not in records
-        warnings = _not_committed(result)
-        assert any("journal disk full" in warning for warning in warnings)
-        assert any("journal index unreadable" in warning for warning in warnings)
+        for citation in (ALPHA, BETA, GAMMA):
+            assert citing(bed.paths, citation) == {}
+            assert citation not in records
+        assert journals(bed.paths) == []
+        assert result.metadata["committed"] == []
+        assert any(BACKEND_FAILURE in str(line) for line in result.metadata["failed"])
 
     def test_journal_retry_that_needs_recovery_stops_before_a_move(
         self, bed: IngestBed, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _two_sources(bed)
-        backend = RecordingBackend(
-            [{"notes": [draft("Alpha thesis", "Alpha claim.")]}, {"notes": [draft("Beta thesis", "Beta claim.")]}]
-        )
-        assert _ingest(bed, backend, now=NOW).success
-        beta_notes = {handle: (bed.paths.folder / f"{handle}.md").read_bytes() for handle in citing(bed.paths, BETA)}
-        assert len(beta_notes) == 1
-        (bed.mirror / "a.md").rename(bed.mirror / "m1.md")
-        (bed.mirror / "b.md").rename(bed.mirror / "m2.md")
-        move_1 = f"tx ingest: move {ALPHA} -> mirror:git/m1.md"
+        beta_notes = _ingest_then_rename(bed)
+        _sources(bed, "c.md", now=LATER)
+        move_1 = f"move {ALPHA} -> mirror:git/m1.md"
         base = head(bed.top)
         seen = _fault(
             monkeypatch,
             {
-                move_1: [ApplyError("move index locked")],
-                JOURNAL: [ApplyError("journal disk full"), RecoveryRequiredError("journal index unreadable")],
+                f"tx ingest: {move_1}": [ApplyError(LOCKED)],
+                JOURNAL: [ApplyError(UNREADABLE), RecoveryRequiredError(UNREADABLE)],
             },
         )
+        backend = RecordingBackend([])
 
-        result = _ingest(bed, RecordingBackend([]), now=LATER)
+        result = _ingest(bed, backend, now=LATER)
 
-        assert head(bed.top) == base
-        assert seen[0] == move_1
+        _assert_stopped_clean(bed, base, result)
+        assert seen[0] == f"tx ingest: {move_1}"
         assert len(seen) == 3  # move 1, its journal commit, the retry; move 2 never started
         assert all(subject.startswith(JOURNAL) for subject in seen[1:])
+        assert backend.requests == []  # the run never reached c
         assert {handle: (bed.paths.folder / f"{handle}.md").read_bytes() for handle in beta_notes} == beta_notes
         assert set(citing(bed.paths, BETA)) == set(beta_notes)
-        assert citing(bed.paths, "mirror:git/m2.md") == {}
+        assert citing(bed.paths, M2) == {}
+        assert citing(bed.paths, GAMMA) == {}
         records = load_records(bed.paths)
         assert BETA in records
-        assert "mirror:git/m2.md" not in records
-        assert any("journal index unreadable" in warning for warning in _not_committed(result))
+        assert M2 not in records
+        assert GAMMA not in records
+        assert not any(M2 in str(entry) for entry in result.metadata["moved"])
+        assert any(move_1 in str(line) and LOCKED in str(line) for line in result.metadata["failed"])
 
     def test_journal_retry_that_fails_again_rides_the_next_commit(
         self, bed: IngestBed, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _two_sources(bed)
+        _sources(bed, "a.md", "b.md", "c.md")
         base = head(bed.top)
-        _fault(monkeypatch, {JOURNAL: [ApplyError("journal disk full"), ApplyError("journal disk still full")]})
+        seen = _fault(monkeypatch, {JOURNAL: [ApplyError(DISK_FULL), ApplyError(UNREADABLE)]})
 
         result = _ingest(bed, _alpha_fails_backend(), now=NOW)
 
         beta_subject = f"tx ingest: {BETA}"
         log = subjects(bed.top, base)
         assert log.count(beta_subject) == 1
+        assert log.count(f"tx ingest: {GAMMA}") == 1
         assert f"tx ingest: {ALPHA}" not in log
+        before_beta = seen[: seen.index(beta_subject)]
+        assert len(before_beta) == 2
+        assert all(subject.startswith(JOURNAL) for subject in before_beta)
         shas = git(bed.top, "log", "--reverse", "--format=%H", f"{base}..HEAD").stdout.split()
         beta_sha = shas[log.index(beta_subject)]
         (journal,) = journals(bed.paths)
         journal_rel = journal.relative_to(bed.top).as_posix()
         assert journal_rel in changed_files(bed.top, beta_sha)
         assert BACKEND_FAILURE in git(bed.top, "show", f"{beta_sha}:{journal_rel}").stdout
-        assert len(citing(bed.paths, BETA)) == 1
         records = load_records(bed.paths)
-        assert BETA in records
+        for citation in (BETA, GAMMA):
+            assert len(citing(bed.paths, citation)) == 1
+            assert citation in records
         assert ALPHA not in records
-        assert any("journal disk full" in warning for warning in _not_committed(result))
+        warnings = _not_committed(result)
+        assert f"{NOT_COMMITTED} {DISK_FULL}" in warnings
+        assert f"{NOT_COMMITTED} {UNREADABLE}" in warnings
