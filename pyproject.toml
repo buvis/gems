@@ -99,7 +99,13 @@ docs = ["sphinx>=8,<10", "sphinx-rtd-theme>=3.0.2,<4"]
 constraint-dependencies = ["oauthlib>=4.0.0"]
 
 [tool.hatch.build.targets.wheel]
-artifacts = ["*.so", "*.pyd"]
+# The frontend builds are gitignored, so hatch ships them only as artifacts.
+artifacts = [
+  "*.so",
+  "*.pyd",
+  "src/tools/bim/commands/serve/static/**",
+  "src/tools/postup/adapters/web/frontend/build/**",
+]
 packages = [
   "src/lib/buvis",
   "src/tools/backup",
