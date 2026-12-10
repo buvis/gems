@@ -38,6 +38,8 @@ Amendments from the pre-build study on 2026-12-10 (made by the build agent, not 
 - `bim edit -s` gets the same `=` check as `-a` (Problem 3), through the same helper.
 - `tests/tools/bim/test_create_edit_round_trip.py` passes the same four answers to every bundled template. The undeclared-answer check fails all its cases, so the test must give each template only the answers it declares.
 
+Amendment from the PRD 00249 review on 2026-12-10 (`docs/dev/project-management/reviews/00249-bim-skill-source-links-v1-review-1.md`, LOW rows 1 and 2): two 00249 skill tests pin too little. This PRD already edits `TestBimSkill`, so it tightens them (see "Module: tests").
+
 ## Requirements
 
 ### Must have
@@ -193,6 +195,7 @@ New test files stay separate because `tests/lib/zettel/application/test_create_z
 - `tests/tools/bim/test_create_edit_round_trip.py`: in `test_bundled_template_stays_clean_and_stable`, keep the four answers in one dict and pass only the keys that `templates[template_name].questions()` declares. The assertions do not change.
 - `tests/tools/bim/test_serve_actions.py`: in `test_create_note_action_forwards_scripting_params_but_not_source` add `"backmatter": {"web": "https://x"}` to `args` and assert `params.backmatter == {"web": "https://x"}`.
 - `tests/tools/bim/test_cli.py`, class `TestBimSkill`: `test_skill_teaches_backmatter_option`, with whitespace normalised as in PRD 00249: `"--backmatter web=https://..." in text` and `"Never hand-write the rule into `--body-file`" in text`.
+- `tests/tools/bim/test_cli.py`, class `TestBimSkill` (00249 review LOW rows 1 and 2): in `test_skill_forbids_sources_section_in_body`, replace the two label assertions `'("go to")' in text` and `'("see more")' in text` with the full pairings `'use an inline Markdown link when the reader should go there now ("go to")' in text` and ``'a footnote (`[^1]`) when it is further reading ("see more")' in text``. In `test_skill_says_format_without_output_changes_nothing`, replace ``"`bim format` rewrites every note in place and ignores `-o`" in text`` with ``"With two or more notes (several paths, or a query that matches more than one) `bim format` rewrites every note in place and ignores `-o`" in text``. Each tightened assertion must fail when its qualifier is removed from SKILL.md.
 
 ### Dependencies
 
@@ -217,7 +220,7 @@ New test files stay separate because `tests/lib/zettel/application/test_create_z
 
 ### Phase 2: Integration
 
-- [ ] Premise: PRD 00249 is in `docs/dev/project-management/prds/done/` and `rg -n "Backmatter: on \`note\`" src/tools/bim/SKILL.md` finds its bullet; if not, skip this task and report. Apply the SKILL.md, `docs/source/tools/bim.rst` and `CHANGELOG.md` edits, with `test_skill_teaches_backmatter_option` (depends on: Phase 1) - `uv run pytest tests/tools/bim/test_cli.py -k TestBimSkill` passes and `rg -n "Backmatter: on \`note\`" src/tools/bim/SKILL.md` exits 1.
+- [ ] Premise: PRD 00249 is in `docs/dev/project-management/prds/done/` and `rg -n "Backmatter: on \`note\`" src/tools/bim/SKILL.md` finds its bullet; if not, skip this task and report. Apply the SKILL.md, `docs/source/tools/bim.rst` and `CHANGELOG.md` edits, with `test_skill_teaches_backmatter_option` and the two tightened 00249 skill assertions (depends on: Phase 1) - `uv run pytest tests/tools/bim/test_cli.py -k TestBimSkill` passes and `rg -n "Backmatter: on \`note\`" src/tools/bim/SKILL.md` exits 1.
 
 ## Success Criteria
 
