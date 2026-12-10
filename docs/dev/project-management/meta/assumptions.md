@@ -60,6 +60,18 @@
 - Orchestrator: applied Pat's LOW (redundant `stale = False` branch) as a follow-up refactor commit.
 - Noted, out of scope: Pyright flags `console.info` at `query_presentation.py:180` (pre-existing, not touched by this PRD).
 
+## 7: Guard the edit and create TUI previews against the date-range ValueError
+
+- Tess: Textual 8.2.8 `Static` has `.content` but no `.renderable`; tests read preview text with `str(static.render())`.
+- Tess: `run_test` re-raises the app's exception on exit, which the propagate tests rely on.
+- Tess: the existing edit tests patch `bim.tui.edit_note.get_repo`, not `_load_zettel` as the dispatch said; the new tests patch neither.
+- Tess: in the create test, `build_data` is stubbed to echo the typed title, and the real `Zettel`/`ZettelFactory.create` path runs.
+- Tess (strengthen): the edit and screen propagate tests use the same four error types as the create test; form checks also cover the processed/publish checkboxes and ancestor-aware `is_disabled`; save-click tests patch `bim.dependencies.get_repo`.
+- Orchestrator: Devon's eighth exploit (a deferred exit timer) was not tested; nothing realistic adds one.
+- Ivan: none.
+- Pat LOW, deferred to the PRD review: the preview guard is duplicated in `EditNoteApp` and `EditScreen` (the two classes were already full duplicates; the design pins a guard per method), and `_execute_failing_for`/`_preview_text` are duplicated across the two TUI test files.
+- Noted, out of scope: the pre-existing `test_cancel_exits` tests in both TUI test files have no assertion (tautology detector).
+
 # Assumptions ledger: PRD 00247 bim-date-range-errors
 
 ## 1: Report zone conversion overflow as a contextual ValueError in to_naive_timezone
