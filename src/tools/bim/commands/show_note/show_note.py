@@ -34,7 +34,10 @@ class CommandShowNote:
                 continue
 
             zettel = self.repo.find_by_location(str(path))
-            results.append(use_case.execute(zettel.get_data()))
+            try:
+                results.append(use_case.execute(zettel.get_data()))
+            except ValueError as exc:
+                warnings.append(f"{path.name}: {exc}")
 
         if not results:
             return CommandResult(success=False, error="\n".join(warnings), warnings=warnings)

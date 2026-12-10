@@ -5,7 +5,7 @@ model_tier_rationale: One guard with exact message text; every check fails loudl
 ---
 # `bim archive` deletes a note that is already in the archive
 
-Source: agoge run 2026-11-23, finding 1 of 21 (HIGH, verified, lane trudy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md`.
+Source: agoge run 2026-11-23, finding 1 of 21 (HIGH, verified, lane trudy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md` (link-ok: the report was not kept; it was never committed).
 
 ## Problem
 

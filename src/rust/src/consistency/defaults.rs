@@ -33,7 +33,9 @@ fn set_default_date(data: &mut ZettelData) {
 /// The id is the UTC digits of the date, like the Python `set_default_id` fixer.
 fn set_default_id(data: &mut ZettelData) {
     if is_missing(data, "id") {
-        if let Some(YamlValue::DateTime(dt)) = data.metadata.get("date") {
+        if let Some(YamlValue::DateTime(dt) | YamlValue::CalendarDate(dt)) =
+            data.metadata.get("date")
+        {
             let id_str = dt.with_timezone(&Utc).format("%Y%m%d%H%M%S").to_string();
             if let Ok(id) = id_str.parse::<i64>() {
                 data.metadata.insert("id".to_string(), YamlValue::Int(id));
@@ -199,6 +201,79 @@ mod tests {
         assert!(matches!(
             data.metadata.get("id"),
             Some(YamlValue::Int(id)) if id.to_string() == expected_id
+        ));
+    }
+
+    #[test]
+    fn calendar_date_gets_the_utc_digits_id() {
+        let midnight = |offset_secs: i32, ymd: (i32, u32, u32)| {
+            FixedOffset::east_opt(offset_secs)
+                .unwrap()
+                .with_ymd_and_hms(ymd.0, ymd.1, ymd.2, 0, 0, 0)
+                .unwrap()
+        };
+        let id_for = |dt: DateTime<FixedOffset>, null_id: bool| {
+            let mut data = ZettelData::new();
+            data.metadata
+                .insert("date".to_string(), YamlValue::CalendarDate(dt));
+            if null_id {
+                data.metadata.insert("id".to_string(), YamlValue::Null);
+            }
+            set_missing_defaults(&mut data);
+            data.metadata.get("id").and_then(|v| v.as_int())
+        };
+
+        // Prague winter midnight is 23:00 UTC the day before.
+        let dec1 = midnight(3600, (2026, 12, 1));
+        assert_eq!(id_for(dec1, false), Some(20261130230000));
+        assert_eq!(id_for(dec1, true), Some(20261130230000));
+        // Summer offset and a west offset give their own UTC digits.
+        assert_eq!(id_for(midnight(2 * 3600, (2026, 7, 2)), false), Some(20260701220000));
+        assert_eq!(id_for(midnight(-6 * 3600, (2026, 12, 1)), false), Some(20261201060000));
+        // A half-hour offset keeps the UTC minutes.
+        let kolkata = midnight(5 * 3600 + 30 * 60, (2026, 12, 1));
+        assert_eq!(id_for(kolkata, false), Some(20261130183000));
+    }
+
+    #[test]
+    fn calendar_date_keeps_an_existing_id_and_its_marker() {
+        let dec1 = FixedOffset::east_opt(3600)
+            .unwrap()
+            .with_ymd_and_hms(2026, 12, 1, 0, 0, 0)
+            .unwrap();
+        let mut data = ZettelData::new();
+        data.metadata
+            .insert("date".to_string(), YamlValue::CalendarDate(dec1));
+        data.metadata.insert("id".to_string(), YamlValue::Int(42));
+
+        set_missing_defaults(&mut data);
+
+        assert_eq!(data.metadata.get("id").and_then(|v| v.as_int()), Some(42));
+        match data.metadata.get("date") {
+            Some(YamlValue::CalendarDate(dt)) => assert_eq!(*dt, dec1),
+            other => panic!("date must stay a YamlValue::CalendarDate, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn calendar_date_marker_survives_when_the_id_is_filled() {
+        let dec1 = FixedOffset::east_opt(3600)
+            .unwrap()
+            .with_ymd_and_hms(2026, 12, 1, 0, 0, 0)
+            .unwrap();
+        let mut data = ZettelData::new();
+        data.metadata
+            .insert("date".to_string(), YamlValue::CalendarDate(dec1));
+
+        set_missing_defaults(&mut data);
+
+        assert_eq!(
+            data.metadata.get("id").and_then(|v| v.as_int()),
+            Some(20261130230000)
+        );
+        assert!(matches!(
+            data.metadata.get("date"),
+            Some(YamlValue::CalendarDate(dt)) if *dt == dec1
         ));
     }
 }

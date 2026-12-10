@@ -5,7 +5,7 @@ model_tier_rationale: One try block with exact message formats; every check fail
 ---
 # `bim sync -t jira` dumps a traceback when Jira is unreachable or answers an error
 
-Source: agoge run 2026-11-23, finding 7 of 21 (MEDIUM, verified, lanes heidi and trudy; the HTTP 400/401 half is mocked), `docs/dev/project-management/audit-results/agoge-2026-11-23.md`.
+Source: agoge run 2026-11-23, finding 7 of 21 (MEDIUM, verified, lanes heidi and trudy; the HTTP 400/401 half is mocked), `docs/dev/project-management/audit-results/agoge-2026-11-23.md` (link-ok: the report was not kept; it was never committed).
 
 ## Problem
 

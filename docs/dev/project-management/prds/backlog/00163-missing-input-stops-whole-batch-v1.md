@@ -5,7 +5,7 @@ model_tier_rationale: Three small CLI edits and one command check with exact mes
 ---
 # "Some inputs succeed, exit 0" is not true when the bad input is a missing path
 
-Source: agoge run 2026-11-23, finding 20 of 21 (LOW, verified, lane wendy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md`.
+Source: agoge run 2026-11-23, finding 20 of 21 (LOW, verified, lane wendy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md` (link-ok: the report was not kept; it was never committed).
 
 ## Problem
 

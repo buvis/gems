@@ -1,0 +1,26 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The fail-first replay flags `test_non_list_reference_raises` and `test_non_mapping_item_raises` because both pass against the pre-change code at c14ec27b. The PRD requires this: they must pass \"before and after the split\". They still pin intent, because they fail if the split changes the error text or if the moved `ValueError` gets caught or wrapped.",
+    "file": "tests/lib/zettel/test_markdown_helpers.py",
+    "reason": "single-voice; passing at base is the PRD's own contract for characterization tests of a behavior-preserving split"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`_merge_reference_items` declares `reference_raw: list[dict[str, Any]]` and then checks `isinstance(reference_raw, list)` on its first line. The annotation repeats the caller's unsound `cast`, so the type says the guard can never fire, but the new test shows it does. `object` or `Any` would be the honest parameter type. The PRD fixes the helper text verbatim.",
+    "file": "src/lib/buvis/pybase/zettel/infrastructure/persistence/file_parsers/parsers/markdown/helpers.py",
+    "reason": "single-voice; PRD 00225 sets the helper text verbatim; owned by follow-up PRD 00240-zettel-reference-non-string-key-v1"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "A back-matter item with a key that is not a string (for example `- 1: x` or `- true: x`) raises a bare `AttributeError` from `key.rstrip(\":\")`, not the `Failed to parse reference` `ValueError`. This bug existed before this change and moved byte-identical. The PRD forbids any behavior change.",
+    "file": "src/lib/buvis/pybase/zettel/infrastructure/persistence/file_parsers/parsers/markdown/helpers.py",
+    "reason": "single-voice; verified pre-existing bug outside PRD 00225 scope (behavior change forbidden); owned by follow-up PRD 00240-zettel-reference-non-string-key-v1"
+  }
+]

@@ -11,6 +11,8 @@ pytest.importorskip("httpx2")
 from buvis.pybase.result import CommandResult
 from starlette.testclient import TestClient
 
+from tests.tools.bim.date_range_cases import with_date
+
 # (action, command_path, output) — one entry per action, used by the
 # success-envelope matrix below.
 ACTION_SUCCESS_CASES = [
@@ -312,6 +314,65 @@ class TestServeActions:
         body = response.json()
         assert body["success"] is False
         assert body["error"] == error
+
+
+OUT_OF_RANGE_MESSAGE = "date 9999-12-31T23:59:59+00:00 is outside the calendar range of time zone Europe/Prague"
+
+
+class TestServeActionsDateRange:
+    @pytest.mark.parametrize(
+        "action,expected_error",
+        [
+            ("format", OUT_OF_RANGE_MESSAGE),
+            ("archive", f"inbox-note.md: {OUT_OF_RANGE_MESSAGE}"),
+            ("import", f"inbox-note.md: {OUT_OF_RANGE_MESSAGE}"),
+        ],
+    )
+    def test_date_range_out_of_range_note_returns_422_and_leaves_note_unchanged(
+        self,
+        client: TestClient,
+        tmp_path: Path,
+        minimal_zettel: str,
+        monkeypatch: pytest.MonkeyPatch,
+        action: str,
+        expected_error: str,
+    ) -> None:
+        monkeypatch.chdir(tmp_path)
+        client.app.state.buvis_token = "test-token"
+        vault = tmp_path / "zettels"
+        note = vault / "inbox-note.md"
+        note.write_text(with_date(minimal_zettel, "9999-12-31T23:59:59+00:00"), encoding="utf-8")
+        before = note.read_bytes()
+
+        response = client.post(
+            f"/api/actions/{action}",
+            json={"file_path": str(note), "args": {}, "row": {}},
+            headers={"X-Buvis-Token": "test-token"},
+        )
+
+        assert response.status_code == 422
+        body = response.json()
+        assert body["success"] is False
+        assert expected_error in body["error"]
+        assert note.read_bytes() == before
+        assert sorted(p.name for p in vault.iterdir()) == ["inbox-note.md"]
+        assert list((tmp_path / "archive").glob("*")) == []
+
+    def test_date_range_in_range_near_miss_format_returns_200(
+        self, client: TestClient, tmp_path: Path, minimal_zettel: str
+    ) -> None:
+        client.app.state.buvis_token = "test-token"
+        note = tmp_path / "zettels" / "inbox-note.md"
+        note.write_text(with_date(minimal_zettel, "9999-12-31T22:59:59+00:00"), encoding="utf-8")
+
+        response = client.post(
+            "/api/actions/format",
+            json={"file_path": str(note), "args": {}, "row": {}},
+            headers={"X-Buvis-Token": "test-token"},
+        )
+
+        assert response.status_code == 200
+        assert response.json()["success"] is True
 
 
 class TestServeErrors:

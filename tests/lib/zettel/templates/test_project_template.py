@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 from datetime import datetime
+from unittest.mock import patch
 
+import pytest
 from buvis.pybase.zettel.domain.templates.project import ProjectTemplate
+from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 
 
 class TestProjectTemplate:
@@ -60,3 +63,21 @@ class TestProjectTemplate:
 
     def test_hooks_set_parent_then_create_resources_folder(self) -> None:
         assert [hook.name for hook in ProjectTemplate().hooks()] == ["set_parent_reference", "create_project_dir"]
+
+    @pytest.mark.usefixtures("utc_host")
+    @pytest.mark.parametrize(
+        ("zone", "stamp"),
+        [("Europe/Prague", "2026-12-01T00:30:00+01:00"), ("America/Chicago", "2026-11-30T17:30:00-06:00")],
+    )
+    def test_log_line_dates_follow_the_configured_zone(
+        self, frozen_clock: type[datetime], zone: str, stamp: str
+    ) -> None:
+        set_naive_timezone(zone)
+        with patch("buvis.pybase.zettel.domain.templates.project.datetime", frozen_clock):
+            data = ProjectTemplate().build_data({"title": "Probe", "deliverable": "fix"})
+
+        assert data.metadata["date"].isoformat() == stamp
+        assert data.sections[2][1] == (
+            f"- [ ] {stamp[:10]} {stamp[11:16]} - plan the next action to move this project forward"
+            f" | #gtd/act/now 📅 {stamp[:10]}"
+        )

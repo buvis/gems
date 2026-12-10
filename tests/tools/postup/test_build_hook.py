@@ -2,8 +2,9 @@
 
 Covers the PRD 00067 Phase 2 generalization: ``_build_frontend`` must build
 BOTH tool frontends (bim and postup), honor ``BUVIS_SKIP_FRONTEND``, copy bim's
-``build/`` into its packaged ``static/``, and leave postup's committed
-``build/`` in place (no static copy).
+``build/`` into its ``static/``, and serve postup's ``build/`` in place (no
+static copy). Both outputs are gitignored, so pyproject must list them as wheel
+artifacts.
 
 ``hatch_build.py`` lives at the repo root (off the import path) and imports
 ``hatchling`` at module top — a build-backend package that is not installed in
@@ -21,6 +22,7 @@ from types import ModuleType
 from unittest.mock import patch
 
 import pytest
+import tomllib
 
 pytestmark = pytest.mark.lib
 
@@ -147,3 +149,19 @@ class TestBuildFrontend:
 
         built_dirs = {str(call.kwargs["cwd"]) for call in mock_run.call_args_list}
         assert built_dirs == {str(postup_fe)}
+
+
+class TestWheelShipsFrontends:
+    def test_wheel_artifacts_include_both_gitignored_frontend_builds(self) -> None:
+        # Hatch drops gitignored files from the wheel unless they are artifacts;
+        # without this, `bim serve` from PyPI had no web UI.
+        pyproject = tomllib.loads((_REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        artifacts = pyproject["tool"]["hatch"]["build"]["targets"]["wheel"]["artifacts"]
+        assert "src/tools/bim/commands/serve/static/**" in artifacts
+        assert "src/tools/postup/adapters/web/frontend/build/**" in artifacts
+
+    def test_frontend_builds_are_gitignored(self) -> None:
+        gitignore = (_REPO_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+        assert "src/tools/bim/commands/serve/static/" in gitignore
+        assert "src/tools/postup/adapters/web/frontend/build/" in gitignore
+        assert not any(line.startswith("!src/tools/postup/adapters/web/frontend/build") for line in gitignore)

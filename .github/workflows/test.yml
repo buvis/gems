@@ -102,6 +102,9 @@ jobs:
         with:
           python-version: "3.15"
 
+      - name: Run Rust unit tests
+        run: cargo test --locked --manifest-path src/rust/Cargo.toml
+
       - name: Install dependencies
         run: uv sync --locked --all-extras --group test --group dev
 
@@ -131,6 +134,11 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+        # macOS arm64 runners are scarce: test only the oldest and newest Python there.
+        exclude:
+          - { os: macos-latest, python-version: "3.12" }
+          - { os: macos-latest, python-version: "3.13" }
+          - { os: macos-latest, python-version: "3.14" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -161,6 +169,10 @@ jobs:
         os: [ubuntu-latest, macos-latest]
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
         group: ${{ fromJson(needs.detect.outputs.tool_groups) }}
+        exclude:
+          - { os: macos-latest, python-version: "3.12" }
+          - { os: macos-latest, python-version: "3.13" }
+          - { os: macos-latest, python-version: "3.14" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -228,9 +240,7 @@ jobs:
       - name: Build frontend
         run: npm run build
 
-      # BIM has no frontend test suite yet; postup's component tests use jsdom.
       - name: Test frontend
-        if: matrix.tool == 'postup'
         run: npm test
 
   # Single status check for branch protection / automerge

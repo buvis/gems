@@ -5,7 +5,7 @@ model_tier_rationale: One small filter with an exact character set, applied at n
 ---
 # Terminal escape bytes in file names, query keys and config keys reach the terminal
 
-Source: agoge run 2026-11-23, finding 5 of 21 (MEDIUM, verified, lane trudy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md`.
+Source: agoge run 2026-11-23, finding 5 of 21 (MEDIUM, verified, lane trudy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md` (link-ok: the report was not kept; it was never committed).
 
 ## Problem
 
