@@ -50,3 +50,40 @@ class TestUpdateZettelUseCase:
         UpdateZettelUseCase(writer).execute(zettel, {"title": "New", "processed": True})
 
         assert zettel.get_data().metadata == {"title": "New", "type": "note", "processed": True}
+
+    def test_extend_fills_an_empty_field(self, make_zettel) -> None:
+        writer = MagicMock(spec=ZettelWriter)
+        zettel = make_zettel()
+        zettel.get_data().reference = {"us": None, "psd": None}
+
+        UpdateZettelUseCase(writer).execute(zettel, {"us": "A"}, "reference_extend")
+
+        reference = zettel.get_data().reference
+        assert reference == {"us": "A", "psd": None}
+        assert list(reference) == ["us", "psd"]
+        assert zettel.get_data().metadata == {"processed": False}
+        writer.save.assert_called_once_with(zettel)
+
+    def test_extend_appends_only_new_values(self, make_zettel) -> None:
+        writer = MagicMock(spec=ZettelWriter)
+        zettel = make_zettel()
+        zettel.get_data().reference = {"us": "A"}
+
+        UpdateZettelUseCase(writer).execute(zettel, {"us": ["A", " A ", "B"], "ticket": "T"}, "reference_extend")
+
+        reference = zettel.get_data().reference
+        assert reference == {"us": ["A", "B"], "ticket": "T"}
+        assert list(reference) == ["us", "ticket"]
+        assert zettel.get_data().metadata == {"processed": False}
+        writer.save.assert_called_once_with(zettel)
+
+    def test_delete_removes_fields_and_ignores_missing_ones(self, make_zettel) -> None:
+        writer = MagicMock(spec=ZettelWriter)
+        zettel = make_zettel()
+        zettel.get_data().reference = {"parent": "p", "psd": None}
+
+        UpdateZettelUseCase(writer).execute(zettel, {"psd": None, "absent": None}, "reference_delete")
+
+        assert zettel.get_data().reference == {"parent": "p"}
+        assert zettel.get_data().metadata == {"processed": False}
+        writer.save.assert_called_once_with(zettel)
