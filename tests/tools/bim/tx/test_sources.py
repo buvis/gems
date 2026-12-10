@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import contextlib
 import datetime as dt
+import errno
 import hashlib
 import os
 import subprocess
@@ -548,30 +549,70 @@ class TestFileForPath:
 
         assert str(caught.value) == f"source not found: {target}"
 
+    @pytest.mark.parametrize("rel", ["x.md/a.md", "d.md", "a\x00.md"], ids=["under-file", "dangling-link", "nul"])
+    def test_path_under_a_file_dangling_link_or_nul_byte_is_not_a_source(
+        self, mirror: Mirror, roots: MirrorRoots, rel: str
+    ) -> None:
+        mirror.write("git", "x.md", b"x")
+        target = mirror.root("git") / rel
+        if rel == "d.md":
+            target.symlink_to(mirror.root("git") / "nowhere.md")
+
+        with pytest.raises(SourcePathError) as caught:
+            file_for_path(roots, target)
+
+        assert str(caught.value) == f"source not found: {target}"
+
     @pytest.mark.skipif(os.geteuid() == 0, reason="root reads mode-000 files and searches mode-000 directories")
+    @pytest.mark.parametrize("relative", [False, True], ids=["absolute", "relative"])
     @pytest.mark.parametrize(
-        ("root", "rel", "locked_parent"),
-        [("scans", "2026/locked.md", False), ("git", "locked/a.md", True)],
-        ids=["mode-000-file", "mode-000-parent-directory"],
+        ("rel", "depth"),
+        [("2026/locked.md", 0), ("locked/a.md", 1), ("locked/deep/a.md", 2)],
+        ids=["mode-000-file", "mode-000-parent-directory", "mode-000-grandparent-directory"],
     )
     def test_unreadable_explicit_path_is_a_source_path_error(
-        self, mirror: Mirror, roots: MirrorRoots, root: str, rel: str, locked_parent: bool
+        self, monkeypatch: pytest.MonkeyPatch, mirror: Mirror, roots: MirrorRoots, rel: str, depth: int, relative: bool
     ) -> None:
-        target = mirror.write(root, rel, b"locked body")
-        open_file = mirror.write(root, "open.md", b"open")
-        locked = target.parent if locked_parent else target
+        target = mirror.write("scans", rel, b"locked body")
+        open_file = mirror.write("scans", "open.md", b"open")
+        given, neighbor = (Path(rel), Path("open.md")) if relative else (target, open_file)
+        monkeypatch.chdir(mirror.root("scans"))
+        locked = target.parents[depth - 1] if depth else target
         locked.chmod(0)
         try:
             with pytest.raises(SourcePathError) as caught:
-                file_for_path(roots, target)
-            readable = file_for_path(roots, open_file)
+                file_for_path(roots, given)
+            readable = file_for_path(roots, neighbor)
         finally:
-            locked.chmod(0o755 if locked_parent else 0o644)
+            locked.chmod(0o755 if depth else 0o644)
 
-        assert str(caught.value).startswith(f"source unreadable: {target}: ")
-        assert "Permission denied" in str(caught.value)
-        assert isinstance(caught.value.__cause__, PermissionError)
-        assert readable == mirror.file(root, "open.md")
+        cause = caught.value.__cause__
+        assert str(caught.value) == f"source unreadable: {given}: {cause}"
+        assert isinstance(cause, PermissionError)
+        assert cause.errno == errno.EACCES
+        assert readable == mirror.file("scans", "open.md")
+
+    @pytest.mark.parametrize(
+        "error",
+        [PermissionError(errno.EPERM, "Operation not permitted"), OSError(errno.EIO, "Input/output error")],
+        ids=["eperm", "eio"],
+    )
+    def test_os_error_from_stat_of_the_path_is_a_source_path_error(
+        self, monkeypatch: pytest.MonkeyPatch, mirror: Mirror, roots: MirrorRoots, error: OSError
+    ) -> None:
+        target = mirror.write("git", "a.md", b"a")
+
+        def failing_stat(self: Path, *args: Any, **kwargs: Any) -> os.stat_result:
+            if self == target:
+                raise error
+            return os.stat(self, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "stat", failing_stat)
+        with pytest.raises(SourcePathError) as caught:
+            file_for_path(roots, target)
+
+        assert str(caught.value) == f"source unreadable: {target}: {error}"
+        assert caught.value.__cause__ is error
 
     @pytest.mark.parametrize("folder", ["m-gitx", "elsewhere"])
     def test_file_under_no_present_root_names_the_config_to_edit(
