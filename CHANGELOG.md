@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **engram**: engram extra with the ported Engram library; the engram command arrives with the cutover release
 - **engram**: read settings from buvis-engram.yaml through the gems config layers; a machine with only the old config.toml gets the equivalent YAML printed and exit 1
 - **sysup**: `sysup --unattended` runs daily maintenance from a shell hook without prompting or using sudo, and `elevation: never` in the machine-local `buvis-sysup.yaml` forbids sudo on that host for every run; work that needs sudo is skipped and reported, and the rest of the plan runs
+- **bim**: `bim create --backmatter key=value` and `bim edit --backmatter key=value` write source links such as `- web:: URL` into the note's backmatter
 - **bim**: the serve `create_note` action takes a `backmatter` map and writes source links such as `- web:: URL` into the note's backmatter
 
 ### Changed
@@ -35,7 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **sysup**: a failed uv tool Python move now waits a week before retrying, also when the rollback reinstall fails too. Before, a tool left broken by both steps was retried on every run.
 - **updater**: right after a release, `--update` and the automatic update no longer fail with "no version of buvis-gems[all]==X" when installed with mise or `uv tool`; the updater clears uv's cached index for buvis-gems before it upgrades, also on uv older than 0.8.20.
 - **updater**: two tools started at the same time no longer upgrade buvis-gems in parallel; the second one skips the update, and `--update` reports that another update is running.
-- **bim**: `bim create -a` fails on a key the template does not ask for, instead of dropping it silently
+- **bim**: `bim create -a` fails on a key the template does not ask for, or on a value without `=`, instead of dropping it silently
+- **bim**: `bim edit -s` fails on a value without `=` instead of dropping it silently
 
 ## [0.21.0] - 2026-11-25
 

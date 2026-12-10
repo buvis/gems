@@ -86,6 +86,12 @@ def import_note(
 @click.option("--title", default=None, help="Zettel title")
 @click.option("--tags", default=None, help="Comma-separated tags")
 @click.option("-a", "--answer", multiple=True, help="Template question answer as key=value")
+@click.option(
+    "--backmatter",
+    "backmatter",
+    multiple=True,
+    help="Backmatter link as key=value, written as '- key:: value' (repeatable)",
+)
 @click.option("--body-file", default=None, help="Markdown file with the note body, or - for stdin")
 @click.option(
     "--source", default=None, help="Inbox Markdown file to convert; moved to .trash/ after the note is written"
@@ -120,6 +126,7 @@ def create_note(
     title: str | None,
     tags: str | None,
     answer: tuple[str, ...],
+    backmatter: tuple[str, ...],
     body_file: str | None,
     source: str | None,
     summary_file: str | None,
@@ -140,13 +147,23 @@ def create_note(
 
     settings = get_settings(ctx, BimSettings)
     from bim.params.create_note import CreateNoteParams
+    from bim.shared.edit_helpers import split_pairs
 
-    extra_answers = dict(a.split("=", 1) for a in answer if "=" in a)
+    try:
+        extra_answers = split_pairs(answer, "--answer")
+        backmatter_pairs = split_pairs(backmatter, "--backmatter")
+    except ValueError as exc:
+        if as_json:
+            _fail_json(ctx, str(exc))
+        else:
+            console.panic(str(exc))
+        return
     params = CreateNoteParams(
         zettel_type=zettel_type,
         title=title,
         tags=tags,
         extra_answers=extra_answers,
+        backmatter=backmatter_pairs or None,
         source=Path(source) if source is not None else None,
         dry_run=dry_run,
         daily_log=daily_log,
@@ -183,6 +200,7 @@ def _dispatch_create(
             summary_file is not None,
             not params.daily_log,
             not params.link_contacts,
+            bool(params.backmatter),
             params.zettel_type and params.title,
         )
     ):
@@ -307,6 +325,12 @@ def _render_create_result(ctx: click.Context, result: Any, *, as_json: bool) -> 
 @click.option("-q", "--query", "query_string", default=None, help="Inline YAML query string")
 @apply_generated_options(EditNoteParams)
 @click.option("-s", "--set", "extra_sets", multiple=True, help="Arbitrary key=value metadata")
+@click.option(
+    "--backmatter",
+    "backmatter",
+    multiple=True,
+    help="Backmatter link as key=value; not combinable with other changes (repeatable)",
+)
 @click.pass_context
 def edit_note(
     ctx: click.Context,
@@ -315,17 +339,27 @@ def edit_note(
     query_file: str | None,
     query_string: str | None,
     extra_sets: tuple[str, ...],
+    *,
+    backmatter: tuple[str, ...],
     **kwargs: Any,
 ) -> None:
-    from bim.shared.edit_helpers import build_edit_changes
+    from bim.shared.edit_helpers import build_edit_changes, check_backmatter, split_pairs
 
-    changes = build_edit_changes(kwargs, extra_sets)
+    try:
+        changes = build_edit_changes(kwargs, extra_sets)
+        links = check_backmatter(split_pairs(backmatter, "--backmatter"))
+    except ValueError as exc:
+        console.panic(str(exc))
+        return
+    if links and changes:
+        console.panic("--backmatter cannot be combined with other changes; run bim edit twice")
+        return
 
     resolved = resolve_paths(ctx, paths, query_file, query_string)
     if resolved is None:
         return
 
-    if not changes:
+    if not changes and not links:
         if len(resolved) > 1:
             console.failure("TUI edit requires a single path")
             ctx.exit(1)
@@ -344,7 +378,10 @@ def edit_note(
     from bim.commands.edit_note.edit_note import CommandEditNote
     from bim.dependencies import get_repo
 
-    params = EditNoteParams(paths=resolved, changes=changes, **kwargs)
+    if links:
+        params = EditNoteParams(paths=resolved, changes=links, target="reference", **kwargs)
+    else:
+        params = EditNoteParams(paths=resolved, changes=changes, **kwargs)
     cmd = CommandEditNote(params=params, repo=get_repo())
     result = cmd.execute()
     console.report_result(result, failure_msg="Edit failed", exit_on_failure=True)
