@@ -64,6 +64,45 @@ class TestMoveRefusesIncompleteRewrites:
         assert NOTE_REL in why
         assert (top / NOTE_REL).read_text(encoding="utf-8") == text
 
+    @pytest.mark.parametrize("longer_first", [True, False], ids=["longer-on-the-first-line", "longer-on-the-last-line"])
+    def test_longer_citation_does_not_block_a_move(self, top: Path, paths: TiromexPaths, longer_first: bool) -> None:
+        longer = f"{OLD}.bak"
+        first, second = (longer, OTHER) if longer_first else (OTHER, longer)
+        bystander = _note(first) + f"- source:: {second}\n"
+        commit_file(top, NOTE_REL, bystander, "owner: a note citing a longer path on two source lines")
+        citing_rel = "notes/tiromex/20260304090000.md"
+        citing = tiromex_concept(
+            "20260304090000", "One source", assent="accepted", claims=[("c1", "One.")], citation=OLD
+        )
+        commit_file(top, citing_rel, citing, "owner: a note citing the old path")
+        snapshots, _ = read_snapshots(paths)
+
+        writes, why = move_writes(top, paths, snapshots, OLD, NEW)
+
+        assert why is None
+        assert set(writes) == {citing_rel}
+        new, original = writes[citing_rel]
+        assert original == citing.encode()
+        assert new == citing.replace(f"- source:: {OLD}\n", f"- source:: {NEW}\n").encode()
+        assert new != original
+        assert (top / NOTE_REL).read_text(encoding="utf-8") == bystander
+
+    @pytest.mark.parametrize("quoted_first", [True, False], ids=["quoted-on-the-first-line", "quoted-on-the-last-line"])
+    def test_quoted_citation_on_one_of_several_source_lines_blocks_the_move(
+        self, top: Path, paths: TiromexPaths, quoted_first: bool
+    ) -> None:
+        quoted = f'"{OLD}"'
+        first, second = (quoted, OTHER) if quoted_first else (OTHER, quoted)
+        text = _note(first) + f"- source:: {second}\n"
+        commit_file(top, NOTE_REL, text, "owner: a note citing the old path in quotes on one of two source lines")
+        snapshots, _ = read_snapshots(paths)
+
+        writes, why = move_writes(top, paths, snapshots, OLD, NEW)
+
+        assert writes == {}
+        assert why == f"{NOTE_REL}: cites it on one of several - source:: lines"
+        assert (top / NOTE_REL).read_text(encoding="utf-8") == text
+
     def test_single_source_line_still_moves(self, top: Path, paths: TiromexPaths) -> None:
         text = _note(f"{OLD}, {OTHER}")
         commit_file(top, NOTE_REL, text, "owner: a note citing two sources")
