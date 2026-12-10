@@ -217,22 +217,24 @@ def _write_manifest(manifest: Path, write_set: WriteSet, paths: TiromexPaths, he
 def _begin(
     write_set: WriteSet, manifest: Path, header: dict[str, object]
 ) -> tuple[str, dict[Path, frozenset[str | None]]]:
-    """Check the plan, read HEAD and the index, write the manifest; nothing to undo when this raises.
+    """Read the index, check the plan, read HEAD, write the manifest; nothing to undo when this raises.
 
     Returns HEAD before the apply and, per target, the index blobs its commit accepts:
     the plan-time entry and our own blob.
 
     Raises:
         ConcurrentChangeError: A target changed since the plan.
-        ApplyError: Git or the manifest write failed.
+        ApplyError: Git, a target read or the manifest write failed.
     """
     top, targets = write_set.top, sorted(write_set.writes)
     try:
+        planned = index_blobs(top, targets)
         _check_plan(write_set, targets)
         head_before = head_sha(top)
-        planned = index_blobs(top, targets)
     except GitCommitError as exc:
         raise ApplyError(f"cannot check the targets: {exc}") from exc
+    except OSError as exc:
+        raise ApplyError(f"cannot read the targets: {exc}") from exc
     expected = {
         target: frozenset({planned.get(Path(unicodedata.normalize("NFC", str(target.resolve())))), _blob_id(data)})
         for target, data in write_set.writes.items()

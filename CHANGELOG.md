@@ -43,6 +43,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: `bim tx ingest` recovery stops with an error when git cannot say whether HEAD names a commit (a timeout, a damaged branch ref, a branch lost after the transaction began). Before, bim read each of these as "no commit yet", restored old bytes and removed the notes from the index.
 - **bim**: `bim tx ingest` recovery stops with an error when a commit carries the transaction id but holds only part of the transaction. The error names the commit and the missing files. Before, bim restored the old bytes over files that the commit already held.
 - **bim**: `bim tx ingest` recovery keeps a landed commit when the transaction wrote a note with the same bytes that it had. Before, bim treated that commit as not landed and restored the old bytes of the other notes.
+- **bim**: `bim tx ingest` refuses the transaction when another writer stages a note right after bim checks the plan. Their staged content stays in the index and bim restores its own writes. Before, bim committed over that content.
+- **bim**: `bim tx ingest` fails only the source whose target note cannot be read, with the message `cannot read the targets`, and continues with the next source. Before, the read error stopped the whole run with a message about the state dir.
 - **dot**: preserve existing host links when pulling their removal from tracking.
 - **bim**: an empty path setting (`BUVIS_BIM_PATH_ZETTELKASTEN=`, or `path_archive: ""` in a config file) stops bim with a configuration error that names the setting. Before, bim silently read and wrote in the working directory.
 - **braid**: save completed stale-link removals even when sync later refuses a changed path, and skip state writes on unchanged syncs.
