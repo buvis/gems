@@ -193,11 +193,11 @@ def head_sha(root: Path) -> str:
 def landed_commit(root: Path, since: str, needle: str, paths: Sequence[Path] = ()) -> str | None:
     """The newest commit in ``since..HEAD`` (all of HEAD when ``since`` is "") with a line equal to ``needle``.
 
-    Returns None when there is no such commit, HEAD is unborn and ``since`` is empty, or that
-    commit did not change every one of ``paths``.
+    Returns None when there is no such commit, or when HEAD is unborn and ``since`` is "".
 
     Raises:
-        GitCommitError: The HEAD probe fails, or HEAD is unborn although ``since`` names a commit.
+        GitCommitError: Git fails (the HEAD probe included), HEAD is unborn although ``since``
+            names a commit, or that commit did not change every one of ``paths``.
     """
     top = _toplevel(root)  # outside a work tree this raises
     if not _has_head(root):
@@ -207,11 +207,16 @@ def landed_commit(root: Path, since: str, needle: str, paths: Sequence[Path] = (
     revision = f"{since}..HEAD" if since else "HEAD"
     grep = f"--grep=^{re.escape(needle)}$"
     out = _run(root, ["log", "--format=%H", "-E", grep, revision, "--"]).stdout.split()
-    if not out or not paths:
-        return out[0] if out else None
+    if not out:
+        return None
+    if not paths:
+        return out[0]
     args = ["diff-tree", "--no-commit-id", "--name-only", "-r", "-z", "--root", out[0]]
     changed = {_nfc(top / name) for name in _run(root, args).stdout.split("\0") if name}
-    return out[0] if all(_nfc(path.resolve()) in changed for path in paths) else None
+    missing = [str(path) for path in paths if _nfc(path.resolve()) not in changed]
+    if missing:
+        raise GitCommitError(f"commit {out[0]} holds only part of the transaction; it lacks: {', '.join(missing)}")
+    return out[0]
 
 
 def commit_paths(
