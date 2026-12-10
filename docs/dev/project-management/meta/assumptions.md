@@ -50,6 +50,16 @@
 - Tess (observation, not asserted): the near-miss import `9999-12-31T22:59:59+00:00` writes `99991231225959.md`, the UTC wall clock, not Prague local time. Recorded for the PRD review.
 - Ivan: none.
 
+## 6: Guard resolve_query_paths and _finish_refresh against the date-range ValueError
+
+- Tess: the `get_repo` check computes the expected `extensions` from `parse_query_string(QUERY)` at run time.
+- Tess: C0 "the try body is exactly the query call" means the refresh error is caught inside the status block, so the test asserts the status context manager exits with `(None, None, None)`.
+- Tess: an empty refresh summary is whitespace-only stdout (`b"  \n"`).
+- Tess (strengthen): any `ValueError` raised by the query call is caught by design (C0), so an unrelated query `ValueError` is reported with its own text rather than propagating; a `ValueError` from `get_repo` or a `UnicodeDecodeError` from stdout decoding is outside the guard and propagates.
+- Ivan: none.
+- Orchestrator: applied Pat's LOW (redundant `stale = False` branch) as a follow-up refactor commit.
+- Noted, out of scope: Pyright flags `console.info` at `query_presentation.py:180` (pre-existing, not touched by this PRD).
+
 # Assumptions ledger: PRD 00247 bim-date-range-errors
 
 ## 1: Report zone conversion overflow as a contextual ValueError in to_naive_timezone
