@@ -24,6 +24,17 @@
 - Ivan: none.
 - Orchestrator: moved the single-path `path_output` write into module helper `_write_output` so `execute` stays within ruff PLR0911 (6 returns).
 
+## 3: Add the date-range Jira pre-flight to CommandSyncNote
+
+- Tess: a real project note keeps `us` in the back-matter reference list (`- us:: <link>`), not front matter (checked with a real load; the dispatch had it wrong).
+- Tess: the multi-path test takes the missing-path warning and the success message from a baseline run instead of hard-coding them.
+- Tess: the ignored-project warning is exactly `Project is set to ignore Jira`, with no path prefix.
+- Tess: no test asserts how the adapter is constructed; the zone switch and the path name in the warning cover plumbing.
+- Tess (strengthen): `get_naive_timezone()` returns a `ZoneInfo`; tests compare `.key`.
+- Tess (strengthen): the pre-flight never calls `atomic_write_text`, so patching it in the module tests only the real note write.
+- Tess (strengthen): `atomic_write_text` leaves no temp file, so an exact directory listing is safe.
+- Ivan: none. The create path now formats the note twice (pre-flight and write), as the design asks.
+
 # Assumptions ledger: PRD 00247 bim-date-range-errors
 
 ## 1: Report zone conversion overflow as a contextual ValueError in to_naive_timezone

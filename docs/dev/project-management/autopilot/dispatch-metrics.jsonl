@@ -2248,3 +2248,13 @@
 {"id":"c04b3318","ended_at":1796903953,"elapsed_s":27,"outcome":"ok","detail":null}
 {"id":"8c14eb03","kind":"pat","task":"2","queued_at":1796904027,"prompt_bytes":32836}
 {"id":"8c14eb03","ended_at":1796904051,"elapsed_s":24,"outcome":"ok","detail":"native autopilot:pat sonnet (sonnet-run.sh OAuth fault): 2 LOW"}
+{"id":"421f43aa","kind":"tess","task":"3","queued_at":1796904093,"prompt_bytes":27188}
+{"id":"421f43aa","ended_at":1796904262,"elapsed_s":169,"outcome":"ok","detail":null}
+{"id":"4689172f","kind":"devon","task":"3","queued_at":1796904277,"prompt_bytes":3134}
+{"id":"4689172f","ended_at":1796904467,"elapsed_s":190,"outcome":"ok","detail":"7 weak points"}
+{"id":"ca1b9388","kind":"tess","task":"3","queued_at":1796904483,"prompt_bytes":5498}
+{"id":"ca1b9388","ended_at":1796904595,"elapsed_s":112,"outcome":"ok","detail":null}
+{"id":"3e04aeaf","kind":"ivan","task":"3","queued_at":1796904610,"prompt_bytes":31338}
+{"id":"3e04aeaf","ended_at":1796904635,"elapsed_s":25,"outcome":"ok","detail":null}
+{"id":"892627c1","kind":"pat","task":"3","queued_at":1796904652,"prompt_bytes":23756}
+{"id":"892627c1","ended_at":1796904662,"elapsed_s":10,"outcome":"ok","detail":"native autopilot:pat sonnet: NO FINDINGS"}
