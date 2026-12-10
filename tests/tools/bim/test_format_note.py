@@ -7,6 +7,7 @@ import pytest
 from bim.commands.format_note.format_note import CommandFormatNote
 from bim.dependencies import get_formatter
 from bim.params.format_note import FormatNoteParams
+from buvis.pybase.filesystem import atomic_write_text
 from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.markdown_zettel_repository import (
     MarkdownZettelRepository,
 )
@@ -14,6 +15,8 @@ from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 from pytest_mock import MockerFixture
 
 from tests.tools.bim.date_range_cases import DATE_RANGE_THREE_ZONES, with_date
+
+_FORMAT_MODULE = "bim.commands.format_note.format_note"
 
 
 @pytest.fixture
@@ -284,6 +287,10 @@ def _write_dated_note(path: Path, zettel: str, title: str, when: str) -> Path:
     return path
 
 
+def _listing(root: Path) -> list[str]:
+    return sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file())
+
+
 def _format(paths: list[Path], path_output: Path | None = None):
     return CommandFormatNote(
         params=FormatNoteParams(paths=paths, path_output=path_output),
@@ -296,20 +303,32 @@ class TestCommandFormatNoteDateRange:
     @DATE_RANGE_THREE_ZONES
     @pytest.mark.parametrize("with_output", [False, True], ids=["stdout", "path-output"])
     def test_single_path_date_range_returns_bare_error_and_writes_nothing(
-        self, tmp_path: Path, minimal_zettel: str, zone, other_zone, value, near, message, with_output
+        self,
+        tmp_path: Path,
+        minimal_zettel: str,
+        mocker: MockerFixture,
+        zone,
+        other_zone,
+        value,
+        near,
+        message,
+        with_output,
     ) -> None:
         set_naive_timezone(zone)
         note = _write_dated_note(tmp_path / "note.md", minimal_zettel, "Far Title", value.isoformat())
-        original = note.read_bytes()
+        original, stat_before = note.read_bytes(), note.stat()
         output_path = tmp_path / "out" / "formatted.md" if with_output else None
         if output_path is not None:
             output_path.parent.mkdir()
+        write_spy = mocker.patch(f"{_FORMAT_MODULE}.atomic_write_text", wraps=atomic_write_text)
 
         result = _format([note], output_path)
 
         assert result.success is False
         assert result.error == message
+        write_spy.assert_not_called()
         assert note.read_bytes() == original
+        assert (note.stat().st_ino, note.stat().st_mtime_ns) == (stat_before.st_ino, stat_before.st_mtime_ns)
         assert sorted(p.name for p in tmp_path.rglob("*") if p.is_file()) == ["note.md"]
 
         # Same note, a zone where the instant fits: the configured zone decides the outcome.
@@ -317,6 +336,7 @@ class TestCommandFormatNoteDateRange:
         accepted = _format([note], output_path)
 
         assert accepted.success is True
+        assert write_spy.call_count == (1 if output_path is not None else 0)
         if output_path is not None:
             assert accepted.metadata == {"written_to": str(output_path)}
             assert "Far Title" in output_path.read_text(encoding="utf-8")
@@ -351,6 +371,7 @@ class TestCommandFormatNoteDateRange:
         assert bad.read_bytes() == bad_bytes
         assert bad_other.read_bytes() == bad_other_bytes
         assert not missing.exists()
+        assert _listing(tmp_path) == ["note-ok.md", "note.md", "other.md", "ref/note-ok.md"]
 
     def test_multi_path_date_range_all_failing_counts_zero(self, tmp_path: Path, minimal_zettel: str) -> None:
         when = "9999-12-31T23:59:59+00:00"
@@ -365,24 +386,49 @@ class TestCommandFormatNoteDateRange:
         assert result.metadata == {"formatted_count": 0}
         assert result.warnings == [f"a.md: {message}", f"b.md: {message}"]
         assert (a.read_bytes(), b.read_bytes()) == (a_bytes, b_bytes)
+        assert _listing(tmp_path) == ["a.md", "b.md"]
 
-    def test_multi_path_date_range_write_oserror_propagates(
-        self, tmp_path: Path, minimal_zettel: str, mocker: MockerFixture
+    @pytest.mark.parametrize(
+        "write_error",
+        [OSError("disk full"), UnicodeEncodeError("utf-8", "x", 0, 1, "surrogate")],
+        ids=["oserror", "unicode-encode-error"],
+    )
+    def test_multi_path_date_range_write_error_propagates(
+        self, tmp_path: Path, minimal_zettel: str, mocker: MockerFixture, write_error: Exception
     ) -> None:
         bad = _write_dated_note(tmp_path / "note.md", minimal_zettel, "Far Title", "9999-12-31T23:59:59+00:00")
         good = _write_dated_note(tmp_path / "note-ok.md", minimal_zettel, "Near Title", "9999-12-31T22:59:59+00:00")
         bad_bytes, good_bytes = bad.read_bytes(), good.read_bytes()
-        disk_full = OSError("disk full")
-        mocker.patch("bim.commands.format_note.format_note.atomic_write_text", side_effect=disk_full)
+        mocker.patch(f"{_FORMAT_MODULE}.atomic_write_text", side_effect=write_error)
 
-        with pytest.raises(OSError) as excinfo:
+        with pytest.raises(type(write_error)) as excinfo:
             _format([bad, good])
 
-        assert excinfo.value is disk_full
+        assert excinfo.value is write_error
         assert (bad.read_bytes(), good.read_bytes()) == (bad_bytes, good_bytes)
 
     @pytest.mark.parametrize("count", [1, 2], ids=["single", "multi"])
+    @pytest.mark.parametrize("probe_type", [RuntimeError, TypeError, KeyError, AttributeError])
     def test_date_range_guard_lets_runtime_error_propagate(
+        self, tmp_path: Path, minimal_zettel: str, mocker: MockerFixture, count: int, probe_type: type[Exception]
+    ) -> None:
+        paths = [
+            _write_dated_note(tmp_path / f"n{i}.md", minimal_zettel, f"Title {i}", "2024-01-15T10:30:00+00:00")
+            for i in range(count)
+        ]
+        before = [p.read_bytes() for p in paths]
+        probe = probe_type("x")
+        printer_cls = mocker.patch(f"{_FORMAT_MODULE}.PrintZettelUseCase")
+        printer_cls.return_value.execute.side_effect = [ValueError("out of range"), probe][-count:]
+
+        with pytest.raises(probe_type) as excinfo:
+            _format(paths)
+
+        assert excinfo.value is probe
+        assert [p.read_bytes() for p in paths] == before
+
+    @pytest.mark.parametrize("count", [1, 2], ids=["single", "multi"])
+    def test_date_range_guard_lets_load_value_error_propagate(
         self, tmp_path: Path, minimal_zettel: str, mocker: MockerFixture, count: int
     ) -> None:
         paths = [
@@ -390,12 +436,15 @@ class TestCommandFormatNoteDateRange:
             for i in range(count)
         ]
         before = [p.read_bytes() for p in paths]
-        boom = RuntimeError("x")
-        printer_cls = mocker.patch("bim.commands.format_note.format_note.PrintZettelUseCase")
-        printer_cls.return_value.execute.side_effect = [ValueError("out of range"), boom][-count:]
+        bad_yaml = ValueError("bad yaml")
+        reader_cls = mocker.patch(f"{_FORMAT_MODULE}.ReadZettelUseCase")
+        reader_cls.return_value.execute.side_effect = bad_yaml
+        write_spy = mocker.patch(f"{_FORMAT_MODULE}.atomic_write_text", wraps=atomic_write_text)
 
-        with pytest.raises(RuntimeError) as excinfo:
+        with pytest.raises(ValueError) as excinfo:
             _format(paths)
 
-        assert excinfo.value is boom
+        assert excinfo.value is bad_yaml
+        write_spy.assert_not_called()
         assert [p.read_bytes() for p in paths] == before
+        assert _listing(tmp_path) == [p.name for p in paths]

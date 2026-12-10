@@ -14,6 +14,8 @@ from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 
 from tests.tools.bim.date_range_cases import DATE_RANGE_THREE_ZONES, with_date
 
+_IMPORT_MODULE = "bim.commands.import_note.import_note"
+
 
 def _make_note(note_id: str | None = "202401151030") -> MagicMock:
     note = MagicMock()
@@ -399,6 +401,7 @@ class TestCommandImportNoteDateRange:
         assert not good.exists()
         assert bad.read_bytes() == bad_bytes
         assert bad_other.read_bytes() == bad_other_bytes
+        assert sorted(p.name for p in inbox.iterdir()) == ["note.md", "other.md"]
 
     @DATE_RANGE_THREE_ZONES
     def test_import_date_range_single_failing_note_reports_failure_and_keeps_original(
@@ -415,6 +418,7 @@ class TestCommandImportNoteDateRange:
         assert result.warnings == [f"note.md: {message}"]
         assert list(zettelkasten_dir.iterdir()) == []
         assert note.read_bytes() == original
+        assert sorted(p.name for p in note.parent.iterdir()) == ["note.md"]
 
         # Same note, a zone where the instant fits: the configured zone decides the outcome.
         set_naive_timezone(other_zone)
@@ -427,41 +431,72 @@ class TestCommandImportNoteDateRange:
         assert len(imported) == 1
         assert not note.exists()
 
-    def test_import_date_range_write_oserror_propagates(
-        self, tmp_path: Path, minimal_zettel: str, zettelkasten_dir: Path
+    @pytest.mark.parametrize(
+        "write_error",
+        [OSError("disk full"), UnicodeEncodeError("utf-8", "x", 0, 1, "surrogate")],
+        ids=["oserror", "unicode-encode-error"],
+    )
+    def test_import_date_range_write_error_propagates(
+        self, tmp_path: Path, minimal_zettel: str, zettelkasten_dir: Path, write_error: Exception
     ) -> None:
         inbox = tmp_path / "inbox"
         bad = _write_dated_note(inbox / "note.md", minimal_zettel, "Far Title", "9999-12-31T23:59:59+00:00")
         good = _write_dated_note(inbox / "note-ok.md", minimal_zettel, "Near Title", "9999-12-31T22:59:59+00:00")
         bad_bytes, good_bytes = bad.read_bytes(), good.read_bytes()
-        disk_full = OSError("disk full")
 
         with (
-            patch("bim.commands.import_note.import_note.atomic_write_text", side_effect=disk_full),
-            pytest.raises(OSError) as excinfo,
+            patch(f"{_IMPORT_MODULE}.atomic_write_text", side_effect=write_error),
+            pytest.raises(type(write_error)) as excinfo,
         ):
             _import([bad, good], zettelkasten_dir)
 
-        assert excinfo.value is disk_full
+        assert excinfo.value is write_error
         assert (bad.read_bytes(), good.read_bytes()) == (bad_bytes, good_bytes)
         assert list(zettelkasten_dir.iterdir()) == []
 
+    @pytest.mark.parametrize("probe_type", [RuntimeError, TypeError, KeyError, AttributeError])
     def test_import_date_range_guard_lets_runtime_error_propagate(
-        self, tmp_path: Path, minimal_zettel: str, zettelkasten_dir: Path
+        self, tmp_path: Path, minimal_zettel: str, zettelkasten_dir: Path, probe_type: type[Exception]
     ) -> None:
         inbox = tmp_path / "inbox"
         a = _write_dated_note(inbox / "a.md", minimal_zettel, "A Title", "2024-01-15T10:30:00+00:00")
         b = _write_dated_note(inbox / "b.md", minimal_zettel, "B Title", "2024-01-16T10:30:00+00:00")
         a_bytes, b_bytes = a.read_bytes(), b.read_bytes()
-        boom = RuntimeError("x")
+        probe = probe_type("x")
 
         with (
-            patch("bim.commands.import_note.import_note.PrintZettelUseCase") as mock_printer,
-            pytest.raises(RuntimeError) as excinfo,
+            patch(f"{_IMPORT_MODULE}.PrintZettelUseCase") as mock_printer,
+            pytest.raises(probe_type) as excinfo,
         ):
-            mock_printer.return_value.execute.side_effect = [ValueError("out of range"), boom]
+            mock_printer.return_value.execute.side_effect = [ValueError("out of range"), probe]
             _import([a, b], zettelkasten_dir)
 
-        assert excinfo.value is boom
+        assert excinfo.value is probe
         assert (a.read_bytes(), b.read_bytes()) == (a_bytes, b_bytes)
+        assert list(zettelkasten_dir.iterdir()) == []
+
+    @pytest.mark.parametrize("count", [1, 2], ids=["single", "multi"])
+    def test_import_date_range_guard_lets_load_value_error_propagate(
+        self, tmp_path: Path, minimal_zettel: str, zettelkasten_dir: Path, count: int
+    ) -> None:
+        inbox = tmp_path / "inbox"
+        paths = [
+            _write_dated_note(inbox / f"n{i}.md", minimal_zettel, f"Title {i}", "2024-01-15T10:30:00+00:00")
+            for i in range(count)
+        ]
+        before = [p.read_bytes() for p in paths]
+        bad_yaml = ValueError("bad yaml")
+
+        with (
+            patch(f"{_IMPORT_MODULE}.ReadZettelUseCase") as mock_reader,
+            patch(f"{_IMPORT_MODULE}.atomic_write_text") as mock_write,
+            pytest.raises(ValueError) as excinfo,
+        ):
+            mock_reader.return_value.execute.side_effect = bad_yaml
+            _import(paths, zettelkasten_dir)
+
+        assert excinfo.value is bad_yaml
+        mock_write.assert_not_called()
+        assert [p.read_bytes() for p in paths] == before
+        assert sorted(p.name for p in inbox.iterdir()) == [p.name for p in paths]
         assert list(zettelkasten_dir.iterdir()) == []
