@@ -1569,3 +1569,11 @@
 {"id":"f3d4a16d","kind":"pat","task":"5","queued_at":1796940723,"prompt_bytes":15327}
 {"id":"f3d4a16d","ended_at":1796940747,"elapsed_s":24,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1796941132,"phase":"review","prd":"00250-bim-backmatter-flags-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1796941621,"phase":"review","prd":"00250-bim-backmatter-flags-v1.md"}
+{"id":"663fd89f","kind":"bob","task":"review-250c1-20261210","queued_at":1796941731,"prompt_bytes":13514}
+{"id":"83c434cf","kind":"carl","task":"review-250c1-20261210","queued_at":1796941731,"prompt_bytes":6648}
+{"id":"663fd89f","ended_at":1796942182,"elapsed_s":451,"outcome":"ok","detail":null}
+{"id":"83c434cf","ended_at":1796942186,"elapsed_s":455,"outcome":"ok","detail":null}
+{"id":"663fd89f","ended_at":1796942355,"elapsed_s":624,"outcome":"ok","detail":null}
+{"id":"83c434cf","ended_at":1796942355,"elapsed_s":624,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1796942386,"phase":"review","prd":"00250-bim-backmatter-flags-v1.md"}
