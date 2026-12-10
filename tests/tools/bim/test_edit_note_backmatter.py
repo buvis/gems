@@ -85,6 +85,21 @@ class TestEditBackmatter:
         assert "Some body text." in content.rsplit("\n---\n", 1)[0]
         assert sibling.read_text(encoding="utf-8") == minimal_zettel
 
+    def test_edit_backmatter_writes_every_given_path(self, runner: CliRunner, note: Path, linked_note: Path) -> None:
+        with patch("bim.tui.edit_note.EditNoteApp") as mock_app:
+            result = runner.invoke(
+                cli, ["edit", str(note), str(linked_note), "--backmatter", "web=https://x"], catch_exceptions=False
+            )
+
+        mock_app.assert_not_called()
+        assert result.exit_code == 0, result.output
+        assert backmatter_lines(note.read_text(encoding="utf-8")) == ["- web:: https://x"]
+        assert backmatter_lines(linked_note.read_text(encoding="utf-8")) == [
+            "- webx:: keep",
+            "- web:: https://x",
+            "- video:: v",
+        ]
+
     @pytest.mark.parametrize(
         ("items", "expected"),
         [
@@ -140,9 +155,15 @@ class TestEditBackmatter:
             (["--backmatter", "my_key=x"], KEY_ERROR.format(key="my_key")),
             (["--backmatter", "-web=x"], KEY_ERROR.format(key="-web")),
             (["--backmatter", "web=https://x", "--backmatter", "Video=y"], KEY_ERROR.format(key="Video")),
+            (["--backmatter", "a::b=x"], KEY_ERROR.format(key="a::b")),
+            (["--backmatter", "web/x=x"], KEY_ERROR.format(key="web/x")),
+            (["--backmatter", "web.x=x"], KEY_ERROR.format(key="web.x")),
+            (["--backmatter", "wéb=x"], KEY_ERROR.format(key="wéb")),
+            (["--backmatter", "=x"], ITEM_ERROR.format(item="=x")),
             (["--backmatter", "web="], VALUE_ERROR.format(key="web")),
             (["--backmatter", "video=   "], VALUE_ERROR.format(key="video")),
             (["--backmatter", "web=a\nb"], VALUE_ERROR.format(key="web")),
+            (["--backmatter", "web=a\rb"], VALUE_ERROR.format(key="web")),
             (["--backmatter", "web=https://x", "--backmatter", "src= "], VALUE_ERROR.format(key="src")),
         ],
         ids=[
@@ -152,9 +173,15 @@ class TestEditBackmatter:
             "underscore-key",
             "leading-dash-key",
             "second-bad-key",
+            "double-colon-key",
+            "slash-key",
+            "dot-key",
+            "accented-key",
+            "empty-key",
             "empty-value",
             "blank-value",
             "multiline-value",
+            "carriage-return-value",
             "second-blank-value",
         ],
     )

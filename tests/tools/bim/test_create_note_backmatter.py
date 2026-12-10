@@ -295,6 +295,7 @@ def assert_cli_failure(result: Result, message: str, as_json: bool) -> None:
 
 
 class TestCreateCli:
+    @pytest.mark.parametrize("prefix", [["-t", "note", "--title", "T"], []], ids=["scripted", "no-type-no-title"])
     @pytest.mark.parametrize("as_json", [True, False], ids=["json", "console"])
     @pytest.mark.parametrize(
         ("answers", "bad"),
@@ -302,9 +303,9 @@ class TestCreateCli:
         ids=["only-item", "second-item"],
     )
     def test_answer_without_equals_fails(
-        self, runner: CliRunner, tmp_path: Path, answers: list[str], bad: str, as_json: bool
+        self, runner: CliRunner, tmp_path: Path, prefix: list[str], answers: list[str], bad: str, as_json: bool
     ) -> None:
-        args = ["-t", "note", "--title", "T", *answers, *(["--json"] if as_json else [])]
+        args = [*prefix, *answers, *(["--json"] if as_json else [])]
         with patched_create(tmp_path) as (mock_cmd, mock_app):
             result = runner.invoke(create_note, args, catch_exceptions=False)
 
@@ -312,13 +313,23 @@ class TestCreateCli:
         mock_cmd.assert_not_called()
         mock_app.assert_not_called()
 
-    def test_answer_with_equals_reaches_params(self, runner: CliRunner, tmp_path: Path) -> None:
-        args = ["-t", "note", "--title", "T", "-a", "web=1", "-a", "video=two"]
+    @pytest.mark.parametrize(
+        ("answers", "expected"),
+        [
+            (["-a", "web=1", "-a", "video=two"], {"web": "1", "video": "two"}),
+            (["-a", "web=https://x?a=b", "-a", "video=two"], {"web": "https://x?a=b", "video": "two"}),
+        ],
+        ids=["plain", "first-equals-only"],
+    )
+    def test_answer_with_equals_reaches_params(
+        self, runner: CliRunner, tmp_path: Path, answers: list[str], expected: dict[str, str]
+    ) -> None:
+        args = ["-t", "note", "--title", "T", *answers]
         with patched_create(tmp_path) as (mock_cmd, _):
             result = runner.invoke(create_note, args, catch_exceptions=False)
 
         assert result.exit_code == 0, result.output
-        assert built_params(mock_cmd).extra_answers == {"web": "1", "video": "two"}
+        assert built_params(mock_cmd).extra_answers == expected
 
     @pytest.mark.parametrize("as_json", [True, False], ids=["json", "console"])
     @pytest.mark.parametrize(

@@ -165,8 +165,8 @@ class TestEditCliCommand:
 
     @pytest.mark.parametrize(
         ("items", "bad"),
-        [(["-s", "custom"], "custom"), (["-s", "custom=val", "-s", "other"], "other")],
-        ids=["only-item", "second-item"],
+        [(["-s", "custom"], "custom"), (["-s", "custom=val", "-s", "other"], "other"), (["-s", "=val"], "=val")],
+        ids=["only-item", "second-item", "empty-key"],
     )
     def test_set_without_equals_fails(self, runner: CliRunner, zettel_file: Path, items: list[str], bad: str) -> None:
         before = zettel_file.read_bytes()
