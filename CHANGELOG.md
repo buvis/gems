@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: `bim tx ingest` fails only the source whose target note cannot be read, with the message `cannot read the targets`, and continues with the next source. Before, the read error stopped the whole run with a message about the state dir.
 - **bim**: `bim tx ingest` starts no further transaction after a run journal commit fails in a way that needs recovery. Before, the run committed the next source or move on top of the transaction that it could not undo.
 - **bim**: `bim tx ingest` reads at most one byte past the 1 MiB limit of a source. A source that grows during the run fails with `changed during the run`. Before, the run read the whole grown file into memory.
+- **bim**: `bim tx ingest PATH` stops with `source unreadable: <PATH>: <os error>` when it cannot read the file or search its directory. Before, the command stopped with a traceback, or reported `source not found` for a file in a directory without search permission.
 - **dot**: preserve existing host links when pulling their removal from tracking.
 - **bim**: an empty path setting (`BUVIS_BIM_PATH_ZETTELKASTEN=`, or `path_archive: ""` in a config file) stops bim with a configuration error that names the setting. Before, bim silently read and wrote in the working directory.
 - **braid**: save completed stale-link removals even when sync later refuses a changed path, and skip state writes on unchanged syncs.

@@ -6,6 +6,7 @@ import hashlib
 import os
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from stat import S_ISREG
 from typing import TYPE_CHECKING
 
 from bim.shared.mirrors import (
@@ -205,9 +206,16 @@ def file_for_path(mirrors: MirrorRoots, path: Path) -> MirrorFile:
 
     Raises:
         SourcePathError: The path is missing or not a regular file, is under
-            no present root, or is larger than :data:`MAX_SOURCE_BYTES`.
+            no present root, is larger than :data:`MAX_SOURCE_BYTES`, or cannot be read.
     """
-    if not path.is_file():
+    try:
+        present = S_ISREG(path.stat().st_mode)
+    except (FileNotFoundError, NotADirectoryError, ValueError):
+        present = False
+    except OSError as exc:
+        msg = f"source unreadable: {path}: {exc}"
+        raise SourcePathError(msg) from exc
+    if not present:
         msg = f"source not found: {path}"
         raise SourcePathError(msg)
     resolved = path.resolve()
@@ -228,8 +236,13 @@ def file_for_path(mirrors: MirrorRoots, path: Path) -> MirrorFile:
     name, root, resolved_root = best
     rel = PurePosixPath(resolved.relative_to(resolved_root).as_posix())
     target = root / rel
-    stat = target.stat()
-    if stat.st_size > MAX_SOURCE_BYTES:
-        msg = f"source too large: {path} is larger than {MAX_SOURCE_BYTES} bytes"
-        raise SourcePathError(msg)
-    return MirrorFile(name, rel, target, _hash(target), stat.st_mtime)
+    try:
+        stat = target.stat()
+        if stat.st_size > MAX_SOURCE_BYTES:
+            msg = f"source too large: {path} is larger than {MAX_SOURCE_BYTES} bytes"
+            raise SourcePathError(msg)
+        digest = _hash(target)
+    except OSError as exc:
+        msg = f"source unreadable: {path}: {exc}"
+        raise SourcePathError(msg) from exc
+    return MirrorFile(name, rel, target, digest, stat.st_mtime)
