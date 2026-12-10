@@ -34,7 +34,7 @@ class CreateZettelUseCase:
         answers: dict[str, Any],
         *,
         body: str | None = None,
-        backmatter: dict[str, str] | None = None,
+        backmatter: dict[str, str | list[str]] | None = None,
     ) -> tuple[Path, Zettel]:
         """Build a note and choose its path without saving or running hooks."""
         zettel = _build(template, answers, body, backmatter)
@@ -76,7 +76,7 @@ class CreateZettelUseCase:
         answers: dict[str, Any],
         *,
         body: str | None = None,
-        backmatter: dict[str, str] | None = None,
+        backmatter: dict[str, str | list[str]] | None = None,
     ) -> Path:
         self.warnings = []
         zettel = _build(template, answers, body, backmatter)
@@ -124,7 +124,10 @@ def _suffixed_id(base_id: int, seconds: int) -> int:
 
 
 def _build(
-    template: ZettelTemplate, answers: dict[str, Any], body: str | None, backmatter: dict[str, str] | None
+    template: ZettelTemplate,
+    answers: dict[str, Any],
+    body: str | None,
+    backmatter: dict[str, str | list[str]] | None,
 ) -> Zettel:
     data = template.build_data(answers)
     _append_body(data, template, answers, body)

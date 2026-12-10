@@ -40,7 +40,7 @@ class _Plan:
     linked: list[str] = field(default_factory=list)
     archive: Path | None = None
     original: str = ""
-    backmatter: dict[str, str] = field(default_factory=dict)
+    backmatter: dict[str, str | list[str]] = field(default_factory=dict)
 
     @property
     def web(self) -> str:

@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **sysup**: `sysup --unattended` runs daily maintenance from a shell hook without prompting or using sudo, and `elevation: never` in the machine-local `buvis-sysup.yaml` forbids sudo on that host for every run; work that needs sudo is skipped and reported, and the rest of the plan runs
 - **bim**: `bim create --backmatter key=value` and `bim edit --backmatter key=value` write source links such as `- web:: URL` into the note's backmatter
 - **bim**: the serve `create_note` action takes a `backmatter` map and writes source links such as `- web:: URL` into the note's backmatter
+- **bim**: `bim edit --backmatter-add key=value` adds a value to a backmatter field without repeating one it holds, `bim edit --backmatter-del key` removes a field, and a repeated `--backmatter key=...` writes one line per value
 
 ### Changed
 

@@ -90,7 +90,7 @@ def import_note(
     "--backmatter",
     "backmatter",
     multiple=True,
-    help="Backmatter link as key=value, written as '- key:: value' (repeatable)",
+    help="Backmatter field as key=value, written as '- key:: value'; repeat a key for several values",
 )
 @click.option("--body-file", default=None, help="Markdown file with the note body, or - for stdin")
 @click.option(
@@ -172,11 +172,11 @@ def _split_create_pairs(
     backmatter: tuple[str, ...],
     *,
     as_json: bool,
-) -> tuple[dict[str, str], dict[str, str]] | None:
-    from bim.shared.edit_helpers import split_pairs
+) -> tuple[dict[str, str], dict[str, str | list[str]]] | None:
+    from bim.shared.edit_helpers import collect_pairs, split_pairs
 
     try:
-        return split_pairs(answer, "--answer"), split_pairs(backmatter, "--backmatter")
+        return split_pairs(answer, "--answer"), collect_pairs(backmatter, "--backmatter")
     except ValueError as exc:
         if as_json:
             _fail_json(ctx, str(exc))
@@ -363,8 +363,15 @@ def _render_create_result(ctx: click.Context, result: Any, *, as_json: bool) -> 
     "--backmatter",
     "backmatter",
     multiple=True,
-    help="Backmatter link as key=value; not combinable with other changes (repeatable)",
+    help="Set a backmatter field as key=value; repeat a key for several values",
 )
+@click.option(
+    "--backmatter-add",
+    "backmatter_add",
+    multiple=True,
+    help="Add a value to a backmatter field as key=value; a value already there is skipped (repeatable)",
+)
+@click.option("--backmatter-del", "backmatter_del", multiple=True, help="Delete a backmatter field by key (repeatable)")
 @click.pass_context
 def edit_note(
     ctx: click.Context,
@@ -375,18 +382,20 @@ def edit_note(
     extra_sets: tuple[str, ...],
     *,
     backmatter: tuple[str, ...],
+    backmatter_add: tuple[str, ...],
+    backmatter_del: tuple[str, ...],
     **kwargs: Any,
 ) -> None:
-    parsed = _parse_edit_changes(kwargs, extra_sets, backmatter)
+    parsed = _parse_edit_changes(kwargs, extra_sets, backmatter, backmatter_add, backmatter_del)
     if parsed is None:
         return
-    changes, links = parsed
+    changes, edits = parsed
 
     resolved = resolve_paths(ctx, paths, query_file, query_string)
     if resolved is None:
         return
 
-    if not changes and not links:
+    if not changes and not edits:
         if len(resolved) > 1:
             console.failure("TUI edit requires a single path")
             ctx.exit(1)
@@ -405,10 +414,8 @@ def edit_note(
     from bim.commands.edit_note.edit_note import CommandEditNote
     from bim.dependencies import get_repo
 
-    if links:
-        params = EditNoteParams(paths=resolved, changes=links, target="reference", **kwargs)
-    else:
-        params = EditNoteParams(paths=resolved, changes=changes, **kwargs)
+    target, entries = edits[0] if edits else ("metadata", changes)
+    params = EditNoteParams(paths=resolved, changes=entries, target=target, **kwargs)
     cmd = CommandEditNote(params=params, repo=get_repo())
     result = cmd.execute()
     console.report_result(result, failure_msg="Edit failed", exit_on_failure=True)
@@ -418,19 +425,23 @@ def _parse_edit_changes(
     kwargs: dict[str, Any],
     extra_sets: tuple[str, ...],
     backmatter: tuple[str, ...],
-) -> tuple[dict[str, Any], dict[str, str]] | None:
-    from bim.shared.edit_helpers import build_edit_changes, check_backmatter, split_pairs
+    backmatter_add: tuple[str, ...],
+    backmatter_del: tuple[str, ...],
+) -> tuple[dict[str, Any], list[tuple[str, dict[str, Any]]]] | None:
+    from bim.shared.edit_helpers import build_backmatter_edits, build_edit_changes
 
     try:
         changes = build_edit_changes(kwargs, extra_sets)
-        links = check_backmatter(split_pairs(backmatter, "--backmatter"))
+        edits = build_backmatter_edits(backmatter, backmatter_add, backmatter_del)
     except ValueError as exc:
         console.panic(str(exc))
         return None
-    if links and changes:
-        console.panic("--backmatter cannot be combined with other changes; run bim edit twice")
+    if len(edits) + bool(changes) > 1:
+        console.panic(
+            "use one kind of change per call: --backmatter, --backmatter-add, --backmatter-del or the frontmatter flags"
+        )
         return None
-    return changes, links
+    return changes, edits
 
 
 @click.command("archive", help="Archive zettel(s): set processed + move to archive dir")

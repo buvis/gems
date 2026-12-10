@@ -16,7 +16,9 @@ class CreateNoteParams(BaseModel):
     title: str | None = Field(None, description="Zettel title")
     tags: str | None = Field(None, description="Comma-separated tags")
     extra_answers: dict[str, str] | None = Field(None, description="Template question answers as key=value pairs")
-    backmatter: dict[str, str] | None = Field(None, description="Backmatter links as key=value pairs")
+    backmatter: dict[str, str | list[str]] | None = Field(
+        None, description="Backmatter fields as key=value pairs; a list gives several values"
+    )
     body: str | None = Field(None, description="Body content to append")
     source: Path | None = Field(None, description="Markdown source inside the vault inbox")
     dry_run: bool = Field(False, description="Preview the note without saving")
