@@ -1571,10 +1571,11 @@ transaction left in git. It keeps the transaction manifest under
   file. Take the new-id column of its last line; that is the branch's last
   tip, whatever kind of entry it is. Use ``logs/HEAD``
   (``git rev-parse --git-path logs/HEAD``) only when the branch's own reflog
-  file is missing; that file mixes every branch the worktree checked out, so
-  match its lines against the branch name in the
-  ``checkout: moving from X to <branch>`` entries and take the id from the
-  line just after the last such match. Then run ``bim tx ingest`` again. For
+  file is missing; that file mixes every branch the worktree checked out.
+  Find the last ``checkout: moving from X to <branch>`` line, then take the
+  new-id column of the last line before the next
+  ``checkout: moving from <branch> to ...`` line (or of the file's last line,
+  when no such line follows). Then run ``bim tx ingest`` again. For
   a different git error, correct that error and run again. Do not delete the
   manifest.
 
