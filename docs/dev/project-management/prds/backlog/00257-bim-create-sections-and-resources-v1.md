@@ -31,6 +31,7 @@ Decisions (made by the agent on 2026-12-10 under the user's standing authorizati
 - `--section` is on `bim create` only. Agents change the body of an existing note with their file tools (SKILL.md "Edit metadata").
 - `resources` is the folder path, not the Markdown link. It appears only after a real create whose note links a folder; a dry run runs no hooks, so it has none.
 - The `create_note` API action forwards `sections` as text, like `body`. The TUI create form gets no section field (human-driven, as in 00250).
+- The JSON gets no `backmatter` key, which the request named as optional. `--dry-run` already shows the rendered backmatter in `content`, and a backmatter value that YAML reads as a date would need its own JSON encoding. Reopen when a script needs it.
 
 ### Target Users
 
