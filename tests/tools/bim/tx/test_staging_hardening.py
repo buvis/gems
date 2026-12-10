@@ -450,14 +450,13 @@ class TestApplyErrorsAreUndone:
         assert not state_file(paths).exists()
         assert list(manifest_dir(paths).glob("*.json")) == []
 
-    def test_git_error_reading_head_is_raised_as_apply_error_without_a_commit(
-        self, top: Path, paths: TiromexPaths
-    ) -> None:
+    def test_staged_targets_on_unborn_branch_are_refused_before_commit(self, top: Path, paths: TiromexPaths) -> None:
         branch = git(top, "symbolic-ref", "HEAD").stdout.strip()
         before = head(top)
         git(top, "symbolic-ref", "HEAD", "refs/heads/nowhere")  # HEAD now names no commit
 
-        with pytest.raises((ApplyError, RecoveryRequiredError)):
+        # The plan check refuses the targets that show as staged; no git call fails.
+        with pytest.raises(ConcurrentChangeError):
             _apply(_write_set(top, paths), paths)
 
         assert git(top, "for-each-ref", "refs/heads/nowhere").stdout == ""
@@ -725,7 +724,6 @@ def _io_error(voice: Path, read_only: Callable[[Path, int], None], monkeypatch: 
 
 
 class TestLoadVoiceFallback:
-    @pytest.mark.skipif(AS_ROOT, reason="root reads mode-000 files")
     @pytest.mark.parametrize(
         "make",
         [
@@ -735,7 +733,11 @@ class TestLoadVoiceFallback:
             pytest.param(_bad_bytes(b"Write plainly \xe2\x82"), id="cut-off-at-end"),
             pytest.param(_bad_bytes(b"Write \xc0\xaf plainly.\n"), id="overlong"),
             pytest.param(_bad_bytes(b"Write \xed\xa0\x80 plainly.\n"), id="surrogate"),
-            pytest.param(_unreadable, id="unreadable"),
+            pytest.param(
+                _unreadable,
+                id="unreadable",
+                marks=pytest.mark.skipif(AS_ROOT, reason="root reads mode-000 files"),
+            ),
             pytest.param(_directory, id="directory"),
             pytest.param(_io_error, id="io-error"),
         ],
