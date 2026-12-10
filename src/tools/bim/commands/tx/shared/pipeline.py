@@ -249,6 +249,8 @@ def _move(runner: _Runner, move: Move) -> None:
         journal.skipped.append(f"skipped move: {old} ({why})")
         return
     runner.retry_journal()
+    if runner.stopped:
+        return
     saved = copy.deepcopy(journal)
     journal.moved.append(f"{old} -> {new}")
     record = RecordUpdate(new, move.new.sha256, old)
@@ -257,6 +259,8 @@ def _move(runner: _Runner, move: Move) -> None:
 
 def _commit_source(runner: _Runner, file: MirrorFile, plan: SourcePlan) -> None:
     runner.retry_journal()
+    if runner.stopped:
+        return
     journal = runner.run.journal
     saved = copy.deepcopy(journal)
     journal.committed.append(file.citation)

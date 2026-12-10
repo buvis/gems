@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: `bim tx ingest` recovery keeps a landed commit when the transaction wrote a note with the same bytes that it had. Before, bim treated that commit as not landed and restored the old bytes of the other notes.
 - **bim**: `bim tx ingest` refuses the transaction when another writer stages a note right after bim checks the plan. Their staged content stays in the index and bim restores its own writes. Before, bim committed over that content.
 - **bim**: `bim tx ingest` fails only the source whose target note cannot be read, with the message `cannot read the targets`, and continues with the next source. Before, the read error stopped the whole run with a message about the state dir.
+- **bim**: `bim tx ingest` starts no further transaction after a run journal commit fails in a way that needs recovery. Before, the run committed the next source or move on top of the transaction that it could not undo.
 - **dot**: preserve existing host links when pulling their removal from tracking.
 - **bim**: an empty path setting (`BUVIS_BIM_PATH_ZETTELKASTEN=`, or `path_archive: ""` in a config file) stops bim with a configuration error that names the setting. Before, bim silently read and wrote in the working directory.
 - **braid**: save completed stale-link removals even when sync later refuses a changed path, and skip state writes on unchanged syncs.
