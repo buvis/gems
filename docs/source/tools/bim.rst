@@ -90,6 +90,7 @@ Options:
   ``[\w-]+(/[\w-]+)*`` and must not be purely numeric, otherwise the command
   fails and nothing is written.
 - ``-a, --answer TEXT`` — template answer as ``key=value`` (repeatable)
+- ``--backmatter TEXT`` — backmatter link as ``key=value``, written as ``- key:: value`` (repeatable)
 - ``--body-file PATH`` — Markdown appended to the template's body section;
   ``-`` reads stdin
 - ``--source PATH`` — a Markdown file inside ``<vault>/inbox/`` to convert: a
@@ -358,6 +359,7 @@ Options:
 - ``--processed / --no-processed`` — processed flag
 - ``--publish / --no-publish`` — publish flag
 - ``-s, --set TEXT`` — arbitrary ``key=value`` metadata (repeatable)
+- ``--backmatter TEXT`` — add or replace a backmatter link as ``key=value`` (repeatable); not combinable with other changes
 
 bim format
 ~~~~~~~~~~

@@ -94,11 +94,12 @@ JSON has `errors`, the note exists but a follow-up step (moving the source to
   dropped, its name is the default title, and it moves to `.trash/` once the
   note is written. Never combine the two.
 - `-a key=value` answers a template question; a missing required answer fails
-  with `Missing required answer: <key>`.
-- Backmatter: on `note`, end the `--body-file` with a line `---`, a blank
-  line, then one `- key:: value` line per link (`- web:: https://...`).
-  bim keeps it as the note's backmatter. `-a web=...` works only on
-  `article`; other templates have no `web` answer.
+  with `Missing required answer: <key>`. A key the template does not ask for
+  fails with `template '<name>' has no question '<key>'`.
+- `--backmatter key=value` (repeatable) writes `- key:: value` after a `---`
+  rule on any template: `--backmatter web=https://...` for a web page,
+  `--backmatter teams=https://...` for a Teams message. The value is written
+  as given. Never hand-write the rule into `--body-file`.
 - Tags: comma-separated, `#` optional, lowercased, deduplicated. Use letters,
   digits, `-` and `_`, and `/` to nest; a tag with spaces or only digits fails.
   `person` and `book` belong to contacts and books, are added automatically
@@ -158,8 +159,12 @@ bundled template.
 bim edit PATH --title "Better title"
 bim edit PATH --tags "a,b" --processed
 bim edit PATH -s "priority=high"
+bim edit PATH --backmatter web=https://example.com/post
 bim edit -q '{filter: {field: type, op: eq, value: note}}' --processed
 ```
+
+`--backmatter` adds or replaces backmatter lines; `-s` writes frontmatter.
+Run them as separate calls.
 
 Without a change flag `bim edit PATH` opens a TUI. Edit the body with your file
 tools, then run `bim format PATH -o PATH` to normalise frontmatter and spacing
