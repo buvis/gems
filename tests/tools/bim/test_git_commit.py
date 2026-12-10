@@ -18,6 +18,7 @@ from bim.shared.git_commit import (
     GitIdentity,
     commit_paths,
     dirty_paths,
+    landed_commit,
     tracked_paths,
     unstage_paths,
     work_tree_top,
@@ -547,3 +548,113 @@ class TestFailureSignals:
 
         with pytest.raises(GitCommitError, match=r"^git is not installed$"):
             actions[call]()
+
+
+NEEDLE = "Tx-Id: x-1"
+
+
+def _commit_with_needle(root: Path, name: str) -> str:
+    _write(root / name, f"{name}\n")
+    git(root, "add", name)
+    git(root, "commit", "-q", "-m", f"feat: {name}\n\n{NEEDLE}")
+    return _head(root)
+
+
+def _index(root: Path) -> str:
+    return git(root, "ls-files", "-s").stdout
+
+
+def _time_out_head_probes(mocker: Any) -> list[list[str]]:
+    """Make every `rev-parse --verify` call time out; return the argv of each one hit."""
+    original = subprocess.run
+    probes: list[list[str]] = []
+
+    def fake_run(*args: Any, **kwargs: Any) -> Any:
+        argv = [str(part) for part in (args[0] if args else kwargs["args"])]
+        if "rev-parse" in argv and "--verify" in argv:
+            probes.append(argv)
+            raise subprocess.TimeoutExpired(argv, GIT_TIMEOUT_SECONDS)
+        return original(*args, **kwargs)
+
+    mocker.patch.object(subprocess, "run", side_effect=fake_run)
+    return probes
+
+
+class TestHeadProbe:
+    def test_failed_head_probe_is_not_an_unborn_head(self, repo: Path, mocker: Any) -> None:
+        sha = _commit_with_needle(repo, "a.md")
+        assert landed_commit(repo, "", NEEDLE) == sha
+        probes = _time_out_head_probes(mocker)
+
+        with pytest.raises(GitCommitError) as raised:
+            landed_commit(repo, "", NEEDLE)
+        mocker.stopall()
+
+        assert str(raised.value) == "git rev-parse timed out after 120s"
+        assert probes
+        assert _head(repo) == sha
+
+    def test_unstage_keeps_the_index_when_the_head_probe_fails(self, repo: Path, mocker: Any) -> None:
+        _seed(repo, "a.md", "b.md")
+        _write(repo / "a.md", "new a\n")
+        _write(repo / "c.md", "new c\n")
+        git(repo, "add", "a.md", "c.md")
+        targets = [repo / "a.md", repo / "c.md"]
+        before = _index(repo)
+        probes = _time_out_head_probes(mocker)
+
+        with pytest.raises(GitCommitError, match=r"^git rev-parse timed out after 120s$"):
+            unstage_paths(repo, targets)
+        mocker.stopall()
+
+        assert probes
+        assert _index(repo) == before
+        unstage_paths(repo, targets)  # control: with a working probe the same call unstages
+        assert _status(repo) == {"a.md": " M", "c.md": "??"}
+
+    @pytest.mark.parametrize(
+        ("damage", "message"),
+        [
+            ("empty-ref", r"^cannot tell an unborn HEAD from a broken branch ref: git symbolic-ref failed: \S"),
+            ("tree-id-ref", r"^HEAD names an object that is not a commit$"),
+        ],
+        ids=["empty-ref", "tree-id-ref"],
+    )
+    def test_broken_branch_ref_is_not_an_unborn_head(
+        self, global_config: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, damage: str, message: str
+    ) -> None:
+        monkeypatch.setenv("GIT_DEFAULT_REF_FORMAT", "files")
+        root = git_repo(tmp_path / "files-repo")
+        sha = _commit_with_needle(root, "a.md")
+        target = root / "a.md"
+        assert landed_commit(root, "", NEEDLE) == sha
+        branch = git(root, "symbolic-ref", "HEAD").stdout.strip()
+        ref_file = root / git(root, "rev-parse", "--git-path", branch).stdout.strip()
+        assert ref_file.is_file()
+        tree = git(root, "rev-parse", "HEAD^{tree}").stdout.strip()
+        ref_file.write_text("" if damage == "empty-ref" else f"{tree}\n", encoding="utf-8")
+        before = _index(root)
+
+        with pytest.raises(GitCommitError, match=message):
+            landed_commit(root, "", NEEDLE)
+        with pytest.raises(GitCommitError, match=message):
+            unstage_paths(root, [target])
+
+        assert _index(root) == before
+
+    def test_lost_branch_raises_when_the_transaction_began_on_a_commit(self, repo: Path) -> None:
+        _seed(repo, "seed.md")
+        base = _head(repo)
+        landed = _commit_with_needle(repo, "a.md")
+        assert landed_commit(repo, base, NEEDLE) == landed
+        git(repo, "symbolic-ref", "HEAD", "refs/heads/nowhere")
+
+        with pytest.raises(GitCommitError) as from_base:
+            landed_commit(repo, base, NEEDLE)
+        with pytest.raises(GitCommitError) as from_landed:
+            landed_commit(repo, landed, NEEDLE)
+
+        lost = "when the transaction began and names no commit now"
+        assert str(from_base.value) == f"HEAD named commit {base} {lost}"
+        assert str(from_landed.value) == f"HEAD named commit {landed} {lost}"
+        assert landed_commit(repo, "", NEEDLE) is None
