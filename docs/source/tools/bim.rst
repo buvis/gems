@@ -1551,8 +1551,10 @@ transaction left in git. It keeps the transaction manifest under
 
 - ``HEAD named commit <sha> when the transaction began and names no commit now``
 
-  Check out the branch that holds that commit. Then run ``bim tx ingest``
-  again. Do not delete the manifest.
+  Check out that commit by its SHA (``git checkout <sha>``), not a branch.
+  Several branches can hold the same commit; checking out the wrong one can
+  make ingest miss the landed transaction, roll back files, and delete the
+  manifest. Then run ``bim tx ingest`` again. Do not delete the manifest.
 
 - ``cannot tell an unborn HEAD from a broken branch ref: git symbolic-ref failed: <git error>``
 
