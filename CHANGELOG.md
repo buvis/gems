@@ -28,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **bim**: report a date that falls outside years 1-9999 in the configured time zone as an error naming the date and zone, instead of crashing `bim query`, the web UI's query and note views, `bim edit` with change flags, `bim show`, `bim archive`, or the web UI's field edit
+- **bim**: report a date that falls outside years 1-9999 in the configured time zone as an error naming the date and zone, instead of crashing `bim query`, the web UI's query and note views, `bim edit` with change flags, `bim show`, `bim archive`, `bim format`, `bim import`, or the web UI's field edit
 - **bim**: report any other value error raised while a query runs, such as one from a query expression, as a failed `bim query` and as HTTP 422 from the web UI's query routes, instead of a traceback or HTTP 500
 - **bim**: keep query sorting, date filters, and elapsed-time calculations correct across daylight-saving clock changes
 - **bim**: use the fallback date for a year-zero note filename, including Unicode digits, instead of stopping the vault load
