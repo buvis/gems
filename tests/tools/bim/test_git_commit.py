@@ -675,3 +675,28 @@ class TestHeadProbe:
         assert "symbolic-ref" in subcommands  # the probe that tells unborn apart ran, so its timeout is checked
         for call in calls:
             assert call.kwargs["timeout"] == GIT_TIMEOUT_SECONDS, _argv(call)
+
+
+class TestLandedCommitPaths:
+    def test_landed_commit_raises_for_a_commit_that_lacks_a_path(self, repo: Path) -> None:
+        _seed(repo, "seed.md", "vault/a.md.old")
+        base = _head(repo)
+        _write(repo / "vault" / "b.md")
+        git(repo, "add", "vault/b.md")
+        sha = _commit_with_needle(repo, "vault/a.md")
+        a, b = repo / "vault" / "a.md", repo / "vault" / "b.md"
+        seed, near, basename = repo / "seed.md", repo / "vault" / "a.md.old", repo / "a.md"
+        partial = f"commit {sha} holds only part of the transaction; it lacks: "
+
+        assert landed_commit(repo, base, NEEDLE, [a, b]) == sha
+        assert landed_commit(repo / "vault", "", NEEDLE, [b]) == sha
+        assert landed_commit(repo, base, NEEDLE) == sha
+        with pytest.raises(GitCommitError) as one_missing:
+            landed_commit(repo, base, NEEDLE, [a, seed])
+        with pytest.raises(GitCommitError) as two_missing:
+            landed_commit(repo / "vault", "", NEEDLE, [near, b, basename])
+
+        assert str(one_missing.value) == f"{partial}{seed}"
+        assert str(two_missing.value) == f"{partial}{near}, {basename}"
+        assert _head(repo) == sha
+        assert _status(repo) == {}
