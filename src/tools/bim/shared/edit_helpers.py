@@ -6,31 +6,31 @@ from typing import Any
 _EDIT_FIELD_MAP = {"title": "title", "zettel_type": "type", "processed": "processed", "publish": "publish"}
 
 
-def split_pairs(items: tuple[str, ...], flag: str) -> dict[str, str]:
-    """Split key=value items, stripping the key and keeping the value verbatim."""
-    result: dict[str, str] = {}
+_BACKMATTER_KEY = re.compile(r"[a-z0-9][a-z0-9-]*")
+
+
+def split_pairs(items: tuple[str, ...], option: str) -> dict[str, str]:
+    """Split repeated ``key=value`` options; a value without ``=`` is an error."""
+    pairs: dict[str, str] = {}
     for item in items:
-        if "=" not in item:
-            raise ValueError(f"invalid {flag} '{item}': use key=value")
-        key, value = item.split("=", 1)
-        key = key.strip()
-        if not key:
-            raise ValueError(f"invalid {flag} '{item}': use key=value")
-        result[key] = value
-    return result
+        key, sep, value = item.partition("=")
+        if not sep or not key.strip():
+            raise ValueError(f"invalid {option} '{item}': use key=value")
+        pairs[key.strip()] = value
+    return pairs
 
 
 def check_backmatter(entries: dict[str, str]) -> dict[str, str]:
-    """Validate backmatter entries and return a new dict with stripped values."""
-    result: dict[str, str] = {}
+    """Return ``entries`` with stripped values; reject a bad key or an empty or multi-line value."""
+    checked: dict[str, str] = {}
     for key, value in entries.items():
-        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", key):
+        if not _BACKMATTER_KEY.fullmatch(key):
             raise ValueError(f"invalid backmatter key '{key}': use lowercase letters, digits and '-'")
-        stripped = value.strip()
-        if not stripped or "\n" in stripped or "\r" in stripped:
+        text = str(value).strip()
+        if not text or "\n" in text or "\r" in text:
             raise ValueError(f"backmatter '{key}' needs a value on one line")
-        result[key] = stripped
-    return result
+        checked[key] = text
+    return checked
 
 
 def build_edit_changes(kwargs: dict[str, Any], extra_sets: tuple[str, ...]) -> dict[str, Any]:
