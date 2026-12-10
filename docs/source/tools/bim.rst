@@ -1566,14 +1566,16 @@ transaction left in git. It keeps the transaction manifest under
 
   The text after ``git symbolic-ref failed:`` is the error of git. When it is
   ``No such ref: HEAD``, the branch ref is damaged. Restore the branch ref to
-  its last commit. ``git rev-parse --git-path logs/HEAD`` prints the file that
-  lists the ids this worktree's HEAD held, in order; a worktree that checked
-  out more than one branch lists commits from each of them, so the newest
-  line is not necessarily a commit of the branch you are restoring. Take the
-  newest ``commit:``-tagged line, not a ``checkout:`` line, and confirm its id
-  is reachable from the branch's own prior history (``git branch --contains
-  <id>``) before writing it back. Then run ``bim tx ingest`` again. For a
-  different git error, correct that error and run again. Do not delete the
+  its last commit using the branch's own reflog, not the worktree's HEAD
+  reflog: ``git rev-parse --git-path logs/refs/heads/<branch>`` prints that
+  file. Take the new-id column of its last line; that is the branch's last
+  tip, whatever kind of entry it is. Use ``logs/HEAD``
+  (``git rev-parse --git-path logs/HEAD``) only when the branch's own reflog
+  file is missing; that file mixes every branch the worktree checked out, so
+  match its lines against the branch name in the
+  ``checkout: moving from X to <branch>`` entries and take the id from the
+  line just after the last such match. Then run ``bim tx ingest`` again. For
+  a different git error, correct that error and run again. Do not delete the
   manifest.
 
   ``HEAD names an object that is not a commit`` is the same damage. Repair it
