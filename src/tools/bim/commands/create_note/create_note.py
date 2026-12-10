@@ -13,6 +13,7 @@ from buvis.pybase.zettel.application.use_cases.create_zettel_use_case import Cre
 from buvis.pybase.zettel.application.use_cases.print_zettel_use_case import PrintZettelUseCase
 
 from bim.shared.article_archive import archive_original, archive_path, archive_text
+from bim.shared.edit_helpers import check_backmatter
 from bim.shared.vault_links import append_daily_log, contact_names, daily_log_entry, link_contacts
 
 if TYPE_CHECKING:
@@ -38,6 +39,7 @@ class _Plan:
     linked: list[str] = field(default_factory=list)
     archive: Path | None = None
     original: str = ""
+    backmatter: dict[str, str] = field(default_factory=dict)
 
     @property
     def web(self) -> str:
@@ -85,6 +87,7 @@ class CommandCreateNote:
         template = self.templates[self.params.zettel_type]
         now = datetime.now().astimezone().replace(microsecond=0)
         plan = _Plan(template, title, self._answers(template, title), body, source, now)
+        plan.backmatter = check_backmatter(self.params.backmatter or {})
         if template.name == "article":
             plan.original, plan.body = self._article_inputs(body)
             plan.archive = archive_path(self._articles_root(), title, now)
@@ -96,7 +99,7 @@ class CommandCreateNote:
         return self._create(use_case, plan)
 
     def _dry_run(self, use_case: CreateZettelUseCase, plan: _Plan) -> CommandResult:
-        path, zettel = use_case.prepare(plan.template, plan.answers, body=plan.body)
+        path, zettel = use_case.prepare(plan.template, plan.answers, body=plan.body, backmatter=plan.backmatter)
         metadata = self._metadata(path, zettel)
         metadata.update(dry_run=True, content=PrintZettelUseCase(self.formatter).execute(zettel.get_data()))
         if plan.archive is not None:
@@ -115,7 +118,7 @@ class CommandCreateNote:
         if plan.archive is not None:
             archive_original(self._articles_root(), plan.title, plan.original, plan.web, plan.now)
         try:
-            path = use_case.execute(plan.template, plan.answers, body=plan.body)
+            path = use_case.execute(plan.template, plan.answers, body=plan.body, backmatter=plan.backmatter)
         except BaseException:
             if plan.archive is not None:
                 plan.archive.unlink(missing_ok=True)
@@ -192,6 +195,13 @@ class CommandCreateNote:
 
     def _question_answers(self, template: Any, title: str) -> dict[str, Any]:
         answers: dict[str, Any] = {"title": title}
+        declared = {q.key for q in template.questions()}
+        for key in self.extra_answers:
+            if key not in declared:
+                raise ValueError(
+                    f"template '{template.name}' has no question '{key}'; "
+                    f"use --backmatter {key}=... for a backmatter link"
+                )
         for q in template.questions():
             if q.key == "tags" and self.params.tags is not None:
                 answers[q.key] = self.params.tags

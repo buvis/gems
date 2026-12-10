@@ -79,6 +79,7 @@ async def handle_create_note(file_path: str, args: dict[str, Any], app_state: Ap
         title=args.get("title"),
         tags=args.get("tags"),
         extra_answers=args.get("extra_answers"),
+        backmatter=args.get("backmatter"),
         body=args.get("body"),
         summary=args.get("summary"),
         dry_run=bool(args.get("dry_run", False)),
