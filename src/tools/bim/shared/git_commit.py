@@ -232,6 +232,14 @@ def commit_paths(
     ``expected`` maps each path to the index blob ids it may hold right before staging
     (None for no entry). Returns ``""`` when reading HEAD fails after a successful commit.
 
+    Limit: git has no compare-and-stage command. Another writer's stage that lands between the ``expected``
+    check above and the moment ``git commit`` takes the index lock is replaced by this commit. A work-tree
+    write to one of ``paths`` in that window is committed with it. The replaced blob stays in the object store
+    until git prunes it. The ``expected`` check compares blob ids only: a stage that changes nothing but the
+    file mode is not seen, at any time, and is replaced too. Closing the window needs bim to write the index
+    under git's lock file by hand, and a crash there leaves the repository locked. Decision 2026-12-09:
+    document the window, do not close it.
+
     Raises:
         IndexChangedError: A path's index entry holds a blob outside ``expected``; nothing is staged.
     """
