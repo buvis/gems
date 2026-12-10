@@ -1554,15 +1554,27 @@ transaction left in git. It keeps the transaction manifest under
   Check out that commit by its SHA (``git checkout <sha>``), not a branch.
   Several branches can hold the same commit; checking out the wrong one can
   make ingest miss the landed transaction, roll back files, and delete the
-  manifest. Then run ``bim tx ingest`` again. Do not delete the manifest.
+  manifest. This leaves the worktree on a detached HEAD. Run
+  ``bim tx ingest`` again there; it commits on the detached HEAD. Afterward,
+  point the branch you intend to keep working on at the new commit and check
+  that branch out (for example ``git branch -f <branch> HEAD`` then
+  ``git checkout <branch>``), or the commit stays reachable only from the
+  detached HEAD and can later be lost to ``git gc``. Do not delete the
+  manifest.
 
 - ``cannot tell an unborn HEAD from a broken branch ref: git symbolic-ref failed: <git error>``
 
   The text after ``git symbolic-ref failed:`` is the error of git. When it is
   ``No such ref: HEAD``, the branch ref is damaged. Restore the branch ref to
   its last commit. ``git rev-parse --git-path logs/HEAD`` prints the file that
-  lists the last commit ids. Then run ``bim tx ingest`` again. For a different
-  git error, correct that error and run again. Do not delete the manifest.
+  lists the ids this worktree's HEAD held, in order; a worktree that checked
+  out more than one branch lists commits from each of them, so the newest
+  line is not necessarily a commit of the branch you are restoring. Take the
+  newest ``commit:``-tagged line, not a ``checkout:`` line, and confirm its id
+  is reachable from the branch's own prior history (``git branch --contains
+  <id>``) before writing it back. Then run ``bim tx ingest`` again. For a
+  different git error, correct that error and run again. Do not delete the
+  manifest.
 
   ``HEAD names an object that is not a commit`` is the same damage. Repair it
   in the same way.
