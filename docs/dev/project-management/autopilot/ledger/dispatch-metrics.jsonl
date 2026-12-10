@@ -1577,3 +1577,12 @@
 {"id":"663fd89f","ended_at":1796942355,"elapsed_s":624,"outcome":"ok","detail":null}
 {"id":"83c434cf","ended_at":1796942355,"elapsed_s":624,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1796942386,"phase":"review","prd":"00250-bim-backmatter-flags-v1.md"}
+{"id":"1248520c","kind":"tess","task":"6","queued_at":1796942639,"prompt_bytes":57934}
+{"id":"81451612","kind":"tess","task":"6","queued_at":1796942650,"prompt_bytes":44423}
+{"id":"84c60749","kind":"ivan","task":"6","queued_at":1796942960,"prompt_bytes":40156}
+{"id":"9dbcbc6f","kind":"pat","task":"6","queued_at":1796943168,"prompt_bytes":10425}
+{"id":"9dbcbc6f","ended_at":1796943249,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"1248520c","ended_at":1796943249,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"id":"81451612","ended_at":1796943249,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"id":"84c60749","ended_at":1796943249,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"kind":"handoff","site":"review","edge":"leave","at":1796943249,"phase":"done","prd":"00250-bim-backmatter-flags-v1.md"}
