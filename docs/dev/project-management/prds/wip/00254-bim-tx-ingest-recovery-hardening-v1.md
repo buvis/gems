@@ -8,6 +8,8 @@ model_tier_rationale: concurrency - the index race tests depend on interleaving,
 
 Source: `docs/dev/project-management/reviews/00153-bim-tiromex-ingest-v1-review-2.md`, rows R1 to R4 (high) and R6, R7, R9, R10, R11, R12, R14, R16, R19. User decision 2026-12-09: one follow-up PRD on `feature/merge-klyreon-to-bim`. PRD 00153 moves from `prds/hold/` to `prds/done/` when this PRD is done. This PRD is the triage result for ledger keys abd79d8db4a5, 075400f8f766, a55032f0cd1e, 113d13d78bd2 and 5cf1cd36bcdd in `docs/dev/project-management/autopilot/deferred/202611291200-deferred.json`.
 
+Amended 2026-12-10, before planning, after design review dispatch 1 (the Review log of `docs/dev/project-management/designs/00254-bim-tx-ingest-recovery-hardening-v1-design.md`): the move guard reads the parsed citations and no split helper is added; the explicit PATH error also covers a file in an unreadable directory; two tests are added. Row R15 moved to PRD 00252.
+
 ## Overview
 
 ### Problem Statement
@@ -24,7 +26,8 @@ Rows of that review that this PRD does not change:
 - R5: PRD 00252 (`bim-tx-ingest-git-errors`) owns it.
 - R8: closed by a new run of `tools/lib/qualify_bim_tx.py` after this PRD, before PRD 00153 moves to `prds/done/`.
 - R13, R22: replay notes about control tests. The fault tests of this PRD each fail against the old code.
-- R15, R17, R18, R20: closed without a change. The message wording, the conflict-only qualification fixtures, the two size caps and the exit 0 on a busy lock are deliberate and documented.
+- R15: PRD 00252 owns it (user decision 2026-12-10).
+- R17, R18, R20: closed without a change. The conflict-only qualification fixtures, the two size caps and the exit 0 on a busy lock are deliberate and documented.
 - R21: PRD 00154 owns the lock that maintain shares.
 
 ### Target Users
@@ -92,13 +95,13 @@ A run that needs recovery starts no further transaction, and source reads stay b
 - **Description**: An unreadable explicit PATH is a clear error.
 - **Inputs**: The PATH argument.
 - **Outputs**: `SourcePathError`.
-- **Behavior**: In `file_for_path`, wrap `target.stat()` and `_hash(target)` in `try` and raise `SourcePathError(f"source unreadable: {path}: {exc}")` on `OSError`.
+- **Behavior**: In `file_for_path`, wrap `target.stat()` and `_hash(target)` in `try` and raise `SourcePathError(f"source unreadable: {path}: {exc}")` on `OSError`. The opening `path.is_file()` probe gets the same `try`: it raises `PermissionError` for a file in a directory without search permission.
 
 #### Feature: Whole-citation move guard
 - **Description**: The several-lines guard matches a complete citation.
-- **Inputs**: The raw source lines of a note.
+- **Inputs**: The parsed citations of a note and the count of its raw source lines.
 - **Outputs**: The refusal reason, or none.
-- **Behavior**: New `split_sources(text: str) -> list[str]` in `format.py` returns `[part.strip() for part in _MIRROR_SPLIT.split(text)]`, and `sources` calls it for each item, so one rule splits citations. In `move_writes`, replace `any(old in line for line in lines)` with `any(old in split_sources(line.removeprefix(SOURCE_LINE)) for line in lines)`. A note that cites `mirror:git/a.md.bak` no longer blocks a move of `mirror:git/a.md`.
+- **Behavior**: In `move_writes`, replace `any(old in line for line in lines)` with `old in sources(snap.note.data)`. The guard then uses the same parse as the rewrite below it. A note that cites `mirror:git/a.md.bak` no longer blocks a move of `mirror:git/a.md`. A note that cites the old path in quotes on one of several source lines still blocks the move (a split of the raw line text would miss it).
 
 ## Structural Decomposition
 
@@ -110,7 +113,6 @@ src/tools/bim/commands/tx/shared/staging.py         # Maps to: Staging and recov
 src/tools/bim/commands/tx/shared/pipeline.py        # Maps to: Run control and source reads
 src/tools/bim/commands/tx/shared/sources.py         # Maps to: Run control and source reads
 src/tools/bim/commands/tx/shared/ingest_steps.py    # Maps to: Run control and source reads
-src/tools/bim/commands/tx/shared/format.py          # Maps to: Run control and source reads
 tests/tools/bim/test_git_commit.py
 tests/tools/bim/tx/test_staging_hardening.py
 tests/tools/bim/tx/test_ingest_stops.py
@@ -133,15 +135,15 @@ CHANGELOG.md
 
 ### Module: tx pipeline and sources
 - **Maps to capability**: Run control and source reads
-- **Responsibility**: `src/tools/bim/commands/tx/shared/pipeline.py` (`_commit_source`, `_move`, `_move_still_valid`, `_ask_backend`), `src/tools/bim/commands/tx/shared/sources.py` (`file_for_path`, `read_source`), `src/tools/bim/commands/tx/shared/ingest_steps.py` (`move_writes`), `src/tools/bim/commands/tx/shared/format.py` (`sources`, `split_sources`).
-- **Exports**: `read_source` added to `sources.py` and `split_sources` added to `format.py`; the rest unchanged.
-- New symbols: `read_source`, `split_sources`
+- **Responsibility**: `src/tools/bim/commands/tx/shared/pipeline.py` (`_commit_source`, `_move`, `_move_still_valid`, `_ask_backend`), `src/tools/bim/commands/tx/shared/sources.py` (`file_for_path`, `read_source`), `src/tools/bim/commands/tx/shared/ingest_steps.py` (`move_writes`).
+- **Exports**: `read_source` added to `sources.py`; the rest unchanged.
+- New symbols: `read_source`
 
 ### Module: tests and docs
 - **Maps to capability**: all three
 - **Responsibility**: regression tests in the five test files above (one new: `tests/tools/bim/tx/test_ingest_stops.py`), the ingest section of `docs/source/tools/bim.rst`, and `CHANGELOG.md`.
 - **Exports**: none.
-- New symbols: `tests/tools/bim/tx/test_ingest_stops.py`, `test_failed_head_probe_is_not_an_unborn_head`, `test_unstage_keeps_the_index_when_the_head_probe_fails`, `test_landed_commit_raises_for_a_commit_that_lacks_a_path`, `test_partial_commit_keeps_the_manifest_and_every_file`, `test_recovery_stops_at_a_partial_commit_until_the_manifest_is_removed`, `test_unchanged_write_does_not_make_a_landed_commit_partial`, `test_probe_failure_after_a_landed_commit_keeps_files_and_manifest`, `test_entry_staged_right_after_the_plan_check_is_refused_and_kept`, `test_unreadable_target_fails_only_that_source`, `test_journal_retry_that_needs_recovery_stops_before_the_next_source`, `test_journal_retry_that_needs_recovery_stops_before_a_move`, `test_journal_retry_that_fails_again_rides_the_next_commit`, `test_source_that_grows_after_the_scan_is_not_read_whole`, `test_unreadable_explicit_path_is_a_source_path_error`, `test_longer_citation_does_not_block_a_move`
+- New symbols: `tests/tools/bim/tx/test_ingest_stops.py`, `test_failed_head_probe_is_not_an_unborn_head`, `test_unstage_keeps_the_index_when_the_head_probe_fails`, `test_landed_commit_raises_for_a_commit_that_lacks_a_path`, `test_partial_commit_keeps_the_manifest_and_every_file`, `test_recovery_stops_at_a_partial_commit_until_the_manifest_is_removed`, `test_unchanged_write_does_not_make_a_landed_commit_partial`, `test_probe_failure_after_a_landed_commit_keeps_files_and_manifest`, `test_entry_staged_right_after_the_plan_check_is_refused_and_kept`, `test_unreadable_target_fails_only_that_source`, `test_journal_retry_that_needs_recovery_stops_before_the_next_source`, `test_journal_retry_that_needs_recovery_stops_before_a_move`, `test_journal_retry_that_fails_again_rides_the_next_commit`, `test_source_that_grows_after_the_scan_is_not_read_whole`, `test_unreadable_explicit_path_is_a_source_path_error`, `test_longer_citation_does_not_block_a_move`, `test_read_source_stops_one_byte_past_the_cap`, `test_quoted_citation_on_one_of_several_source_lines_blocks_the_move`
 
 ## Dependency Graph
 
@@ -183,9 +185,9 @@ No dependencies - built first.
 
 **Tasks**:
 - [ ] Return after `retry_journal()` when the run is stopped, in `_commit_source` and `_move` (depends on: Phase 1) - Acceptance: `pytest tests/tools/bim/tx/test_ingest_stops.py -k "journal_retry"` passes. The new file reuses the bed fixtures of `tests/tools/bim/tx/conftest.py` and the helpers of `tests/tools/bim/tx/fixtures/ingest.py`. Two tests make the first journal commit fail with `ApplyError` and the retried one fail with `RecoveryRequiredError`, then assert no further commit exists and the next source (or the move) left no note and no record; both fail against the old code. The third makes the retry fail with `ApplyError` again and asserts the next source commits and its commit holds the earlier failure entry.
-- [ ] Add `read_source`; use it in `_move_still_valid` and `_ask_backend` with the hash check before the decode (depends on: Phase 1) - Acceptance: `pytest tests/tools/bim/tx -k test_source_that_grows_after_the_scan_is_not_read_whole` passes: the source grows past `MAX_SOURCE_BYTES` after selection, the journal says `changed during the run`, and the backend is not called.
-- [ ] Raise `SourcePathError` for an unreadable explicit PATH in `file_for_path` (depends on: Phase 1) - Acceptance: `pytest tests/tools/bim/tx/test_sources.py -k test_unreadable_explicit_path_is_a_source_path_error` passes (mode 000 file, skip as root).
-- [ ] Match whole citations in the `move_writes` several-lines guard (depends on: Phase 1) - Acceptance: `pytest tests/tools/bim/tx/test_move_safety.py -k test_longer_citation_does_not_block_a_move` passes, and `test_note_with_several_source_lines_blocks_the_move_and_writes_nothing` still passes.
+- [ ] Add `read_source`; use it in `_move_still_valid` and `_ask_backend` with the hash check before the decode (depends on: Phase 1) - Acceptance: `pytest tests/tools/bim/tx -k test_source_that_grows_after_the_scan_is_not_read_whole` passes: the source grows past `MAX_SOURCE_BYTES` after selection, the journal says `changed during the run`, and the backend is not called. `pytest tests/tools/bim/tx/test_sources.py -k test_read_source_stops_one_byte_past_the_cap` passes too: a file of `MAX_SOURCE_BYTES + 10` bytes gives exactly `MAX_SOURCE_BYTES + 1` bytes.
+- [ ] Raise `SourcePathError` for an unreadable explicit PATH in `file_for_path` (depends on: Phase 1) - Acceptance: `pytest tests/tools/bim/tx/test_sources.py -k test_unreadable_explicit_path_is_a_source_path_error` passes (two cases: a mode 000 file, and a file in a mode 000 directory; skip as root).
+- [ ] Match whole citations in the `move_writes` several-lines guard (depends on: Phase 1) - Acceptance: `pytest tests/tools/bim/tx/test_move_safety.py -k "test_longer_citation_does_not_block_a_move or test_quoted_citation_on_one_of_several_source_lines_blocks_the_move"` passes, and `test_note_with_several_source_lines_blocks_the_move_and_writes_nothing` still passes. The quoted-citation test is a pin: it passes against the old code too.
 - [ ] Tighten two existing tests in `tests/tools/bim/tx/test_staging_hardening.py` (depends on: Phase 1) - Acceptance: `rg -c "pytest.raises\(\(ApplyError, RecoveryRequiredError\)\)" tests/tools/bim/tx/test_staging_hardening.py` finds no line (R14: the HEAD test asserts `ApplyError` and not `RecoveryRequiredError`), and the root skip of `test_unreadable_or_non_utf8_voice_falls_back_to_the_default_with_a_warning_naming_the_file` is a `marks=` on its `unreadable` parameter only (R12). Premise: `rg -c "skipif\(AS_ROOT, reason=\"root reads mode-000 files\"\)" tests/tools/bim/tx/test_staging_hardening.py` prints 1; when it does not, stop and report.
 - [ ] Document in the `bim tx ingest` section of `docs/source/tools/bim.rst`, and add the `CHANGELOG.md` entries (depends on: Phase 1) - Acceptance: `uv run sphinx-build -b html docs/source docs/build/html` exits 0, and the section states: the partial-commit stop and how to clear it (check the named commit and the notes it lacks, then delete the named manifest file); the documented index limit; that PATH refuses a file over 1 MiB; that a `voice.md` symlink or an unreadable `voice.md` gives the default voice with a warning; that a move is refused for a note with several source lines or an unreadable note; that an explicit PATH skips the settle window and the source cap.
 
