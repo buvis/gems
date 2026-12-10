@@ -71,8 +71,9 @@ be year 0. bim then reports an error that names the date and the zone:
 ``bim query`` fails, the web UI's query and note views get HTTP 422, and a save
 (``bim edit``) leaves the note unchanged. ``bim show``, ``bim format``,
 ``bim archive``, ``bim import`` and ``bim sync`` also report the error and
-leave the note unchanged. ``bim sync`` stops before it calls Jira, and with
-several notes the other notes still go through. ``-Q``/``-q`` note selection
+leave the note unchanged. ``bim sync`` stops before it creates or updates a
+Jira issue, and with several notes the other notes still go through.
+``-Q``/``-q`` note selection
 and the ``bim query`` refresh check report it too. The TUI edit and create
 previews show the error in place of the preview, and the web UI's
 ``format``, ``archive`` and ``import`` actions get HTTP 422. To fix it,
