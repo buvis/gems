@@ -13,7 +13,7 @@ from textual.app import App, ComposeResult
 from textual.screen import Screen
 from textual.widgets import Button, Checkbox, Input, Select, Static
 
-from tests.tools.bim.date_range_cases import DATE_RANGE, with_date
+from tests.tools.bim.date_range_cases import DATE_RANGE, DATE_RANGE_THREE_ZONES, with_date
 
 
 def _fake_zettel_data(
@@ -322,10 +322,52 @@ def _preview_text(root: App[Any] | Screen[Any]) -> str:
     return str(root.query_one("#preview", Static).render())
 
 
+_FORM_CONTROLS = (
+    "#edit-title",
+    "#edit-type",
+    "#edit-tags",
+    "#edit-processed",
+    "#edit-publish",
+    "#save-btn",
+    "#cancel-btn",
+)
+
+NON_VALUE_ERRORS = pytest.mark.parametrize("error_type", [RuntimeError, TypeError, KeyError, AttributeError])
+
+
+def _assert_form_enabled(root: App[Any] | Screen[Any]) -> None:
+    for selector in _FORM_CONTROLS:
+        widget = root.query_one(selector)
+        assert widget.disabled is False, selector
+        assert widget.is_disabled is False, selector
+
+
+def _patch_edit_command(mocker) -> MagicMock:
+    mocker.patch("bim.dependencies.get_repo")
+    command = mocker.patch("bim.commands.edit_note.edit_note.CommandEditNote")
+    command.return_value.execute.return_value = CommandResult(success=True, output="Updated dated-note.md")
+    return command
+
+
+def _assert_saved_title_change(command: MagicMock) -> None:
+    assert command.call_count == 1
+    assert command.call_args.kwargs["params"].changes == {"title": "Changed Title"}
+    command.return_value.execute.assert_called_once_with()
+
+
+def _execute_failing_for(bad_title: str, error: Exception):
+    def execute(data):
+        if data.metadata.get("title") == bad_title:
+            raise error
+        return f"formatted {data.metadata.get('title')}"
+
+    return execute
+
+
 class TestEditNoteAppDateRange:
-    @DATE_RANGE
+    @DATE_RANGE_THREE_ZONES
     @pytest.mark.anyio
-    async def test_date_range_error_shows_message_in_preview_and_keeps_save_enabled(
+    async def test_date_range_error_shows_message_and_keeps_form_enabled(
         self, tmp_path, minimal_zettel, zone, other_zone, value, near, message
     ):
         set_naive_timezone(zone)
@@ -333,14 +375,54 @@ class TestEditNoteAppDateRange:
         async with app.run_test(size=(100, 50)) as pilot:
             await pilot.pause()
             assert _preview_text(app) == message
-            assert app.query_one("#save-btn", Button).disabled is False
+            _assert_form_enabled(app)
+            assert app.query_one("#edit-title", Input).value == "Original Title"
             assert app.is_running is True
 
             app.query_one("#edit-title", Input).value = "Changed Title"
             await pilot.pause()
             assert _preview_text(app) == message
-            assert app.query_one("#save-btn", Button).disabled is False
+            _assert_form_enabled(app)
             assert app.is_running is True
+
+    @DATE_RANGE_THREE_ZONES
+    @pytest.mark.anyio
+    async def test_date_range_error_save_click_applies_changes(
+        self, mocker, tmp_path, minimal_zettel, zone, other_zone, value, near, message
+    ):
+        set_naive_timezone(zone)
+        command = _patch_edit_command(mocker)
+        path = _write_dated_note(tmp_path, minimal_zettel, value)
+        app = EditNoteApp(path)
+        async with app.run_test(size=(100, 50)) as pilot:
+            await pilot.pause()
+            app.query_one("#edit-title", Input).value = "Changed Title"
+            await pilot.pause()
+            assert _preview_text(app) == message
+            await pilot.click("#save-btn")
+            await pilot.pause()
+
+        _assert_saved_title_change(command)
+        assert command.call_args.kwargs["params"].paths == [path]
+
+    @NON_VALUE_ERRORS
+    @pytest.mark.anyio
+    async def test_date_range_guard_lets_non_value_errors_propagate(self, mocker, tmp_path, minimal_zettel, error_type):
+        path = tmp_path / "note.md"
+        path.write_text(minimal_zettel, encoding="utf-8")
+        use_case = mocker.patch("bim.tui.edit_note.PrintZettelUseCase").return_value
+        use_case.execute.side_effect = _execute_failing_for("Broken", error_type("formatter exploded"))
+
+        app = EditNoteApp(path)
+        with pytest.raises(error_type, match="formatter exploded"):
+            async with app.run_test(size=(100, 50)) as pilot:
+                await pilot.pause()
+                preview = app.query_one("#preview", Static)
+                assert "formatted Original Title" in str(preview.render())
+                app.query_one("#edit-title", Input).value = "Broken"
+                await pilot.pause()
+
+        assert "formatter exploded" not in str(preview.render())
 
     @DATE_RANGE
     @pytest.mark.anyio
@@ -376,9 +458,9 @@ class TestEditNoteAppDateRange:
 
 
 class TestEditScreenDateRange:
-    @DATE_RANGE
+    @DATE_RANGE_THREE_ZONES
     @pytest.mark.anyio
-    async def test_date_range_error_shows_message_in_preview_and_keeps_save_enabled(
+    async def test_date_range_error_shows_message_and_keeps_form_enabled(
         self, tmp_path, minimal_zettel, zone, other_zone, value, near, message
     ):
         set_naive_timezone(zone)
@@ -387,14 +469,59 @@ class TestEditScreenDateRange:
             await pilot.pause()
             assert isinstance(app.screen, EditScreen)
             assert _preview_text(app.screen) == message
-            assert app.screen.query_one("#save-btn", Button).disabled is False
+            _assert_form_enabled(app.screen)
+            assert app.screen.query_one("#edit-title", Input).value == "Original Title"
             assert app.is_running is True
 
             app.screen.query_one("#edit-title", Input).value = "Changed Title"
             await pilot.pause()
             assert _preview_text(app.screen) == message
-            assert app.screen.query_one("#save-btn", Button).disabled is False
+            _assert_form_enabled(app.screen)
             assert app.is_running is True
+            assert app.result is None
+
+    @DATE_RANGE_THREE_ZONES
+    @pytest.mark.anyio
+    async def test_date_range_error_save_click_applies_changes(
+        self, mocker, tmp_path, minimal_zettel, zone, other_zone, value, near, message
+    ):
+        set_naive_timezone(zone)
+        command = _patch_edit_command(mocker)
+        path = _write_dated_note(tmp_path, minimal_zettel, value)
+        app = EditHost(path)
+        async with app.run_test(size=(100, 50)) as pilot:
+            await pilot.pause()
+            assert isinstance(app.screen, EditScreen)
+            app.screen.query_one("#edit-title", Input).value = "Changed Title"
+            await pilot.pause()
+            assert _preview_text(app.screen) == message
+            await pilot.click("#save-btn")
+            await pilot.pause()
+
+        _assert_saved_title_change(command)
+        assert command.call_args.kwargs["params"].paths == [path]
+        assert app.result == {"file_path": str(path)}
+
+    @NON_VALUE_ERRORS
+    @pytest.mark.anyio
+    async def test_date_range_guard_lets_non_value_errors_propagate(self, mocker, tmp_path, minimal_zettel, error_type):
+        path = tmp_path / "note.md"
+        path.write_text(minimal_zettel, encoding="utf-8")
+        use_case = mocker.patch("bim.tui.edit_note.PrintZettelUseCase").return_value
+        use_case.execute.side_effect = _execute_failing_for("Broken", error_type("formatter exploded"))
+
+        app = EditHost(path)
+        with pytest.raises(error_type, match="formatter exploded"):
+            async with app.run_test(size=(100, 50)) as pilot:
+                await pilot.pause()
+                assert isinstance(app.screen, EditScreen)
+                preview = app.screen.query_one("#preview", Static)
+                assert "formatted Original Title" in str(preview.render())
+                app.screen.query_one("#edit-title", Input).value = "Broken"
+                await pilot.pause()
+
+        assert "formatter exploded" not in str(preview.render())
+        assert app.result is None
 
     @DATE_RANGE
     @pytest.mark.anyio

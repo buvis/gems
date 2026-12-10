@@ -231,6 +231,13 @@ def _execute_failing_for(bad_title: str, error: Exception):
     return execute
 
 
+def _assert_other_controls_enabled(app) -> None:
+    for selector in ("#template-select", "#title-input", "#tags-input", "#cancel-btn"):
+        widget = app.query_one(selector)
+        assert widget.disabled is False, selector
+        assert widget.is_disabled is False, selector
+
+
 class TestCreateNoteAppDateRange:
     @DATE_RANGE_MESSAGES
     @pytest.mark.anyio
@@ -252,6 +259,8 @@ class TestCreateNoteAppDateRange:
             title_input = app.query_one("#title-input", Input)
             create_btn = app.query_one("#create-btn", Button)
 
+            notify = mocker.spy(app, "notify")
+
             title_input.value = "Near Future"
             await pilot.pause()
             assert "formatted Near Future" in _preview_text(app)
@@ -261,6 +270,7 @@ class TestCreateNoteAppDateRange:
             await pilot.pause()
             assert _preview_text(app) == message
             assert create_btn.disabled is True
+            _assert_other_controls_enabled(app)
             assert app.is_running is True
 
             title_input.value = "Near Future Again"
@@ -268,9 +278,12 @@ class TestCreateNoteAppDateRange:
             assert "formatted Near Future Again" in _preview_text(app)
             assert message not in _preview_text(app)
             assert create_btn.disabled is False
+            _assert_other_controls_enabled(app)
+            assert notify.call_count == 0
 
+    @pytest.mark.parametrize("error_type", [RuntimeError, TypeError, KeyError, AttributeError])
     @pytest.mark.anyio
-    async def test_date_range_guard_lets_non_value_errors_propagate(self, mocker):
+    async def test_date_range_guard_lets_non_value_errors_propagate(self, mocker, error_type):
         template = _make_template()
         template.build_data.side_effect = lambda answers: ZettelData(
             metadata={"title": answers["title"], "type": "note", "tags": []},
@@ -278,12 +291,12 @@ class TestCreateNoteAppDateRange:
         mocker.patch("bim.tui.create_note.get_templates", return_value={"note": template})
         mocker.patch("bim.tui.create_note.get_formatter").return_value = MagicMock()
         use_case = mocker.patch("bim.tui.create_note.PrintZettelUseCase").return_value
-        use_case.execute.side_effect = _execute_failing_for("Broken", RuntimeError("formatter exploded"))
+        use_case.execute.side_effect = _execute_failing_for("Broken", error_type("formatter exploded"))
 
         from bim.tui.create_note import CreateNoteApp
 
         app = CreateNoteApp(path_zettelkasten=Path("/tmp/zk"), preselected_type="note")
-        with pytest.raises(RuntimeError, match="formatter exploded"):
+        with pytest.raises(error_type, match="formatter exploded"):
             async with app.run_test(size=(80, 40)) as pilot:
                 await pilot.pause()
                 preview = app.query_one("#preview", Static)
