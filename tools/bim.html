@@ -158,12 +158,52 @@ Jira sync, and a web dashboard.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">~/Documents/reference/40-archives/articles/</span></code></p></td>
 <td><p>Archive of article originals (<code class="docutils literal notranslate"><span class="pre">&lt;YYYY&gt;/&lt;YYYYMM&gt;00/&lt;title&gt;.md</span></code>)</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">id_naive_timezone</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Europe/Prague</span></code></p></td>
+<td><p>IANA zone for offset-free note dates (see “Dates and ids”)</p></td>
+</tr>
 </tbody>
 </table>
 <p>Env vars: <code class="docutils literal notranslate"><span class="pre">BUVIS_BIM_PATH_ZETTELKASTEN</span></code>, <code class="docutils literal notranslate"><span class="pre">BUVIS_BIM_PATH_ARCHIVE</span></code>,
-<code class="docutils literal notranslate"><span class="pre">BUVIS_BIM_PATH_PROJECTS</span></code>, <code class="docutils literal notranslate"><span class="pre">BUVIS_BIM_PATH_DAILY</span></code>, <code class="docutils literal notranslate"><span class="pre">BUVIS_BIM_PATH_ARTICLES</span></code>.
+<code class="docutils literal notranslate"><span class="pre">BUVIS_BIM_PATH_PROJECTS</span></code>, <code class="docutils literal notranslate"><span class="pre">BUVIS_BIM_PATH_DAILY</span></code>, <code class="docutils literal notranslate"><span class="pre">BUVIS_BIM_PATH_ARTICLES</span></code>,
+<code class="docutils literal notranslate"><span class="pre">BUVIS_BIM_ID_NAIVE_TIMEZONE</span></code>.
 An empty value for a path setting is a configuration error; unset the variable
 to use the config file or the default.</p>
+<section id="dates-and-ids">
+<h3>Dates and ids<a class="headerlink" href="#dates-and-ids" title="Link to this heading"></a></h3>
+<p>A front-matter date without an offset (<code class="docutils literal notranslate"><span class="pre">2026-11-17</span> <span class="pre">08:37:39</span></code>) is read in
+<code class="docutils literal notranslate"><span class="pre">id_naive_timezone</span></code>. A date-only value (<code class="docutils literal notranslate"><span class="pre">2026-12-01</span></code>) means local midnight
+in that zone. A note without an <code class="docutils literal notranslate"><span class="pre">id</span></code> gets the UTC digits of that instant as
+its default id, so <code class="docutils literal notranslate"><span class="pre">2026-11-17</span> <span class="pre">08:37:39</span></code> in Prague gives <code class="docutils literal notranslate"><span class="pre">20261117073739</span></code>.
+A note whose date is not a date gets no default id.</p>
+<p>bim reads a value as a date only when it is zero-padded and has one of these
+forms: <code class="docutils literal notranslate"><span class="pre">YYYY-MM-DD</span></code>, <code class="docutils literal notranslate"><span class="pre">YYYY-MM-DDT</span></code>, <code class="docutils literal notranslate"><span class="pre">YYYY-MM-DD</span> <span class="pre">HH:MM:SS</span></code>, or a date and
+time joined by <code class="docutils literal notranslate"><span class="pre">T</span></code> or a space with a <code class="docutils literal notranslate"><span class="pre">Z</span></code> or <code class="docutils literal notranslate"><span class="pre">+HH:MM</span></code> offset
+(<code class="docutils literal notranslate"><span class="pre">2026-11-17T08:37:39+01:00</span></code>). Other text stays text, quoted or not. bim
+never reads back-matter values (<code class="docutils literal notranslate"><span class="pre">seen::</span></code>) as dates and saves them as written.</p>
+<p>When bim saves a note, it writes a datetime in this zone, with the zone’s offset, on any machine. A
+value written as a date only (2026-12-01) is saved as a date only; every other
+date keeps an explicit offset, also at midnight. <code class="docutils literal notranslate"><span class="pre">bim</span> <span class="pre">query</span></code> output and
+<code class="docutils literal notranslate"><span class="pre">bim</span> <span class="pre">serve</span></code> responses show dates in this zone. An unknown zone name stops
+bim at startup with an error that names it.</p>
+<p>A stored instant can fall outside years 1-9999 once bim shows it in the
+configured zone. For example, <code class="docutils literal notranslate"><span class="pre">9999-12-31T23:59:59Z</span></code> in <code class="docutils literal notranslate"><span class="pre">Europe/Prague</span></code>
+would be year 10000, and <code class="docutils literal notranslate"><span class="pre">0001-01-01T00:00:00Z</span></code> in <code class="docutils literal notranslate"><span class="pre">America/Chicago</span></code> would
+be year 0. bim then reports an error that names the date and the zone:
+<code class="docutils literal notranslate"><span class="pre">bim</span> <span class="pre">query</span></code> fails, the web UI’s query and note views get HTTP 422, and a save
+(<code class="docutils literal notranslate"><span class="pre">bim</span> <span class="pre">edit</span></code>) leaves the note unchanged. <code class="docutils literal notranslate"><span class="pre">bim</span> <span class="pre">show</span></code>, <code class="docutils literal notranslate"><span class="pre">bim</span> <span class="pre">format</span></code>,
+<code class="docutils literal notranslate"><span class="pre">bim</span> <span class="pre">archive</span></code>, <code class="docutils literal notranslate"><span class="pre">bim</span> <span class="pre">import</span></code> and <code class="docutils literal notranslate"><span class="pre">bim</span> <span class="pre">sync</span></code> also report the error and
+leave the note unchanged. <code class="docutils literal notranslate"><span class="pre">bim</span> <span class="pre">sync</span></code> stops before it creates or updates a
+Jira issue, and with several notes the other notes still go through.
+<code class="docutils literal notranslate"><span class="pre">-Q</span></code>/<code class="docutils literal notranslate"><span class="pre">-q</span></code> note selection
+and the <code class="docutils literal notranslate"><span class="pre">bim</span> <span class="pre">query</span></code> refresh check report it too. The TUI edit and create
+previews show the error in place of the preview, and the web UI’s
+<code class="docutils literal notranslate"><span class="pre">format</span></code>, <code class="docutils literal notranslate"><span class="pre">archive</span></code> and <code class="docutils literal notranslate"><span class="pre">import</span></code> actions get HTTP 422. To fix it,
+correct the value or choose a zone (<code class="docutils literal notranslate"><span class="pre">id_naive_timezone</span></code>) that can show it.</p>
+<p>Before you downgrade to a bim release without this setting, remove
+<code class="docutils literal notranslate"><span class="pre">id_naive_timezone</span></code> from <code class="docutils literal notranslate"><span class="pre">buvis-bim.yaml</span></code> (older releases reject unknown
+keys), or set it through the env var.</p>
+</section>
 </section>
 <section id="agent-skill">
 <h2>Agent skill<a class="headerlink" href="#agent-skill" title="Link to this heading"></a></h2>
@@ -280,7 +320,8 @@ Antithesis, Synthesis; backmatter <code class="docutils literal notranslate"><sp
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">meeting-minutes</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">location</span></code> (<code class="docutils literal notranslate"><span class="pre">webex</span></code>, <code class="docutils literal notranslate"><span class="pre">teams</span></code>, <code class="docutils literal notranslate"><span class="pre">phone</span></code>, <code class="docutils literal notranslate"><span class="pre">face</span> <span class="pre">to</span> <span class="pre">face</span></code>;
 required), <code class="docutils literal notranslate"><span class="pre">organizer</span></code> (optional)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">&lt;id&gt;.md</span></code>; title <code class="docutils literal notranslate"><span class="pre">YYYY-MM-DD</span> <span class="pre">|</span> <span class="pre">&lt;Subject&gt;</span> <span class="pre">meeting</span> <span class="pre">minutes</span></code> (a
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;id&gt;.md</span></code>; title <code class="docutils literal notranslate"><span class="pre">YYYY-MM-DD</span> <span class="pre">|</span> <span class="pre">&lt;Subject&gt;</span> <span class="pre">meeting</span> <span class="pre">minutes</span></code> (today’s date in
+<code class="docutils literal notranslate"><span class="pre">id_naive_timezone</span></code>; a
 trailing “meeting minutes” in <code class="docutils literal notranslate"><span class="pre">--title</span></code> is not doubled); <code class="docutils literal notranslate"><span class="pre">start</span></code>,
 <code class="docutils literal notranslate"><span class="pre">end</span></code>, <code class="docutils literal notranslate"><span class="pre">attendees</span></code>, <code class="docutils literal notranslate"><span class="pre">summary</span></code>; sections Agenda, Log (the body lands
 here) and Post-processing with the GTD lists.</p></td>
@@ -327,7 +368,9 @@ an empty slug (no Latin letters or digits) fails instead of writing <code class=
 entry under <code class="docutils literal notranslate"><span class="pre">##</span> <span class="pre">Log</span></code> in <code class="docutils literal notranslate"><span class="pre">&lt;path_daily&gt;/&lt;YYYY-MM-DD&gt;.md</span></code>. bim never creates
 the daily note and never touches one without a <code class="docutils literal notranslate"><span class="pre">##</span> <span class="pre">Log</span></code> section; the JSON
 <code class="docutils literal notranslate"><span class="pre">daily_log</span></code> object reports <code class="docutils literal notranslate"><span class="pre">added</span></code> or a <code class="docutils literal notranslate"><span class="pre">skipped:</span> <span class="pre">...</span></code> status with the
-entry. <code class="docutils literal notranslate"><span class="pre">--no-daily-log</span></code> turns it off.</p>
+entry. <code class="docutils literal notranslate"><span class="pre">--no-daily-log</span></code> turns it off.
+The daily-note date and the log time are the note’s <code class="docutils literal notranslate"><span class="pre">date</span></code> in
+<code class="docutils literal notranslate"><span class="pre">id_naive_timezone</span></code>, on any machine.</p>
 <p>Known people are linked on first mention: the body’s first occurrence of
 each contact’s <code class="docutils literal notranslate"><span class="pre">title</span></code>, each multi-word <code class="docutils literal notranslate"><span class="pre">aliases</span></code> entry or the
 <code class="docutils literal notranslate"><span class="pre">Last,</span> <span class="pre">First</span></code> form (case- and diacritic-insensitive) becomes
@@ -348,7 +391,9 @@ text and <code class="docutils literal notranslate"><span class="pre">Source:</s
 is <code class="docutils literal notranslate"><span class="pre">article::</span> <span class="pre">[&lt;title&gt;](file://...)</span></code> plus <code class="docutils literal notranslate"><span class="pre">web::</span> <span class="pre">[&lt;title&gt;](&lt;url&gt;)</span></code>. The
 archive is written first with an exclusive open and removed again when the
 note cannot be written, so a half-done article leaves no orphan. <code class="docutils literal notranslate"><span class="pre">archive</span></code>
-in the JSON holds the archive path, and its <code class="docutils literal notranslate"><span class="pre">content</span></code> on a dry run.</p>
+in the JSON holds the archive path, and its <code class="docutils literal notranslate"><span class="pre">content</span></code> on a dry run.
+The <code class="docutils literal notranslate"><span class="pre">&lt;YYYY&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;YYYYMM&gt;00</span></code> folders follow the current date in
+<code class="docutils literal notranslate"><span class="pre">id_naive_timezone</span></code>, on any machine.</p>
 </section>
 <section id="scripting-contract-v1">
 <h4>Scripting contract (v1)<a class="headerlink" href="#scripting-contract-v1" title="Link to this heading"></a></h4>
