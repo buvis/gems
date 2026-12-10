@@ -176,7 +176,7 @@ namespace_packages = true
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["jira.*", "inflection.*", "win32com.*", "ffmpeg.*", "ping3.*", "buvis.pybase.zettel._core", "tomli", "slugify", "markdownify", "sqlite_vec", "tree_sitter_language_pack"]
+module = ["jira.*", "inflection.*", "win32com.*", "ffmpeg.*", "ping3.*", "buvis.pybase.zettel._core", "slugify", "markdownify", "sqlite_vec", "tree_sitter_language_pack"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

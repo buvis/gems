@@ -64,7 +64,11 @@ def interactive_import(path_note: Path, path_zettelkasten: Path, global_settings
         return
 
     path_output = path_zettelkasten / f"{note.id}.md"
-    formatted_content = PrintZettelUseCase(get_formatter()).execute(note.get_data())
+    try:
+        formatted_content = PrintZettelUseCase(get_formatter()).execute(note.get_data())
+    except ValueError as exc:
+        console.failure(str(exc))
+        return
     _, _, markdown_content = formatted_content.partition("\n---\n")
 
     if not _confirm_import(original_content, formatted_content):
@@ -73,9 +77,10 @@ def interactive_import(path_note: Path, path_zettelkasten: Path, global_settings
     path_output = resolve_output_path(note, path_output, path_note, path_zettelkasten)
 
     if not note.tags and global_settings.ollama_model:
-        formatted_content = _suggest_tags(
-            note, markdown_content, global_settings.ollama_model, global_settings.ollama_url
-        )
+        formatted = _suggest_tags(note, markdown_content, global_settings.ollama_model, global_settings.ollama_url)
+        if formatted is None:
+            return
+        formatted_content = formatted
 
     atomic_write_text(path_output, formatted_content)
     console.success(f"Note imported as {path_output}")
@@ -123,7 +128,7 @@ def _confirm_import(original_content: str, formatted_content: str) -> bool:
     return True
 
 
-def _suggest_tags(note: Any, markdown_content: str, ollama_model: str, ollama_url: str) -> str:
+def _suggest_tags(note: Any, markdown_content: str, ollama_model: str, ollama_url: str) -> str | None:
     from buvis.pybase.zettel.application.use_cases.print_zettel_use_case import PrintZettelUseCase
 
     from bim.dependencies import get_formatter
@@ -143,4 +148,8 @@ def _suggest_tags(note: Any, markdown_content: str, ollama_model: str, ollama_ur
         if add_tag:
             new_tags.append(suggested_tag)
     note.tags = new_tags
-    return PrintZettelUseCase(get_formatter()).execute(note.get_data())
+    try:
+        return PrintZettelUseCase(get_formatter()).execute(note.get_data())
+    except ValueError as exc:
+        console.failure(str(exc))
+        return None

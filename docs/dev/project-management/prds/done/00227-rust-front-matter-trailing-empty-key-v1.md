@@ -2,7 +2,7 @@
 eligibility: test -f src/lib/buvis/pybase/zettel/naive_timezone.py
 design: skip
 default_model: sonnet
-model_tier_rationale: transcription - the one-line fix is given verbatim, and each acceptance criterion is a named Rust or parity test that fails loudly, including the block-scalar guard
+model_tier_rationale: focused correction to the existing Rust YAML parser path with named Rust and Python parity tests
 ---
 
 # Rust keeps front matter whose last line is an empty key
@@ -22,7 +22,7 @@ src/rust/src/parser/front_matter.rs:26-29
 
 So the Rust parser (the production read path whenever `_core` imports) loses the whole note's metadata, while PyYAML parses the same text. During PRD 00165 an always-appended `"\n"` fixed it but broke block-scalar parity: a literal or folded block on the last line gained a trailing newline in Rust and not in Python (Pat MEDIUM), so the change was reverted.
 
-Canonical rule (decided here): PyYAML's result. Parse the block as captured; only when that fails, parse it again with one `"\n"` appended. A block that parses today is untouched, so block-scalar values cannot change. A block that fails because its last line is a bare key ends in a null, not a block scalar, so the added newline changes no value.
+Canonical rule: match PyYAML for the terminal empty-key and block-scalar cases below. The existing parser accepts some of these inputs with different values, so correcting only failed parses is insufficient. Preserve already-correct values, including quoted strings ending in a colon and intentional block-scalar line breaks.
 
 ### Target Users
 BIM users whose notes end their front matter with an empty field (for example a template that leaves `tags:` or `parent:` blank).
@@ -35,18 +35,18 @@ BIM users whose notes end their front matter with an empty field (for example a 
 
 ### Capability: Front-matter parsing
 
-#### Feature: Retry a failed parse with a final newline
-- **Description**: Recover the serde_yml bare-key-at-end failure without touching blocks that already parse.
+#### Feature: Preserve trailing front matter with Python parity
+- **Description**: Correct the existing parser's end-of-input handling for a bare key and for literal or folded block scalars.
 - **Inputs**: The preprocessed front-matter text.
 - **Outputs**: The parsed mapping, or no metadata when both attempts fail (as today).
-- **Behavior**: First `serde_yml::from_str(&preprocessed)`; on `Err`, `serde_yml::from_str(&format!("{preprocessed}\n"))`; on a second `Err`, return `(None, content.to_string())` as today.
+- **Behavior**: Recognize terminal mapping keys even when the first parse succeeds. For a terminal block scalar, distinguish an unterminated content line from a real line break. Keep serde_yml and retain the existing result for invalid YAML.
 
 ## Structural Decomposition
 
 ### Repository Structure
 
 ```
-src/rust/src/parser/front_matter.rs              # retry on failure, Rust tests
+src/rust/src/parser/front_matter.rs              # terminal YAML correction, Rust tests
 tests/lib/zettel/parity/test_rust_python_parity.py
 tests/lib/zettel/parity/test_cache_zone.py
 CHANGELOG.md
@@ -55,7 +55,7 @@ CHANGELOG.md
 ### Module: Rust front matter
 - **Maps to capability**: Front-matter parsing
 - **Location**: `src/rust/src/parser/front_matter.rs`
-- **Responsibility**: Parse with one retry.
+- **Responsibility**: Parse front matter with a targeted correction at end of input.
 - **Exports**:
   - `extract_metadata` - unchanged signature
 - New symbols: `trailing_bare_key_parses_as_null`, `trailing_nested_bare_key_parses_as_null`, `trailing_block_scalar_gains_no_newline`, `test_rust_python_trailing_front_matter_parity`
@@ -65,7 +65,7 @@ CHANGELOG.md
 ### Foundation Layer (Phase 0)
 No dependencies - built first.
 
-- **Rust front matter**: retry and cache-version premise.
+- **Rust front matter**: terminal YAML correction and cache-version premise.
 
 ### Core Layer (Phase 1)
 - **Parity test**: Depends on [Rust front matter].
@@ -79,8 +79,7 @@ No dependencies - built first.
 **Goal**: Rust parses a front matter that ends in an empty key.
 
 **Tasks**:
-- [ ] In `extract_metadata` in `src/rust/src/parser/front_matter.rs` replace the parse expression with
-  `serde_yml::from_str(&preprocessed).or_else(|_| serde_yml::from_str(&format!("{preprocessed}\n")))`, keeping the existing `Err(_) => return (None, content.to_string())` arm. Write the tests first and watch the first two fail before the change. (no deps) - Acceptance: Rust tests pass: `trailing_bare_key_parses_as_null` (`---\nid: 1\nempty:\n---\n`: metadata present, `id` is 1, `empty` is `YamlValue::Null`); `trailing_nested_bare_key_parses_as_null` (`---\nid: 1\nparent:\n  child:\n---\n`: `parent` is a dict whose `child` is `YamlValue::Null`); `trailing_block_scalar_gains_no_newline` (`---\nid: 1\nnote: |\n  ends with:\n---\n` gives `note` == `"ends with:"`, and the same with `note: >`).
+- [ ] In `extract_metadata` in `src/rust/src/parser/front_matter.rs`, correct the terminal-key and block-scalar cases through the existing serde_yml parser path. Retain the invalid-YAML result. Verify the original failure before applying the fix. (no deps) - Acceptance: Rust tests pass: `trailing_bare_key_parses_as_null` (`---\nid: 1\nempty:\n---\n`: metadata present, `id` is 1, `empty` is `YamlValue::Null`); `trailing_nested_bare_key_parses_as_null` (`---\nid: 1\nparent:\n  child:\n---\n`: `parent` is a dict whose `child` is `YamlValue::Null`); `trailing_block_scalar_gains_no_newline` (`---\nid: 1\nnote: |\n  ends with:\n---\n` gives `note` == `"ends with:"`, and the same with `note: >`). Add regression coverage for a quoted terminal string ending in a colon and block scalars with intentional line breaks.
 - [ ] Leave `CACHE_VERSION` in `src/rust/src/scanner.rs` unchanged: released format-5 caches that lost metadata are already rebuilt by the unreleased move to format 6. Premise: `git show origin/master:src/rust/src/scanner.rs` declares a lower `CACHE_VERSION` than this branch; if not, stop and report. (no deps) - Acceptance: `uv run pytest tests/lib/zettel/parity/test_cache_zone.py` still passes against the rebuilt extension.
 
 **Exit Criteria**: `cargo test --manifest-path src/rust/Cargo.toml` passes.
@@ -106,12 +105,22 @@ No dependencies - built first.
 ### Critical Scenarios
 - **Happy path**: `empty:` as the last front-matter line -> Rust and Python both return the full metadata with `empty` = null.
 - **Edge case**: a literal or folded block scalar on the last line -> the value has no trailing newline in either runtime (the guard Pat asked for).
-- **Error case**: front matter that is invalid YAML for another reason -> both attempts fail and Rust returns no metadata, as today.
+- **Error case**: front matter that is invalid YAML for another reason -> Rust returns no metadata, as today.
 
 Rebuild `_core` (maturin, then ad hoc `codesign`) before the parity tests; they skip without the extension, so a skip is a failure to report, not a pass.
 
 ## Risks
 
-- **Retry cost**: a failing block is parsed twice. Accepted: failures are rare and the block is small.
-- **A block that fails for another reason and parses only with the newline** could still end in a block scalar. The parity test cases fence the known shapes; any new divergence shows there first.
+- **Additional parsing**: limit syntax inspection to candidate front matter. A colon in a quoted string or scalar body does not identify a mapping key.
 - **Cache**: no follow-up of PRD 00165 bumps `CACHE_VERSION`: format 6 has not shipped and the branch ships only after every follow-up, so every user rebuilds cold once. A dev-build cache is dropped when `00235-bim-cache-records-tzdb-release-v1` changes the file body.
+
+## Build finding and decision
+
+The prescribed retry passes the top-level `empty:` case. The same Rust test run reports 2 passed and 2 failed (80 filtered out). Both failures also reproduce before the retry:
+
+- serde_yml accepts the nested `child:` as the string `"child:"`, so an error-only retry cannot make it a mapping with a null value.
+- serde_yml returns `"ends with:\n"` for the terminal literal block scalar. The acceptance test requires PyYAML's `"ends with:"`.
+
+The cache premise holds. `origin/master` uses cache version 5 and this branch uses 6.
+
+The user chose to keep the parity requirements and allow a targeted Rust correction. The existing serde_yml parser path remains in scope.

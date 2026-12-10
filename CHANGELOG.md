@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Upgrade notes.** This release changes how bim reads and writes note dates. Before you upgrade, do these steps:
+
+1. If your notes are not written in Prague time, set `id_naive_timezone` in `~/.config/buvis/buvis-bim.yaml` to your IANA zone (for example `America/New_York`). bim reads every date without an offset in this zone. The default is `Europe/Prague`.
+2. Expect new note ids to be the UTC digits of the note date, not the local-time digits of 0.20.0 and 0.21.0. Ids already stored in notes do not change.
+3. Expect the first bim run to rebuild the note metadata cache.
+4. Before you downgrade, remove `id_naive_timezone` from `buvis-bim.yaml`. Older releases stop on an unknown key.
+
 ### Added
 
 - **dot**: seed missing host-specific files from tracked defaults without overwriting existing settings.
@@ -24,6 +31,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **bim**: `bim serve` installed from PyPI serves its web UI again; the wheel had left out the built frontend
 - **dot**: preserve existing host links when pulling their removal from tracking.
+- **bim**: report a date that falls outside years 1-9999 in the configured time zone as an error naming the date and zone, instead of crashing `bim query` (including its background refresh), `-Q`/`-q` note selection (which exits 1), the web UI's query and note views, `bim edit` with change flags, the edit and create TUI previews (which show the error in place of the preview), `bim show`, `bim archive`, `bim format`, `bim import` (batch and interactive), `bim sync` (which stops before it creates or updates a Jira issue), or the web UI's field edit and its `format`, `archive` and `import` actions (which answer HTTP 422)
+- **bim**: `-Q` with an unknown query name on `bim show`, `format`, `sync`, `edit`, `archive` and `delete` reports the searched paths and exits 1, instead of a traceback
+- **bim**: report any other value error raised while a query runs, such as one from a query expression, as a failed `bim query` and as HTTP 422 from the web UI's query routes, instead of a traceback or HTTP 500
+- **bim**: keep query sorting, date filters, and elapsed-time calculations correct across daylight-saving clock changes
+- **bim**: use the fallback date for a year-zero note filename, including Unicode digits, instead of stopping the vault load
+- **bim**: the `data` variable in query expressions now shows dates in the configured zone (id_naive_timezone) instead of UTC
+- **bim**: a lookup note's `.data` and `get_data()` dates in query expressions now show in the configured zone (id_naive_timezone) instead of UTC
+- **bim**: read offset-free note dates in a configurable zone (default Europe/Prague), so generated ids, saved dates and query output keep the intended instant and local calendar date
+- **bim**: save note dates in the configured zone (id_naive_timezone) instead of the host zone, so the saved calendar date matches query and serve output on every machine
+- **bim**: date the meeting-minutes title and the project log line in the configured zone (id_naive_timezone) instead of the host zone, so they match the saved note date
+- **bim**: query filters, expand filters and lookups read note dates in the configured zone, as columns do
+- **bim**: read note dates by the same strict rule in the Rust and Python parsers, and save back-matter values such as `seen::` exactly as written
+- **bim**: pick the daily note and stamp the create log line in the configured zone (id_naive_timezone) instead of the host zone, so bim serve on a UTC host logs to the right day
+- **bim**: query expressions and nested note values (lists and maps of dates) show dates in the configured zone, as top-level dates already do
+- **bim**: a note file name whose id uses non-ASCII digits (for example fullwidth) reads its date and its seconds suffix by value, so seconds below 60 are no longer turned into 59
+- **bim**: keep digits that appear later in a note's file name in the title derived from it (only a leading date is removed)
+- **bim**: keep a note's front matter when its last line is an empty field such as `tags:`; the Rust parser dropped all of it
+- **bim**: preserve trailing spaces in a literal front-matter value without adding a line break.
+- **bim**: read the date from a file name written with non-ASCII digits (for example fullwidth) in the Rust parser too, as the Python parser already does
 - **bim**: an empty path setting (`BUVIS_BIM_PATH_ZETTELKASTEN=`, or `path_archive: ""` in a config file) stops bim with a configuration error that names the setting. Before, bim silently read and wrote in the working directory.
 - **braid**: save completed stale-link removals even when sync later refuses a changed path, and skip state writes on unchanged syncs.
 - **config**: an environment variable for one nested key (for example `BUVIS_BIM_ADAPTERS__JIRA__SERVER`) now overrides only that key; YAML values beside it are kept. Before, the whole field was replaced, so bim lost the Jira `token` and fctracker showed the default currency symbol. A variable that sets the whole field still replaces it.
@@ -35,6 +61,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **sysup**: a failed uv tool Python move now waits a week before retrying, also when the rollback reinstall fails too. Before, a tool left broken by both steps was retried on every run.
 - **updater**: right after a release, `--update` and the automatic update no longer fail with "no version of buvis-gems[all]==X" when installed with mise or `uv tool`; the updater clears uv's cached index for buvis-gems before it upgrades, also on uv older than 0.8.20.
 - **updater**: two tools started at the same time no longer upgrade buvis-gems in parallel; the second one skips the update, and `--update` reports that another update is running.
+- **bim**: editing or archiving a note whose date is not a date no longer fails with "Invalid date format"; the note keeps its text and gets no id
+- **bim**: keep the explicit offset of a saved date at midnight; only values written as a date stay date-only, also on a day that skips midnight for a clock change
+- **bim**: rebuild the note metadata cache when a release ships new timezone data, so cached ids of offset-free dates follow the new rules
+- **zettel**: a note whose back matter has a key that is not text (for example a number) is reported as a parse error instead of stopping the scan
+- **bim**: a note date written with an explicit !!timestamp tag follows the same date-text rule as untagged text, and an invalid one no longer stops the note from loading
 
 ## [0.21.0] - 2026-11-25
 

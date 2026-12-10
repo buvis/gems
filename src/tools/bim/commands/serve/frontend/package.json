@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "vite dev",
     "build": "svelte-kit sync && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test 'src/**/*.test.mjs'"
   },
   "dependencies": {
     "@milkdown/kit": "^7.0.0",

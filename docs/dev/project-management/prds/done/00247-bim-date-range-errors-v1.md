@@ -71,6 +71,7 @@ CHANGELOG.md
 - **Maps to capability**: Date-range failure reporting
 - **Location**: `src/tools/bim/commands/query/query.py`, `src/tools/bim/commands/serve/_routes.py`, `tests/tools/bim/test_query.py`, `tests/tools/bim/test_serve_queries.py`, `tests/tools/bim/test_serve_zettels.py`, `tests/lib/zettel/infrastructure/persistence/test_markdown_zettel_repository_writer.py`
 - **Responsibility**: Map expected conversion failures and prove that failed saves preserve notes.
+- **Deviation (build)**: the command regression lives in `tests/tools/bim/test_query_date_range.py`, not `tests/tools/bim/test_query.py`, which would pass the 800-line limit. The shared cases live in `tests/tools/bim/date_range_cases.py`.
 - **Exports**: Existing `CommandQuery.execute`, `_run_query`, `_serialize_value`.
 - New symbols: `test_query_date_range_returns_failed_result`, `test_serve_query_date_range_returns_422`, `test_serve_note_date_range_returns_422`, `test_out_of_range_date_save_preserves_note`
 
@@ -107,7 +108,7 @@ No dependencies - built first.
 **Goal**: User interfaces report the failure and failed saves preserve notes.
 
 **Tasks**:
-- [ ] Re-check that `CommandQuery.execute` only handles RuntimeError and that the HTTP query/serialization paths lack date-range handling; skip and report any premise already fixed. Add the named command and HTTP regressions, watch them fail, then map the expected ValueError without changing successful payloads (depends on: Phase 0) - Acceptance: `uv run pytest tests/tools/bim/test_query.py tests/tools/bim/test_serve_queries.py tests/tools/bim/test_serve_zettels.py -k date_range` passes for Prague upper-bound and Chicago lower-bound values, including a nested note field.
+- [ ] Re-check that `CommandQuery.execute` only handles RuntimeError and that the HTTP query/serialization paths lack date-range handling; skip and report any premise already fixed. Add the named command and HTTP regressions, watch them fail, then map the expected ValueError without changing successful payloads (depends on: Phase 0) - Acceptance: `uv run pytest tests/tools/bim/test_query_date_range.py tests/tools/bim/test_serve_queries.py tests/tools/bim/test_serve_zettels.py -k date_range` passes for Prague upper-bound and Chicago lower-bound values, including a nested note field.
 - [ ] Add the named failed-save regression using the existing writer fixtures and real formatting path; do not modify persistence to tolerate the invalid conversion (depends on: Phase 0) - Acceptance: `uv run pytest tests/lib/zettel/infrastructure/persistence/test_markdown_zettel_repository_writer.py -k out_of_range_date_save` proves the error names the date and zone and the original note bytes remain identical.
 
 **Exit Criteria**: Commands return failed results, HTTP reads return 422, and failed saves preserve note bytes.

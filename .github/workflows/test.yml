@@ -102,6 +102,9 @@ jobs:
         with:
           python-version: "3.15"
 
+      - name: Run Rust unit tests
+        run: cargo test --locked --manifest-path src/rust/Cargo.toml
+
       - name: Install dependencies
         run: uv sync --locked --all-extras --group test --group dev
 
@@ -237,9 +240,7 @@ jobs:
       - name: Build frontend
         run: npm run build
 
-      # BIM has no frontend test suite yet; postup's component tests use jsdom.
       - name: Test frontend
-        if: matrix.tool == 'postup'
         run: npm test
 
   # Single status check for branch protection / automerge

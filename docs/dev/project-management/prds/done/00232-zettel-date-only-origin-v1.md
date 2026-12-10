@@ -9,6 +9,8 @@ model_tier_rationale: cross-cutting shape change - a new value type crosses the 
 
 Source: follow-up of PRD 00165-bim-naive-timezone-v1 (review 1 finding R2, deferred as requirements-ambiguity, `docs/dev/project-management/reviews/00165-bim-naive-timezone-v1-review-1.md`). Ship gate: branch feature/bim-naive-timezone does not ship until this PRD is done.
 
+Owns deferred ledger keys (batch 202611290950): 5c067bd0b3d9, 4452cb116249, c0ecde585d5d.
+
 ## Overview
 
 ### Problem Statement
@@ -19,6 +21,8 @@ PRD 00165 says a saved date has "an explicit offset that reloads to the same ins
 - an in-memory naive or aware datetime at local midnight (pinned today by `test_nested_local_midnight_is_written_date_only`).
 
 Production reads go through Rust (`find_by_location` calls `_core.parse_file`), and the bridge hands every datetime to Python in UTC, so an origin mark must cross the bridge.
+
+Owner confirmed this decision on 2026-11-29 over always writing an offset, accepting the current rule, and splitting top-level from nested values. It also covers the nested values that 00165 review 2 (R2) found.
 
 Decision: only a value that was date-only text in the note stays date-only on save. The parser marks it with a new `datetime` subclass, `CalendarDate`, set to local midnight in the active zone. Every other datetime, at midnight or not, is written with an explicit offset. Because `CalendarDate` is a `datetime`, sorting, filters, `set_default_id`, query display and serve output keep working unchanged.
 
@@ -145,5 +149,5 @@ Rebuild `_core` (maturin, then ad hoc `codesign`) before the parity and cache te
 - **Ordering with `00231-bim-save-dates-in-configured-zone-v1`**: that PRD changes the `result =` line of the same `_datetime_text`; this PRD changes only the midnight check above it. The tests here run with host zone and configured zone both Prague (`vault_timezone`), so they hold in either order. Run that PRD first: it is smaller.
 - **Ordering with `00229-zettel-date-text-parity-v1`**: both edit the date-only branch of Rust `string_to_yaml_value` and Python `localize_front_matter`. Run the parity PRD first; the tasks here name the date-only branch by behavior, so they apply in either order.
 - **Cache**: no follow-up of PRD 00165 bumps `CACHE_VERSION`: format 6 has not shipped and the branch ships only after every follow-up. The new variant only adds to the encoding; a dev-build cache is dropped when `00235-bim-cache-records-tzdb-release-v1` changes the file body.
-- **Arithmetic drops the mark**: `CalendarDate + timedelta` gives a plain `datetime`, which is then saved with an offset. Accepted: a computed value is no longer the written date.
+- **Arithmetic retains the mark**: `CalendarDate + timedelta`, `replace`, and `astimezone` retain the subclass, as recorded in the [approved design](../../designs/00232-zettel-date-only-origin-v1-design.md). Calendar arithmetic that still represents local midnight saves as a date. A value that no longer represents local midnight after arithmetic or a zone change keeps its instant and saves with an offset.
 - **Notes saved since d61610f4**: a value already saved as a bare date reads back as a `CalendarDate`, so it stays a date. No migration is needed.

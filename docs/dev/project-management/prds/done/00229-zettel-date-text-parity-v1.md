@@ -20,6 +20,8 @@ Commit a91ac00e made Rust front matter read a naive date only in a fixed, zero-p
 - Bad unquoted text crashes the Python parse: `when: 2026-02-30` and `when: 2026-11-17T24:00:00Z` raise a raw `ValueError` out of PyYAML, so the whole note fails to load. In Rust, `0000-01-01` (quoted or not) raises `ValueError` in the bridge (year 0 has no Python datetime).
 - Back matter: `- seen:: 2026-11-17 08:37:39` is a string in Python but a UTC datetime in Rust; `- day:: 2026-11-17` is a `date` in Python and a UTC datetime in Rust. A save of a note read through Rust rewrites `seen::` as `2026-11-17 08:37:39+00:00` (`format_reference` writes `str(value)`), an instant one hour off for a Prague user.
 
+Owner confirmed on 2026-11-29 that Python is narrowed to the Rust rule. The rejected options were widening Rust to PyYAML's grammar, accepting the divergence, and adding the naive `T` form. This also closes 00165 review 2 (R1).
+
 Canonical rule (decided here): the strict shapes from a91ac00e are the shared rule, extended to aware text with the same strictness. Rust production (the read path whenever `_core` imports) is the reference: every padded form it reads today stays a date, so production reads change only for malformed text. serde_yml has no timestamp type, so Rust sees every scalar as text; Python does the same by dropping PyYAML's timestamp resolver, so quoting never changes the result. A naive `T` with a time (`2026-11-17T08:37:39`) stays a string in both: it is not one of the three naive forms PRD 00165 supports, and Rust production has always kept it a string. Back matter is a reference list, not dates: both runtimes keep its values as text, so a save writes them back unchanged.
 
 ### Target Users
