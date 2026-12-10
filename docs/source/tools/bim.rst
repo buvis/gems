@@ -362,7 +362,10 @@ Options:
 bim format
 ~~~~~~~~~~
 
-Format a note's metadata and content.
+Print a note with normalised metadata and spacing. Without ``-o`` the file
+does not change. With two or more notes (several paths, or a query that
+matches more than one), ``bim format`` rewrites every note in place and
+ignores ``-o``.
 
 .. code-block:: bash
 
@@ -370,12 +373,13 @@ Format a note's metadata and content.
     bim format ~/bim/notes/my-note.md -d    # show diff
     bim format ~/bim/notes/my-note.md -h    # highlight output
     bim format ~/bim/notes/my-note.md -o formatted.md
+    bim format ~/bim/notes/my-note.md -o ~/bim/notes/my-note.md   # rewrite in place
 
 Options:
 
 - ``-h, --highlight`` — highlight formatted content
 - ``-d, --diff`` — show side-by-side diff if content changed
-- ``-o, --output FILE`` — write to file instead of in-place
+- ``-o, --output FILE`` — write the formatted note to FILE; give the note's own path to rewrite it in place
 
 bim show
 ~~~~~~~~
