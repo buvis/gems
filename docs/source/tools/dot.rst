@@ -243,6 +243,8 @@ Before merging, ``dot pull`` detects incoming deletions of host-link targets
 and rescues your local bytes. When the upstream manifest defines a target that
 incoming commits delete, dot moves your local target to the source location
 (or backs up one side when both exist with different content).
+Dot saves an existing symbolic link during the pull and restores it afterward.
+If another file appears at its path, dot reports where it saved the link.
 
 **Collision handling:**
 
@@ -491,8 +493,22 @@ skips the bad line and reads the rest.
     .config/git/local.conf => .config/git/local.conf.host
 
 ``dot materialize [--hook]`` creates each missing link ``target -> source``,
-using an absolute source path. It never deletes or overwrites anything. It
-warns about real files, wrong links, dangling links and missing sources.
+using an absolute source path. It never overwrites existing files. It warns
+about real files, wrong links, dangling links and missing sources.
+
+To seed a missing source, track ``.config/buvis/host-link-seeds``. Each line
+maps a host-link source to a tracked seed, both relative to the dotfiles root::
+
+    .local/.copilot/settings.json => .config/buvis/copilot-seed.json
+
+On materialization, dot copies the seed to the source only when the source
+does not exist. It creates the source with private permissions and never
+replaces an existing file. Status checks do not create files. Upgrade dot on
+each host before relying on seed manifests; older versions do not read them.
+
+Use dot for host-specific application settings and hooks. Braid owns skills,
+rules and generated agent instruction files; do not list those paths in the
+dot host-links manifest.
 
 Without ``--hook``, ``dot materialize`` also installs the missing
 ``post-checkout``, ``post-merge`` and ``post-rewrite`` hooks into git

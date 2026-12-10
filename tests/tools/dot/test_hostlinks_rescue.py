@@ -28,6 +28,19 @@ class TestPlanRescueNoUpstream:
 
 
 class TestPlanRescueClassification:
+    def test_dangling_source_link_is_collision_not_overwritten(self, tmp_path: Path, git_service: MagicMock) -> None:
+        git_service.has_upstream.return_value = True
+        git_service.show_upstream_file.return_value = ".zshrc => .local/.zshrc\n"
+        git_service.upstream_deleted_paths.return_value = [".zshrc"]
+        (tmp_path / ".zshrc").write_text("settings")
+        (tmp_path / ".local").mkdir()
+        (tmp_path / ".local/.zshrc").symlink_to("missing")
+
+        plan = plan_rescue(tmp_path, git_service)
+
+        assert plan.moves == []
+        assert plan.collisions == [HostLink(".zshrc", ".local/.zshrc")]
+
     def test_classifies_move_when_source_missing(self, tmp_path: Path, git_service: MagicMock) -> None:
         # Setup: upstream has manifest with .zshrc => .local/.zshrc
         # .zshrc is being deleted by upstream
