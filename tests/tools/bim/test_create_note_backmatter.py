@@ -109,6 +109,29 @@ class TestBackmatterWrite:
         assert backmatter_lines(result.metadata["content"]) == ["- video:: https://y"]
         assert written_notes(scratch_vault) == []
 
+    @pytest.mark.parametrize(
+        ("backmatter", "expected"),
+        [
+            ({"us": ["A", "B", "A"]}, ["- us:: A", "- us:: B"]),
+            ({"us": [" C ", "D", "C"], "web": "https://x"}, ["- us:: C", "- us:: D", "- web:: https://x"]),
+            ({"web": "https://x", "us": ["E"]}, ["- web:: https://x", "- us:: E"]),
+        ],
+        ids=["dedup", "stripped-then-string", "one-item-list"],
+    )
+    def test_repeated_backmatter_key_writes_one_line_per_value(
+        self, scratch_vault: ScratchVault, backmatter: dict[str, str | list[str]], expected: list[str]
+    ) -> None:
+        params = CreateNoteParams(zettel_type="note", title="T", backmatter=backmatter)
+
+        result = create_command(scratch_vault, params, NoteTemplate()).execute()
+
+        assert result.success is True, result.error
+        content = Path(result.metadata["path"]).read_text()
+        assert "---\n\n" + "\n".join(expected) in content
+        assert backmatter_lines(content) == expected
+        for line in expected:
+            assert content.count(line) == 1
+
 
 class TestBackmatterValidation:
     @pytest.mark.parametrize(
@@ -377,6 +400,29 @@ class TestCreateCli:
         params = built_params(mock_cmd)
         assert params.backmatter == dict(expected)
         assert list(params.backmatter.items()) == expected
+        mock_app.assert_not_called()
+
+    @pytest.mark.parametrize(
+        ("items", "expected"),
+        [
+            (["--backmatter", "us=A", "--backmatter", "us=B"], {"us": ["A", "B"]}),
+            (
+                ["--backmatter", "us=B", "--backmatter", "web=W", "--backmatter", "us=A"],
+                {"us": ["B", "A"], "web": "W"},
+            ),
+        ],
+        ids=["two-values", "mixed-with-single"],
+    )
+    def test_repeated_backmatter_option_collects_values(
+        self, runner: CliRunner, tmp_path: Path, items: list[str], expected: dict[str, str | list[str]]
+    ) -> None:
+        with patched_create(tmp_path) as (mock_cmd, mock_app):
+            result = runner.invoke(create_note, ["-t", "note", "--title", "T", *items], catch_exceptions=False)
+
+        assert result.exit_code == 0, result.output
+        params = built_params(mock_cmd)
+        assert params.backmatter == expected
+        assert list(params.backmatter) == list(expected)
         mock_app.assert_not_called()
 
     def test_create_without_backmatter_option_passes_none(self, runner: CliRunner, tmp_path: Path) -> None:

@@ -11,9 +11,12 @@ from click.testing import CliRunner, Result
 KEY_ERROR = "invalid backmatter key '{key}': use lowercase letters, digits and '-'"
 VALUE_ERROR = "backmatter '{key}' needs a value on one line"
 ITEM_ERROR = "invalid --backmatter '{item}': use key=value"
-COMBINE_ERROR = "--backmatter cannot be combined with other changes; run bim edit twice"
+COMBINE_ERROR = (
+    "use one kind of change per call: --backmatter, --backmatter-add, --backmatter-del or the frontmatter flags"
+)
 
 EXISTING_BACKMATTER = "\n---\n\n- webx:: keep\n- web:: https://old\n- video:: v\n"
+FIELD_NOTE = "---\ntitle: P\ntype: note\n---\n\n# P\n\nBody.\n\n---\n\n- us:: A\n- psd::\n"
 
 
 @pytest.fixture
@@ -27,6 +30,13 @@ def note(tmp_path: Path, minimal_zettel: str) -> Path:
 def linked_note(tmp_path: Path, minimal_zettel: str) -> Path:
     p = tmp_path / "202401151031 Linked note.md"
     p.write_text(minimal_zettel + EXISTING_BACKMATTER, encoding="utf-8")
+    return p
+
+
+@pytest.fixture
+def field_note(tmp_path: Path) -> Path:
+    p = tmp_path / "202401151033 Field note.md"
+    p.write_text(FIELD_NOTE, encoding="utf-8")
     return p
 
 
@@ -196,3 +206,121 @@ class TestEditBackmatter:
         assert message in output_text(result)
         assert "Traceback" not in result.output
         assert linked_note.read_bytes() == before
+
+
+def stripped_backmatter(content: str) -> list[str]:
+    return [line.rstrip() for line in backmatter_lines(content)]
+
+
+class TestEditBackmatterKinds:
+    def test_backmatter_add_appends_once(self, runner: CliRunner, field_note: Path) -> None:
+        first = edit(runner, field_note, "--backmatter-add", "us=B")
+        second = edit(runner, field_note, "--backmatter-add", "us=B")
+
+        assert first.exit_code == 0, first.output
+        assert second.exit_code == 0, second.output
+        content = field_note.read_text(encoding="utf-8")
+        assert "- us:: A\n- us:: B\n- psd::" in content
+        assert content.count("- us:: B") == 1
+        meta = frontmatter(content)
+        assert meta["title"] == "P"
+        assert meta["type"] == "note"
+        assert not {"us", "psd", "web"} & set(meta)
+
+        third = edit(
+            runner, field_note, "--backmatter-add", "us= B ", "--backmatter-add", "us=C", "--backmatter-add", "web=W"
+        )
+
+        assert third.exit_code == 0, third.output
+        content = field_note.read_text(encoding="utf-8")
+        assert stripped_backmatter(content) == ["- us:: A", "- us:: B", "- us:: C", "- psd::", "- web:: W"]
+        assert "Body." in content.rsplit("\n---\n", 1)[0]
+
+    @pytest.mark.parametrize("value", ["PSD-1", "PSD-2"])
+    def test_backmatter_add_fills_empty_field(self, runner: CliRunner, field_note: Path, value: str) -> None:
+        result = edit(runner, field_note, "--backmatter-add", f"psd={value}")
+
+        assert result.exit_code == 0, result.output
+        content = field_note.read_text(encoding="utf-8")
+        assert f"- psd:: {value}" in content
+        assert "- psd::\n" not in content
+        assert content.count("psd::") == 1
+        assert stripped_backmatter(content) == ["- us:: A", f"- psd:: {value}"]
+
+    @pytest.mark.parametrize(
+        ("items", "gone", "kept", "rules"),
+        [
+            (["--backmatter-del", "psd"], "psd::", ["- us:: A"], 2),
+            (["--backmatter-del", "us"], "us::", ["- psd::"], 2),
+            (["--backmatter-del", "us", "--backmatter-del", "psd"], "::", [], 1),
+        ],
+        ids=["psd", "us", "all-fields"],
+    )
+    def test_backmatter_del_removes_field(
+        self, runner: CliRunner, field_note: Path, items: list[str], gone: str, kept: list[str], rules: int
+    ) -> None:
+        result = edit(runner, field_note, *items)
+
+        assert result.exit_code == 0, result.output
+        content = field_note.read_text(encoding="utf-8")
+        assert gone not in content
+        assert content.count("\n---\n") == rules
+        assert "Body." in content
+        meta = frontmatter(content)
+        assert meta["title"] == "P"
+        assert meta["type"] == "note"
+        assert not {"us", "psd", "web"} & set(meta)
+        if kept:
+            assert stripped_backmatter(content) == kept
+
+    def test_backmatter_set_repeated_key_writes_lines(self, runner: CliRunner, field_note: Path) -> None:
+        result = edit(runner, field_note, "--backmatter", "us=X", "--backmatter", "us=Y", "--backmatter", "us= X ")
+
+        assert result.exit_code == 0, result.output
+        content = field_note.read_text(encoding="utf-8")
+        assert "- us:: X\n- us:: Y" in content
+        assert "- us:: A" not in content
+        assert content.count("- us:: X") == 1
+        assert stripped_backmatter(content) == ["- us:: X", "- us:: Y", "- psd::"]
+
+    @pytest.mark.parametrize(
+        "items",
+        [
+            ["--backmatter-add", "us=B", "--backmatter-del", "psd"],
+            ["--backmatter", "us=X", "--backmatter-add", "us=B"],
+            ["--backmatter", "us=X", "--backmatter-del", "psd"],
+            ["--backmatter-add", "us=B", "-s", "a=b"],
+            ["--title", "X", "--backmatter-del", "psd"],
+        ],
+        ids=["add-del", "set-add", "set-del", "add-set-flag", "title-del"],
+    )
+    def test_two_kinds_of_change_fail(self, runner: CliRunner, field_note: Path, items: list[str]) -> None:
+        before = field_note.read_bytes()
+
+        result = edit(runner, field_note, *items)
+
+        assert result.exit_code == 1
+        assert COMBINE_ERROR in output_text(result)
+        assert field_note.read_bytes() == before
+
+    @pytest.mark.parametrize(
+        ("items", "message"),
+        [
+            (["--backmatter-del", "Psd"], KEY_ERROR.format(key="Psd")),
+            (["--backmatter-del", "us", "--backmatter-del", "Psd"], KEY_ERROR.format(key="Psd")),
+            (["--backmatter-del", "my_key"], KEY_ERROR.format(key="my_key")),
+            (["--backmatter-add", "us"], "invalid --backmatter-add 'us': use key=value"),
+            (["--backmatter-add", "Us=B"], KEY_ERROR.format(key="Us")),
+            (["--backmatter-add", "us=B", "--backmatter-add", "psd= "], VALUE_ERROR.format(key="psd")),
+        ],
+        ids=["del-uppercase", "del-second-bad", "del-underscore", "add-no-equals", "add-bad-key", "add-blank-value"],
+    )
+    def test_invalid_del_key_fails(self, runner: CliRunner, field_note: Path, items: list[str], message: str) -> None:
+        before = field_note.read_bytes()
+
+        result = edit(runner, field_note, *items)
+
+        assert result.exit_code == 1
+        assert message in output_text(result)
+        assert "Traceback" not in result.output
+        assert field_note.read_bytes() == before
