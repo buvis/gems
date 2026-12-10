@@ -1,5 +1,18 @@
 # Assumptions ledger: PRD 00248 bim-date-range-remaining-surfaces
 
+## Open items for the PRD review (recorded 2026-12-10, build session)
+
+Each needs a disposition in the review: fix, backlog PRD (follow-ups gate ship), or reject.
+
+- Out of scope, real bug: `resolve_query_paths` does not catch `FileNotFoundError` from `resolve_query_file` (`src/tools/bim/shared/query_paths.py:50`), so `bim show -Q missing-query` prints a traceback (design Review log).
+- Observation: an imported note dated `9999-12-31T22:59:59+00:00` gets the file name `99991231225959.md`, the UTC wall clock, not Prague local time (task 5 Tess). Likely intended under the UTC-ids branch; confirm.
+- Design decision to confirm: every guard catches any `ValueError` from the format/query call, not only the date-range one (C0); an unrelated query `ValueError` shows its own text.
+- Design question: `-Q`/`-q` range error exits 0 after `console.failure`, while an invalid query uses `panic` (design Review log).
+- Design note: `console.failure`/`console.warning` interpret Rich markup; `f"{path.name}: {exc}"` could carry `[` (PRD 00216 territory).
+- Test cleanups (Pat LOW, tasks 1, 2, 7): `_LATE`/`_NEAR`/`_PRAGUE_RANGE_MESSAGE`/`_note` repeated across test files; `_write_dated_note` in test_format_note and test_import_note; the dense `[ValueError(...), probe][-count:]` at test_format_note.py:328; `_execute_failing_for`/`_preview_text` in both TUI test files.
+- Code duplication (Pat LOW, task 7): the preview guard sits in both `EditNoteApp._update_preview` and `EditScreen._update_preview` (the classes were already full duplicates; the design pins a guard per method).
+- Pre-existing, out of scope: `test_cancel_exits` in tests/tools/bim/tui/test_edit_note.py and test_create_note.py has no assertion; Pyright flags `console.info` at `src/tools/bim/shared/query_presentation.py:180`.
+
 ## 1: Guard CommandShowNote and CommandArchiveNote against the date-range ValueError
 
 - Tess: show output includes the note title, so a title string identifies which note was shown.
@@ -71,6 +84,11 @@
 - Ivan: none.
 - Pat LOW, deferred to the PRD review: the preview guard is duplicated in `EditNoteApp` and `EditScreen` (the two classes were already full duplicates; the design pins a guard per method), and `_execute_failing_for`/`_preview_text` are duplicated across the two TUI test files.
 - Noted, out of scope: the pre-existing `test_cancel_exits` tests in both TUI test files have no assertion (tautology detector).
+
+## 8: Document the date-range error surfaces in bim.rst and finalize the CHANGELOG entry
+
+- Orchestrator (docs-only, written in-session): the "Dates and ids" paragraph names show, format, archive, import and sync (note unchanged; sync stops before Jira), `-Q`/`-q` and the query refresh, the TUI previews, and the web UI actions (HTTP 422). The existing `**bim**:` CHANGELOG line gained the web UI actions; no second line.
+- Exit gate: full suite PASS 10553 FAIL 0 SKIP 17 EXIT 0 at 582e54f0 (`autopilot verify`, isolated env runner); mypy clean on 599 files; pre-commit clean over 4624b935..HEAD.
 
 # Assumptions ledger: PRD 00247 bim-date-range-errors
 
