@@ -122,6 +122,7 @@ Applied 2026-12-10 on `master`, after the report-only pass. Scope: Blocking find
 - B1, B2, B9: not applied. The PRDs are HOLD and `feature/bim-naive-timezone` moves them; the fix is the merge.
 - B3, B6, B7, B8: not applied. Each needs a user decision.
 - Non-blocking findings, Questions, Reshapes, Frontmatter tuning: not applied (out of scope for this pass).
+- Cross-repo [00198], user decision from the engram backlog review of 2026-12-10 (its Blocking 7): attended runbook step 12 now archives `buvis/engram` only after Engram PRD 00028 is done, because that PRD pushes a tag and a branch there and runs its CI. `feature/bim-naive-timezone` does not change 00198 (path-limited `git diff --stat master...feature/bim-naive-timezone` is empty; the unlimited control lists 209 files). Checkers: `ground_prd.py` on 00198 gives 0 blocking; `check_links.py` rows for 00198 are the same 13 before and after.
 
 Checkers after the edits: `check_links.py` has no row for 00208 or 00251 (457 rows in total, exit 1). `ground_prd.py` on the backlog reports 187 blocking rows; six are in 00251 (`BUVIS_FOO_CONNS__JIRA__SERVER`, `BUVIS_FOO_CONNS`, `conns` on l.34-36 and l.61-62), all example names that this report already classes as harmless; none is in 00208. B4 and B5 were text contradictions, not checker rows, so no checker row closed.
 

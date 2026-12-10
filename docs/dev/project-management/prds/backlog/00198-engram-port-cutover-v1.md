@@ -62,7 +62,7 @@ Engram operators and the agent plugins and skills that invoke the command.
   9. Apply the agent-plugins README and agent-skills fallback patches recorded in the rehearsal file, in their own repos.
   10. Write `meta/engram-cutover-verification.md` on master, with the evidence and the exact line `production_cutover: passed`. Write that line only when steps 6 to 8 passed.
   11. Run the Phase 4 QA checkpoint (see Consumers and QA), then resume the agent sessions.
-  12. Archive the `buvis/engram` GitHub repo, so one copy of the code remains. Do this only when you no longer need the rollback. An archived repo stays readable, so the rollback can still install the e413696 tree.
+  12. Archive the `buvis/engram` GitHub repo, so one copy of the code remains. Do this only after Engram PRD 00028 is done: that PRD pushes a tag and a branch to the repo and runs its CI, and an archived repo rejects pushes. Also do it only when you no longer need the rollback. An archived repo stays readable, so the rollback can still install the e413696 tree.
 - **Rollback** (rehearsed in the disposable home and documented next to the runbook):
   - Set `auto_update: false` for buvis-gems first, or the updater undoes the rollback.
   - Reinstall the standalone with `uv tool install --force` from the e413696 tree with explicit pins: `tree-sitter==0.26.1`, `tree-sitter-language-pack==1.25.2`, `sqlite-vec==0.1.9`. `uv tool install` ignores `uv.lock`, and Engram master now pins tree-sitter-language-pack 1.28.0 (buvis/engram ddae2e3), which would change chunk output under the production DB.
