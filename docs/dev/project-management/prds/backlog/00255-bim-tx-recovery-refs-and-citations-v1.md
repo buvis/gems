@@ -1,5 +1,5 @@
 ---
-eligibility: test -f docs/dev/project-management/prds/done/00254-bim-tx-ingest-recovery-hardening-v1.md
+eligibility: test -f docs/dev/project-management/prds/done/00254-bim-tx-ingest-recovery-hardening-v1.md && test -f docs/dev/project-management/prds/done/00252-bim-tx-ingest-git-errors-v1.md
 design: skip
 default_model: opus
 model_tier_rationale: changes the landed check that decides between keeping and rolling back a transaction (a guard on a destructive path); exact code is given, but this code regressed twice in 00153
@@ -9,7 +9,7 @@ model_tier_rationale: changes the landed check that decides between keeping and 
 
 Source: rows raised against PRD 00254 in `docs/dev/project-management/autopilot/deferred/202611291200-deferred.json` (one `design-open-item`, severity high; two `out-of-scope-finding`, severity low), and the open items of `docs/dev/project-management/designs/00254-bim-tx-ingest-recovery-hardening-v1-design.md` (`## Review log`, dispatches 2 and 3). User decisions 2026-12-10: options 5 and 6 of that design doc are closed as documented limits (see Capability: Documented limits). This PRD must be done before `feature/merge-klyreon-to-bim` ships.
 
-Amended 2026-12-10, before planning: the user asked for review row R3 of `docs/dev/project-management/reviews/00254-bim-tx-ingest-recovery-hardening-v1-review-1.md` (a source that grows past the cap between the size check and the first hash) to be fixed, so Capability: Bounded source hash is added; the journal-flag test now uses two journal faults, because with one fault the retry before `b` commits and the old code passes it; the placeholder task of Phase 2 is removed.
+Amended 2026-12-10, before planning: the user asked for review row R3 of `docs/dev/project-management/reviews/00254-bim-tx-ingest-recovery-hardening-v1-review-1.md` (a source that grows past the cap between the size check and the first hash) to be fixed, so Capability: Bounded source hash is added; the journal-flag test now uses two journal faults, because with one fault the retry before `b` commits and the old code passes it; the placeholder task of Phase 2 is removed. The eligibility also waits for PRD 00252, which rewrites the `if not out or not paths` line of `landed_commit` that this PRD's off-HEAD search follows.
 
 ## Overview
 
