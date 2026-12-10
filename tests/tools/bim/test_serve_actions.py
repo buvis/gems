@@ -107,6 +107,24 @@ class TestServeActions:
         assert response.status_code == 200
         assert response.json()["success"] is True
 
+    def test_patch_action_extends_backmatter(self, client: TestClient, tmp_path: Path) -> None:
+        client.app.state.buvis_token = "test-token"
+        note = tmp_path / "zettels" / "note.md"
+        note.write_text("---\ntitle: P\ntype: note\n---\n\n# P\n\nBody.\n\n---\n\n- us:: A\n", encoding="utf-8")
+
+        response = client.post(
+            "/api/actions/patch",
+            json={
+                "file_path": str(note),
+                "args": {"field": "us", "value": "B", "target": "reference_extend"},
+                "row": {},
+            },
+            headers={"X-Buvis-Token": "test-token"},
+        )
+
+        assert response.status_code == 200
+        assert "- us:: A\n- us:: B" in note.read_text(encoding="utf-8")
+
     def test_sync_note_uses_configured_jira_never_the_request_one(self, client: TestClient, tmp_path: Path) -> None:
         client.app.state.buvis_token = "test-token"
         client.app.state.jira_config = {"server": "https://jira.configured.example", "token": "configured"}
