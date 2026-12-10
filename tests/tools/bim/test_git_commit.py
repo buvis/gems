@@ -479,10 +479,11 @@ class TestGitInvocation:
             assert not {"push", "config", "--no-verify"} & set(argv)
             sub = _subcommand(argv)
             if sub in {"ls-files", "status"}:
-                assert call.kwargs["timeout"] == GIT_TIMEOUT_SECONDS
                 assert call.kwargs["env"]["GIT_OPTIONAL_LOCKS"] == "0"
             if sub == "commit":
                 assert call.kwargs.get("timeout") is None
+            else:
+                assert call.kwargs["timeout"] == GIT_TIMEOUT_SECONDS, sub
             if sub in {"add", "commit", "reset", "rm"}:
                 assert not any("target.md" in part for part in argv)
                 assert "target.md" in call.kwargs["input"]
@@ -564,34 +565,35 @@ def _index(root: Path) -> str:
     return git(root, "ls-files", "-s").stdout
 
 
-def _time_out_head_probes(mocker: Any) -> list[list[str]]:
-    """Make every `rev-parse --verify` call time out; return the argv of each one hit."""
+def _time_out_head_probes(mocker: Any) -> list[Any]:
+    """Make every `rev-parse --verify` call time out; return the timeout each one was given."""
     original = subprocess.run
-    probes: list[list[str]] = []
+    timeouts: list[Any] = []
 
     def fake_run(*args: Any, **kwargs: Any) -> Any:
         argv = [str(part) for part in (args[0] if args else kwargs["args"])]
         if "rev-parse" in argv and "--verify" in argv:
-            probes.append(argv)
+            timeouts.append(kwargs.get("timeout"))
             raise subprocess.TimeoutExpired(argv, GIT_TIMEOUT_SECONDS)
         return original(*args, **kwargs)
 
     mocker.patch.object(subprocess, "run", side_effect=fake_run)
-    return probes
+    return timeouts
 
 
 class TestHeadProbe:
     def test_failed_head_probe_is_not_an_unborn_head(self, repo: Path, mocker: Any) -> None:
         sha = _commit_with_needle(repo, "a.md")
         assert landed_commit(repo, "", NEEDLE) == sha
-        probes = _time_out_head_probes(mocker)
+        timeouts = _time_out_head_probes(mocker)
 
         with pytest.raises(GitCommitError) as raised:
             landed_commit(repo, "", NEEDLE)
         mocker.stopall()
 
         assert str(raised.value) == "git rev-parse timed out after 120s"
-        assert probes
+        assert timeouts
+        assert all(timeout == GIT_TIMEOUT_SECONDS for timeout in timeouts)
         assert _head(repo) == sha
 
     def test_unstage_keeps_the_index_when_the_head_probe_fails(self, repo: Path, mocker: Any) -> None:
@@ -601,13 +603,14 @@ class TestHeadProbe:
         git(repo, "add", "a.md", "c.md")
         targets = [repo / "a.md", repo / "c.md"]
         before = _index(repo)
-        probes = _time_out_head_probes(mocker)
+        timeouts = _time_out_head_probes(mocker)
 
         with pytest.raises(GitCommitError, match=r"^git rev-parse timed out after 120s$"):
             unstage_paths(repo, targets)
         mocker.stopall()
 
-        assert probes
+        assert timeouts
+        assert all(timeout == GIT_TIMEOUT_SECONDS for timeout in timeouts)
         assert _index(repo) == before
         unstage_paths(repo, targets)  # control: with a working probe the same call unstages
         assert _status(repo) == {"a.md": " M", "c.md": "??"}
@@ -617,8 +620,9 @@ class TestHeadProbe:
         [
             ("empty-ref", r"^cannot tell an unborn HEAD from a broken branch ref: git symbolic-ref failed: \S"),
             ("tree-id-ref", r"^HEAD names an object that is not a commit$"),
+            ("blob-id-ref", r"^HEAD names an object that is not a commit$"),
         ],
-        ids=["empty-ref", "tree-id-ref"],
+        ids=["empty-ref", "tree-id-ref", "blob-id-ref"],
     )
     def test_broken_branch_ref_is_not_an_unborn_head(
         self, global_config: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, damage: str, message: str
@@ -631,8 +635,13 @@ class TestHeadProbe:
         branch = git(root, "symbolic-ref", "HEAD").stdout.strip()
         ref_file = root / git(root, "rev-parse", "--git-path", branch).stdout.strip()
         assert ref_file.is_file()
-        tree = git(root, "rev-parse", "HEAD^{tree}").stdout.strip()
-        ref_file.write_text("" if damage == "empty-ref" else f"{tree}\n", encoding="utf-8")
+        blob_source = _write(tmp_path / "blob.txt", "not a commit\n")
+        ids = {
+            "empty-ref": "",
+            "tree-id-ref": git(root, "rev-parse", "HEAD^{tree}").stdout.strip() + "\n",
+            "blob-id-ref": git(root, "hash-object", "-w", str(blob_source)).stdout.strip() + "\n",
+        }
+        ref_file.write_text(ids[damage], encoding="utf-8")
         before = _index(root)
 
         with pytest.raises(GitCommitError, match=message):
@@ -642,19 +651,27 @@ class TestHeadProbe:
 
         assert _index(root) == before
 
-    def test_lost_branch_raises_when_the_transaction_began_on_a_commit(self, repo: Path) -> None:
+    def test_lost_branch_raises_when_the_transaction_began_on_a_commit(self, repo: Path, mocker: Any) -> None:
         _seed(repo, "seed.md")
         base = _head(repo)
         landed = _commit_with_needle(repo, "a.md")
         assert landed_commit(repo, base, NEEDLE) == landed
         git(repo, "symbolic-ref", "HEAD", "refs/heads/nowhere")
+        spy = mocker.spy(subprocess, "run")
 
         with pytest.raises(GitCommitError) as from_base:
             landed_commit(repo, base, NEEDLE)
         with pytest.raises(GitCommitError) as from_landed:
             landed_commit(repo, landed, NEEDLE)
+        unborn = landed_commit(repo, "", NEEDLE)
+        calls = list(spy.call_args_list)
+        mocker.stopall()
 
         lost = "when the transaction began and names no commit now"
         assert str(from_base.value) == f"HEAD named commit {base} {lost}"
         assert str(from_landed.value) == f"HEAD named commit {landed} {lost}"
-        assert landed_commit(repo, "", NEEDLE) is None
+        assert unborn is None
+        subcommands = {_subcommand(_argv(call)) for call in calls}
+        assert "symbolic-ref" in subcommands  # the probe that tells unborn apart ran, so its timeout is checked
+        for call in calls:
+            assert call.kwargs["timeout"] == GIT_TIMEOUT_SECONDS, _argv(call)
