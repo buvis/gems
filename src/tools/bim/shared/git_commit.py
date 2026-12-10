@@ -62,7 +62,12 @@ class IndexChangedError(GitCommitError):
 
 
 def _run(
-    root: Path, args: list[str], *, extra_env: dict[str, str] | None = None, stdin: str | None = None
+    root: Path,
+    args: list[str],
+    *,
+    extra_env: dict[str, str] | None = None,
+    stdin: str | None = None,
+    ok_codes: frozenset[int] = frozenset(),
 ) -> subprocess.CompletedProcess[str]:
     index = 0
     while args[index] == "-c":
@@ -92,7 +97,7 @@ def _run(
         raise GitCommitError(f"git {sub} timed out after {GIT_TIMEOUT_SECONDS}s") from exc
     except FileNotFoundError as exc:
         raise GitCommitError("git is not installed") from exc
-    if completed.returncode != 0:
+    if completed.returncode != 0 and completed.returncode not in ok_codes:
         raise GitCommitError(f"git {sub} failed: {completed.stderr.strip()}")
     return completed
 
@@ -158,6 +163,25 @@ def index_blobs(root: Path, paths: Sequence[Path]) -> dict[Path, str]:
     return blobs
 
 
+def _has_head(root: Path) -> bool:
+    """Whether HEAD names a commit; False for an unborn HEAD (a branch that has no ref).
+
+    Raises:
+        GitCommitError: Git timed out, is missing, ``root`` is in no repository, git cannot
+            read the branch ref, or HEAD names an object that is not a commit.
+    """
+    quiet = ["rev-parse", "--verify", "-q"]
+    if _run(root, [*quiet, "HEAD^{commit}"], ok_codes=frozenset({1})).returncode == 0:
+        return True
+    try:
+        _run(root, ["symbolic-ref", "-q", "HEAD"])
+    except GitCommitError as exc:
+        raise GitCommitError(f"cannot tell an unborn HEAD from a broken branch ref: {exc}") from exc
+    if _run(root, [*quiet, "HEAD"], ok_codes=frozenset({1})).returncode == 0:
+        raise GitCommitError("HEAD names an object that is not a commit")
+    return False
+
+
 def head_sha(root: Path) -> str:
     """The HEAD sha of the repository holding ``root``; "" when HEAD is unborn or ``root`` is no repository."""
     try:
@@ -169,13 +193,16 @@ def head_sha(root: Path) -> str:
 def landed_commit(root: Path, since: str, needle: str, paths: Sequence[Path] = ()) -> str | None:
     """The newest commit in ``since..HEAD`` (all of HEAD when ``since`` is "") with a line equal to ``needle``.
 
-    Returns None when there is no such commit, HEAD is unborn, or that commit did not change
-    every one of ``paths``.
+    Returns None when there is no such commit, HEAD is unborn and ``since`` is empty, or that
+    commit did not change every one of ``paths``.
+
+    Raises:
+        GitCommitError: The HEAD probe fails, or HEAD is unborn although ``since`` names a commit.
     """
-    top = _toplevel(root)  # outside a work tree this raises, unlike the unborn-HEAD check below
-    try:
-        _run(root, ["rev-parse", "--verify", "-q", "HEAD"])
-    except GitCommitError:
+    top = _toplevel(root)  # outside a work tree this raises
+    if not _has_head(root):
+        if since:
+            raise GitCommitError(f"HEAD named commit {since} when the transaction began and names no commit now")
         return None
     revision = f"{since}..HEAD" if since else "HEAD"
     grep = f"--grep=^{re.escape(needle)}$"
@@ -228,15 +255,16 @@ def commit_paths(
 
 
 def unstage_paths(root: Path, paths: Sequence[Path]) -> None:
-    """Drop ``paths`` from the index back to HEAD, or out of the index when there is no HEAD yet."""
+    """Drop ``paths`` from the index back to HEAD, or out of the index when there is no HEAD yet.
+
+    Raises:
+        GitCommitError: Git failed. When the HEAD probe fails, no index entry is changed.
+    """
     if not paths:
         return
-    try:
-        _run(root, ["rev-parse", "--verify", "-q", "HEAD"])
-        args = ["reset", "-q", *_FROM_STDIN]
-    except GitCommitError:
-        args = ["rm", "--cached", "-q", "--ignore-unmatch", *_FROM_STDIN]
-    _run(root, args, stdin="\0".join(_pathspecs(paths)))
+    reset = ["reset", "-q", *_FROM_STDIN]
+    remove = ["rm", "--cached", "-q", "--ignore-unmatch", *_FROM_STDIN]
+    _run(root, reset if _has_head(root) else remove, stdin="\0".join(_pathspecs(paths)))
 
 
 __all__ = [
