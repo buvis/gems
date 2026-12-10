@@ -8,6 +8,8 @@ eligibility: "sha=$(git log -1 --first-parent --format=%H origin/master -- docs/
 
 Source: [Engram port plan](../../discovery/00163-engram-port-plan.md#phases-dependency-order) (Phase 3) and [Phase 2](../wip/00196-engram-port-settings-v1.md).
 
+Split 2026-12-10 by the backlog review: the Phase 3 QA release checkpoint is `00259-engram-port-qa-checkpoint-v1.md`, which waits until this PRD is done.
+
 ## Overview
 
 ### Problem Statement
@@ -22,7 +24,6 @@ Operators, Autopilot, catchup skills, Engram plugins and MCP clients.
 
 - The standalone consumer matrix recorded at e413696 matches the Gems adapter in stdout bytes, stderr bytes, exit codes and applicable output artifacts.
 - The internal module entry point exposes every planned branch. The installed console script remains deferred.
-- The Phase 3 QA checkpoint records evidence, promoted PRDs and exact held blockers.
 
 ## Functional Decomposition
 
@@ -59,16 +60,6 @@ Operators, Autopilot, catchup skills, Engram plugins and MCP clients.
 - **Outputs**: Click invocations equivalent to the existing consumer calls.
 - **Behavior**: Use buvis_options, lazy imports and CommandResult boundaries. Keep shared logic in one implementation. Preserve repo-scope diagnostics and byte-exact machine output. Built-in help and Gems global options are additive. Redirect migrated tests to Click where appropriate and preserve their assertions.
 - **Auto-update is not additive**: `buvis_options` runs `updater.check_and_update` on every call. That can mean a network check, `uv cache clean`, `uv tool upgrade` and an `execvp` restart. A failed upgrade writes no back-off (`executor._run_update_locked`), so in the agent sandbox, where the uv tools directory is read-only, every call tries again. `nudge` runs on every agent tool call under a 12-second hook timeout. `mcp` speaks JSON-RPC on stdout. So `engram` never runs the auto-updater for `nudge` or `mcp`. It also skips it for `query`, `status`, `pack`, `harvest`, `index` and `lookup`, which agents call in scripts. The explicit `--update` flag still works. A contract test runs `nudge` and `mcp` with `auto_update: true` and a fake updater, and asserts that the updater is never called.
-
-### Capability: QA release checkpoint
-
-#### Feature: Phase 3 readiness
-
-- **Description**: Review held QA PRDs 00185 and 00187–00195 against landed code.
-- **Inputs**: Held PRDs, builds, compatibility records and prerequisite results.
-- **Outputs**: Commit/evidence references, promoted IDs and exact blockers.
-- **Behavior**: Re-check premises before changing lifecycle or links. Move only ready PRDs to backlog, update their status and repair affected links. Keep 00186 on hold through the Phase 4 database checks. Keep 00195 on hold until the Phase 4 tool docs exist. Any newly resolved prerequisite also triggers a downstream checkpoint.
-- **Ordering after promotion**: Autopilot picks the lowest backlog number first. Without a gate, every promoted QA PRD (00185, 00187–00194) runs before 00198, so the cutover would prove a changed build rather than e413696 parity. Give each promoted PRD this `eligibility:` line, which opens only after the attended production cutover: `git show origin/master:docs/dev/project-management/meta/engram-cutover-verification.md | grep -qx 'production_cutover: passed'`. Record the reason in the handoff. A PRD may skip the gate only when the handoff explains why it cannot change the cutover checks (status DB bytes, pack, MCP, nudge, executable).
 
 ## Structural Decomposition
 
@@ -109,28 +100,6 @@ tests/tools/engram/test_query.py  # Click adapter
 tests/tools/engram/test_repo_memory.py  # Click adapter
 tests/tools/engram/test_smoke.py  # Click adapter
 tests/tools/engram/test_store.py  # Click adapter
-docs/dev/project-management/discovery/00161-engram-qa-handoff.md  # QA release checkpoint
-CHANGELOG.md  # QA release checkpoint
-docs/dev/project-management/prds/hold/00185-engram-verify-embedding-model-identity-v1.md  # conditional QA move
-docs/dev/project-management/prds/backlog/00185-engram-verify-embedding-model-identity-v1.md  # conditional QA move destination
-docs/dev/project-management/prds/hold/00187-engram-validate-repository-registry-v1.md  # conditional QA move
-docs/dev/project-management/prds/backlog/00187-engram-validate-repository-registry-v1.md  # conditional QA move destination
-docs/dev/project-management/prds/hold/00188-engram-bound-indexing-to-repositories-v1.md  # conditional QA move
-docs/dev/project-management/prds/backlog/00188-engram-bound-indexing-to-repositories-v1.md  # conditional QA move destination
-docs/dev/project-management/prds/hold/00189-engram-unify-worktree-source-identity-v1.md  # conditional QA move
-docs/dev/project-management/prds/backlog/00189-engram-unify-worktree-source-identity-v1.md  # conditional QA move destination
-docs/dev/project-management/prds/hold/00190-engram-exclude-worktree-self-matches-v1.md  # conditional QA move
-docs/dev/project-management/prds/backlog/00190-engram-exclude-worktree-self-matches-v1.md  # conditional QA move destination
-docs/dev/project-management/prds/hold/00191-engram-protect-store-write-lifecycle-v1.md  # conditional QA move
-docs/dev/project-management/prds/backlog/00191-engram-protect-store-write-lifecycle-v1.md  # conditional QA move destination
-docs/dev/project-management/prds/hold/00192-engram-sanitize-retrieved-context-v1.md  # conditional QA move
-docs/dev/project-management/prds/backlog/00192-engram-sanitize-retrieved-context-v1.md  # conditional QA move destination
-docs/dev/project-management/prds/hold/00193-engram-isolate-malformed-input-failures-v1.md  # conditional QA move
-docs/dev/project-management/prds/backlog/00193-engram-isolate-malformed-input-failures-v1.md  # conditional QA move destination
-docs/dev/project-management/prds/hold/00194-engram-reject-imports-in-migrated-memory-v1.md  # conditional QA move
-docs/dev/project-management/prds/backlog/00194-engram-reject-imports-in-migrated-memory-v1.md  # conditional QA move destination
-docs/dev/project-management/prds/hold/00195-engram-correct-operating-documentation-v1.md  # conditional QA move
-docs/dev/project-management/prds/backlog/00195-engram-correct-operating-documentation-v1.md  # conditional QA move destination
 ```
 
 ### Module: Consumer baseline
@@ -147,12 +116,6 @@ docs/dev/project-management/prds/backlog/00195-engram-correct-operating-document
 - **Exports**: The internal Click CLI and module launcher.
 - New symbols: `__main__.py`
 
-### Module: QA release checkpoint
-
-- **Maps to capability**: QA release checkpoint
-- **Responsibility**: Audit prerequisites and move only verified-ready held PRDs.
-- **Exports**: Updated QA handoff and prerequisite evidence.
-
 ## Dependency Graph
 
 ### Foundation Layer (Phase 0)
@@ -165,7 +128,7 @@ docs/dev/project-management/prds/backlog/00195-engram-correct-operating-document
 
 ### Integration Layer (Phase 2)
 
-- **QA release checkpoint**: Depends on Click adapter and Consumer baseline.
+No module. The QA release checkpoint is PRD 00259, which depends on this PRD.
 
 ## Implementation Phases
 
@@ -192,11 +155,9 @@ docs/dev/project-management/prds/backlog/00195-engram-correct-operating-document
 
 ### Phase 2: Integration
 
-**Goal**: Complete the Phase 3 QA checkpoint.
+**Goal**: Run the full gate once, after the Phase 1 tasks.
 
-**Tasks**:
-
-- [ ] Check the held QA prerequisites and update the tracked handoff (depends on: Phase 1) - Acceptance: each applicable held ID is either promoted with evidence or recorded with its exact blocker. 00186 and 00195 stay held. Each promoted PRD carries the post-cutover `eligibility:` line or a recorded exemption. `git diff --check` passes and moved PRD paths resolve.
+**Tasks**: none. The Phase 3 QA checkpoint is PRD 00259.
 
 **Exit Criteria**: Run the Engram pytest suite with a temporary home and store, Ruff lint and format on the changed Python paths, mypy on src/lib and src/tools, and the affected development checks once. Require the Gems Ubuntu/macOS Engram matrix (Python 3.11–3.15).
 
@@ -212,5 +173,4 @@ docs/dev/project-management/prds/backlog/00195-engram-correct-operating-document
 
 - Golden over-normalization: limit normalization to fixture-defined temporary roots and the listed parity exceptions.
 - Circular goldens: fixtures generated from the Gems port would prove nothing. The provenance header and capture script prevent that.
-- QA drift: document compatibility exceptions before moving an affected held PRD.
-- Review record: [Engram port backlog review 2026-11-29](../../reviews/engram-port-backlog-review-2026-11-29.md) (H4, M1, M2, M3, M5, M9).
+- Review record: [Engram port backlog review 2026-11-29](../../reviews/engram-port-backlog-review-2026-11-29.md) (H4, M1, M2, M3, M5; M9 moved with the QA checkpoint to PRD 00259).
