@@ -74,7 +74,7 @@ def resolve_query_paths(
     try:
         rows = QueryZettelsUseCase(repo, get_evaluator()).execute(spec)
     except ValueError as exc:
-        console.failure(str(exc))
+        console.panic(str(exc))
         return None
 
     if not rows:

@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, call
 
 import pytest
+from bim.cli import cli
 from bim.dependencies import parse_query_string
 from bim.shared.query_paths import resolve_query_paths
 from bim.shared.query_presentation import _finish_refresh
@@ -12,6 +13,7 @@ from buvis.pybase.zettel.application.use_cases.query_zettels_use_case import Que
 from buvis.pybase.zettel.domain.value_objects.query_spec import QueryColumn, QuerySource, QuerySpec
 from buvis.pybase.zettel.infrastructure.query.expression_engine import python_eval
 from buvis.pybase.zettel.naive_timezone import set_naive_timezone
+from click.testing import CliRunner
 
 from tests.tools.bim.date_range_cases import DATE_RANGE, DATE_RANGE_THREE_ZONES, date_zettel
 
@@ -53,7 +55,7 @@ class TestResolveQueryPathsDateRange:
             repo = _repo(*whens)
             paths, console, _ = _resolve(mocker, repo)
             assert paths is None
-            assert console.mock_calls == [call.failure(message)]
+            assert console.mock_calls == [call.panic(message)]
             repo.find_all.assert_called_once()
 
     def test_query_paths_date_range_reports_any_query_value_error_text(self, mocker) -> None:
@@ -61,7 +63,15 @@ class TestResolveQueryPathsDateRange:
         repo.find_all.side_effect = ValueError("some other text")
         paths, console, _ = _resolve(mocker, repo)
         assert paths is None
-        assert console.mock_calls == [call.failure("some other text")]
+        assert console.mock_calls == [call.panic("some other text")]
+
+    def test_query_selection_value_error_exits_one(self, mocker) -> None:
+        repo = MagicMock()
+        repo.find_all.side_effect = ValueError("some other text")
+        mocker.patch("bim.shared.query_paths.get_repo", return_value=repo)
+        result = CliRunner().invoke(cli, ["show", "-q", QUERY])
+        assert result.exit_code == 1
+        assert "some other text" in result.output
 
     @DATE_RANGE
     def test_query_paths_date_range_near_miss_returns_every_path(
