@@ -29,9 +29,9 @@ Generated: 2026-12-05 (catchup: bugfix/empty-path-setting, autopilot batch 20261
 
 ### feature/bim-source-links (worktree `~/git/src/worktrees/gems/feature-bim-source-links`), batch 202612102115
 - [x] 00249-bim-skill-source-links-v1 (1 cycle, lane solo, design skip): docs-only — amends the `manage-bim` skill to require source links in note backmatter and to document that `bim format` prints unless `-o` is given; test pins the skill's source-link/format rules and `bim format`'s batch `-o` behaviour. Review converged (lane_reviewed), nothing deferred.
-- [ ] 00250-bim-backmatter-flags-v1 — queued next on this branch per PRD 00249's follow-up.
+- [x] 00250-bim-backmatter-flags-v1 (1 cycle, lane full): review converged, 26 findings (0 critical/high), 25 single-voice discarded, 1 medium swept via Tail sweep; nothing deferred.
 
-Observations: solo lane (docs/test-only PRD) ran one zero-context review pass per PRD 00205 routing; no production/security diff, so no escalation to the full gate.
+Observations: solo lane (docs/test-only PRD) ran one zero-context review pass per PRD 00205 routing; no production/security diff, so no escalation to the full gate. 00250 ran the full lane/cycle with a Tail sweep for the one swept medium finding.
 
 ### bugfix/empty-path-setting (worktree `~/git/src/worktrees/gems/bugfix-empty-path-setting`), batch 202611291445
 - [x] 00158-empty-path-setting-uses-cwd-v1 (1 cycle, lane full, design skip): `BimSettings` rejects an empty/whitespace `path_*` value (env, YAML, direct) with `must not be empty; give a directory, or unset BUVIS_BIM_<FIELD>`. fctracker `transactions_dir` deliberately unchanged (empty default means "not configured"). Branch forked from master `dd7acbf5`. Review converged, 0 critical/high, 8 medium/low discarded (ledger in `reviews/00158-…-ledger.json`); nothing deferred. Suite 9269 passed, 17 skipped at 2d86b01d.
