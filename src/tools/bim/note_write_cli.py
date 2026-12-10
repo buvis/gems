@@ -147,17 +147,11 @@ def create_note(
 
     settings = get_settings(ctx, BimSettings)
     from bim.params.create_note import CreateNoteParams
-    from bim.shared.edit_helpers import split_pairs
 
-    try:
-        extra_answers = split_pairs(answer, "--answer")
-        backmatter_pairs = split_pairs(backmatter, "--backmatter")
-    except ValueError as exc:
-        if as_json:
-            _fail_json(ctx, str(exc))
-        else:
-            console.panic(str(exc))
+    pairs = _split_create_pairs(ctx, answer, backmatter, as_json=as_json)
+    if pairs is None:
         return
+    extra_answers, backmatter_pairs = pairs
     params = CreateNoteParams(
         zettel_type=zettel_type,
         title=title,
@@ -170,6 +164,25 @@ def create_note(
         link_contacts=link_contacts,
     )
     _dispatch_create(settings, ctx, params, body_file, summary_file, as_json=as_json)
+
+
+def _split_create_pairs(
+    ctx: click.Context,
+    answer: tuple[str, ...],
+    backmatter: tuple[str, ...],
+    *,
+    as_json: bool,
+) -> tuple[dict[str, str], dict[str, str]] | None:
+    from bim.shared.edit_helpers import split_pairs
+
+    try:
+        return split_pairs(answer, "--answer"), split_pairs(backmatter, "--backmatter")
+    except ValueError as exc:
+        if as_json:
+            _fail_json(ctx, str(exc))
+        else:
+            console.panic(str(exc))
+        return None
 
 
 def _dispatch_create(
@@ -343,17 +356,10 @@ def edit_note(
     backmatter: tuple[str, ...],
     **kwargs: Any,
 ) -> None:
-    from bim.shared.edit_helpers import build_edit_changes, check_backmatter, split_pairs
-
-    try:
-        changes = build_edit_changes(kwargs, extra_sets)
-        links = check_backmatter(split_pairs(backmatter, "--backmatter"))
-    except ValueError as exc:
-        console.panic(str(exc))
+    parsed = _parse_edit_changes(kwargs, extra_sets, backmatter)
+    if parsed is None:
         return
-    if links and changes:
-        console.panic("--backmatter cannot be combined with other changes; run bim edit twice")
-        return
+    changes, links = parsed
 
     resolved = resolve_paths(ctx, paths, query_file, query_string)
     if resolved is None:
@@ -385,6 +391,25 @@ def edit_note(
     cmd = CommandEditNote(params=params, repo=get_repo())
     result = cmd.execute()
     console.report_result(result, failure_msg="Edit failed", exit_on_failure=True)
+
+
+def _parse_edit_changes(
+    kwargs: dict[str, Any],
+    extra_sets: tuple[str, ...],
+    backmatter: tuple[str, ...],
+) -> tuple[dict[str, Any], dict[str, str]] | None:
+    from bim.shared.edit_helpers import build_edit_changes, check_backmatter, split_pairs
+
+    try:
+        changes = build_edit_changes(kwargs, extra_sets)
+        links = check_backmatter(split_pairs(backmatter, "--backmatter"))
+    except ValueError as exc:
+        console.panic(str(exc))
+        return None
+    if links and changes:
+        console.panic("--backmatter cannot be combined with other changes; run bim edit twice")
+        return None
+    return changes, links
 
 
 @click.command("archive", help="Archive zettel(s): set processed + move to archive dir")
