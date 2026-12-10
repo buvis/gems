@@ -285,7 +285,7 @@ def move_writes(
             return {}, f"{rel}: unparseable note cites it"
     for rel, snap in snapshots.items():
         lines = [line for line in snap.raw.decode("utf-8").split("\n") if line.startswith(SOURCE_LINE)]
-        if len(lines) > 1 and any(old in line for line in lines):
+        if len(lines) > 1 and old in sources(snap.note.data):
             return {}, f"{rel}: cites it on one of several {SOURCE_LINE} lines"
     citing = {rel: snap for rel, snap in snapshots.items() if old in sources(snap.note.data)}
     blocked = blocked_targets(top, paths, citing)
