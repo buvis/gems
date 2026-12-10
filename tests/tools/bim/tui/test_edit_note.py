@@ -140,6 +140,7 @@ class TestEditNoteApp:
             await pilot.pause()
             await pilot.press("escape")
             await pilot.pause()
+        assert app.return_code == 0
 
     @pytest.mark.anyio
     async def test_save_failure_notifies_error_severity(self, mocker):
