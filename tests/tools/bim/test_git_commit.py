@@ -404,6 +404,20 @@ class TestCommitPaths:
         assert _count(repo) == before + 1
         assert _commit_files(repo, _head(repo)) == ["t.md"]
 
+    def test_commit_paths_names_a_path_missing_from_expected(self, repo: Path, mocker: Any) -> None:
+        _seed(repo, "a.md")
+        a, target = repo / "a.md", _write(repo / "t.md")
+        head = _head(repo)
+        reads = mocker.patch("bim.shared.git_commit.index_blobs")
+
+        with pytest.raises(GitCommitError) as raised:
+            commit_paths(repo, [a, target], "feat: t", BIM_GIT_IDENTITY, expected={a: frozenset({None})})
+
+        assert str(raised.value) == f"no expected index entry for {target}"
+        reads.assert_not_called()
+        assert _head(repo) == head
+        assert _status(repo) == {"t.md": "??"}
+
 
 class TestUnstagePaths:
     def test_with_head_unstages_only_the_given_paths(self, repo: Path) -> None:
