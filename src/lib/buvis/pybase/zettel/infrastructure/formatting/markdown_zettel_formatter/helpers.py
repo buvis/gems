@@ -177,10 +177,10 @@ def format_reference(reference: dict[str, Any]) -> str:
 
     for key, value in reference.items():
         for item in value if isinstance(value, list) and value else [value]:
-            if item:
-                formatted_reference += f"- {key}:: {str(item).lstrip()}\n"
-            else:
+            if item is None or item == "":
                 formatted_reference += f"- {key}::\n"
+            else:
+                formatted_reference += f"- {key}:: {str(item).lstrip()}\n"
 
     return formatted_reference.rstrip()
 

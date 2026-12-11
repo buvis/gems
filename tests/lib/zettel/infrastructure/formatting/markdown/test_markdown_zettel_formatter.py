@@ -192,6 +192,20 @@ second:
         assert parsed.reference["parent"] == "[[100]]"
         assert parsed.reference["related"] == "[[200]]"
 
+    def test_reference_list_preserves_falsy_non_empty_values(self) -> None:
+        data = ZettelData(
+            metadata={"title": "Falsy values"},
+            sections=[],
+            reference={"flag": [0, False, "A"]},
+        )
+
+        formatted = MarkdownZettelFormatter.format(data)
+
+        assert "- flag:: 0\n" in formatted
+        assert "- flag:: False\n" in formatted
+        assert "- flag:: A" in formatted
+        assert "- flag::\n" not in formatted
+
     def test_repeated_reference_key_round_trips_as_lines(self) -> None:
         note = "---\ntitle: P\n---\n\n# P\n\n---\n\n- us:: A\n- us:: B\n- psd::\n"
         parsed = MarkdownZettelFileParser.parse(note)
