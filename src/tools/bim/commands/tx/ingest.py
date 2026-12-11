@@ -14,6 +14,7 @@ from bim.commands.tx.shared.pipeline import IngestContext, IngestRun, run_ingest
 from bim.commands.tx.shared.sources import SourcePathError, file_for_path
 from bim.commands.tx.shared.staging import ApplyError, RecordPendingError
 from bim.commands.tx.shared.state import StateError
+from bim.shared.git_commit import GitCommitError
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -126,8 +127,10 @@ class CommandTxIngest:
         except LockBusyError:
             warning = f"another bim tx run holds the lock: {lock_path(self._paths)}"
             return CommandResult(success=True, output="nothing done", warnings=[warning])
+        except GitCommitError as exc:
+            return CommandResult(success=False, error=f"git failed: {exc}")
         except (StateError, ApplyError, RecordPendingError) as exc:
             return CommandResult(success=False, error=str(exc))
         except OSError as exc:
-            return CommandResult(success=False, error=f"cannot use the tx state dir: {exc}")
+            return CommandResult(success=False, error=f"filesystem error: {exc}")
         return _report(run)

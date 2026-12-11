@@ -246,6 +246,9 @@ def commit_paths(
     if not paths:
         raise GitCommitError("commit requires at least one path")
     if expected is not None:
+        missing = [path for path in paths if path not in expected]
+        if missing:
+            raise GitCommitError(f"no expected index entry for {missing[0]}")
         staged = index_blobs(root, paths)
         changed = [str(path) for path in paths if staged.get(_nfc(path.resolve())) not in expected[path]]
         if changed:

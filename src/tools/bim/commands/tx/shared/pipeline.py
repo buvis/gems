@@ -244,7 +244,11 @@ def _move(runner: _Runner, move: Move) -> None:
         return
     snapshots, warnings = read_snapshots(ctx.paths)
     runner.warn(warnings)
-    writes, why = move_writes(ctx.top, ctx.paths, snapshots, old, new)
+    try:
+        writes, why = move_writes(ctx.top, ctx.paths, snapshots, old, new)
+    except GitCommitError as exc:
+        journal.skipped.append(f"skipped move: {old} (git failed: {exc})")
+        return
     if why is not None:
         journal.skipped.append(f"skipped move: {old} ({why})")
         return
