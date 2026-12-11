@@ -206,6 +206,22 @@ second:
         assert "- flag:: A" in formatted
         assert "- flag::\n" not in formatted
 
+        parsed = MarkdownZettelFileParser.parse(formatted)
+
+        assert parsed.reference["flag"] == [0, False, "A"]
+
+    def test_reference_empty_list_still_writes_empty_slot(self) -> None:
+        data = ZettelData(
+            metadata={"title": "Empty list"},
+            sections=[],
+            reference={"related": []},
+        )
+
+        formatted = MarkdownZettelFormatter.format(data)
+
+        assert "- related::\n" in formatted
+        assert "[]" not in formatted
+
     def test_repeated_reference_key_round_trips_as_lines(self) -> None:
         note = "---\ntitle: P\n---\n\n# P\n\n---\n\n- us:: A\n- us:: B\n- psd::\n"
         parsed = MarkdownZettelFileParser.parse(note)
