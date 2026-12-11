@@ -2962,3 +2962,24 @@
 {"id":"6f137ce3","ended_at":1796928647,"elapsed_s":18,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1796929002,"phase":"done","prd":"00248-bim-date-range-remaining-surfaces-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1796929010,"phase":"done","prd":"00248-bim-date-range-remaining-surfaces-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1796970235,"phase":"build","prd":"00252-bim-tx-ingest-git-errors-v1.md"}
+{"id":"4a3180cf","kind":"fast-track:tess","task":"00252-bim-tx-ingest-git-errors-v1-c1","queued_at":1796970290,"prompt_bytes":101861}
+{"id":"4a3180cf","ended_at":1796970384,"elapsed_s":94,"outcome":"ok","detail":null}
+{"id":"37a4695e","kind":"fast-track:ivan","task":"00252-bim-tx-ingest-git-errors-v1-c1","queued_at":1796970395,"prompt_bytes":57589}
+{"id":"37a4695e","ended_at":1796970439,"elapsed_s":44,"outcome":"ok","detail":null}
+{"id":"c4c593ce","kind":"fast-track:fanout","task":"00252-bim-tx-ingest-git-errors-v1-c1","queued_at":1796970527,"prompt_bytes":6253}
+{"id":"c444711a","kind":"fast-track:blake","task":"00252-bim-tx-ingest-git-errors-v1-c1","queued_at":1796970528,"prompt_bytes":8845}
+{"id":"a9aad976","kind":"fast-track:eve","task":"00252-bim-tx-ingest-git-errors-v1-c1","queued_at":1796970529,"prompt_bytes":3897}
+{"id":"ed69e1c5","kind":"fast-track:bob","task":"00252-bim-tx-ingest-git-errors-v1-c1","queued_at":1796970530,"prompt_bytes":8613}
+{"id":"f8f6b6d4","kind":"fast-track:carl","task":"00252-bim-tx-ingest-git-errors-v1-c1","queued_at":1796970531,"prompt_bytes":6609}
+{"id":"c4c593ce","ended_at":1796970535,"elapsed_s":8,"outcome":"error","detail":"Workflow tool not authorized without explicit user opt-in; using alice subagent"}
+{"id":"97fc7c7f","kind":"fast-track:alice","task":"00252-bim-tx-ingest-git-errors-v1-c1","queued_at":1796970536,"prompt_bytes":6253}
+{"id":"c444711a","ended_at":1796970586,"elapsed_s":58,"outcome":"ok","detail":null}
+{"id":"ed69e1c5","ended_at":1796970591,"elapsed_s":61,"outcome":"ok","detail":null}
+{"id":"97fc7c7f","ended_at":1796970597,"elapsed_s":61,"outcome":"ok","detail":null}
+{"id":"f8f6b6d4","ended_at":1796970643,"elapsed_s":112,"outcome":"error","detail":"codex sandbox failed to initialize twice; no review"}
+{"id":"ed69e1c5","ended_at":1796970758,"elapsed_s":228,"outcome":"ok","detail":null}
+{"id":"ed69e1c5","ended_at":1796970764,"elapsed_s":234,"outcome":"error","detail":"codex sandbox failed to initialize twice; no review (correction: earlier closes of bob and carl rows were swapped)"}
+{"id":"f8f6b6d4","ended_at":1796970764,"elapsed_s":233,"outcome":"ok","detail":"gemini reported; correction of swapped close"}
+{"id":"a9aad976","ended_at":1796971300,"elapsed_s":771,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"done","edge":"leave","at":1796971693,"phase":"done","prd":"00252-bim-tx-ingest-git-errors-v1.md"}
