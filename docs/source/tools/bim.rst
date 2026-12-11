@@ -134,7 +134,7 @@ Options:
   ``[\w-]+(/[\w-]+)*`` and must not be purely numeric, otherwise the command
   fails and nothing is written.
 - ``-a, --answer TEXT`` — template answer as ``key=value`` (repeatable)
-- ``--backmatter TEXT`` — backmatter link as ``key=value``, written as ``- key:: value`` (repeatable)
+- ``--backmatter TEXT`` — backmatter link as ``key=value``, written as ``- key:: value`` (repeatable); a repeated key writes one line per value
 - ``--body-file PATH`` — Markdown appended to the template's body section;
   ``-`` reads stdin
 - ``--source PATH`` — a Markdown file inside ``<vault>/inbox/`` to convert: a
@@ -408,7 +408,11 @@ Options:
 - ``--processed / --no-processed`` — processed flag
 - ``--publish / --no-publish`` — publish flag
 - ``-s, --set TEXT`` — arbitrary ``key=value`` metadata (repeatable)
-- ``--backmatter TEXT`` — add or replace a backmatter link as ``key=value`` (repeatable); not combinable with other changes
+- ``--backmatter TEXT`` — set a backmatter field as ``key=value`` and replace its values; repeat a key for several values
+- ``--backmatter-add TEXT`` — add a value to a backmatter field as ``key=value``; a value the field already holds is skipped
+- ``--backmatter-del TEXT`` — remove a backmatter field by key (repeatable)
+
+One call makes one kind of change: ``--backmatter``, ``--backmatter-add``, ``--backmatter-del`` or the frontmatter options.
 
 bim format
 ~~~~~~~~~~

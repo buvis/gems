@@ -182,12 +182,17 @@ class TestBimSkill:
         assert "Never hand-write the rule into `--body-file`" in text
         assert "A key the template does not ask for fails with `template '<name>' has no question '<key>'`." in text
         assert "bim edit PATH --backmatter web=https://example.com/post" in text
-        assert (
-            "`--backmatter` adds or replaces backmatter lines; `-s` writes frontmatter. Run them as separate calls."
-            in text
-        )
+        assert "`--backmatter key=value` sets a backmatter field and replaces its values." in text
         assert "Backmatter: on `note`, end the `--body-file` with a line `---`" not in text
         assert "other templates have no `web` answer" not in text
+
+    def test_skill_teaches_backmatter_add_and_del(self, runner) -> None:
+        result = runner.invoke(cli, ["--skill"])
+        assert result.exit_code == 0
+        text = " ".join(result.output.split())
+        assert "`--backmatter-add key=value` adds a value that the field does not hold yet" in text
+        assert "`--backmatter-del key` removes the field" in text
+        assert "Use one kind of change per call" in text
 
     def test_skill_says_format_without_output_changes_nothing(self, runner) -> None:
         result = runner.invoke(cli, ["--skill"])
