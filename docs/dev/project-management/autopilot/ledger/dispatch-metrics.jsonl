@@ -2433,3 +2433,11 @@
 {"id":"82f9c0af","kind":"pat","task":"5","queued_at":1796970711,"prompt_bytes":13536}
 {"id":"82f9c0af","ended_at":1796970735,"elapsed_s":24,"outcome":"error","detail":"sonnet-run.sh keychain refresh failed twice; rerouted to Agent"}
 {"kind":"handoff","site":"build","edge":"leave","at":1796970815,"phase":"review","prd":"00256-bim-backmatter-operations-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1796970945,"phase":"review","prd":"00256-bim-backmatter-operations-v1.md"}
+{"id":"44b07113","kind":"bob","task":"review-00256-c1","queued_at":1796971118,"prompt_bytes":13251}
+{"id":"3aefabe2","kind":"carl","task":"review-00256-c1","queued_at":1796971118,"prompt_bytes":6630}
+{"id":"44b07113","ended_at":1796971495,"elapsed_s":377,"outcome":"ok","detail":null}
+{"id":"3aefabe2","ended_at":1796971498,"elapsed_s":380,"outcome":"ok","detail":null}
+{"id":"44b07113","ended_at":1796971697,"elapsed_s":579,"outcome":"ok","detail":null}
+{"id":"3aefabe2","ended_at":1796971697,"elapsed_s":579,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1796971741,"phase":"review","prd":"00256-bim-backmatter-operations-v1.md"}

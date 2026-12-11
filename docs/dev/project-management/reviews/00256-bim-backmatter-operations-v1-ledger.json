@@ -1,0 +1,74 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "The serve `patch` action with `target: reference_extend` skips the CLI's `check_backmatter` rules (one line, no empty value). `_extend` appends an empty or `None` value as given, so extending `us: A` with `\"\"` writes an extra empty `- us::` line. The existing `reference` target has the same gap, so this is not new. The PRD scopes API validation out, so record it as a backlog note only.",
+    "file": "src/lib/buvis/pybase/zettel/application/use_cases/update_zettel_use_case.py:49",
+    "reason": "Out of PRD 00256 scope: the PRD scopes API-boundary validation out and prescribes the use-case code verbatim; the same gap pre-exists on the shipped `reference` target, so it is not introduced here. Deferred to batch end as a backlog note."
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`_extend` rebuilds the set of stripped values for every incoming item. Build it once and update it after each append.",
+    "file": "src/lib/buvis/pybase/zettel/application/use_cases/update_zettel_use_case.py:49",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The duplicate-add test reads the note only after both calls. Compare the bytes before and after the second call to prove the retry leaves the note unchanged.",
+    "file": "tests/tools/bim/test_edit_note_backmatter.py:224",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The serve test covers extension. Add a real patch test for deletion that confirms the named field disappears and another field stays.",
+    "file": "tests/tools/bim/test_serve_actions.py:110",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Fail-first replay found 3 formatter cases that pass on the base revision. They cover existing scalar and empty-list output.",
+    "file": "tests/lib/zettel/infrastructure/formatting/markdown/test_markdown_zettel_formatter.py:232",
+    "reason": "single-voice; and Bob's own KNOWN bucket judges these deliberate compatibility arms for scalar and empty-list output, which the PRD requires"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Fail-first replay found 18 touched edit cases that pass on the base revision. Keep the existing validation cases in their original test and put the new regressions in a separate test.",
+    "file": "tests/tools/bim/test_edit_note_backmatter.py:206",
+    "reason": "single-voice; the replayed cases are the PRD's own pre-existing validation parametrizations, which pass at base by design"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`format_reference` tests `if item:`, so a falsy but real item (an integer `0` or `False`, which the parser produces for `- n:: 0`) is written back as `- n::` and the value is lost on save. This already happened for scalars before the diff, and the PRD pins this exact code. The new list loop extends it to list items, and no test pins the `0` case. Consider `item not in (None, \"\")` as a follow-up PRD, not as rework here.",
+    "file": "src/lib/buvis/pybase/zettel/infrastructure/formatting/markdown_zettel_formatter/helpers.py:180",
+    "reason": "single-voice, and a duplicate of R2 at the same file and line; the defect itself is fixed as R2 rather than dropped"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Two new parametrized cases of `test_edit_bad_backmatter_fails_and_leaves_file` (\"repeated-key-multiline-second\" and \"repeated-key-carriage-return-third\") pass against the pre-change code, because last-wins also hits the bad value. They guard validation but do not prove the new collect behavior. The other two new cases do prove it, so no rework is needed.",
+    "file": "tests/tools/bim/test_edit_note_backmatter.py:178",
+    "reason": "single-voice; the reviewer who raised it also concludes no rework is needed"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Both dispatch metrics files exceed the 800-line limit and this change adds 46 lines to each.",
+    "file": "docs/dev/project-management/autopilot/dispatch-metrics.jsonl:2391",
+    "reason": "single-voice; `dispatch-metrics.jsonl` is append-only autopilot telemetry, not source, so the 800-line source limit does not apply"
+  }
+]
