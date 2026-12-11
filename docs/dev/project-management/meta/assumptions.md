@@ -1,3 +1,63 @@
+# Assumptions ledger: PRD 00256 (bim backmatter operations)
+
+## 1: Write a list backmatter value as one line per item in format_reference
+
+Tess:
+- The pinned round-trip test also asserts that a second parse and format gives the same text ("parse then format is stable").
+- `- psd::` covers the empty-value case; no separate empty-list case in the pinned test.
+- (strengthen) The parser reads `- n:: 2` as the integer 2, and keeps `it's`, `say "hi"` and `a', 'b` unchanged when they repeat a key.
+- (strengthen) A plain `None` value writes `- plain::` and a plain 7 writes `- num:: 7` (current behavior, kept).
+- (strengthen) A one-item list cannot come from the parser (one line gives a plain value), so that case builds `ZettelData` directly.
+
+Ivan: the CHANGELOG bullet goes at the end of the existing `### Fixed` list.
+
+Orchestrator: Devon passed all 36 tests with 8 wrong versions (key-name check, two-item lists only, sorting, dedup, list keys first, empty list or `None` item, a fixed return string, slicing the printed list). Tess strengthened all 8 in one pass (two parametrized tests, 13 cases); red-check 11 failed, then 49 passed. Pat's one LOW is left for the PRD-level review: `if item:` treats `0` and `False` as empty, so `- n:: 0` is written back as `- n::`; scalars already did this, and the PRD contract pins this code. Noted, out of scope (Tess): the formatter writes two extra blank lines before `# P` for a note with no blank line after the frontmatter; stable across round trips.
+
+## 2: Add reference_extend and reference_delete targets to UpdateZettelUseCase
+
+Tess:
+- `zettel.get_data()` returns the same `ZettelData` on each call, so setting `.reference` on it is what the use case sees.
+- A field with two or more values compares as a Python list, in order.
+- (strengthen) A list added to a missing key is stored as a list in its order (`["T", "U"]`).
+- (strengthen) An empty slot that `changes` does not name stays `None`.
+- (strengthen) Delete keeps the order of the fields it does not remove (the contract does not say this for delete).
+- (strengthen) Whether a stored value keeps surrounding spaces is not tested; the contract says only how values compare.
+
+Ivan: none.
+
+Orchestrator: Devon passed all 8 tests with 5 wrong versions (9 weak points: hardcoded results, existing values dropped, a single value overwriting a filled field, delete of empty slots only, metadata replaced, caller list mutated, unnamed filled fields dropped). Tess strengthened all 9 in one pass (two parametrized tests, 11 cases); red-check 14 failed, then 19 passed. Committed as `refactor(zettel)` with no CHANGELOG line, as 00250 task 2 was: the user-visible flags and the Added line land in task 3. Pat: no findings.
+
+## 3: Repeat a backmatter key on create, add --backmatter-add and --backmatter-del to bim edit, one kind of change per call
+
+Tess:
+- A value that `--backmatter-add` adds to an existing field goes right after that field's last value, before later fields.
+- `--backmatter` with a repeated key replaces the key's lines in place and de-duplicates stripped values, as on create.
+- A field left alone may be written back with trailing whitespace, so the tests compare right-stripped backmatter lines.
+- Deleting `us` leaves the empty `- psd::` line in place.
+- The create CLI passes repeated values in command-line order; the tests use no duplicate values there.
+- A combined-flags error is checked through unchanged file bytes, not by proving no file is read.
+- (strengthen) In a dry run, each value of a repeated key is stripped and kept once, as on save.
+
+Ivan:
+- `"metadata"` is the default `EditNoteParams.target`.
+- The CHANGELOG line goes at the end of the existing `### Added` list.
+
+Orchestrator: Tess's first draft compared the whole frontmatter with `{title, type}`; the real repository adds `id`, `date`, `tags`, `publish` and `processed` on save (measured on a scratch note), so one quality-gate retry changed those asserts to the 00250 style. Devon passed all 125 tests with one build carrying 8 faults (sorted and capped repeated values, unchecked list items, weak del-key and add-value checks, only the tested kind pairs conflicting, first path only, first value only in a dry run). Tess strengthened all 8 in one pass; red-check 59 failed, 98 passed, then 242 passed with the neighbour files. The Ivan prompt rendered at 67 KB with both test files inlined, so the render was trimmed once to a pointer list (29 KB). Self-deslop: no slop. Pat: no findings.
+
+## 4: Pin the serve patch action extending backmatter through reference_extend
+
+Ivan: the request `json=` dict is split over several lines to stay within 120 columns (the `ruff format` layout).
+
+Orchestrator: test-only task, so Tess, Devon, the red-check, self-deslop and Pat were skipped by rule. The premise held (`handle_patch` already forwards `args["target"]`); the new test passed on its first run with no change under `src/`.
+
+## 5: Teach --backmatter-add, --backmatter-del and repeated --backmatter in SKILL.md and bim.rst
+
+Ivan:
+- New SKILL.md sentences are wrapped as Markdown prose; the test normalises whitespace.
+- The bim.rst paragraph follows the option list after a blank line; option lines stay long and unwrapped.
+
+Orchestrator: the PRD did not name the 00250 assertion in `test_skill_teaches_backmatter_option` that pins the replaced sentence; Ivan changed only that assertion (the old text is gone by contract). Tess, Devon and the red-check were skipped (docs task). The Sonnet runner failed twice (keychain refresh from a tool shell), so Pat ran as the `autopilot:pat` agent instead: no findings. Tracked-tree note: one malformed shell command of mine briefly started a stray full-screen program (backticks inside a double-quoted string); I stopped it, and the tree showed no change from it. I could not tell which command it ran.
+
 # Assumptions ledger: PRD 00250 (bim backmatter flags)
 
 ## 1: Add split_pairs and check_backmatter to bim's edit helpers, and make build_edit_changes reject a -s value without '='

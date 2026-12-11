@@ -2388,3 +2388,48 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1796929002,"phase":"done","prd":"00248-bim-date-range-remaining-surfaces-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1796929010,"phase":"done","prd":"00248-bim-date-range-remaining-surfaces-v1.md"}
 {"kind":"handoff","site":"build","edge":"resume","at":1796944075,"phase":"build","prd":"00256-bim-backmatter-operations-v1.md"}
+{"id":"4e0ef1ae","kind":"tess","task":"1","queued_at":1796944457,"prompt_bytes":36017}
+{"id":"4e0ef1ae","ended_at":1796944506,"elapsed_s":49,"outcome":"ok","detail":null}
+{"id":"5d3b0d8a","kind":"devon","task":"1","queued_at":1796944541,"prompt_bytes":4852}
+{"id":"5d3b0d8a","ended_at":1796944628,"elapsed_s":87,"outcome":"ok","detail":"8 weak points"}
+{"id":"ca0e82de","kind":"tess","task":"1","queued_at":1796944651,"prompt_bytes":10514}
+{"id":"ca0e82de","ended_at":1796944717,"elapsed_s":66,"outcome":"ok","detail":null}
+{"id":"7b61a6ae","kind":"ivan","task":"1","queued_at":1796944757,"prompt_bytes":23566}
+{"id":"7b61a6ae","ended_at":1796944784,"elapsed_s":27,"outcome":"ok","detail":null}
+{"id":"c19837c7","kind":"pat","task":"1","queued_at":1796944810,"prompt_bytes":14687}
+{"id":"c19837c7","ended_at":1796944827,"elapsed_s":17,"outcome":"ok","detail":null}
+{"id":"b3e5ef50","kind":"tess","task":"2","queued_at":1796944903,"prompt_bytes":15056}
+{"id":"b3e5ef50","ended_at":1796944944,"elapsed_s":41,"outcome":"ok","detail":null}
+{"id":"d1905124","kind":"devon","task":"2","queued_at":1796944974,"prompt_bytes":4313}
+{"id":"d1905124","ended_at":1796944978,"elapsed_s":4,"outcome":"error","detail":"stale prompt file measured, never dispatched"}
+{"id":"3e1bd630","kind":"devon","task":"2","queued_at":1796944996,"prompt_bytes":5922}
+{"id":"3e1bd630","ended_at":1796945110,"elapsed_s":114,"outcome":"ok","detail":"9 weak points"}
+{"id":"bb2f3e49","kind":"tess","task":"2","queued_at":1796945127,"prompt_bytes":11754}
+{"id":"bb2f3e49","ended_at":1796945185,"elapsed_s":58,"outcome":"ok","detail":null}
+{"id":"85e4d3db","kind":"ivan","task":"2","queued_at":1796945207,"prompt_bytes":26269}
+{"id":"85e4d3db","ended_at":1796945227,"elapsed_s":20,"outcome":"ok","detail":null}
+{"id":"8e2d774f","kind":"pat","task":"2","queued_at":1796945257,"prompt_bytes":15087}
+{"id":"8e2d774f","ended_at":1796945273,"elapsed_s":16,"outcome":"ok","detail":null}
+{"id":"ad474457","kind":"tess","task":"3","queued_at":1796945365,"prompt_bytes":25154}
+{"id":"ad474457","ended_at":1796945493,"elapsed_s":128,"outcome":"ok","detail":null}
+{"id":"3be1c1e9","kind":"tess","task":"3","queued_at":1796945528,"prompt_bytes":10527}
+{"id":"3be1c1e9","ended_at":1796945555,"elapsed_s":27,"outcome":"ok","detail":null}
+{"id":"8411d5be","kind":"devon","task":"3","queued_at":1796945583,"prompt_bytes":5322}
+{"id":"8411d5be","ended_at":1796945756,"elapsed_s":173,"outcome":"ok","detail":"8 weak points"}
+{"id":"37bd21aa","kind":"tess","task":"3","queued_at":1796945776,"prompt_bytes":13999}
+{"id":"37bd21aa","ended_at":1796945880,"elapsed_s":104,"outcome":"ok","detail":null}
+{"id":"f59563ed","kind":"ivan","task":"3","queued_at":1796945924,"prompt_bytes":67239}
+{"id":"f59563ed","ended_at":1796945929,"elapsed_s":5,"outcome":"error","detail":"over budget 67239 bytes, trimmed and re-rendered, never dispatched"}
+{"id":"c7b2ab11","kind":"ivan","task":"3","queued_at":1796945942,"prompt_bytes":28928}
+{"id":"c7b2ab11","ended_at":1796946035,"elapsed_s":93,"outcome":"ok","detail":null}
+{"id":"708a720b","kind":"deslop","task":"3","queued_at":1796946067,"prompt_bytes":21103}
+{"id":"708a720b","ended_at":1796946081,"elapsed_s":14,"outcome":"ok","detail":"noop"}
+{"id":"a55f6915","kind":"pat","task":"3","queued_at":1796946103,"prompt_bytes":48065}
+{"id":"a55f6915","ended_at":1796946117,"elapsed_s":14,"outcome":"ok","detail":null}
+{"id":"6f911ebe","kind":"ivan","task":"4","queued_at":1796946169,"prompt_bytes":20162}
+{"id":"6f911ebe","ended_at":1796946199,"elapsed_s":30,"outcome":"ok","detail":null}
+{"id":"e670a93e","kind":"ivan","task":"5","queued_at":1796970638,"prompt_bytes":23134}
+{"id":"e670a93e","ended_at":1796970680,"elapsed_s":42,"outcome":"ok","detail":null}
+{"id":"82f9c0af","kind":"pat","task":"5","queued_at":1796970711,"prompt_bytes":13536}
+{"id":"82f9c0af","ended_at":1796970735,"elapsed_s":24,"outcome":"error","detail":"sonnet-run.sh keychain refresh failed twice; rerouted to Agent"}
+{"kind":"handoff","site":"build","edge":"leave","at":1796970815,"phase":"review","prd":"00256-bim-backmatter-operations-v1.md"}
