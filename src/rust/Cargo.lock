@@ -50,9 +50,9 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "chrono"
-version = "0.4.45"
+version = "0.4.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327"
+checksum = "5431821880927e54cba8ee9780c01a498b96e7ae3e8fc9916bdd85c073c1e8cb"
 dependencies = [
  "iana-time-zone",
  "js-sys",
@@ -232,6 +232,20 @@ dependencies = [
  "memchr",
  "rustc-hash",
  "serde",
+ "smallvec",
+]
+
+[[package]]
+name = "noyalib"
+version = "0.0.65"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eed30659ad0dfec75af515cee2927caf08038ba330d5a39ca89de64e57453a39"
+dependencies = [
+ "hashbrown",
+ "indexmap",
+ "memchr",
+ "rustc-hash",
+ "serde_core",
  "smallvec",
 ]
 
@@ -480,7 +494,7 @@ version = "0.0.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "909764a65f86829ccdb5eea9ab355843aa02c019a7bfd47465092953565caa05"
 dependencies = [
- "noyalib",
+ "noyalib 0.0.5",
  "serde",
 ]
 
@@ -544,9 +558,9 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
 name = "walkdir"
-version = "3.1.0"
+version = "3.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6897e18abc193f58aec41069822e567ed64bd0a906f9fcf8165cc6e64c0f4ed7"
+checksum = "d99cfc326f8bdfc7d9b8db9c2f02873a493eb56853f75a568893b4a9eaa843c2"
 dependencies = [
  "cc",
  "libc",
@@ -697,7 +711,7 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "indexmap",
- "noyalib",
+ "noyalib 0.0.65",
  "pyo3",
  "rayon",
  "regex",
