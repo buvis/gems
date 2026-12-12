@@ -35,9 +35,10 @@ class CreateZettelUseCase:
         *,
         body: str | None = None,
         backmatter: dict[str, str | list[str]] | None = None,
+        sections: dict[str, str] | None = None,
     ) -> tuple[Path, Zettel]:
         """Build a note and choose its path without saving or running hooks."""
-        zettel = _build(template, answers, body, backmatter)
+        zettel = _build(template, answers, body, backmatter, sections=sections)
         candidates = self._candidate_paths(template, zettel)
         base_path = next(candidates)
         for path in chain([base_path], candidates):
@@ -77,9 +78,10 @@ class CreateZettelUseCase:
         *,
         body: str | None = None,
         backmatter: dict[str, str | list[str]] | None = None,
+        sections: dict[str, str] | None = None,
     ) -> Path:
         self.warnings = []
-        zettel = _build(template, answers, body, backmatter)
+        zettel = _build(template, answers, body, backmatter, sections=sections)
         candidates = self._candidate_paths(template, zettel)
         base_path = next(candidates)
         for path in chain([base_path], candidates):
@@ -128,12 +130,24 @@ def _build(
     answers: dict[str, Any],
     body: str | None,
     backmatter: dict[str, str | list[str]] | None,
+    sections: dict[str, str] | None,
 ) -> Zettel:
     data = template.build_data(answers)
+    _fill_sections(data, template, sections or {})
     _append_body(data, template, answers, body)
     if backmatter:
         data.reference = {**data.reference, **backmatter}
     return ZettelFactory.create(Zettel(data))
+
+
+def _fill_sections(data: ZettelData, template: ZettelTemplate, sections: dict[str, str]) -> None:
+    """Replace the text of each named section; a name is the heading without its ``#`` marks."""
+    names = [heading.lstrip("#").strip() for heading, _ in data.sections]
+    for name, text in sections.items():
+        if name not in names:
+            raise ValueError(f"template '{template.name}' has no section '{name}'; choose from {', '.join(names)}")
+        index = names.index(name)
+        data.sections[index] = (data.sections[index][0], text)
 
 
 def _retries_on_collision(template: ZettelTemplate) -> bool:
