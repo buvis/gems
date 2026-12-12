@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urlparse
 
 from buvis.pybase.result import CommandResult
 from buvis.pybase.zettel.application.use_cases.create_zettel_use_case import CreateZettelUseCase
@@ -41,6 +41,7 @@ class _Plan:
     archive: Path | None = None
     original: str = ""
     backmatter: dict[str, str | list[str]] = field(default_factory=dict)
+    sections: dict[str, str] = field(default_factory=dict)
 
     @property
     def web(self) -> str:
@@ -93,14 +94,19 @@ class CommandCreateNote:
             plan.original, plan.body = self._article_inputs(body)
             plan.archive = archive_path(self._articles_root(), title, now)
             plan.answers["archive_link"] = f"[{title}](file://{quote(str(plan.archive), safe='/')})"
-        plan.body, plan.linked = self._link_contacts(template, plan.body)
+        plan.sections = {name: _clean(text) for name, text in (self.params.sections or {}).items()}
+        texts, plan.linked = self._link_contacts(template, [*plan.sections.values(), plan.body or ""])
+        plan.sections = dict(zip(plan.sections, texts[:-1], strict=True))
+        plan.body = texts[-1] if plan.body is not None else None
         use_case = CreateZettelUseCase(self.path_zettelkasten, self.repo, hook_runner=self.hook_runner)
         if self.params.dry_run:
             return self._dry_run(use_case, plan)
         return self._create(use_case, plan)
 
     def _dry_run(self, use_case: CreateZettelUseCase, plan: _Plan) -> CommandResult:
-        path, zettel = use_case.prepare(plan.template, plan.answers, body=plan.body, backmatter=plan.backmatter)
+        path, zettel = use_case.prepare(
+            plan.template, plan.answers, body=plan.body, backmatter=plan.backmatter, sections=plan.sections
+        )
         metadata = self._metadata(path, zettel)
         metadata.update(dry_run=True, content=PrintZettelUseCase(self.formatter).execute(zettel.get_data()))
         if plan.archive is not None:
@@ -119,7 +125,9 @@ class CommandCreateNote:
         if plan.archive is not None:
             archive_original(self._articles_root(), plan.title, plan.original, plan.web, plan.now)
         try:
-            path = use_case.execute(plan.template, plan.answers, body=plan.body, backmatter=plan.backmatter)
+            path = use_case.execute(
+                plan.template, plan.answers, body=plan.body, backmatter=plan.backmatter, sections=plan.sections
+            )
         except BaseException:
             if plan.archive is not None:
                 plan.archive.unlink(missing_ok=True)
@@ -188,11 +196,21 @@ class CommandCreateNote:
             raise ValueError("path_articles is not configured")
         return self.path_articles
 
-    def _link_contacts(self, template: Any, body: str | None) -> tuple[str | None, list[str]]:
-        if not body or not self.params.link_contacts or getattr(template, "folder", "") == "contact":
-            return body, []
+    def _link_contacts(self, template: Any, texts: list[str]) -> tuple[list[str], list[str]]:
+        """Wikilink each known contact once, at its first mention across ``texts`` in order."""
+        if not self.params.link_contacts or getattr(template, "folder", "") == "contact" or not any(texts):
+            return texts, []
         names = contact_names(self.path_zettelkasten / "contact")
-        return link_contacts(body, names, f"{self.path_zettelkasten.name}/contact")
+        prefix = f"{self.path_zettelkasten.name}/contact"
+        linked: list[str] = []
+        result: list[str] = []
+        for text in texts:
+            text, links = link_contacts(text, names, prefix)
+            linked += links
+            done = {link.removeprefix(f"[[{prefix}/").split("|", 1)[0] for link in links}
+            names = {name: slug for name, slug in names.items() if slug not in done}
+            result.append(text)
+        return result, linked
 
     def _question_answers(self, template: Any, title: str) -> dict[str, Any]:
         answers: dict[str, Any] = {"title": title}
@@ -251,7 +269,7 @@ class CommandCreateNote:
     def _metadata(self, path: Path, zettel: Zettel) -> dict[str, Any]:
         path = path.resolve()
         relative_path = path.relative_to(self.vault_root).as_posix()
-        return {
+        metadata: dict[str, Any] = {
             "id": str(zettel.id),
             "type": zettel.type,
             "title": zettel.title,
@@ -260,6 +278,10 @@ class CommandCreateNote:
             "relative_path": relative_path,
             "wikilink": f"[[{relative_path.removesuffix('.md')}|{zettel.title}]]",
         }
+        resources = _parse_resources_dir(zettel.get_data().metadata.get("resources"))
+        if resources is not None:
+            metadata["resources"] = str(resources)
+        return metadata
 
     def _trash_source(self, source: Path) -> Path:
         trash = (self.vault_root / ".trash").resolve()
@@ -284,3 +306,9 @@ class CommandCreateNote:
 def _clean(text: str) -> str:
     """Normalise line endings, drop leading blank lines and trailing whitespace."""
     return re.sub(r"\A(?:[ \t]*\n)+", "", text.replace("\r\n", "\n")).rstrip()
+
+
+def _parse_resources_dir(link: Any) -> Path | None:
+    """Return the folder that a ``[label](file://...)`` resources link points to."""
+    match = re.search(r"\]\((file://[^)\s]+)\)", str(link or ""))
+    return Path(unquote(urlparse(match.group(1)).path)) if match else None

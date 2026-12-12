@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: `bim create --backmatter key=value` and `bim edit --backmatter key=value` write source links such as `- web:: URL` into the note's backmatter
 - **bim**: the serve `create_note` action takes a `backmatter` map and writes source links such as `- web:: URL` into the note's backmatter
 - **bim**: `bim edit --backmatter-add key=value` adds a value to a backmatter field without repeating one it holds, `bim edit --backmatter-del key` removes a field, and a repeated `--backmatter key=...` writes one line per value
+- **bim**: `bim create --section NAME=FILE` fills a named template section, for example a project's `## Description` and `## Plan`
+- **bim**: `bim create --json` reports a project's resources folder as `resources`
 
 ### Changed
 

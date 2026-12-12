@@ -19,6 +19,7 @@ class CreateNoteParams(BaseModel):
     backmatter: dict[str, str | list[str]] | None = Field(
         None, description="Backmatter fields as key=value pairs; a list gives several values"
     )
+    sections: dict[str, str] | None = Field(None, description="Section texts by heading name, without the # marks")
     body: str | None = Field(None, description="Body content to append")
     source: Path | None = Field(None, description="Markdown source inside the vault inbox")
     dry_run: bool = Field(False, description="Preview the note without saving")

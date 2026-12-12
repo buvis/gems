@@ -94,6 +94,12 @@ def import_note(
 )
 @click.option("--body-file", default=None, help="Markdown file with the note body, or - for stdin")
 @click.option(
+    "--section",
+    "section",
+    multiple=True,
+    help="Replace a template section's text with a file, as NAME=FILE; NAME is the heading without # (repeatable)",
+)
+@click.option(
     "--source", default=None, help="Inbox Markdown file to convert; moved to .trash/ after the note is written"
 )
 @click.option(
@@ -128,6 +134,7 @@ def create_note(
     answer: tuple[str, ...],
     backmatter: tuple[str, ...],
     body_file: str | None,
+    section: tuple[str, ...],
     source: str | None,
     summary_file: str | None,
     dry_run: bool,
@@ -148,16 +155,17 @@ def create_note(
     settings = get_settings(ctx, BimSettings)
     from bim.params.create_note import CreateNoteParams
 
-    pairs = _split_create_pairs(ctx, answer, backmatter, as_json=as_json)
+    pairs = _split_create_pairs(ctx, answer, backmatter, section, as_json=as_json)
     if pairs is None:
         return
-    extra_answers, backmatter_pairs = pairs
+    extra_answers, backmatter_pairs, sections = pairs
     params = CreateNoteParams(
         zettel_type=zettel_type,
         title=title,
         tags=tags,
         extra_answers=extra_answers,
         backmatter=backmatter_pairs or None,
+        sections=sections or None,
         source=Path(source) if source is not None else None,
         dry_run=dry_run,
         daily_log=daily_log,
@@ -170,19 +178,31 @@ def _split_create_pairs(
     ctx: click.Context,
     answer: tuple[str, ...],
     backmatter: tuple[str, ...],
+    section: tuple[str, ...],
     *,
     as_json: bool,
-) -> tuple[dict[str, str], dict[str, str | list[str]]] | None:
-    from bim.shared.edit_helpers import collect_pairs, split_pairs
-
+) -> tuple[dict[str, str], dict[str, str | list[str]], dict[str, str]] | None:
     try:
-        return split_pairs(answer, "--answer"), collect_pairs(backmatter, "--backmatter")
-    except ValueError as exc:
+        return _parse_create_options(answer, backmatter, section)
+    except (ValueError, OSError, UnicodeError) as exc:
         if as_json:
             _fail_json(ctx, str(exc))
         else:
             console.panic(str(exc))
         return None
+
+
+def _parse_create_options(
+    answer: tuple[str, ...], backmatter: tuple[str, ...], section: tuple[str, ...]
+) -> tuple[dict[str, str], dict[str, str | list[str]], dict[str, str]]:
+    """Parse the repeated key=value options and read each --section file."""
+    from bim.shared.edit_helpers import collect_pairs, split_pairs
+
+    sections = {
+        name: Path(file).expanduser().read_text(encoding="utf-8")
+        for name, file in split_pairs(section, "--section").items()
+    }
+    return split_pairs(answer, "--answer"), collect_pairs(backmatter, "--backmatter"), sections
 
 
 def _dispatch_create(
@@ -214,6 +234,7 @@ def _dispatch_create(
             not params.daily_log,
             not params.link_contacts,
             bool(params.backmatter),
+            bool(params.sections),
             params.zettel_type and params.title,
         )
     ):
