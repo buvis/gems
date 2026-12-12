@@ -70,5 +70,53 @@
     "issue": "Both dispatch metrics files exceed the 800-line limit and this change adds 46 lines to each.",
     "file": "docs/dev/project-management/autopilot/dispatch-metrics.jsonl:2391",
     "reason": "single-voice; `dispatch-metrics.jsonl` is append-only autopilot telemetry, not source, so the 800-line source limit does not apply"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The round-trip test cannot distinguish parsed `0` from `False`, and the separate line checks miss reordered items. Assert the exact backmatter block and parsed types.",
+    "file": "tests/lib/zettel/infrastructure/formatting/markdown/test_markdown_zettel_formatter.py:195",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The new empty-list test duplicates an existing formatter case. Its assertions also pass under the base formatter, which already writes a bare key for an empty list.",
+    "file": "tests/lib/zettel/infrastructure/formatting/markdown/test_markdown_zettel_formatter.py:213",
+    "reason": "single-voice; the empty-list arm is the PRD's own compatibility case, settled in cycle 1"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "PRD 00261 promises to reject line breaks and nulls, but its prescribed checker trims leading and trailing line breaks before checking and converts null list items to text.",
+    "file": "docs/dev/project-management/prds/backlog/00261-bim-serve-patch-validates-backmatter-v1.md:40",
+    "reason": "single-voice, and about a separate backlog PRD's text rather than this PRD's code; 00261 is reviewed on its own run"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The branch diff against master carries changes outside this PRD: src/rust/Cargo.lock, src/rust/Cargo.toml and src/tools/bim/commands/serve/frontend/package-lock.json.",
+    "file": "src/rust/Cargo.toml",
+    "reason": "single-voice; these are merge noise from the master merge, outside this PRD's work range"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The worktree plan puts `>>>` after the step number and still calls task 6 queued, although the review context marks it complete.",
+    "file": "docs/dev/project-management/plans/next-feature-bim-source-links.md:1",
+    "reason": "single-voice; the plan is ticked at the final report by the worktree-plan rule, not during the review cycle"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Both dispatch logs record two successful completions with different elapsed times for each of the same two dispatch IDs.",
+    "file": "docs/dev/project-management/autopilot/dispatch-metrics.jsonl:2441",
+    "reason": "single-voice; autopilot telemetry, not this PRD's code"
   }
 ]
