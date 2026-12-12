@@ -1,10 +1,8 @@
-1. >>> after review I need to work on closing 256
-   Review converged in cycle 2 on 2026-12-12; tail sweep task 7 is done (commit ab1c6590) and the full gate is green (4759 passed).
-   Next: the finalize session moves 00256 to `done/`.
-   Run: `python3 /Users/bob/.claude/plugins/cache/buvis-plugins/autopilot/0.10.0/skills/run-autopilot/cli/__main__.py review-once`
-2. Implement 257
+1. [x] DONE 2026-12-12 — closed 256
+   Review converged in cycle 2; tail sweep task 7 is done (commit ab1c6590), full gate green (4759 passed). Finalize session moved 00256 to `done/`, rendered its audit and the batch report, and updated the capsule.
+2. >>> Implement 257
    Run it by name: `/autopilot:run-autopilot 00257-bim-create-sections-and-resources-v1.md`
-   A run without a name selects from the whole backlog, which is outside the scope of this worktree.
+   A run without a name selects from the whole backlog, which is outside the scope of this worktree. The loop's own `autopilot select` currently resolves to an unrelated backlog PRD (00160), so `pause-requested` was written after 00256 to stop the loop here rather than let it drain the backlog; resume by running the command above directly.
 3. Implement 260
    Run it by name: `/autopilot:run-autopilot 00260-bim-unreadable-note-stops-batch-v1.md`
 4. Implement 261 (serve `patch` validates backmatter; 00256 review row R1)
