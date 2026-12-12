@@ -38,7 +38,7 @@ Orchestrator: Devon passed all 58 first tests with one wrong build carrying 8 fa
 
 Ivan: none.
 
-Orchestrator: docs task, so Tess, Devon and the red-check were skipped by rule. The diff holds one test file, so self-deslop (nothing found), the style gate, split hygiene and Pat (NO FINDINGS) ran. Every added sentence is the PRD's text; `rg -c "section NAME=FILE" docs/source/tools/bim.rst` prints 1 and the 9 `TestBimSkill` tests pass. Not run: the Sphinx build. Noted for the review: the new `extends` paragraph in `bim.rst` names `~/.local/.config/buvis/templates/project.yaml`, and the sentence above it names `~/.config/buvis/templates/`; both are PRD text.
+Orchestrator: docs task, so Tess, Devon and the red-check were skipped by rule. The diff holds one test file, so self-deslop (nothing found), the style gate, split hygiene and Pat (NO FINDINGS) ran. Every added sentence is the PRD's text; `rg -c "section NAME=FILE" docs/source/tools/bim.rst` prints 1 and the 9 `TestBimSkill` tests pass. Not run: the Sphinx build. The new `extends` paragraph in `bim.rst` names `~/.local/.config/buvis/templates/project.yaml`, and the sentence above it names `~/.config/buvis/templates/`; both are PRD text and both are right: `get_config_dirs` (`src/lib/buvis/pybase/configuration/loader.py:578`) searches both folders, and the template loader scans `templates/` in each (checked 2026-12-13).
 
 # Assumptions ledger: PRD 00256 (bim backmatter operations)
 
