@@ -236,6 +236,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "noyalib"
+version = "0.0.64"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c3cf2ffa70c599216d9382e0d5c6be46e487ca311ad32d330b7e331246eea0ae"
+dependencies = [
+ "hashbrown",
+ "indexmap",
+ "memchr",
+ "rustc-hash",
+ "serde_core",
+ "smallvec",
+]
+
+[[package]]
 name = "num-traits"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -480,7 +494,7 @@ version = "0.0.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "909764a65f86829ccdb5eea9ab355843aa02c019a7bfd47465092953565caa05"
 dependencies = [
- "noyalib",
+ "noyalib 0.0.5",
  "serde",
 ]
 
@@ -697,7 +711,7 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "indexmap",
- "noyalib",
+ "noyalib 0.0.64",
  "pyo3",
  "rayon",
  "regex",
