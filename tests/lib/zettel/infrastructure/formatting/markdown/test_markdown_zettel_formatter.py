@@ -210,6 +210,25 @@ second:
 
         assert parsed.reference["flag"] == [0, False, "A"]
 
+    def test_reference_lone_value_preserves_falsy_non_empty_values(self) -> None:
+        data = ZettelData(
+            metadata={"title": "Lone falsy values"},
+            sections=[],
+            reference={"count": 0, "flag": False, "empty": None},
+        )
+
+        formatted = MarkdownZettelFormatter.format(data)
+
+        assert "- count:: 0\n" in formatted
+        assert "- flag:: False\n" in formatted
+        assert formatted.rstrip("\n").endswith("- empty::")
+
+        parsed = MarkdownZettelFileParser.parse(formatted)
+
+        assert parsed.reference["count"] == 0
+        assert parsed.reference["count"] is not False
+        assert parsed.reference["flag"] is False
+
     def test_reference_empty_list_still_writes_empty_slot(self) -> None:
         data = ZettelData(
             metadata={"title": "Empty list"},
