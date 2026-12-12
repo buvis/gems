@@ -1,0 +1,15 @@
+{
+  "batch_id": "202612110007",
+  "items": [
+    {
+      "type": "deferred_decision",
+      "cycle": 1,
+      "issue": "The serve `patch` action with `target: reference_extend` skips the CLI's `check_backmatter` rules (one line, no empty value). `_extend` appends an empty or `None` value as given, so extending `us: A` with `\"\"` writes an extra empty `- us::` line. The existing `reference` target has the same gap, so this is not new. The PRD scopes API validation out, so record it as a backlog note only.",
+      "severity": "medium",
+      "file": "src/lib/buvis/pybase/zettel/application/use_cases/update_zettel_use_case.py:49",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "prd": "00256-bim-backmatter-operations-v1.md"
+    }
+  ]
+}
