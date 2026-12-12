@@ -196,7 +196,7 @@ class TestServeActions:
                         "link_contacts": False,
                         "source": "inbox/x.md",
                         "backmatter": {"web": "https://x", "video": "v"},
-                        "sections": {"Plan": "p"},
+                        "sections": {"Plan": "p", "Log": "l"},
                     },
                     "row": {},
                 },
@@ -208,7 +208,7 @@ class TestServeActions:
         assert (params.zettel_type, params.title, params.body, params.summary) == ("article", "T", "Original", "Facts")
         assert (params.dry_run, params.daily_log, params.link_contacts, params.source) == (True, False, False, None)
         assert params.backmatter == {"web": "https://x", "video": "v"}
-        assert params.sections == {"Plan": "p"}
+        assert params.sections == {"Plan": "p", "Log": "l"}
 
     def test_patch_action_failure_returns_422(self, client: TestClient, tmp_path: Path) -> None:
         client.app.state.buvis_token = "test-token"

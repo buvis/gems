@@ -17,22 +17,36 @@ from buvis.pybase.zettel.domain.templates.project import ProjectTemplate
 from buvis.pybase.zettel.infrastructure.persistence.template_loader import run_template_hooks
 from click.testing import CliRunner
 
-from tests.tools.bim.create_note_helpers import ScratchVault, write_contact
+from tests.tools.bim.create_note_helpers import NoteTemplate, ScratchVault, write_contact
 
 ADA = "[[notes/contact/ada-lovelace|Ada Lovelace]]"
 ALAN = "[[notes/contact/alan-turing|Alan Turing]]"
 SECTION_NAMES = "Probe, Description, Log, Plan, Solution"
 
 
-def project_command(scratch_vault: ScratchVault, hook_runner: Any = None, **params: Any) -> CommandCreateNote:
+def project_command(
+    scratch_vault: ScratchVault, hook_runner: Any = None, title: str = "Probe", **params: Any
+) -> CommandCreateNote:
     notes, repo, formatter = scratch_vault
     return CommandCreateNote(
         params=CreateNoteParams(
-            zettel_type="project", title="Probe", extra_answers={"deliverable": "fix"}, daily_log=False, **params
+            zettel_type="project", title=title, extra_answers={"deliverable": "fix"}, daily_log=False, **params
         ),
         path_zettelkasten=notes,
         repo=repo,
         templates={"project": ProjectTemplate()},
+        hook_runner=hook_runner,
+        formatter=formatter,
+    )
+
+
+def note_command(scratch_vault: ScratchVault, hook_runner: Any = None, **params: Any) -> CommandCreateNote:
+    notes, repo, formatter = scratch_vault
+    return CommandCreateNote(
+        params=CreateNoteParams(zettel_type="note", title="Probe", daily_log=False, **params),
+        path_zettelkasten=notes,
+        repo=repo,
+        templates={"note": NoteTemplate()},
         hook_runner=hook_runner,
         formatter=formatter,
     )
@@ -57,9 +71,22 @@ class TestSectionPlacement:
         assert "Describe what was done to get project closure acceptance." in content
 
     def test_section_text_is_cleaned_of_crlf_and_trailing_whitespace(self, scratch_vault: ScratchVault) -> None:
-        result = project_command(scratch_vault, sections={"Plan": "\r\n\r\nFirst.\r\nSecond.  \r\n\r\n"}).execute()
+        result = project_command(
+            scratch_vault, sections={"Plan": "\r\n\r\nFirst.\r\n\r\nSecond.\r\nThird.  \r\n\r\n"}
+        ).execute()
 
-        assert "## Plan\n\nFirst.\nSecond.\n\n## Solution" in saved_text(result)
+        assert "## Plan\n\nFirst.\n\nSecond.\nThird.\n\n## Solution" in saved_text(result)
+
+    def test_section_text_keeps_inner_blank_lines_and_indentation(self, scratch_vault: ScratchVault) -> None:
+        kept = "Para one.\n\n    indented\n- a\n  - b"
+        raw = "\r\n\r\n" + kept.replace("\n", "\r\n") + "  \r\n\r\n"
+
+        result = note_command(scratch_vault, sections={"Details": raw}).execute()
+
+        content = saved_text(result)
+        assert f"# Details\n\n{kept}\n" in content
+        assert "- b  " not in content
+        assert "\r" not in content
 
     def test_unknown_section_fails_and_writes_nothing(self, scratch_vault: ScratchVault) -> None:
         notes = scratch_vault[0]
@@ -134,6 +161,21 @@ class TestSectionContactLinks:
         assert (content.count(ADA), content.count(ALAN)) == (1, 1)
         assert sorted(result.metadata["linked_contacts"]) == [ADA, ALAN]
 
+    def test_contact_named_only_in_body_is_linked_in_body(self, scratch_vault: ScratchVault) -> None:
+        notes = scratch_vault[0]
+        write_contact(notes, "ada-lovelace", "Ada Lovelace")
+        write_contact(notes, "alan-turing", "Alan Turing")
+
+        result = project_command(
+            scratch_vault, sections={"Description": "Ask Alan Turing."}, body="Ada Lovelace and Alan Turing agreed."
+        ).execute()
+
+        content = saved_text(result)
+        assert f"## Description\n\nAsk {ALAN}." in content
+        assert f"{ADA} and Alan Turing agreed." in content
+        assert (content.count(ADA), content.count(ALAN)) == (1, 1)
+        assert sorted(result.metadata["linked_contacts"]) == [ADA, ALAN]
+
     def test_link_contacts_off_leaves_section_text_verbatim(self, scratch_vault: ScratchVault) -> None:
         write_contact(scratch_vault[0], "ada-lovelace", "Ada Lovelace")
 
@@ -148,19 +190,46 @@ class TestSectionContactLinks:
 
 
 class TestResourcesKey:
-    @pytest.mark.parametrize("root", ["projects", "work"])
-    def test_json_reports_resources_folder(self, scratch_vault: ScratchVault, tmp_path: Path, root: str) -> None:
+    @pytest.mark.parametrize(
+        ("root", "title", "slug"), [("projects", "Probe", "probe"), ("work", "Other Thing", "other-thing")]
+    )
+    def test_json_reports_resources_folder(
+        self, scratch_vault: ScratchVault, tmp_path: Path, root: str, title: str, slug: str
+    ) -> None:
         projects = tmp_path / root
         projects.mkdir()
         hooks = functools.partial(run_template_hooks, path_projects=projects)
 
-        result = project_command(scratch_vault, hooks, sections={"Plan": "Step one."}).execute()
+        result = project_command(scratch_vault, hooks, title, sections={"Plan": "Step one."}).execute()
 
         assert result.success is True, result.error
         metadata = result.metadata
-        folder = projects.absolute() / f"{metadata['id']}-probe"
+        folder = projects.absolute() / f"{metadata['id']}-{slug}"
         assert metadata["resources"] == str(folder)
         assert folder.is_dir()
+
+    def test_resources_reported_without_sections(self, scratch_vault: ScratchVault, tmp_path: Path) -> None:
+        projects = tmp_path / "projects"
+        projects.mkdir()
+        hooks = functools.partial(run_template_hooks, path_projects=projects)
+
+        result = project_command(scratch_vault, hooks, "Other Thing").execute()
+
+        assert result.success is True, result.error
+        folder = projects.absolute() / f"{result.metadata['id']}-other-thing"
+        assert result.metadata["resources"] == str(folder)
+        assert folder.is_dir()
+
+    def test_note_without_resources_link_has_no_resources(self, scratch_vault: ScratchVault, tmp_path: Path) -> None:
+        projects = tmp_path / "projects"
+        projects.mkdir()
+        hooks = functools.partial(run_template_hooks, path_projects=projects)
+
+        result = note_command(scratch_vault, hooks, sections={"Details": "Some text."}).execute()
+
+        assert "# Details\n\nSome text." in saved_text(result)
+        assert "resources" not in result.metadata
+        assert list(projects.iterdir()) == []
 
     def test_resources_reported_when_projects_root_is_missing(
         self, scratch_vault: ScratchVault, tmp_path: Path
@@ -168,10 +237,10 @@ class TestResourcesKey:
         missing = tmp_path / "absent"
         hooks = functools.partial(run_template_hooks, path_projects=missing)
 
-        result = project_command(scratch_vault, hooks, sections={"Plan": "Step one."}).execute()
+        result = project_command(scratch_vault, hooks, "Other Thing", sections={"Plan": "Step one."}).execute()
 
         assert result.success is True, result.error
-        folder = missing.absolute() / f"{result.metadata['id']}-probe"
+        folder = missing.absolute() / f"{result.metadata['id']}-other-thing"
         assert result.metadata["resources"] == str(folder)
         assert not folder.exists()
         assert any("not created" in warning and str(folder) in warning for warning in result.warnings)
@@ -208,7 +277,8 @@ class TestSectionOption:
     def test_section_option_reads_file_into_params(self, runner: CliRunner, tmp_path: Path) -> None:
         why = tmp_path / "why.md"
         why.write_text("Why.")
-        steps = tmp_path / "steps.md"
+        steps = tmp_path / "a=b" / "steps=v2.md"
+        steps.parent.mkdir()
         steps.write_text("Steps.")
 
         with patched_create(tmp_path) as (mock_cmd, _):
@@ -272,9 +342,8 @@ class TestSectionOption:
     def test_section_value_without_equals_fails_before_create(
         self, runner: CliRunner, tmp_path: Path, as_json: bool
     ) -> None:
-        plan = tmp_path / "plan.md"
-        plan.write_text("Plan.")
-        args = ["-t", "project", "--title", "P", "--section", str(plan)]
+        message = "invalid --section 'Plan': use key=value"
+        args = ["-t", "project", "--title", "P", "--section", "Plan"]
         if as_json:
             args.append("--json")
 
@@ -283,7 +352,9 @@ class TestSectionOption:
 
         assert result.exit_code == 1
         if as_json:
-            assert json.loads(result.output)["error"]
+            assert json.loads(result.output)["error"] == message
+        else:
+            assert message in " ".join(result.output.split())
         assert "Traceback" not in result.output
         mock_cmd.assert_not_called()
 
