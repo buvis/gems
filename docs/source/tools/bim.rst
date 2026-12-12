@@ -137,6 +137,7 @@ Options:
 - ``--backmatter TEXT`` — backmatter link as ``key=value``, written as ``- key:: value`` (repeatable); a repeated key writes one line per value
 - ``--body-file PATH`` — Markdown appended to the template's body section;
   ``-`` reads stdin
+- ``--section NAME=FILE`` — replace the text of the template section headed NAME (without ``#``) with the file (repeatable); an unknown NAME fails and lists the sections
 - ``--source PATH`` — a Markdown file inside ``<vault>/inbox/`` to convert: a
   leading frontmatter block is dropped and the file is moved to
   ``<vault>/.trash/`` after the note is written. Mutually exclusive with
@@ -152,7 +153,7 @@ Options:
   contacts
 - ``-l, --list`` — list available templates
 
-Any scripting flag (``--body-file``, ``--source``, ``--summary-file``,
+Any scripting flag (``--body-file``, ``--section``, ``--source``, ``--summary-file``,
 ``--dry-run``, ``--json``, ``--no-daily-log``, ``--no-link-contacts``) runs
 the command directly, even without ``--title``. A bare ``bim create`` still
 opens the TUI.
@@ -184,7 +185,8 @@ answers a template question; a missing required answer fails with
        Solution (the body lands here); backmatter ``parent`` (the note itself),
        ``ticket`` when given, ``us``, ``psd``. ``resources`` links
        ``<path_projects>/<id>-<slug>``, which is created when ``path_projects``
-       exists and reported as a warning otherwise.
+       exists and reported as a warning otherwise. ``--json`` reports its path
+       as ``resources``.
    * - ``contact``
      - ``company``, ``job-title``, ``email`` (optional)
      - ``contact/<slug>.md``; every word of the title is capitalised, the tag
@@ -229,6 +231,19 @@ a ``note`` fails. A YAML file in ``~/.config/buvis/templates/`` with the same
 ``name`` overrides a bundled template. YAML templates may set ``folder``,
 ``file_stem: slug``, ``default_tags``, ``body_section`` and a ``reference``
 mapping, and may use ``{slug}`` wherever ``{title}`` works.
+
+A config template with the same ``name`` and ``extends`` set to that name
+keeps the bundled template and adds to it. This
+``~/.local/.config/buvis/templates/project.yaml`` adds two empty backmatter
+fields after ``psd``:
+
+.. code-block:: yaml
+
+    name: project
+    extends: project
+    reference:
+      review: ""
+      release: ""
 
 Deviations from the Templater output, all deliberate: the ``resources`` link
 is a plain ``file://`` URL (Obsidian opens both forms); the PRR heading is
@@ -289,7 +304,8 @@ of ``path_zettelkasten``. Extra keys appear when relevant: ``dry_run`` and
 ``content`` (the rendered note) on a dry run, ``trashed_source`` after an
 inbox file was moved, ``daily_log`` (status and entry of the daily-note log
 line), ``linked_contacts`` (the wikilinks added to the body), ``archive`` (the
-article's archive path), ``warnings`` (a list) when a template hook could not
+article's archive path), ``resources`` (the project's resources folder path,
+after a real create), ``warnings`` (a list) when a template hook could not
 do all of its work (for example the ``path_projects`` root is missing), and
 ``errors`` (a list) when the note was written but a follow-up step such as
 that move or the daily log failed. On failure the output is

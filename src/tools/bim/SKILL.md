@@ -93,6 +93,10 @@ JSON has `errors`, the note exists but a follow-up step (moving the source to
   `--source PATH` converts a file from `<vault>/inbox/`: its frontmatter is
   dropped, its name is the default title, and it moves to `.trash/` once the
   note is written. Never combine the two.
+- `--section NAME=FILE` (repeatable) replaces the template text of the section
+  headed NAME (without `#`): `-t project ... --section Description=desc.md
+  --section Plan=plan.md`. A NAME the template does not have fails and lists
+  the sections. `--body-file` still appends to the body section.
 - `-a key=value` answers a template question; a missing required answer fails
   with `Missing required answer: <key>`. A key the template does not ask for
   fails with `template '<name>' has no question '<key>'`.
@@ -138,7 +142,8 @@ Bundled templates and their answers:
   `ticket` (optional). The note links a resources folder
   `<path_projects>/<id>-<slug>` (`path_projects` defaults to
   `~/Documents/reference/10-projects/`); when that root is missing the JSON
-  carries a `warnings` entry and the note is still written.
+  carries a `warnings` entry and the note is still written. The JSON reports
+  the folder path as `resources`.
 - `contact`: full name as `--title` (every word is capitalised); optional
   `company`, `job-title`, `email`. Written to `notes/contact/<slug>.md`.
 - `book`: the title as printed on the cover. Written to `notes/book/<slug>.md`.
@@ -152,7 +157,8 @@ A contact or book whose slug already exists fails with `Zettel already
 exists`; tell the user the note exists (open it only if they approve)
 instead of retrying with another title. A
 YAML file in `~/.config/buvis/templates/` with the same `name` overrides a
-bundled template.
+bundled template. Add `extends: <name>` to keep the bundled template and add
+to it, for example backmatter fields under `reference:`.
 
 ## Edit metadata
 

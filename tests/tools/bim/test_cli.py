@@ -206,6 +206,14 @@ class TestBimSkill:
         ) in text
         assert "run `bim format PATH` to normalise" not in text
 
+    def test_skill_teaches_section_option_and_resources(self, runner) -> None:
+        result = runner.invoke(cli, ["--skill"])
+        assert result.exit_code == 0
+        text = " ".join(result.output.split())
+        assert "`--section NAME=FILE` (repeatable) replaces the template text of the section" in text
+        assert "The JSON reports the folder path as `resources`." in text
+        assert "Add `extends: <name>` to keep the bundled template" in text
+
 
 class TestBimCliHelp:
     def test_help(self, runner) -> None:
