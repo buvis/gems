@@ -2460,3 +2460,4 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1797113050,"phase":"done","prd":"00256-bim-backmatter-operations-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1797114274,"phase":"done","prd":"00256-bim-backmatter-operations-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1797114372,"phase":"done","prd":"00256-bim-backmatter-operations-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797114535,"phase":"build","prd":"00257-bim-create-sections-and-resources-v1.md"}

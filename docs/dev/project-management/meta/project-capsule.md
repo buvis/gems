@@ -1,6 +1,6 @@
 # Project Capsule: buvis-gems
 
-Generated: 2026-12-11 (catchup: feature/bim-source-links, autopilot batch 202612110007)
+Generated: 2026-12-12 (catchup: feature/bim-source-links, autopilot batch 202612110007, PRD 00257)
 
 ## Key Invariants
 - Commands return `CommandResult`; only `cli.py`/adapters render via `console`. No print/click.echo/logging.
@@ -29,7 +29,10 @@ Generated: 2026-12-11 (catchup: feature/bim-source-links, autopilot batch 202612
 
 ### feature/bim-source-links, batch 202612110007 (follow-ups, by explicit filename)
 - [x] 00256-bim-backmatter-operations-v1 (done 2026-12-12, 2 cycles, lane full, design skip, default_model opus): list values written one line per item in `format_reference` (`formatting/markdown_zettel_formatter/helpers.py:165`), `reference_extend`/`reference_delete` targets in `UpdateZettelUseCase`, `collect_pairs`/`build_backmatter_edits` in `edit_helpers`, `bim edit --backmatter-add/--backmatter-del`, one kind of change per call. Cycle 1 swept a HIGH (falsy `0`/`False` list items lost on save); cycle 2 tail-swept a medium (lone `0`/`False` scalar also preserved now, deviating from the PRD's "non-list value written exactly as today" for that one case, commit ab1c6590). Full gate green: 4759 passed, ruff/mypy clean. 1 item deferred (serve `patch` with `reference_extend` skips `check_backmatter`, pre-existing gap, owned by 00261). Branch pushed to origin 2026-12-11, no PR yet.
-- [ ] Then 00257, then 00260, then 00261 (same ship gate as below).
+- [ ] 00257-bim-create-sections-and-resources-v1 (in `wip/` since 2026-12-12, lane full, design skip, default_model sonnet): `bim create --section NAME=FILE`, `resources` key in the create JSON, documented `extends:` config-template recipe. The shipped create parse block is the helper `_split_create_pairs` (`src/tools/bim/note_write_cli.py:169`), not the inline `try` the PRD text assumes; the PRD Risks section covers this: keep the option, messages and `_parse_create_options`, and fit them into that helper. Blast radius: `CreateZettelUseCase` and `_link_contacts` have no caller outside `commands/create_note/create_note.py`; serve and the TUI go through `CommandCreateNote`.
+- [ ] Then 00260, then 00261 (same ship gate as below), each by explicit filename.
+
+Observations (2026-12-12): the branch is 69 ahead of and 6 behind origin/master. Master commit 6a4ec3f1 edited `prds/backlog/00256-…` (line citations, plus the instruction to change 00250's two-kind message assertions) after this branch built 00256 and moved it to `done/`; both acceptance greps that edit added already exit 1 here, so the content is met, but the next merge of origin/master meets a rename/modify on that file: keep the `done/` location and take master's text. A bare `autopilot select` picks 00160 (unrelated master backlog), so `autopilot/pause-requested` stays in place to stop any loop from draining onto this branch.
 
 ### feature/bim-source-links (worktree `~/git/src/worktrees/gems/feature-bim-source-links`), batch 202612102115
 - [x] 00249-bim-skill-source-links-v1 (1 cycle, lane solo, design skip): docs-only — amends the `manage-bim` skill to require source links in note backmatter and to document that `bim format` prints unless `-o` is given; test pins the skill's source-link/format rules and `bim format`'s batch `-o` behaviour. Review converged (lane_reviewed), nothing deferred.
@@ -150,6 +153,11 @@ Observations: Batch drained; all four tasks completed, including the cycle-2 Tai
 
 ## Related context
 
+2026-12-12: topic `bim source links / bim create: fill named sections and report the resources folder`. Repo and portfolio queries returned the PRD itself, indexed from the master checkout (`prds/backlog/00257-…:8-11`, `:124-181`, `:68-69`, `:48-49`, 0.0156-0.0164), plus:
+- `prds/done/00120-bim-create-vault-links-v1.md:81-105` — 0.0154, the PRD that added contact links and the daily log to `bim create`; `_link_contacts` and `vault_links.link_contacts` come from it.
+- one cellar transcript of a gems session (0.0164, portfolio only), not opened.
+Review harvest upserted the 00256 review files (134, 142) and audit (12); files without review frontmatter are rejected as before. Staleness (`engram status --scope portfolio`, exit 1): memory stale=14 dead=1; transcripts stale=8 dead=25031; prd stale=108 dead=977; code stale=261 dead=691, skipped=2638, excluded=6795.
+
 2026-12-11: topic `bim source links / bim: several backmatter values, add a value, delete a field`. Repo and portfolio queries returned the same hits, all PRD text indexed from the master checkout:
 - `prds/backlog/00256-bim-backmatter-operations-v1.md:8-11`, `:62-67`, `:54-59`, `:14-33` — 0.0154-0.0164, this PRD (title, add-a-value, repeat-a-key, problem statement).
 - `prds/backlog/00250-bim-backmatter-flags-v1.md:8-11` — 0.0156, the parent PRD (now in `done/` on this branch).
@@ -196,6 +204,7 @@ Staleness (`engram status --scope portfolio`, exit 1): memory stale=5; transcrip
 Previous (2026-10-29): No topic this session: catchup ran on master with no `prds/wip/` directory, so no engram query was made. Review harvest ran: 13 review files upserted, the rest (audits, task logs, backlog reviews, `docs/dev/tmp` scratch) rejected for missing or incomplete frontmatter, which is expected for those formats. `engram status --scope portfolio` (exit 1, 2026-10-29): memory 192/stale 24/dead 1; prd 11485/dead 3063; discovery 554/dead 50; transcripts 17713/dead 17604; code 62674/stale 69/dead 1466, skipped 5840; findings 49747; decision 29. The dead rows are the staleness stamp any later portfolio hit should be read against.
 
 ## GitHub State
+- 2026-12-12 (00257 catchup): 4 open issues, unchanged (#349, #347, #327, #308). Open PRs: #354, #353, #352, #351 (Dependabot), #346, #336 (Renovate), #332 (draft, backup #327); none touches bim create. No PR for this branch yet (ship gate: 00257, 00260, 00261 first). 88 unreleased master commits since `gems-v0.21.0`. Master failures are four Dependabot updater runs (2026-12-11/12, the updater job, not the Test workflow) and the known Deploy Documentation race 48646260611. No failed runs on this branch.
 - 2026-12-11 (00256 catchup): 4 open issues (#349 engram tree-sitter-language-pack v2, blocks #336; #347 pre-commit ruff hook v0.16.3 vs lock 0.17.6; #327; #308). Open PRs: #346, #342 (walkdir 3), #340, #336, #322 (deps), #332 (draft, backup #327). No PR for this branch yet. 82 unreleased master commits since `gems-v0.21.0`. Latest master failure is Deploy Documentation 48646260611 (gh-pages push rejected, fetch first: a race, not a build failure); a master Test run is queued. No failed runs on this branch.
 - 2026-12-08 (00248 catchup): 2 open issues (#327, #308). Open PRs: #334 (this branch), #332 (draft), #336, #322, #340, #341 (deps). 54 unreleased master commits since `gems-v0.21.0`. Master Test 47938342735 (7b4949f0) failed with `TOOLS_RESULT: abandoned`, a runner cancel, not a test failure. No failures on this branch; a run is queued.
 - 2026-12-06 (00247 catchup): 2 open issues (#327 backup bracketed labels, #308 pre-existing bim tests). Open PRs: #334 (this branch), #332 (draft, backup #327), #336 and #322 (Renovate). 47 unreleased master commits since `gems-v0.21.0`. Branch CI green at a12c3763; a new run is queued after ae02ec50. Last master failure 46744752400 (2026-12-01) was `LIB_RESULT: abandoned`, a runner cancel, not a test failure.
