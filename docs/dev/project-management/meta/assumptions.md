@@ -1,3 +1,45 @@
+# Assumptions ledger: PRD 00257 (bim create sections and resources)
+
+## 1: Create use case: place section texts (sections keyword and _fill_sections)
+
+Tess:
+- The Log placeholder holds a date that is filled in when the note is built, so it is checked with a substring.
+- The error message quotes the name exactly as given (`'plan'`, `'## Plan'`).
+- A mixed known-plus-unknown `sections` dict raises the unknown-name error.
+- `execute` with an unknown name creates no file and no vault folder.
+- (strengthen) `NoteTemplate` with `{"title": "Alpha"}` needs no other answer; its only section name is `Alpha`.
+- (strengthen) `execute` on a known name with a `MagicMock` writer leaves exactly one file in the vault folder.
+- (strengthen) `test_two_sections_filled_in_one_call` was renamed `test_every_section_filled_in_one_call` (it now fills all five sections).
+
+Ivan: none.
+
+Orchestrator: Devon passed all 15 first tests with one wrong build carrying 8 faults (hardcoded template name and section list, last-key-only check, two-entry cap, ignored Log and title sections, `execute` applying sections only with a body, validation after the file reservation, dropped body-section text, mutated caller dict). Tess strengthened all 8 in one pass (26 cases); red-check 26 failed, then 210 passed with the two neighbour files. `_fill_sections` is the PRD's code word for word. Committed as `refactor(zettel)` with no CHANGELOG line; the user-visible option and its Added line land in task 3. Pat's one LOW is left for the PRD-level review: `HEADING_OF` in the test file is a dict comprehension where `dict(zip(...))` does, and `_template_text_kept` repeats expected texts some tests spell inline.
+
+## 2: Pin a same-name config template that extends the bundled one
+
+Ivan:
+- `yaml.dump` sorts keys by default, so the new test passes `sort_keys=False`; the written file then holds `review` before `release`, as the PRD's recipe does.
+
+Orchestrator: test-only task, so Tess, Devon, the red-check, self-deslop and Pat were skipped by rule. The premise held: the new test passes on today's code with no change under `src/` (10 passed). With sorted keys the first run failed on key order only (`release` before `review`); the order of the added keys follows the order in the YAML file.
+
+## 3: bim create: add --section NAME=FILE and the resources key (params, create command, serve action, CLI)
+
+Tess:
+- The three `resources` tests failed before the implementation for the missing key; she did not see their failure lines in her first run, so that cause was inferred (the red-check later showed it).
+- (strengthen) The `NoteTemplate` tests fill the `Details` section, not `Content`: the saved note's first heading is the title (`# Probe`), so `Content` is not a section name in the saved note.
+- (strengthen) `CreateNoteParams(zettel_type="note", title="Probe", daily_log=False)` with no `extra_answers` is a valid create for the helper `NoteTemplate`.
+- (strengthen) The no-sections resources test leaves `sections` out (the default), it does not pass `{}`.
+
+Ivan: none.
+
+Orchestrator: Devon passed all 58 first tests with one wrong build carrying 8 faults (serve action forwarding only the first section, cleaning that deleted inner blank lines, body not contact-linked when sections are given, `resources` built from the hook runner's `path_projects` with a hardcoded `-probe` slug and only with sections, a silent or meaningless error for a `--section` value without `=`, a NAME=FILE split on the last `=`). Tess strengthened all 8 in one pass; red-check 28 failed and 34 passed, then 173 passed with the three neighbour create files. The four source changes are the PRD's code word for word, fitted into the shipped helper `_split_create_pairs`. Self-deslop found nothing; Pat returned NO FINDINGS (both passes ran for under 10 seconds, so the PRD-level review is the real second look at this diff). Noted, out of scope (measured on the code before this task): a project note is saved with the leading spaces of every section line removed, with `--section` text and equally with `--body-file` text, so a nested list in a project's `## Plan` is flattened (`- a\n  - b` is saved as `- a\n- b`). A note of type `note` keeps its indentation. The likely source is `src/lib/buvis/pybase/zettel/domain/entities/project/fixers/fix_lists_bullets.py:33` (`line.strip()` on every line). PRD 00257 does not own the project fixers; the review decides between a fix, a backlog PRD, and a rejection.
+
+## 4: bim docs: teach --section, the resources key and the extends template recipe
+
+Ivan: none.
+
+Orchestrator: docs task, so Tess, Devon and the red-check were skipped by rule. The diff holds one test file, so self-deslop (nothing found), the style gate, split hygiene and Pat (NO FINDINGS) ran. Every added sentence is the PRD's text; `rg -c "section NAME=FILE" docs/source/tools/bim.rst` prints 1 and the 9 `TestBimSkill` tests pass. Not run: the Sphinx build. Noted for the review: the new `extends` paragraph in `bim.rst` names `~/.local/.config/buvis/templates/project.yaml`, and the sentence above it names `~/.config/buvis/templates/`; both are PRD text.
+
 # Assumptions ledger: PRD 00256 (bim backmatter operations)
 
 ## 1: Write a list backmatter value as one line per item in format_reference
