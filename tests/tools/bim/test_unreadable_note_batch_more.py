@@ -19,8 +19,11 @@ from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.m
 
 from tests.tools.bim.unreadable_note_helpers import (
     BAD_BYTES as _BAD_BYTES,
+    MALFORMED_BYTES as _MALFORMED_BYTES,
+    MALFORMED_OTHER_BYTES as _MALFORMED_OTHER_BYTES,
     READ_ERRORS as _READ_ERRORS,
     fail_on_b as _fail_on_b,
+    load_error as _load_error,
 )
 
 _NOTE = """---
@@ -248,3 +251,123 @@ class TestUnreadableNoteWhenReadRaises:
         assert f"b.md: {exc}" in result.warnings
         assert batch.b.read_bytes() == before
         assert jira.method_calls == []
+
+
+@pytest.fixture
+def malformed(batch: _Batch) -> _Batch:
+    """``b.md`` and ``d.md`` hold front matter that does not parse; ``c.md`` only has ``id: [1`` in its body."""
+    batch.b.write_bytes(_MALFORMED_BYTES)
+    (batch.src / "d.md").write_bytes(_MALFORMED_OTHER_BYTES)
+    batch.c.write_text(
+        _NOTE.format(id=202401151045, title="last", type="note") + "\nid: [1\n",
+        encoding="utf-8",
+    )
+    return batch
+
+
+class TestFormatSkipsMalformedNote:
+    def test_format_skips_malformed_note_and_formats_the_rest(self, malformed: _Batch, parser: str) -> None:
+        malformed.note(malformed.a, 202401151030, "good")
+        message = _load_error(malformed.b)
+
+        result = malformed.format([malformed.a, malformed.b, malformed.c]).execute()
+
+        assert result.success is True
+        assert result.metadata == {"formatted_count": 2}
+        assert result.warnings == [f"b.md: {message}"]
+        assert malformed.b.read_bytes() == _MALFORMED_BYTES
+        assert "title: Good" in malformed.a.read_text(encoding="utf-8")
+        assert "title: Last" in malformed.c.read_text(encoding="utf-8")
+
+    def test_format_warns_with_each_malformed_notes_own_message(self, malformed: _Batch, parser: str) -> None:
+        d = malformed.src / "d.md"
+        b_message, d_message = _load_error(malformed.b), _load_error(d)
+        assert b_message != d_message
+
+        result = malformed.format([malformed.b, d]).execute()
+
+        assert result.success is True
+        assert result.metadata == {"formatted_count": 0}
+        assert result.warnings == [f"b.md: {b_message}", f"d.md: {d_message}"]
+        assert (malformed.b.read_bytes(), d.read_bytes()) == (_MALFORMED_BYTES, _MALFORMED_OTHER_BYTES)
+
+    def test_format_single_malformed_note_fails_without_writing_it(self, malformed: _Batch, parser: str) -> None:
+        message = _load_error(malformed.b)
+
+        result = malformed.format([malformed.b]).execute()
+
+        assert result.success is False
+        assert result.error == f"b.md: {message}"
+        assert malformed.b.read_bytes() == _MALFORMED_BYTES
+
+
+class TestImportSkipsMalformedNote:
+    def test_import_skips_malformed_note_and_imports_the_rest(self, malformed: _Batch, parser: str) -> None:
+        message = _load_error(malformed.b)
+
+        result = malformed.import_([malformed.a, malformed.b, malformed.c], remove_original=True).execute()
+
+        assert result.success is True
+        assert result.metadata["imported_count"] == 2
+        assert result.warnings == [f"b.md: {message}"]
+        assert malformed.b.read_bytes() == _MALFORMED_BYTES
+        assert not malformed.a.exists()
+        assert not malformed.c.exists()
+        assert sorted(p.name for p in malformed.zk.iterdir()) == ["202401151030.md", "202401151045.md"]
+
+    def test_import_only_malformed_notes_fail_without_touching_them(self, malformed: _Batch, parser: str) -> None:
+        d = malformed.src / "d.md"
+        b_message, d_message = _load_error(malformed.b), _load_error(d)
+
+        single = malformed.import_([malformed.b], remove_original=True).execute()
+        both = malformed.import_([malformed.b, d], remove_original=True).execute()
+
+        assert single.success is False
+        assert single.error == f"b.md: {b_message}"
+        assert single.warnings == [f"b.md: {b_message}"]
+        assert both.success is False
+        assert both.warnings == [f"b.md: {b_message}", f"d.md: {d_message}"]
+        assert both.error == "\n".join(both.warnings)
+        assert (malformed.b.read_bytes(), d.read_bytes()) == (_MALFORMED_BYTES, _MALFORMED_OTHER_BYTES)
+        assert list(malformed.zk.iterdir()) == []
+
+
+class TestSyncSkipsMalformedNote:
+    def test_sync_skips_malformed_note_and_continues_with_the_rest(
+        self, malformed: _Batch, parser: str, jira: MagicMock
+    ) -> None:
+        message = _load_error(malformed.b)
+
+        result = malformed.sync([malformed.a, malformed.b, malformed.c]).execute()
+
+        assert result.success is True
+        assert [w for w in result.warnings if w.startswith("b.md: ")] == [f"b.md: {message}"]
+        assert any("a.md" in w and "is not a project" in w for w in result.warnings)
+        assert any("c.md" in w and "is not a project" in w for w in result.warnings)
+        assert malformed.b.read_bytes() == _MALFORMED_BYTES
+
+    def test_sync_only_malformed_note_warns_once_and_still_succeeds(
+        self, malformed: _Batch, parser: str, jira: MagicMock
+    ) -> None:
+        message = _load_error(malformed.b)
+
+        result = malformed.sync([malformed.b]).execute()
+
+        assert result.success is True
+        assert result.warnings == [f"b.md: {message}"]
+        assert malformed.b.read_bytes() == _MALFORMED_BYTES
+        assert jira.method_calls == []
+
+    def test_sync_with_project_note_skips_malformed_neighbour_untouched(
+        self, malformed: _Batch, parser: str, jira: MagicMock
+    ) -> None:
+        malformed.note(malformed.a, 202401151030, "Proj", note_type="project")
+        message = _load_error(malformed.b)
+
+        result = malformed.sync([malformed.b, malformed.a]).execute()
+
+        assert result.success is True
+        assert result.warnings[0] == f"b.md: {message}"
+        assert malformed.b.read_bytes() == _MALFORMED_BYTES
+        assert jira.method_calls != []
+        assert not any("b.md" in str(call) for call in jira.method_calls)

@@ -15,6 +15,7 @@ from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 from click.testing import CliRunner
 
 from tests.tools.bim.date_range_cases import with_date
+from tests.tools.bim.unreadable_note_helpers import fail_on_b
 
 _PRAGUE_RANGE_MESSAGE = "date 9999-12-31T23:59:59+00:00 is outside the calendar range of time zone Europe/Prague"
 
@@ -130,11 +131,10 @@ class TestCommandEditNote:
         [
             ("save", OSError("disk full")),
             ("save", KeyboardInterrupt()),
-            ("find_by_location", ValueError("broken front matter")),
         ],
-        ids=["save-os-error", "save-keyboard-interrupt", "load-value-error"],
+        ids=["save-os-error", "save-keyboard-interrupt"],
     )
-    def test_edit_date_range_handling_lets_load_and_other_save_errors_escape(
+    def test_edit_date_range_handling_lets_other_save_errors_escape(
         self, tmp_path: Path, minimal_zettel: str, method: str, exc: BaseException
     ) -> None:
         note = tmp_path / "in-range.md"
@@ -147,6 +147,31 @@ class TestCommandEditNote:
 
         assert raised.value is exc
         assert note.read_bytes() == original
+
+    @pytest.mark.parametrize("message", ["broken front matter", "Failed to parse metadata: bad id"])
+    def test_edit_load_value_error_is_skipped_with_a_warning(
+        self, tmp_path: Path, minimal_zettel: str, message: str
+    ) -> None:
+        good = tmp_path / "a.md"
+        good.write_text(with_date(minimal_zettel, "2024-01-15T10:30:00+00:00"), encoding="utf-8")
+        note = tmp_path / "b.md"
+        note.write_text(with_date(minimal_zettel, "2024-01-16T10:30:00+00:00"), encoding="utf-8")
+        original = note.read_bytes()
+        repo = MarkdownZettelRepository()
+        changes = {"title": "Edge 6"}
+
+        with patch.object(MarkdownZettelRepository, "find_by_location", fail_on_b(ValueError(message))):
+            alone = CommandEditNote(EditNoteParams(paths=[note], changes=changes), repo=repo).execute()
+            mixed = CommandEditNote(EditNoteParams(paths=[good, note], changes=changes), repo=repo).execute()
+
+        assert alone.success is False
+        assert alone.error == f"b.md: {message}"
+        assert alone.warnings == [f"b.md: {message}"]
+        assert mixed.success is True
+        assert mixed.metadata == {"updated_count": 1}
+        assert mixed.warnings == [f"b.md: {message}"]
+        assert note.read_bytes() == original
+        assert repo.find_by_location(str(good)).get_data().metadata["title"] == "Edge 6"
 
     def test_edit_date_range_skips_failing_path_and_saves_the_rest(self, tmp_path: Path, minimal_zettel: str) -> None:
         late = tmp_path / "out-of-range.md"

@@ -14,6 +14,7 @@ from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.m
 from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 
 from tests.tools.bim.date_range_cases import DATE_RANGE_THREE_ZONES, with_date
+from tests.tools.bim.unreadable_note_helpers import fail_on_b
 
 _LATE = "9999-12-31T23:59:59+00:00"
 # One hour earlier is 9999-12-31T23:59:59+01:00 in Prague: the last representable second.
@@ -270,11 +271,10 @@ class TestArchiveNoteDateRange:
             ("save", OSError("disk full")),
             ("save", KeyboardInterrupt()),
             ("save", RuntimeError("x")),
-            ("find_by_location", ValueError("broken front matter")),
         ],
-        ids=["save-os-error", "save-keyboard-interrupt", "save-runtime-error", "load-value-error"],
+        ids=["save-os-error", "save-keyboard-interrupt", "save-runtime-error"],
     )
-    def test_archive_date_range_handling_lets_load_and_other_save_errors_escape(
+    def test_archive_date_range_handling_lets_other_save_errors_escape(
         self, tmp_path: Path, minimal_zettel: str, method: str, exc: BaseException
     ) -> None:
         note = _note(tmp_path, "in-range.md", minimal_zettel, "2024-01-15T10:30:00+00:00")
@@ -286,6 +286,28 @@ class TestArchiveNoteDateRange:
         assert raised.value is exc
         assert note.read_bytes() == original
         assert _archived(tmp_path) == []
+
+    @pytest.mark.parametrize("message", ["broken front matter", "Failed to parse metadata: bad id"])
+    def test_archive_load_value_error_is_skipped_with_a_warning(
+        self, tmp_path: Path, minimal_zettel: str, message: str
+    ) -> None:
+        good = _note(tmp_path, "a.md", minimal_zettel, "2024-01-15T10:30:00+00:00")
+        note = _note(tmp_path, "b.md", minimal_zettel, "2024-01-16T10:30:00+00:00")
+        original = note.read_bytes()
+
+        with patch.object(MarkdownZettelRepository, "find_by_location", fail_on_b(ValueError(message))):
+            alone = _archive(tmp_path, [note])
+            assert _archived(tmp_path) == []
+            mixed = _archive(tmp_path, [good, note])
+
+        assert alone.success is False
+        assert alone.error == f"b.md: {message}"
+        assert alone.warnings == [f"b.md: {message}"]
+        assert mixed.success is True
+        assert mixed.warnings == [f"b.md: {message}"]
+        assert note.read_bytes() == original
+        assert not good.exists()
+        assert _archived(tmp_path) == ["a.md"]
 
     def test_archive_date_range_handling_lets_delete_value_error_escape(
         self, tmp_path: Path, minimal_zettel: str

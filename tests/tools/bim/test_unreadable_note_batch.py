@@ -20,8 +20,11 @@ from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.m
 
 from tests.tools.bim.unreadable_note_helpers import (
     BAD_BYTES as _BAD_BYTES,
+    MALFORMED_BYTES as _MALFORMED_BYTES,
+    MALFORMED_OTHER_BYTES as _MALFORMED_OTHER_BYTES,
     READ_ERRORS as _READ_ERRORS,
     fail_on_b as _fail_on_b,
+    load_error as _load_error,
 )
 
 _NOTE = """---
@@ -159,3 +162,69 @@ class TestUnreadableNoteWhenReadRaises:
         assert result.success is False
         assert result.error == f"b.md: {exc}"
         assert batch.b.read_bytes() == before
+
+
+_COMMANDS = ["edit", "archive", "delete", "show"]
+
+
+@pytest.fixture
+def malformed(batch: _Batch) -> _Batch:
+    """``b.md`` and ``d.md`` hold front matter that does not parse; ``c.md`` only has ``id: [1`` in its body."""
+    batch.b.write_bytes(_MALFORMED_BYTES)
+    (batch.root / "zettelkasten" / "d.md").write_bytes(_MALFORMED_OTHER_BYTES)
+    batch.c.write_text(_NOTE.format(title="Last") + "\nid: [1\n", encoding="utf-8")
+    return batch
+
+
+def _assert_rest_handled(command: str, batch: _Batch, result: CommandResult) -> None:
+    if command == "edit":
+        assert result.metadata == {"updated_count": 2}
+        assert "- web:: https://example.com" in batch.a.read_text(encoding="utf-8")
+        assert "- web:: https://example.com" in batch.c.read_text(encoding="utf-8")
+    elif command == "archive":
+        assert sorted(p.name for p in (batch.root / "archive").iterdir()) == ["a.md", "c.md"]
+    elif command == "delete":
+        assert not batch.a.exists()
+        assert not batch.c.exists()
+    else:
+        assert "Good" in result.output
+        assert "Last" in result.output
+
+
+@pytest.mark.usefixtures("parser")
+class TestMalformedFrontMatterInBatch:
+    @pytest.mark.parametrize("command", _COMMANDS)
+    def test_command_skips_malformed_note_and_handles_the_rest(self, malformed: _Batch, command: str) -> None:
+        message = _load_error(malformed.b)
+
+        result = malformed.run(command, [malformed.a, malformed.b, malformed.c])
+
+        assert result.success is True
+        assert result.warnings == [f"b.md: {message}"]
+        assert malformed.b.read_bytes() == _MALFORMED_BYTES
+        _assert_rest_handled(command, malformed, result)
+
+    @pytest.mark.parametrize("command", _COMMANDS)
+    def test_command_warns_once_per_malformed_note_with_its_own_message(self, malformed: _Batch, command: str) -> None:
+        d = malformed.root / "zettelkasten" / "d.md"
+        b_message, d_message = _load_error(malformed.b), _load_error(d)
+        assert b_message != d_message
+
+        result = malformed.run(command, [malformed.b, malformed.a, d])
+
+        assert result.success is True
+        assert result.warnings == [f"b.md: {b_message}", f"d.md: {d_message}"]
+        assert malformed.b.read_bytes() == _MALFORMED_BYTES
+        assert d.read_bytes() == _MALFORMED_OTHER_BYTES
+
+    @pytest.mark.parametrize("command", _COMMANDS)
+    def test_only_malformed_note_fails_without_touching_it(self, malformed: _Batch, command: str) -> None:
+        message = _load_error(malformed.b)
+
+        result = malformed.run(command, [malformed.b])
+
+        assert result.success is False
+        assert result.error == f"b.md: {message}"
+        assert result.warnings == [f"b.md: {message}"]
+        assert malformed.b.read_bytes() == _MALFORMED_BYTES
+        assert not (malformed.root / "archive" / "b.md").exists()

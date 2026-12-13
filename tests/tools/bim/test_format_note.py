@@ -15,6 +15,7 @@ from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 from pytest_mock import MockerFixture
 
 from tests.tools.bim.date_range_cases import DATE_RANGE_THREE_ZONES, with_date
+from tests.tools.bim.unreadable_note_helpers import fail_on_b
 
 _FORMAT_MODULE = "bim.commands.format_note.format_note"
 
@@ -468,24 +469,23 @@ class TestCommandFormatNoteDateRange:
         assert excinfo.value is probe
         assert [p.read_bytes() for p in paths] == before
 
-    @pytest.mark.parametrize("count", [1, 2], ids=["single", "multi"])
-    def test_date_range_guard_lets_load_value_error_propagate(
-        self, tmp_path: Path, minimal_zettel: str, mocker: MockerFixture, count: int
+    @pytest.mark.parametrize("message", ["bad yaml", "Failed to parse metadata: bad id"])
+    def test_date_range_guard_skips_note_whose_load_raises_value_error_with_a_warning(
+        self, tmp_path: Path, minimal_zettel: str, mocker: MockerFixture, message: str
     ) -> None:
-        paths = [
-            _write_dated_note(tmp_path / f"n{i}.md", minimal_zettel, f"Title {i}", "2024-01-15T10:30:00+00:00")
-            for i in range(count)
-        ]
-        before = [p.read_bytes() for p in paths]
-        bad_yaml = ValueError("bad yaml")
-        reader_cls = mocker.patch(f"{_FORMAT_MODULE}.ReadZettelUseCase")
-        reader_cls.return_value.execute.side_effect = bad_yaml
-        write_spy = mocker.patch(f"{_FORMAT_MODULE}.atomic_write_text", wraps=atomic_write_text)
+        good = _write_dated_note(tmp_path / "a.md", minimal_zettel, "good title", "2024-01-15T10:30:00+00:00")
+        note = _write_dated_note(tmp_path / "b.md", minimal_zettel, "Title b", "2024-01-15T10:30:00+00:00")
+        original = note.read_bytes()
+        mocker.patch.object(MarkdownZettelRepository, "find_by_location", fail_on_b(ValueError(message)))
 
-        with pytest.raises(ValueError) as excinfo:
-            _format(paths)
+        alone = _format([note])
+        mixed = _format([good, note])
 
-        assert excinfo.value is bad_yaml
-        write_spy.assert_not_called()
-        assert [p.read_bytes() for p in paths] == before
-        assert _listing(tmp_path) == [p.name for p in paths]
+        assert alone.success is False
+        assert alone.error == f"b.md: {message}"
+        assert mixed.success is True
+        assert mixed.metadata == {"formatted_count": 1}
+        assert mixed.warnings == [f"b.md: {message}"]
+        assert "title: Good title" in good.read_text(encoding="utf-8")
+        assert note.read_bytes() == original
+        assert _listing(tmp_path) == ["a.md", "b.md"]
