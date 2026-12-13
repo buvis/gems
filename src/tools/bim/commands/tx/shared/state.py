@@ -12,6 +12,7 @@ from buvis.pybase.filesystem import atomic_write_text
 from bim.commands.tx.shared.paths import tx_state_dir
 
 if TYPE_CHECKING:
+    import datetime as dt
     from pathlib import Path
 
     from bim.commands.tx.shared.paths import TiromexPaths
@@ -99,3 +100,25 @@ def move_record(paths: TiromexPaths, old: str, new: str, record: SourceRecord) -
     """
     records = {key: value for key, value in load_records(paths).items() if key != old}
     _write(paths, {**records, new: record})
+
+
+def write_last_maintain(now: dt.datetime) -> None:
+    """Set ``last_maintain`` to ``now.isoformat()`` in ``state.json``, keeping every other key.
+
+    A missing or non-object file starts from ``{}``.
+
+    Raises:
+        StateError: The existing file cannot be read or is not UTF-8 JSON; it is left as it is.
+    """
+    target = tx_state_dir() / "state.json"
+    try:
+        data = json.loads(target.read_bytes().decode("utf-8"))
+    except FileNotFoundError:
+        data = {}
+    except (OSError, ValueError) as exc:  # UnicodeDecodeError and JSONDecodeError are ValueErrors
+        msg = f"cannot read {target}: {exc}"
+        raise StateError(msg) from exc
+    if not isinstance(data, dict):
+        data = {}
+    target.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write_text(target, json.dumps({**data, "last_maintain": now.isoformat()}, indent=2) + "\n")

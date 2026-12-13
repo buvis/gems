@@ -10,7 +10,7 @@ from .format import TX_RUN_TYPE
 if TYPE_CHECKING:
     import datetime as dt
 
-__all__ = ["RUNS_DIR", "RunJournal"]
+__all__ = ["RUNS_DIR", "MaintainJournal", "RunJournal"]
 
 RUNS_DIR = "runs"
 
@@ -60,5 +60,43 @@ class RunJournal:
         for field in fields(self)[3:]:
             items = getattr(self, field.name)
             lines += ["", f"## {field.name.replace('_', ' ').capitalize()}", ""]
+            lines += [f"- {item}" for item in items] or ["_none_"]
+        return "\n".join(lines) + "\n"
+
+
+@dataclass(slots=True)
+class MaintainJournal:
+    """What one maintain run did; every list holds note paths, findings or index titles."""
+
+    note_id: str
+    created: dt.datetime
+    path: str
+    lint: list[str]
+    transitions: list[str]
+    mocs: list[str]
+    pruned: list[str]
+    skipped: list[str]
+
+    def text(self) -> str:
+        """Return the tx-run note text: front matter, H1, ``run: maintain`` and one section per list."""
+        title = f"Maintain run {self.created:%Y-%m-%d %H:%M}"
+        lines = [
+            "---",
+            f"id: {self.note_id}",
+            f"title: {title}",
+            f"date: {self.created.isoformat()}",
+            "tags: []",
+            f"type: {TX_RUN_TYPE}",
+            "publish: false",
+            "processed: false",
+            "---",
+            "",
+            f"# {title}",
+            "",
+            "run: maintain",
+        ]
+        for field in fields(self)[3:]:
+            items = getattr(self, field.name)
+            lines += ["", f"## {field.name.capitalize()}", ""]
             lines += [f"- {item}" for item in items] or ["_none_"]
         return "\n".join(lines) + "\n"
