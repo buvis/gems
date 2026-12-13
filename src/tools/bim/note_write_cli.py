@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 import click
 from buvis.pybase.adapters import console
 from buvis.pybase.configuration import apply_generated_options, get_settings
+from rich.markup import escape
 
 from bim.params.archive_note import ArchiveNoteParams
 from bim.params.delete_note import DeleteNoteParams
@@ -428,7 +429,12 @@ def edit_note(
             return
         from bim.tui.edit_note import EditNoteApp
 
-        app = EditNoteApp(path=path)
+        try:
+            app = EditNoteApp(path=path)
+        except (OSError, UnicodeError) as exc:  # unreadable file, e.g. not UTF-8
+            console.failure(escape(f"{path.name}: {exc}"))
+            ctx.exit(1)
+            return
         app.run()
         return
 
