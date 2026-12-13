@@ -27,7 +27,16 @@ READ_ERRORS = [
 ]
 
 
-def fail_on_b(exc: Exception) -> Any:
+# Load errors outside the skip contract (OSError, ValueError): each must escape the batch.
+FOREIGN_LOAD_ERRORS = [
+    pytest.param(RuntimeError("x"), id="runtime"),
+    pytest.param(TypeError("x"), id="type"),
+    pytest.param(KeyError("x"), id="key"),
+    pytest.param(KeyboardInterrupt(), id="keyboard-interrupt"),
+]
+
+
+def fail_on_b(exc: BaseException) -> Any:
     """Return a ``find_by_location`` replacement that raises ``exc`` for ``b.md`` only."""
     original = MarkdownZettelRepository.find_by_location
 

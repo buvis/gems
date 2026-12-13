@@ -20,6 +20,7 @@ from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.m
 
 from tests.tools.bim.unreadable_note_helpers import (
     BAD_BYTES as _BAD_BYTES,
+    FOREIGN_LOAD_ERRORS as _FOREIGN_LOAD_ERRORS,
     MALFORMED_BYTES as _MALFORMED_BYTES,
     MALFORMED_OTHER_BYTES as _MALFORMED_OTHER_BYTES,
     READ_ERRORS as _READ_ERRORS,
@@ -165,6 +166,28 @@ class TestUnreadableNoteWhenReadRaises:
 
 
 _COMMANDS = ["edit", "archive", "delete", "show"]
+
+
+@pytest.mark.usefixtures("parser")
+class TestLoadErrorOutsideSkipContractEscapes:
+    @pytest.mark.parametrize("command", ["edit", "archive", "delete", "show"])
+    @pytest.mark.parametrize("exc", _FOREIGN_LOAD_ERRORS)
+    def test_command_lets_a_load_error_that_is_not_oserror_or_valueerror_escape(
+        self, batch: _Batch, command: str, exc: BaseException
+    ) -> None:
+        batch.b.write_text(_NOTE.format(title="Fine"), encoding="utf-8")
+        before_b, before_c = batch.b.read_bytes(), batch.c.read_bytes()
+
+        with (
+            patch.object(MarkdownZettelRepository, "find_by_location", _fail_on_b(exc)),
+            pytest.raises(type(exc)) as raised,
+        ):
+            batch.run(command, [batch.a, batch.b, batch.c])
+
+        assert raised.value is exc
+        assert batch.b.read_bytes() == before_b
+        assert batch.c.read_bytes() == before_c
+        assert not (batch.root / "archive" / "b.md").exists()
 
 
 @pytest.fixture

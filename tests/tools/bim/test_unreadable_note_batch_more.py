@@ -19,6 +19,7 @@ from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.m
 
 from tests.tools.bim.unreadable_note_helpers import (
     BAD_BYTES as _BAD_BYTES,
+    FOREIGN_LOAD_ERRORS as _FOREIGN_LOAD_ERRORS,
     MALFORMED_BYTES as _MALFORMED_BYTES,
     MALFORMED_OTHER_BYTES as _MALFORMED_OTHER_BYTES,
     READ_ERRORS as _READ_ERRORS,
@@ -249,6 +250,61 @@ class TestUnreadableNoteWhenReadRaises:
 
         assert result.success is True
         assert f"b.md: {exc}" in result.warnings
+        assert batch.b.read_bytes() == before
+        assert jira.method_calls == []
+
+
+class TestLoadErrorOutsideSkipContractEscapes:
+    @pytest.mark.parametrize("paths", ["batch", "single"])
+    @pytest.mark.parametrize("exc", _FOREIGN_LOAD_ERRORS)
+    def test_format_lets_a_load_error_that_is_not_oserror_or_valueerror_escape(
+        self, batch: _Batch, parser: str, exc: BaseException, paths: str
+    ) -> None:
+        batch.note(batch.b, 202401151100, "fine")
+        before_b, before_c = batch.b.read_bytes(), batch.c.read_bytes()
+        targets = [batch.a, batch.b, batch.c] if paths == "batch" else [batch.b]
+
+        with (
+            patch.object(MarkdownZettelRepository, "find_by_location", _fail_on_b(exc)),
+            pytest.raises(type(exc)) as raised,
+        ):
+            batch.format(targets).execute()
+
+        assert raised.value is exc
+        assert (batch.b.read_bytes(), batch.c.read_bytes()) == (before_b, before_c)
+
+    @pytest.mark.parametrize("exc", _FOREIGN_LOAD_ERRORS)
+    def test_import_lets_a_load_error_that_is_not_oserror_or_valueerror_escape(
+        self, batch: _Batch, parser: str, exc: BaseException
+    ) -> None:
+        batch.note(batch.b, 202401151100, "Fine")
+        before = batch.b.read_bytes()
+
+        with (
+            patch.object(MarkdownZettelRepository, "find_by_location", _fail_on_b(exc)),
+            pytest.raises(type(exc)) as raised,
+        ):
+            batch.import_([batch.a, batch.b, batch.c], remove_original=True).execute()
+
+        assert raised.value is exc
+        assert batch.b.read_bytes() == before
+        assert batch.c.exists()
+        assert sorted(p.name for p in batch.zk.iterdir()) == ["202401151030.md"]
+
+    @pytest.mark.parametrize("exc", _FOREIGN_LOAD_ERRORS)
+    def test_sync_lets_a_load_error_that_is_not_oserror_or_valueerror_escape(
+        self, batch: _Batch, parser: str, jira: MagicMock, exc: BaseException
+    ) -> None:
+        batch.note(batch.b, 202401151100, "Fine", note_type="project")
+        before = batch.b.read_bytes()
+
+        with (
+            patch.object(MarkdownZettelRepository, "find_by_location", _fail_on_b(exc)),
+            pytest.raises(type(exc)) as raised,
+        ):
+            batch.sync([batch.a, batch.b, batch.c]).execute()
+
+        assert raised.value is exc
         assert batch.b.read_bytes() == before
         assert jira.method_calls == []
 

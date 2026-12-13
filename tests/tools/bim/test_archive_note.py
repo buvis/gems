@@ -14,7 +14,7 @@ from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.m
 from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 
 from tests.tools.bim.date_range_cases import DATE_RANGE_THREE_ZONES, with_date
-from tests.tools.bim.unreadable_note_helpers import fail_on_b
+from tests.tools.bim.unreadable_note_helpers import MALFORMED_BYTES, fail_on_b, load_error
 
 _LATE = "9999-12-31T23:59:59+00:00"
 # One hour earlier is 9999-12-31T23:59:59+01:00 in Prague: the last representable second.
@@ -324,3 +324,32 @@ class TestArchiveNoteDateRange:
 
         assert raised.value is exc
         assert note.read_bytes() == original
+
+    def test_unarchive_skips_malformed_note_and_keeps_it_in_the_archive(
+        self, tmp_path: Path, minimal_zettel: str, parser: str
+    ) -> None:
+        archive, zettelkasten = tmp_path / "archive", tmp_path / "zettelkasten"
+        archive.mkdir()
+        zettelkasten.mkdir()
+        good = _note(archive, "a.md", minimal_zettel, "2024-01-15T10:30:00+00:00")
+        note = archive / "b.md"
+        note.write_bytes(MALFORMED_BYTES)
+        message = load_error(note)
+
+        def unarchive(paths: list[Path]) -> CommandResult:
+            params = ArchiveNoteParams(paths=paths, undo=True)
+            return CommandArchiveNote(params, archive, zettelkasten, MarkdownZettelRepository()).execute()
+
+        alone = unarchive([note])
+        assert list(zettelkasten.iterdir()) == []
+        mixed = unarchive([good, note])
+
+        assert alone.success is False
+        assert alone.error == f"b.md: {message}"
+        assert alone.warnings == [f"b.md: {message}"]
+        assert mixed.success is True
+        assert mixed.warnings == [f"b.md: {message}"]
+        assert mixed.output == "Unarchived a.md"
+        assert note.read_bytes() == MALFORMED_BYTES
+        assert sorted(p.name for p in zettelkasten.iterdir()) == ["a.md"]
+        assert sorted(p.name for p in archive.iterdir()) == ["b.md"]

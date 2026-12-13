@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from bim.commands.delete_note.delete_note import CommandDeleteNote
@@ -73,3 +73,22 @@ class TestCommandDeleteNote:
         assert mixed.metadata["deleted_count"] == 1
         assert not good.exists()
         assert note.read_bytes() == MALFORMED_BYTES
+
+    @pytest.mark.parametrize(
+        "exc", [OSError("delete denied"), ValueError("delete refused")], ids=["oserror", "valueerror"]
+    )
+    def test_delete_failure_escapes_instead_of_becoming_a_skip_warning(
+        self, tmp_path: Path, parser: str, exc: Exception
+    ) -> None:
+        note = tmp_path / "a.md"
+        note.write_text("---\nid: 202401151030\ntitle: Good\n---\n\n# Good\n", encoding="utf-8")
+        original = note.read_bytes()
+
+        with (
+            patch.object(MarkdownZettelRepository, "delete", side_effect=exc),
+            pytest.raises(type(exc)) as raised,
+        ):
+            CommandDeleteNote(DeleteNoteParams(paths=[note], force=True), repo=MarkdownZettelRepository()).execute()
+
+        assert raised.value is exc
+        assert note.read_bytes() == original
