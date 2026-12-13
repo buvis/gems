@@ -35,7 +35,20 @@ async def handle_patch(file_path: str, args: dict[str, Any], app_state: AppState
     from bim.params.edit_note import EditNoteParams
 
     target = args.get("target", "metadata")
-    changes = {args["field"]: args["value"]}
+    field, value = args["field"], args["value"]
+    changes = {field: value}
+    if target in ("reference", "reference_extend", "reference_delete"):
+        from bim.shared.edit_helpers import _check_key, check_backmatter
+
+        try:
+            if target == "reference_delete":
+                _check_key(field)
+            else:
+                if value is None or (isinstance(value, list) and None in value):
+                    raise ValueError(f"backmatter '{field}' needs a value on one line")
+                changes = check_backmatter({field: value})
+        except ValueError as exc:
+            return CommandResult(success=False, error=str(exc)).to_dict()
     params = EditNoteParams(paths=[fp], changes=changes, target=target)
     result = CommandEditNote(params=params, repo=get_repo()).execute()
     return result.to_dict()
