@@ -218,7 +218,9 @@ def _unquote(text: str) -> str:
 def sources(data: ZettelData) -> list[str]:
     """Return the ``source`` values, split before every later ``mirror:`` (quoted or not), stripped and unquoted."""
     return [
-        _unquote(part.strip()) for item in _strings(data.reference.get("source")) for part in _MIRROR_SPLIT.split(item)
+        _unquote(part.strip())
+        for item in _strings(data.reference.get("source"))
+        for part in _MIRROR_SPLIT.split(_unquote(item.strip()))
     ]
 
 

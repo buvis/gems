@@ -466,6 +466,7 @@ class TestSources:
             ("mirror:git/a.md, 'mirror:git/b.md'", ["mirror:git/a.md", "mirror:git/b.md"]),
             ("'mirror:git/a.md", ["'mirror:git/a.md"]),
             ("'a' and 'b'", ["'a' and 'b'"]),
+            ("'mirror:git/a.md, mirror:git/b.md'", ["mirror:git/a.md", "mirror:git/b.md"]),
         ],
         ids=[
             "single-quoted",
@@ -474,6 +475,7 @@ class TestSources:
             "single-quoted-second",
             "unbalanced",
             "same-quote-inside",
+            "single-quoted-whole-list",
         ],
     )
     def test_sources_unquotes_each_entry(self, value: str, expected: list[str]) -> None:

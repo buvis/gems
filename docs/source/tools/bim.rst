@@ -1649,6 +1649,10 @@ transaction left in git. It keeps the transaction manifest under
      transaction commit.
   5. Write the tip: ``git update-ref refs/heads/<branch> <commit>``.
 
+  A repository with reftable ref storage (``git rev-parse --show-ref-format``
+  prints ``reftable``) has no ``logs/`` files. In steps 2 and 4, read the
+  same entries with ``git reflog show <branch>`` and ``git reflog show HEAD``.
+
   For a different git error, correct that error and run again. Do not delete
   the manifest.
 
