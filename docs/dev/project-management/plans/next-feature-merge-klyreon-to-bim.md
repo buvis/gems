@@ -7,13 +7,13 @@
 - [x] Make the 00253 test check all the isolated config keys
     Follow-up of 00253, review row R1 (LOW). Closed in 9ba605e2 (2026-12-13), after the review. The full suite ran at 9ba605e2: 12813 passed, 0 failed, 18 skipped.
     Not run: autopilot lane-check at 9ba605e2 (the done gate had cleared work_start_sha) and a mutation check of the new assertion. Alice's delta review found no issues.
-- [ ] /autopilot:run-autopilot 00255-bim-tx-recovery-refs-and-citations-v1.md
+- [x] /autopilot:run-autopilot 00255-bim-tx-recovery-refs-and-citations-v1.md
     2026-12-13: stalled (fast_track_blocked), PRD moved to prds/hold. Work is on branch fast-track/00255-bim-tx-recovery-refs-and-citations-v1-c1 (884537f8). It is not on this branch.
->>> - [ ] Finish 00255 by hand
+- [x] Finish 00255 by hand
     Check out the branch fast-track/00255-bim-tx-recovery-refs-and-citations-v1-c1 and update six existing tests that now fail, because the off-HEAD search correctly stops where they expect None or a rollback.
     They are test_recovery_leaves_no_index_entry_holding_our_blob (4 cases, tests/tools/bim/tx/test_staging_hardening.py) and two in tests/tools/bim/test_git_commit.py (test_lost_branch_raises_when_the_transaction_began_on_a_commit, test_landed_commit_raises_for_a_commit_that_lacks_a_path).
     Run the full suite, merge the branch into this one, then move the PRD from prds/hold to prds/done (or to prds/backlog and rerun). It must be done before this branch ships.
-- [ ] /autopilot:run-autopilot 00154-bim-tiromex-maintenance-v1.md
+>>> - [ ] /autopilot:run-autopilot 00154-bim-tiromex-maintenance-v1.md
 - [ ] /autopilot:run-autopilot 00155-bim-tiromex-retirement-v1.md
 - [ ] Merge origin/master into the branch
     Do it after 00155 is in prds/done. At 9ba605e2 (2026-12-13) the branch was 10 commits behind origin/master (4332dad9).
@@ -38,8 +38,9 @@
 - [ ] Before the pull request: clean docs/dev/tmp and the merged fast-track branch (waiting for 00255, 00154 and 00155 in prds/done)
     Do it after 00255, 00154 and 00155 are in prds/done. Run /purge-devtmp: docs/dev/tmp holds the scratch files of 00152, 00153, 00252, 00253, 00254 and 00255 (2026-12-13).
     Delete the branch fast-track/00255-bim-tx-recovery-refs-and-citations-v1-c1 when the 00255 session does not use it. It is merged (536b84c8).
-- [ ] Confirm the five extra existing-test sites changed for 00255 (test_run_safety.py x3, test_staging_safety.py, test_ingest_moves.py); the stop named six. Then resolve stall row 7d02f5c01b0d in autopilot/deferred/202611291200-deferred.json. (waiting for the user)
+- [x] Confirm the five extra existing-test sites changed for 00255 (test_run_safety.py x3, test_staging_safety.py, test_ingest_moves.py); the stop named six. Then resolve stall row 7d02f5c01b0d in autopilot/deferred/202611291200-deferred.json. (waiting for the user)
     Evidence: the user asked to update six tests; commits 0b6337f2 and 546475af also changed five more sites of the same kind. Each matches the PRD's intended behavior (Eve, review 00255).
+    Decided 2026-12-13: the user keeps all five edits. The done gate already marked stall row 7d02f5c01b0d resolved (merge 536b84c8).
 - [ ] Save PRD draft docs/dev/tmp/quote-unsafe-strings-discovery.md (waiting for the autopilot run of 00255 to end)
     Discovery doc is written (elicit-requirements, review-discovery-doc skipped). It could not be numbered and committed on master: state.json is present, so a merge under a running loop is refused. After the done gate of 00255: run /create-prd on it with the line `Scope: repo` below the title. Title: back matter values that start with a quote and hold more text parse as broken YAML.
     Cause: quote_unsafe_strings (back_matter_preprocessor.py lines 36-41) treats a value that starts with `"` but does not end with one as already quoted. Probe: `"mirror:git/a.md", mirror:git/b.md` and `'a', "b"` give "Failed to parse reference". Safe today: bim tx blocks a move by the raw-bytes check.
