@@ -2556,3 +2556,21 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1797197370,"phase":"done","prd":"00264-bim-unreadable-note-remaining-read-sites-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1797198141,"phase":"done","prd":"00264-bim-unreadable-note-remaining-read-sites-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1797198183,"phase":"build","prd":"00264-bim-unreadable-note-remaining-read-sites-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797198252,"phase":"build","prd":"00261-bim-serve-patch-validates-backmatter-v1.md"}
+{"id":"dce2906c","kind":"fast-track:tess","task":"00261-bim-serve-patch-validates-backmatter-v1-c1","queued_at":1797198309,"prompt_bytes":51705}
+{"id":"dce2906c","ended_at":1797198361,"elapsed_s":52,"outcome":"ok","detail":null}
+{"id":"849ecd06","kind":"fast-track:ivan","task":"00261-bim-serve-patch-validates-backmatter-v1-c1","queued_at":1797198379,"prompt_bytes":38704}
+{"id":"849ecd06","ended_at":1797198406,"elapsed_s":27,"outcome":"ok","detail":null}
+{"id":"49769527","kind":"fast-track:alice","task":"00261-bim-serve-patch-validates-backmatter-v1-c1","queued_at":1797198487,"prompt_bytes":6770}
+{"id":"e1bb9b4e","kind":"fast-track:blake","task":"00261-bim-serve-patch-validates-backmatter-v1-c1","queued_at":1797198488,"prompt_bytes":8817}
+{"id":"874525c0","kind":"fast-track:eve","task":"00261-bim-serve-patch-validates-backmatter-v1-c1","queued_at":1797198489,"prompt_bytes":4794}
+{"id":"9c61f347","kind":"fast-track:bob","task":"00261-bim-serve-patch-validates-backmatter-v1-c1","queued_at":1797198490,"prompt_bytes":9172}
+{"id":"e2c426a8","kind":"fast-track:carl","task":"00261-bim-serve-patch-validates-backmatter-v1-c1","queued_at":1797198491,"prompt_bytes":7126}
+{"id":"e1bb9b4e","ended_at":1797198524,"elapsed_s":36,"outcome":"ok","detail":null}
+{"id":"49769527","ended_at":1797198527,"elapsed_s":40,"outcome":"ok","detail":null}
+{"id":"9c61f347","ended_at":1797198535,"elapsed_s":45,"outcome":"error","detail":"codex sandbox failed to start, no review produced"}
+{"id":"5b83dca5","kind":"fast-track:bob","task":"00261-bim-serve-patch-validates-backmatter-v1-c1","queued_at":1797198536,"prompt_bytes":9172}
+{"id":"5b83dca5","ended_at":1797198586,"elapsed_s":50,"outcome":"ok","detail":"general-purpose substitute for failed codex sandbox"}
+{"id":"e2c426a8","ended_at":1797198618,"elapsed_s":127,"outcome":"ok","detail":null}
+{"id":"874525c0","ended_at":1797198902,"elapsed_s":413,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1797199153,"phase":"done","prd":"00261-bim-serve-patch-validates-backmatter-v1.md"}
