@@ -77,6 +77,7 @@ def _assert_error_toast(notify_mock, name: str, detail: str | None = None) -> No
         assert call.args[0].startswith(f"{name}:")
         assert call.kwargs["severity"] == "error"
         assert call.kwargs["markup"] is False
+        assert call.kwargs.get("timeout") != 0
         if detail is not None:
             assert detail in call.args[0]
 
@@ -465,6 +466,58 @@ class TestTuiEditMalformedFrontMatter:
         notify_mock.assert_not_called()
         assert b.read_bytes() == _BODY_ONLY_BRACKET
 
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("entry", ["edit", "edit_done"])
+    @pytest.mark.parametrize("make_app", _APPS)
+    async def test_tui_malformed_note_toast_stays_visible_with_real_notify(
+        self, malformed_notes, parser, make_app, entry
+    ):
+        a, b, bad = malformed_notes
+        detail = load_error(bad)
+        app = make_app(a, b)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await _select(app, pilot, a, bad)
+            if entry == "edit":
+                app.action_edit()
+            else:
+                app._on_edit_done({"file_path": str(bad)})
+            await pilot.pause()
+
+            assert len(app.screen_stack) == 1
+            assert any(detail in n.message for n in app._notifications)
+
+
+_OTHER_VALUE_ERROR = "date outside the calendar range"
+
+
+class TestTuiEditAnyLoadValueError:
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("entry", ["edit", "edit_done"])
+    @pytest.mark.parametrize("make_app", _APPS)
+    async def test_tui_reports_a_load_value_error_whatever_its_message(self, mocker, notes, parser, make_app, entry):
+        a, b = notes
+        before = _all_bytes(a, b)
+        app = make_app(a, b)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await _select(app, pilot, a, a)
+            shown = _shown(app, a)
+            mocker.patch(_FIND, side_effect=ValueError(_OTHER_VALUE_ERROR))
+            notify_mock = mocker.patch.object(app, "notify")
+            push_mock = mocker.patch.object(app, "push_screen")
+            if entry == "edit":
+                app.action_edit()
+            else:
+                app._on_edit_done({"file_path": str(a)})
+            await pilot.pause()
+
+            assert len(app.screen_stack) == 1
+            assert _shown(app, a) == shown
+        notify_mock.assert_called_once()
+        assert notify_mock.call_args.args[0] == f"a.md: {_OTHER_VALUE_ERROR}"
+        _assert_error_toast(notify_mock, "a.md", _OTHER_VALUE_ERROR)
+        push_mock.assert_not_called()
+        assert _all_bytes(a, b) == before
+
 
 class TestTuiLoadErrorOutsideSkipContractEscapes:
     @pytest.mark.anyio
@@ -532,6 +585,21 @@ class TestEditCliMalformedFrontMatter:
         run.assert_called_once()
         assert "Failed to parse metadata" not in result.output
         assert note.read_bytes() == _BODY_ONLY_BRACKET
+
+    def test_edit_reports_a_load_value_error_whatever_its_message(self, runner, tmp_path, mocker):
+        note = tmp_path / "c.md"
+        note.write_bytes(_GOOD_BYTES)
+        mocker.patch(_FIND, side_effect=ValueError("other"))
+        run = mocker.patch("bim.tui.edit_note.EditNoteApp.run")
+
+        result = runner.invoke(cli, ["edit", str(note)])
+
+        assert isinstance(result.exception, SystemExit)
+        assert result.exit_code == 1
+        assert "c.md: other" in _squash(result.output)
+        assert "Traceback" not in result.output
+        run.assert_not_called()
+        assert note.read_bytes() == _GOOD_BYTES
 
     @pytest.mark.parametrize("exc", FOREIGN_LOAD_ERRORS)
     def test_edit_lets_a_load_error_that_is_not_oserror_or_valueerror_escape(self, runner, tmp_path, mocker, exc):

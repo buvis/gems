@@ -33,6 +33,9 @@ FOREIGN_LOAD_ERRORS = [
     pytest.param(TypeError("x"), id="type"),
     pytest.param(KeyError("x"), id="key"),
     pytest.param(KeyboardInterrupt(), id="keyboard-interrupt"),
+    pytest.param(AttributeError("x"), id="attribute"),
+    pytest.param(ZeroDivisionError("x"), id="zero-division"),
+    pytest.param(AssertionError("x"), id="assertion"),
 ]
 
 

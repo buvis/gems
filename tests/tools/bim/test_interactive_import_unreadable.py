@@ -254,6 +254,28 @@ class TestInteractiveImportMalformedFrontMatter:
         console.confirm.assert_not_called()
         _assert_untouched(path_note, GOOD_NOTE, zettels)
 
+    def test_interactive_import_lets_a_value_error_from_the_save_escape(
+        self, tmp_path: Path, mocker: MockerFixture
+    ) -> None:
+        inbox, zettels = _vault(tmp_path)
+        path_note = inbox / "b.md"
+        path_note.write_bytes(GOOD_NOTE)
+        console = mocker.patch("bim.shared.import_helpers.console")
+        console.confirm.return_value = True
+        error = ValueError("save failed")
+        write = mocker.patch("bim.shared.import_helpers.atomic_write_text", side_effect=error)
+
+        with pytest.raises(ValueError) as raised:
+            interactive_import(path_note, zettels, _settings(zettels))
+
+        assert raised.value is error
+        write.assert_called_once()
+        console.failure.assert_not_called()
+        console.success.assert_not_called()
+        assert call("Do you want to remove the original?") not in console.confirm.call_args_list
+        assert len(console.confirm.call_args_list) == 1
+        _assert_untouched(path_note, GOOD_NOTE, zettels)
+
 
 class TestResolveOutputPathUnreadableDestination:
     @pytest.mark.parametrize("kind", ["bad-bytes", "os-error"])
