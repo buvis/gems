@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-from typing import TYPE_CHECKING
+import os
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from bim.commands.tx.shared.format import NoteKind, as_datetime, classify, h1_titles, parse_note
@@ -16,10 +18,9 @@ from bim.commands.tx.shared.journal import MaintainJournal
 from bim.commands.tx.shared.paths import read_last_maintain, tx_state_dir
 from bim.commands.tx.shared.state import StateError, write_last_maintain
 from bim.commands.tx.shared.validator import validate_note
+from buvis.pybase.filesystem import atomic_write_text
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from tests.tools.bim.tx.conftest import TxVault
 
 UTC = dt.timezone.utc
@@ -40,8 +41,8 @@ NOW_B = dt.datetime(2028, 1, 9, 7, 4, 0, 123456, tzinfo=dt.timezone(dt.timedelta
 NOW_NAIVE = dt.datetime(2029, 12, 31, 23, 59, 59)
 
 
-def _journal(created: dt.datetime = CREATED, **lists: list[str]) -> MaintainJournal:
-    note_id = created.astimezone(UTC).strftime("%Y%m%d%H%M%S")
+def _journal(created: dt.datetime = CREATED, note_id: str | None = None, **lists: list[str]) -> MaintainJournal:
+    note_id = note_id or created.astimezone(UTC).strftime("%Y%m%d%H%M%S")
     values = {name: list(lists.get(name, [])) for name in LISTS}
     return MaintainJournal(note_id=note_id, created=created, path=f"{FOLDER_REL}/runs/{note_id}.md", **values)
 
@@ -84,31 +85,32 @@ def _stored() -> object:
 
 class TestMaintainJournalText:
     @pytest.mark.parametrize(
-        ("created", "title"),
+        ("created", "note_id", "title"),
         [
-            (CREATED, "Maintain run 2027-05-01 10:30"),
-            (dt.datetime(2028, 1, 9, 7, 4, 0, tzinfo=PLUS_TWO), "Maintain run 2028-01-09 07:04"),
+            (CREATED, "20270501103015", "Maintain run 2027-05-01 10:30"),
+            (dt.datetime(2028, 1, 9, 7, 4, 0, tzinfo=PLUS_TWO), "20280109050400", "Maintain run 2028-01-09 07:04"),
+            (CREATED, "20990101000000", "Maintain run 2027-05-01 10:30"),
         ],
-        ids=["utc", "plus-two-zero-padded"],
+        ids=["utc", "plus-two-zero-padded", "id-not-derived-from-created"],
     )
     def test_maintain_journal_front_matter_is_exact_and_titles_the_run_minute(
-        self, created: dt.datetime, title: str
+        self, created: dt.datetime, note_id: str, title: str
     ) -> None:
-        journal = _journal(created)
+        journal = _journal(created, note_id)
         text = journal.text()
 
         assert _front_matter(text) == {
             "type": "tx-run",
             "publish": "false",
             "processed": "false",
-            "id": journal.note_id,
+            "id": note_id,
             "title": title,
             "date": created.isoformat(),
             "tags": "[]",
         }
         note = parse_note(text, journal.path)
         assert note.data.metadata["title"] == title
-        assert str(note.data.metadata["id"]) == journal.note_id
+        assert str(note.data.metadata["id"]) == note_id
         assert as_datetime(note.data.metadata["date"]) == created
         assert h1_titles(note.body) == [title]
         assert "Ingest run" not in text
@@ -137,8 +139,10 @@ class TestMaintainJournalText:
             {},
             {"lint": [f"{FOLDER_REL}/a.md: h1-exactly-one"], "pruned": FULL["pruned"]},
             FULL,
+            {"lint": [f"{FOLDER_REL}/{n}.md: h1-exactly-one" for n in "abcde"], "mocs": FULL["mocs"]},
+            {"transitions": ["z.md", "a.md", "a.md"], "skipped": ["z.md", "a.md", "a.md", "m.md"]},
         ],
-        ids=["empty", "some", "full"],
+        ids=["empty", "some", "full", "five-items", "unsorted-with-repeats"],
     )
     def test_maintain_journal_body_marks_the_run_and_files_each_list_in_its_section(
         self, filled: dict[str, list[str]]
@@ -147,12 +151,11 @@ class TestMaintainJournalText:
 
         body = parse_note(journal.text(), journal.path).body
 
-        lines = [line.strip() for line in body.splitlines()]
-        assert "run: maintain" in lines
-        assert "run: ingest" not in lines
+        lines = [line.strip() for line in body.splitlines() if line.strip()]
         h1 = lines.index("# Maintain run 2027-05-01 10:30")
         first_section = next(index for index, line in enumerate(lines) if line.startswith("## "))
-        assert h1 < lines.index("run: maintain") < first_section
+        assert lines[h1 + 1 : first_section] == ["run: maintain"]
+        assert [line for line in body.splitlines() if line.lstrip().startswith("run:")] == ["run: maintain"]
         sections = _sections(body)
         assert [heading for heading, _ in sections] == HEADINGS
         for name, (_, section_lines) in zip(LISTS, sections, strict=True):
@@ -218,8 +221,8 @@ class TestWriteLastMaintain:
 
     @pytest.mark.parametrize(
         "raw",
-        [b"{broken", b'{"last_maintain": "2020-01-01T00:00:00"', b"\xff\xfe{}", b'{"k": "\xe9"}'],
-        ids=["invalid-json", "truncated-object", "utf16-bom", "latin1"],
+        [b"{broken", b'{"last_maintain": "2020-01-01T00:00:00"', b"\xff\xfe{}", b'{"k": "\xe9"}', b"", b"   \n"],
+        ids=["invalid-json", "truncated-object", "utf16-bom", "latin1", "empty", "whitespace"],
     )
     def test_write_last_maintain_refuses_an_unreadable_state_file_and_keeps_its_bytes(self, raw: bytes) -> None:
         state = _seed_state(raw)
@@ -239,3 +242,45 @@ class TestWriteLastMaintain:
 
         assert state.is_dir()
         assert list(state.iterdir()) == []
+
+    @pytest.mark.skipif(os.geteuid() == 0, reason="root writes into any directory")
+    def test_write_last_maintain_surfaces_a_failed_write_into_a_read_only_state_dir(self) -> None:
+        raw = json.dumps({"last_maintain": NOW_A.isoformat(), "count": 3}).encode("utf-8")
+        state = _seed_state(raw)
+        state.parent.chmod(0o555)
+        try:
+            with pytest.raises((StateError, OSError)):
+                write_last_maintain(NOW_B)
+        finally:
+            state.parent.chmod(0o755)
+
+        assert state.read_bytes() == raw
+        assert read_last_maintain() == NOW_A.isoformat()
+
+    def test_write_last_maintain_surfaces_a_state_home_below_a_file(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        blocker = tmp_path / "plain-file"
+        blocker.write_bytes(b"not a directory\n")
+        monkeypatch.setenv("XDG_STATE_HOME", str(blocker / "state"))
+
+        with pytest.raises((StateError, OSError)):
+            write_last_maintain(NOW_A)
+
+        assert blocker.read_bytes() == b"not a directory\n"
+        assert read_last_maintain() is None
+
+    def test_write_last_maintain_writes_the_state_file_atomically(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        targets: list[list[Path]] = []
+
+        def spy(*args: Any, **kwargs: Any) -> Any:
+            targets.append([Path(arg) for arg in [*args, *kwargs.values()] if isinstance(arg, str | Path)])
+            return atomic_write_text(*args, **kwargs)
+
+        monkeypatch.setattr("bim.commands.tx.shared.state.atomic_write_text", spy)
+
+        write_last_maintain(NOW_B)
+
+        assert len(targets) == 1
+        assert _state() in targets[0]
+        assert read_last_maintain() == NOW_B.isoformat()
