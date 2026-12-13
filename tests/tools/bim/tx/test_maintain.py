@@ -24,6 +24,7 @@ SRC_X = "mirror:books/x.md"
 SRC_Y = "mirror:books/y.md"
 SRC_Z = "mirror:books/z.md"
 SRC_W = "mirror:books/w.md"
+SRC_V = "mirror:books/v.md"
 
 
 def _rel(stem: str) -> str:
@@ -82,9 +83,10 @@ def _concept(
     return _front(note_id, f"Concept {note_id}", "note", extra) + body + "\n".join(back) + "\n"
 
 
-def _with_relations(text: str, links: list[tuple[str, str]]) -> str:
-    """Append a backmatter of relation links to a note that has none."""
-    return text + "\n---\n\n" + "\n".join(_relation_lines(links)) + "\n"
+def _with_relations(text: str, links: list[tuple[str, str]], sources: list[str] | None = None) -> str:
+    """Append a backmatter of ``source`` and relation links to a note that has none."""
+    back = [f"- source:: {', '.join(sources)}"] if sources else []
+    return text + "\n---\n\n" + "\n".join(back + _relation_lines(links)) + "\n"
 
 
 @pytest.fixture
@@ -153,6 +155,7 @@ class TestGraphLinks:
             ("supports", "alphabet"),
             ("contradicts", "alpha"),
             ("causes", "archive/notes/tiromex/alpha"),
+            ("see-also", "alpha"),  # not a Relation: neither outbound nor inbound
         ]
         ethics = tx_notes.index("20260411140001", "§ Ethics")
         tx_notes.write(tx_notes.index("20260411140000", "§ Epistemology"), PARENT)
@@ -174,6 +177,7 @@ class TestGraphLinks:
             InboundLink(source=_rel("gamma"), rel="supports"),
             InboundLink(source=_rel("shopping"), rel="defines"),
         ]
+        assert all(link.rel != "see-also" for link in inbound)
 
     def test_graph_inbound_does_not_confuse_a_near_miss_path(self, graph: TxGraph) -> None:
         assert graph.inbound(_rel("alphabet")) == [InboundLink(source=_rel("gamma"), rel="supports")]
@@ -184,6 +188,7 @@ class TestGraphLinks:
         assert graph.inbound(_rel("delta")) == []
 
     def test_graph_outbound_count_counts_relation_links_only(self, graph: TxGraph) -> None:
+        assert b"- see-also:: [[notes/tiromex/alpha|" in graph.all_notes[_rel("gamma")].raw
         assert graph.outbound_count(_rel("gamma")) == 4
         assert graph.outbound_count(_rel("alphabet")) == 1
         assert graph.outbound_count(_rel("alpha")) == 0
@@ -203,8 +208,9 @@ class TestGraphSources:
         tx_notes.write(_concept("20260411145307", sources=[SRC_Y], links=[("supports", "zeta")]), "eta")
         tx_notes.write(_concept("20260411145308", sources=[SRC_Y]), "zeta")
         tx_notes.write(_concept("20260411145309"), "lone")
-        tx_notes.write(_with_relations(ethics, [("supports", "alpha")]), "ethics")
-        tx_notes.write(_with_relations(tx_notes.plain(), [("supports", "alpha")]), "shopping")
+        tx_notes.write(_concept("20260411145310", sources=[SRC_V], links=[("exemplifies", "alpha")]), "theta")
+        tx_notes.write(_with_relations(ethics, [("supports", "alpha")], sources=[SRC_V]), "ethics")
+        tx_notes.write(_with_relations(tx_notes.plain(), [("supports", "alpha")], sources=[SRC_V]), "shopping")
         return TxGraph.build(paths)
 
     def test_graph_own_sources_are_the_notes_source_values(self, graph: TxGraph) -> None:
@@ -214,11 +220,13 @@ class TestGraphSources:
 
     def test_graph_supporters_are_concepts_with_a_supports_link_to_the_path(self, graph: TxGraph) -> None:
         assert sorted(graph.supporters(_rel("alpha"))) == [_rel("beta"), _rel("gamma")]
+        assert _rel("theta") not in graph.supporters(_rel("alpha"))  # exemplifies is not supports
         assert graph.supporters(_rel("alphabet")) == [_rel("epsilon")]
         assert graph.supporters(_rel("lone")) == []
 
     def test_graph_corroborating_sources_include_own_unions_own_and_supporter_sources(self, graph: TxGraph) -> None:
         assert graph.corroborating_sources(_rel("alpha"), include_own=True) == {SRC_X, SRC_Y, SRC_Z}
+        assert SRC_V not in graph.corroborating_sources(_rel("alpha"), include_own=True)  # non-concept supporters
         assert graph.corroborating_sources(_rel("alphabet"), include_own=True) == {SRC_Y, SRC_W}
         assert graph.corroborating_sources(_rel("lone"), include_own=True) == set()
 
@@ -237,6 +245,11 @@ class TestGraphDisagreements:
     def graph(self, tx_notes: TxNoteBuilder, paths: TiromexPaths) -> TxGraph:
         charlie_doubts: list[tuple[str, str | None]] = [("regress", None), ("disagreement", _rel("bravo"))]
         plain = _front("20260411160000", "Shopping list", "note", _doubts([("disagreement", _rel("hotel"))]))
+        india_doubts: list[tuple[str, str | None]] = [
+            ("disagreement", "notes/other/bravo-2.md"),
+            ("disagreement", "archive/notes/tiromex/bravo-2.md"),
+        ]
+        juliet_body = "A disagreement remains between the two readings."
         tx_notes.write(_concept("20260411145301", doubts=[("disagreement", None)]), "alpha")
         tx_notes.write(_concept("20260411145302"), "bravo")
         tx_notes.write(_concept("20260411145303"), "bravo-2")
@@ -247,6 +260,9 @@ class TestGraphDisagreements:
         tx_notes.write(_concept("20260411145308", doubts=[("disagreement", f"{PREFIX}/foxtrot")]), "golf")
         tx_notes.write(_concept("20260411145309"), "hotel")
         tx_notes.write(plain + "\n# Shopping list\n\nBuy bread.\n", "shopping")
+        tx_notes.write(_concept("20260411145310", doubts=india_doubts), "india")
+        juliet = _concept("20260411145311", doubts=[("regress", None)]).replace("A claim.", juliet_body)
+        tx_notes.write(juliet, "juliet")
         return TxGraph.build(paths)
 
     def test_graph_open_disagreements_true_for_an_own_disagreement_doubt(self, graph: TxGraph) -> None:
@@ -257,11 +273,16 @@ class TestGraphDisagreements:
         assert graph.open_disagreements(_rel("bravo")) is True
 
     def test_graph_open_disagreements_does_not_confuse_a_near_miss_path(self, graph: TxGraph) -> None:
-        assert graph.open_disagreements(_rel("bravo-2")) is False
+        assert graph.open_disagreements(_rel("bravo-2")) is False  # same file name under another folder
+        assert graph.open_disagreements(_rel("india")) is True
 
     def test_graph_open_disagreements_ignores_other_doubt_modes(self, graph: TxGraph) -> None:
         assert graph.open_disagreements(_rel("delta")) is False
         assert graph.open_disagreements(_rel("echo")) is False
+
+    def test_graph_open_disagreements_reads_the_doubt_mode_not_the_note_text(self, graph: TxGraph) -> None:
+        assert b"disagreement" in graph.all_notes[_rel("juliet")].raw
+        assert graph.open_disagreements(_rel("juliet")) is False
 
     def test_graph_open_disagreements_compares_target_to_without_link_resolution(self, graph: TxGraph) -> None:
         assert graph.open_disagreements(_rel("foxtrot")) is False
@@ -269,3 +290,4 @@ class TestGraphDisagreements:
     def test_graph_open_disagreements_ignores_doubts_of_non_concept_notes(self, graph: TxGraph) -> None:
         assert graph.all_notes[_rel("shopping")].note.kind.value == "plain"
         assert graph.open_disagreements(_rel("hotel")) is False
+        assert graph.open_disagreements(_rel("shopping")) is False
