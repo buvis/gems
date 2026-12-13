@@ -336,6 +336,85 @@ class TestServeActions:
         assert body["error"] == error
 
 
+class TestPatchBackmatterValidation:
+    HEAD = "---\ntitle: P\ntype: note\n---\n\n# P\n\nBody.\n\n---\n\n"
+
+    def _note(self, tmp_path: Path, backmatter: str = "- us:: A\n") -> Path:
+        note = tmp_path / "zettels" / "note.md"
+        note.write_text(self.HEAD + backmatter, encoding="utf-8")
+        return note
+
+    def _patch(self, client: TestClient, note: Path, field: str, value: object, target: str):
+        client.app.state.buvis_token = "test-token"
+        return client.post(
+            "/api/actions/patch",
+            json={
+                "file_path": str(note),
+                "args": {"field": field, "value": value, "target": target},
+                "row": {},
+            },
+            headers={"X-Buvis-Token": "test-token"},
+        )
+
+    def _assert_rejected(self, response, note: Path, before: bytes) -> None:
+        assert response.status_code == 422
+        assert response.json()["success"] is False
+        assert note.read_bytes() == before
+
+    def test_rejects_empty_value_for_reference_extend(self, client: TestClient, tmp_path: Path) -> None:
+        note = self._note(tmp_path)
+        before = note.read_bytes()
+
+        for value in ("", "   "):
+            self._assert_rejected(self._patch(client, note, "us", value, "reference_extend"), note, before)
+
+    def test_rejects_multiline_value_for_reference(self, client: TestClient, tmp_path: Path) -> None:
+        note = self._note(tmp_path)
+        before = note.read_bytes()
+
+        self._assert_rejected(self._patch(client, note, "us", "B\nC", "reference"), note, before)
+
+    def test_rejects_bad_key_for_reference_delete(self, client: TestClient, tmp_path: Path) -> None:
+        note = self._note(tmp_path)
+        before = note.read_bytes()
+
+        for key in ("Us", "-us", "u s", ""):
+            self._assert_rejected(self._patch(client, note, key, "", "reference_delete"), note, before)
+
+    def test_rejects_none_value(self, client: TestClient, tmp_path: Path) -> None:
+        note = self._note(tmp_path)
+        before = note.read_bytes()
+
+        self._assert_rejected(self._patch(client, note, "us", None, "reference"), note, before)
+
+    def test_rejects_none_list_item(self, client: TestClient, tmp_path: Path) -> None:
+        note = self._note(tmp_path)
+        before = note.read_bytes()
+
+        self._assert_rejected(self._patch(client, note, "us", ["B", None], "reference_extend"), note, before)
+
+    def test_stores_value_without_outer_line_break(self, client: TestClient, tmp_path: Path) -> None:
+        note = self._note(tmp_path, "- us:: A\n- psd:: P\n")
+
+        response = self._patch(client, note, "us", "B\n", "reference")
+
+        assert response.status_code == 200
+        assert "- us:: B\n- psd:: P" in note.read_text(encoding="utf-8")
+
+    def test_accepts_valid_extend_and_delete(self, client: TestClient, tmp_path: Path) -> None:
+        note = self._note(tmp_path)
+
+        extended = self._patch(client, note, "us", "B", "reference_extend")
+
+        assert extended.status_code == 200
+        assert "- us:: A\n- us:: B" in note.read_text(encoding="utf-8")
+
+        deleted = self._patch(client, note, "us", None, "reference_delete")
+
+        assert deleted.status_code == 200
+        assert "us::" not in note.read_text(encoding="utf-8")
+
+
 OUT_OF_RANGE_MESSAGE = "date 9999-12-31T23:59:59+00:00 is outside the calendar range of time zone Europe/Prague"
 
 
