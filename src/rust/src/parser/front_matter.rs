@@ -15,24 +15,26 @@ static TAG_LINE_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^(?:tag|tags):[ \t]*(\S.*)$").unwrap());
 
 /// Extract front matter YAML from markdown content.
-/// Returns (parsed metadata, content with front matter removed).
-pub fn extract_metadata(content: &str, tz: Tz) -> (Option<IndexMap<String, YamlValue>>, String) {
+/// Returns (parsed metadata, content with front matter removed), or an error message when the
+/// front matter does not parse or is not a mapping.
+pub fn extract_metadata(
+    content: &str,
+    tz: Tz,
+) -> Result<(Option<IndexMap<String, YamlValue>>, String), String> {
     let Some(caps) = METADATA_RE.captures(content) else {
-        return (None, content.to_string());
+        return Ok((None, content.to_string()));
     };
 
     let raw_front = caps.get(1).unwrap().as_str();
     let preprocessed = normalize_tags(raw_front);
 
-    let yaml_val = match parse_terminal(&preprocessed) {
-        Some(v) => v,
-        None => return (None, content.to_string()),
-    };
+    let yaml_val = parse_terminal(&preprocessed)
+        .map_err(|err| format!("Failed to parse metadata: {err}"))?;
 
-    let metadata = yaml_to_map(yaml_val, tz);
+    let metadata = yaml_to_map(yaml_val, tz)?;
     let without = content.replacen(caps.get(0).unwrap().as_str(), "", 1);
 
-    (Some(metadata), without)
+    Ok((Some(metadata), without))
 }
 
 /// Kind, start and parent entry of the final token when it reaches the end of the input.
@@ -113,7 +115,7 @@ fn strip_chomp(src: &str, start: usize, indicators: &str, replace_keep: bool) ->
 ///   retried with the final newline.
 ///
 /// Syntax is inspected only when the text can end in either form.
-fn parse_terminal(text: &str) -> Option<serde_yml::Value> {
+fn parse_terminal(text: &str) -> Result<serde_yml::Value, serde_yml::Error> {
     let last = (text.contains(['|', '>']) || text.ends_with(':'))
         .then(|| last_token(text))
         .flatten();
@@ -151,9 +153,22 @@ fn parse_terminal(text: &str) -> Option<serde_yml::Value> {
     } else {
         (&text, &with_newline)
     };
-    serde_yml::from_str(first)
-        .or_else(|_| serde_yml::from_str(second))
-        .ok()
+    from_single_document(first).or_else(|err| from_single_document(second).map_err(|_| err))
+}
+
+/// Parse one YAML document; a stream of more than one (a `...` or `---` line inside the block)
+/// is an error, because serde_yml would silently keep only the first.
+/// Documents are counted only when a line can start a document marker.
+fn from_single_document(src: &str) -> Result<serde_yml::Value, serde_yml::Error> {
+    let may_have_markers = src
+        .lines()
+        .any(|line| line.starts_with("...") || line.starts_with("---"));
+    if may_have_markers && noyalib::load_all(src).is_ok_and(|docs| docs.len() > 1) {
+        return Err(serde_yml::Error::Parse(
+            "front matter holds more than one YAML document".to_string(),
+        ));
+    }
+    serde_yml::from_str(src)
 }
 
 /// Preprocess tag/tags lines: normalize brackets, commas, hashes into YAML list.
@@ -181,17 +196,31 @@ fn normalize_tags(text: &str) -> String {
         .to_string()
 }
 
-/// Convert a serde_yml::Value (expected Mapping) into our IndexMap<String, YamlValue>.
-fn yaml_to_map(val: serde_yml::Value, tz: Tz) -> IndexMap<String, YamlValue> {
-    let mut map = IndexMap::new();
+/// Convert a serde_yml::Value into our IndexMap<String, YamlValue>.
+/// A value that is empty in Python's sense (`yaml.load(...) or {}`) gives an empty map;
+/// any other non-mapping is an error.
+fn yaml_to_map(val: serde_yml::Value, tz: Tz) -> Result<IndexMap<String, YamlValue>, String> {
+    use serde_yml::Value;
 
-    if let serde_yml::Value::Mapping(mapping) = val {
-        for (k, v) in mapping {
-            map.insert(k, YamlValue::from_front_matter(v, tz));
+    let kind = match val {
+        Value::Mapping(mapping) => {
+            return Ok(mapping
+                .into_iter()
+                .map(|(k, v)| (k, YamlValue::from_front_matter(v, tz)))
+                .collect());
         }
-    }
-
-    map
+        Value::Null | Value::Bool(false) => return Ok(IndexMap::new()),
+        Value::String(s) if s.is_empty() => return Ok(IndexMap::new()),
+        Value::Sequence(seq) if seq.is_empty() => return Ok(IndexMap::new()),
+        Value::Number(n) if n.as_f64() == 0.0 => return Ok(IndexMap::new()),
+        Value::String(_) => "str",
+        Value::Sequence(_) => "list",
+        Value::Number(n) if n.is_f64() => "float",
+        Value::Number(_) => "int",
+        Value::Bool(_) => "bool",
+        Value::Tagged(_) => "tagged",
+    };
+    Err(format!("Failed to parse metadata: expected a mapping, got {kind}"))
 }
 
 #[cfg(test)]
@@ -201,7 +230,7 @@ mod tests {
     #[test]
     fn test_extract_simple_front_matter() {
         let content = "---\nid: 42\ntitle: Simple test note\ndate: 2024-01-15 10:30:00 +00:00\ntype: note\ntags:\n  - testing\n  - parity\npublish: true\nprocessed: false\n---\n\n## Content\n\nThis is a simple test note.\n";
-        let (meta, remaining) = extract_metadata(content, crate::types::DEFAULT_NAIVE_TZ);
+        let (meta, remaining) = extract_metadata(content, crate::types::DEFAULT_NAIVE_TZ).unwrap();
         assert!(meta.is_some(), "Front matter should be parsed");
         let meta = meta.unwrap();
         assert_eq!(meta.get("id").and_then(|v| v.as_int()), Some(42));
@@ -215,7 +244,7 @@ mod tests {
     #[test]
     fn trailing_bare_key_parses_as_null() {
         let (meta, _) =
-            extract_metadata("---\nid: 1\nempty:\n---\n", crate::types::DEFAULT_NAIVE_TZ);
+            extract_metadata("---\nid: 1\nempty:\n---\n", crate::types::DEFAULT_NAIVE_TZ).unwrap();
         let meta = meta.expect("front matter ending in a bare key must parse");
         assert_eq!(meta.get("id").and_then(|v| v.as_int()), Some(1));
         assert!(matches!(meta.get("empty"), Some(YamlValue::Null)));
@@ -226,7 +255,8 @@ mod tests {
         let (meta, _) = extract_metadata(
             "---\nid: 1\nparent:\n  child:\n---\n",
             crate::types::DEFAULT_NAIVE_TZ,
-        );
+        )
+        .unwrap();
         let meta = meta.expect("front matter ending in a nested bare key must parse");
         match meta.get("parent") {
             Some(YamlValue::Dict(d)) => assert!(matches!(d.get("child"), Some(YamlValue::Null))),
@@ -238,7 +268,7 @@ mod tests {
     fn trailing_block_scalar_gains_no_newline() {
         for style in ["|", ">"] {
             let content = format!("---\nid: 1\nnote: {style}\n  ends with:\n---\n");
-            let (meta, _) = extract_metadata(&content, crate::types::DEFAULT_NAIVE_TZ);
+            let (meta, _) = extract_metadata(&content, crate::types::DEFAULT_NAIVE_TZ).unwrap();
             let meta = meta.expect("block scalar front matter must parse");
             assert_eq!(
                 meta.get("note").and_then(|v| v.as_str()),
@@ -250,7 +280,7 @@ mod tests {
 
     fn last_str(front: &str, key: &str) -> Option<String> {
         let content = format!("---\nid: 1\n{front}\n---\n");
-        let (meta, _) = extract_metadata(&content, crate::types::DEFAULT_NAIVE_TZ);
+        let (meta, _) = extract_metadata(&content, crate::types::DEFAULT_NAIVE_TZ).unwrap();
         meta?.get(key).and_then(|v| v.as_str()).map(String::from)
     }
 
@@ -307,7 +337,7 @@ mod tests {
     #[test]
     fn trailing_nested_literal_uses_the_mapping_indent() {
         let content = "---\nid: 1\nparent:\n  - note: |2+\n      a\n       \n---\n";
-        let (meta, _) = extract_metadata(content, crate::types::DEFAULT_NAIVE_TZ);
+        let (meta, _) = extract_metadata(content, crate::types::DEFAULT_NAIVE_TZ).unwrap();
         let meta = meta.expect("front matter must parse");
         let Some(YamlValue::List(items)) = meta.get("parent") else {
             panic!("parent must be a sequence");
@@ -319,17 +349,18 @@ mod tests {
     }
 
     #[test]
-    fn trailing_malformed_yaml_returns_no_metadata() {
+    fn trailing_malformed_yaml_is_an_error() {
+        // The contract changed: malformed front matter is an error, not missing metadata.
         let content = "---\nid: 1\nbad: [unclosed\n---\n";
-        let (meta, rest) = extract_metadata(content, crate::types::DEFAULT_NAIVE_TZ);
-        assert!(meta.is_none());
-        assert_eq!(rest, content);
+        let err = extract_metadata(content, crate::types::DEFAULT_NAIVE_TZ)
+            .expect_err("malformed YAML must be an error");
+        assert!(err.starts_with("Failed to parse metadata: "), "{err:?}");
     }
 
     #[test]
     fn test_normalize_inline_tags() {
         let content = "---\nid: 1\ntag: [foo, bar, #baz]\n---\n";
-        let (meta, _) = extract_metadata(content, crate::types::DEFAULT_NAIVE_TZ);
+        let (meta, _) = extract_metadata(content, crate::types::DEFAULT_NAIVE_TZ).unwrap();
         assert!(meta.is_some());
         // tag should be normalized to a YAML list
         let tags = meta.unwrap();

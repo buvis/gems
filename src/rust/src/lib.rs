@@ -7,6 +7,9 @@ pub mod pybridge;
 pub mod scanner;
 pub mod types;
 
+#[cfg(test)]
+mod scanner_tests;
+
 /// Python module: buvis.pybase.zettel._core
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
