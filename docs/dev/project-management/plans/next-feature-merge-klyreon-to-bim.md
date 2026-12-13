@@ -1,12 +1,16 @@
 - [x] /autopilot:run-autopilot 00252-bim-tx-ingest-git-errors-v1.md
 - [x] /autopilot:run-autopilot 00253-tests-isolate-host-git-config-v1.md
-- [ ] Optional: let these sessions load ~/.claude/workflows/review-fanout.workflow.js
-    Follow-up of 00253. The Workflow tool refuses the path because it is outside the worktree, so the consensus review falls back to Alice.
-    Add ~/.claude/workflows as a readable directory, or report it against the autopilot plugin.
+- [ ] Optional: call the review-fanout workflow by name, not by scriptPath
+    Follow-up of 00253. The Workflow tool refuses the scriptPath form because the path is outside the worktree. The name form starts (probed 2026-12-13).
+    The 00253 session drafts a backlog PRD in buvis/agent-plugins to fix the skill text.
 - [x] Make the 00253 test check all the isolated config keys
-    Follow-up of 00253, review row R1 (LOW). Closed in 9ba605e2 (2026-12-13), after the review. The narrow run reported 60 passed; the full suite did not run again.
->>> - [ ] /autopilot:run-autopilot 00255-bim-tx-recovery-refs-and-citations-v1.md
-    Run it in a new session. Pass the filename: without it, autopilot selects 00154 first.
+    Follow-up of 00253, review row R1 (LOW). Closed in 9ba605e2 (2026-12-13), after the review. The full suite ran at 9ba605e2: 12813 passed, 0 failed, 18 skipped.
+- [ ] /autopilot:run-autopilot 00255-bim-tx-recovery-refs-and-citations-v1.md
+    2026-12-13: stalled (fast_track_blocked), PRD moved to prds/hold. Work is on branch fast-track/00255-bim-tx-recovery-refs-and-citations-v1-c1 (884537f8). It is not on this branch.
+>>> - [ ] Finish 00255 by hand
+    Check out the branch fast-track/00255-bim-tx-recovery-refs-and-citations-v1-c1 and update six existing tests that now fail, because the off-HEAD search correctly stops where they expect None or a rollback.
+    They are test_recovery_leaves_no_index_entry_holding_our_blob (4 cases, tests/tools/bim/tx/test_staging_hardening.py) and two in tests/tools/bim/test_git_commit.py (test_lost_branch_raises_when_the_transaction_began_on_a_commit, test_landed_commit_raises_for_a_commit_that_lacks_a_path).
+    Run the full suite, merge the branch into this one, then move the PRD from prds/hold to prds/done (or to prds/backlog and rerun). It must be done before this branch ships.
 - [ ] /autopilot:run-autopilot 00154-bim-tiromex-maintenance-v1.md
 - [ ] /autopilot:run-autopilot 00155-bim-tiromex-retirement-v1.md
 - [ ] Merge origin/master into the branch
