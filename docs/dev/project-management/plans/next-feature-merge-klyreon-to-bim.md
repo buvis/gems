@@ -39,5 +39,16 @@
 - [ ] Before the pull request: clean docs/dev/tmp and the merged fast-track branch
     Do it after 00255, 00154 and 00155 are in prds/done. Run /purge-devtmp: docs/dev/tmp holds the scratch files of 00152, 00153, 00252, 00253, 00254 and 00255 (2026-12-13).
     Delete the branch fast-track/00255-bim-tx-recovery-refs-and-citations-v1-c1 when the 00255 session does not use it. It is merged (536b84c8).
-- [ ] Confirm the five extra existing-test sites changed for 00255 (test_run_safety.py x3, test_staging_safety.py, test_ingest_moves.py); the stop named six. Then resolve stall row 7d02f5c01b0d in autopilot/deferred/.
-- [ ] Write backlog PRDs for 00255 leftovers: quote_unsafe_strings makes a double-quoted first citation unparseable; a single-quoted whole citation list does not split; bim.rst lacks a reftable git reflog show note; cards_from_prd changelog field parse quirk; codex review lane cannot start under Seatbelt.
+- [ ] Confirm the five extra existing-test sites changed for 00255 (test_run_safety.py x3, test_staging_safety.py, test_ingest_moves.py); the stop named six. Then resolve stall row 7d02f5c01b0d in autopilot/deferred/202611291200-deferred.json. (waiting for the user)
+    Evidence: the user asked to update six tests; commits 0b6337f2 and 546475af also changed five more sites of the same kind. Each matches the PRD's intended behavior (Eve, review 00255).
+- [ ] Save PRD draft docs/dev/tmp/quote-unsafe-strings-discovery.md (waiting for the autopilot run of 00255 to end)
+    Discovery doc is written (elicit-requirements, review-discovery-doc skipped). It could not be numbered and committed on master: state.json is present, so a merge under a running loop is refused. After the done gate of 00255: run /create-prd on it with the line `Scope: repo` below the title. Title: back matter values that start with a quote and hold more text parse as broken YAML.
+    Cause: quote_unsafe_strings (back_matter_preprocessor.py lines 36-41) treats a value that starts with `"` but does not end with one as already quoted. Probe: `"mirror:git/a.md", mirror:git/b.md` and `'a', "b"` give "Failed to parse reference". Safe today: bim tx blocks a move by the raw-bytes check.
+- [x] Add a reftable note to the damaged-ref repair in docs/source/tools/bim.rst
+    Blake M, review 00255. Done in this session (see its commit).
+- [x] Split a single-quoted whole citation list in sources()
+    Eve LOW, review 00255. Done in this session (see its commit).
+- [ ] Make the codex review lane start under the Seatbelt profile (waiting for the user)
+    codex-run.sh exits 0 but codex logs `sandbox_apply: Operation not permitted`, so no file can be read (twice, 2026-12-13). The profile is ~/.config/seatbelt/ai-agents.sb. The agent must not change it. Until then every review roster lacks the Bob lens.
+- [ ] Fix the changelog field parse quirk in cards_from_prd.py (waiting for a session in buvis/agent-plugins)
+    Seen on 00255: the card's `changelog` field held a task line, not the PRD's CHANGELOG text. The script is in the autopilot plugin; buvis/claude-autopilot is frozen, so the fix goes to buvis/agent-plugins/plugins/autopilot.
