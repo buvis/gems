@@ -146,9 +146,9 @@ class TestQueryTuiEditUnreadableNote:
             app.action_edit()
             await pilot.pause()
 
+            assert len(app.screen_stack) == 1
         _assert_error_toast(notify_mock, "b.md")
         push_mock.assert_not_called()
-        assert len(app.screen_stack) == 1
 
     @pytest.mark.anyio
     async def test_query_tui_edit_on_readable_note_opens_screen_without_error(self, mocker, notes):
@@ -262,9 +262,9 @@ class TestKanbanTuiEditUnreadableNote:
             app.action_edit()
             await pilot.pause()
 
+            assert len(app.screen_stack) == 1
         _assert_error_toast(notify_mock, "b.md")
         push_mock.assert_not_called()
-        assert len(app.screen_stack) == 1
 
     @pytest.mark.anyio
     async def test_kanban_tui_edit_on_readable_note_opens_screen_without_error(self, mocker, notes):
