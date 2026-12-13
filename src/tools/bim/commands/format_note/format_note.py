@@ -28,6 +28,7 @@ class CommandFormatNote:
         self.formatter = formatter
 
     def _format_many(self, reader: ReadZettelUseCase, printer: PrintZettelUseCase) -> CommandResult:
+        """Format every path, skipping missing or unreadable notes with a warning."""
         warnings: list[str] = []
         formatted_count = 0
         for path in self.params.paths:

@@ -21,11 +21,12 @@ def resolve_output_path(
         console.failure(f"{path_output} already exists")
         console.nl()
         try:
-            console.print(path_output.read_text(encoding="utf-8"), mode="raw")
+            existing = path_output.read_text(encoding="utf-8")
         except (OSError, UnicodeError) as exc:  # unreadable file, e.g. not UTF-8
             console.failure(escape(f"{path_output.name}: {exc}"))
             console.panic(escape(f"Can't import {path_note}"))
             return path_output
+        console.print(existing, mode="raw")
         console.nl()
         overwrite_file = console.confirm("Overwrite file?")
 

@@ -32,6 +32,7 @@ class CommandImportNote:
         self.formatter = formatter
 
     def _prepare(self, note: Zettel, path: Path) -> None:
+        """Set the project resources link and the requested tags on ``note`` in place."""
         if note.type == "project":
             note.data.metadata["resources"] = f"[project resources]({path.parent.resolve().as_uri()})"
 
