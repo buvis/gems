@@ -1,8 +1,8 @@
 - [x] /autopilot:run-autopilot 00252-bim-tx-ingest-git-errors-v1.md
 - [x] /autopilot:run-autopilot 00253-tests-isolate-host-git-config-v1.md
-- [ ] Optional: call the review-fanout workflow by name, not by scriptPath
+- [x] Optional: call the review-fanout workflow by name, not by scriptPath
     Follow-up of 00253. The Workflow tool refuses the scriptPath form because the path is outside the worktree. The name form starts (probed 2026-12-13).
-    The 00253 session drafts a backlog PRD in buvis/agent-plugins to fix the skill text.
+    Closed 2026-12-13: sessions call it by name (the project memory says so). The fast-track and solo text is already fixed on buvis/agent-plugins master (7d0ceda6, not released). PRD 00122 there (backlog, 42b3045e) fixes the review skill text and the solo model label.
 - [x] Make the 00253 test check all the isolated config keys
     Follow-up of 00253, review row R1 (LOW). Closed in 9ba605e2 (2026-12-13), after the review. The full suite ran at 9ba605e2: 12813 passed, 0 failed, 18 skipped.
 - [ ] /autopilot:run-autopilot 00255-bim-tx-recovery-refs-and-citations-v1.md
@@ -20,7 +20,7 @@
     At 9ba605e2 (2026-12-13) the branch was 48 commits ahead of origin/feature/merge-klyreon-to-bim.
 - [ ] Open the pull request
     Open it only when no follow-up PRD of this branch is open.
-- [ ] After the push: compare the CI suite duration with a run before ba84896d
-    Follow-up of 00253. The new fixture makes one temporary directory for each test. The cost was not measured.
+- [x] After the push: compare the CI suite duration with a run before ba84896d
+    Follow-up of 00253. Closed 2026-12-13 without a CI comparison: a timing plugin measured the fixture at 3.36 s of a 322 s full local run (about 1 %).
 - [ ] After the pull request is merged: move 00207-bim-migrate-articles-hardening-v1.md from prds/hold to prds/backlog
     The PRD holds review rows of 00152. Its header says to hold it until this branch is on master.
