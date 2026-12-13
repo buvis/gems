@@ -10,7 +10,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import subprocess
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -32,8 +35,7 @@ from bim.shared.git_commit import GitIdentity
 from tests.tools.bim.tx.fixtures.ingest import commit_file, git, git_env, head, init_git_vault
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
-    from pathlib import Path
+    from collections.abc import Callable, Iterator
 
     from tests.tools.bim.tx.conftest import TxVault
 
@@ -150,6 +152,51 @@ def _left_for(rel: str) -> re.Pattern[str]:
     return re.compile(rf"{LEFT}: \S*{re.escape(rel)}(?!\S)")
 
 
+def _index_blob(top: Path, rel: str) -> str:
+    return git(top, "ls-files", "-s", "--", rel).stdout.split()[1]
+
+
+def _subcommand(argv: list[str]) -> str:
+    index = 3
+    while index < len(argv) and argv[index] == "-c":
+        index += 2
+    return argv[index] if index < len(argv) else ""
+
+
+def _interrupt_after_add(monkeypatch: pytest.MonkeyPatch, observe: Callable[[], None]) -> KeyboardInterrupt:
+    """Run ``observe`` right after the first successful ``git add``, then raise KeyboardInterrupt."""
+    real = subprocess.run
+    error = KeyboardInterrupt("stop")
+
+    def run(argv: Any, *args: Any, **kwargs: Any) -> Any:
+        result = real(argv, *args, **kwargs)
+        if isinstance(argv, list) and argv[:1] == ["git"] and _subcommand([str(part) for part in argv]) == "add":
+            if result.returncode == 0:
+                monkeypatch.setattr(subprocess, "run", real)
+                observe()
+                raise error
+        return result
+
+    monkeypatch.setattr(subprocess, "run", run)
+    return error
+
+
+def _recreate_after_unlink(monkeypatch: pytest.MonkeyPatch, target: Path, data: bytes) -> list[bool]:
+    """Write ``data`` back to ``target`` right after its first real unlink, as another writer would."""
+    fired: list[bool] = []
+    for name in ("unlink", "remove"):
+        real = getattr(os, name)
+
+        def wrapper(path: Any, *args: Any, _real: Callable[..., None] = real, **kwargs: Any) -> None:
+            _real(path, *args, **kwargs)
+            if not fired and Path(os.fsdecode(path)).resolve() == target:
+                fired.append(True)
+                target.write_bytes(data)
+
+        monkeypatch.setattr(os, name, wrapper)
+    return fired
+
+
 class TestDeleteLands:
     @pytest.mark.parametrize(
         ("both", "deleted"),
@@ -197,15 +244,17 @@ class TestDeleteLands:
             lambda top: (top / GONE_REL).write_bytes(b"gone dirty\n"),
             lambda top: commit_file(top, GONE_REL, "GONE OLD\n", "feat: other"),
             lambda top: (top / GONE_REL).unlink(),
+            lambda top: (top / OLD_REL).write_bytes(b"old dirty\n"),  # the second delete, not the first
         ],
-        ids=["dirty", "committed-same-length", "already-gone"],
+        ids=["dirty", "committed-same-length", "already-gone", "second-delete-dirty"],
     )
     def test_delete_of_a_file_changed_since_the_plan_raises_and_deletes_nothing(
         self, top: Path, paths: TiromexPaths, change: Any
     ) -> None:
         change(top)
         before = head(top)
-        kept = (top / GONE_REL).read_bytes() if (top / GONE_REL).exists() else None
+        rels = (GONE_REL, OLD_REL)
+        kept = {rel: (top / rel).read_bytes() if (top / rel).exists() else None for rel in rels}
         status_before = _status(top)
 
         with pytest.raises(ConcurrentChangeError) as raised:
@@ -213,8 +262,7 @@ class TestDeleteLands:
 
         assert isinstance(raised.value, ApplyError)
         assert head(top) == before
-        assert ((top / GONE_REL).read_bytes() if (top / GONE_REL).exists() else None) == kept
-        assert (top / OLD_REL).read_bytes() == OLD
+        assert {rel: (top / rel).read_bytes() if (top / rel).exists() else None for rel in rels} == kept
         assert (top / A_REL).read_bytes() == b"a old\n"
         assert _status(top) == status_before
         assert not _manifest(paths).exists()
@@ -253,6 +301,68 @@ class TestDeleteRollback:
         assert not _left_for(A_REL).search(message)
         assert head(top) == before
         assert (top / GONE_REL).read_bytes() == OTHER
+        assert _index_blob(top, GONE_REL) == _blob(GONE)  # our staged removal does not stay in the index
+        assert (top / OLD_REL).read_bytes() == OLD
+        assert (top / A_REL).read_bytes() == b"a old\n"
+        assert not _manifest(paths).exists()
+
+    def test_staged_recreated_file_keeps_its_index_entry_on_rollback(
+        self, monkeypatch: pytest.MonkeyPatch, top: Path, paths: TiromexPaths
+    ) -> None:
+        def recreate_and_stage() -> None:
+            (top / GONE_REL).write_bytes(OTHER)
+            git(top, "add", "--", GONE_REL)
+
+        error = _interrupt_after_add(monkeypatch, recreate_and_stage)
+        before = head(top)
+
+        with pytest.raises(KeyboardInterrupt) as raised:
+            _apply(_write_set(top, paths), paths)
+
+        assert raised.value is error
+        assert head(top) == before
+        assert (top / GONE_REL).read_bytes() == OTHER
+        assert _index_blob(top, GONE_REL) == _blob(OTHER)
+        assert (top / OLD_REL).read_bytes() == OLD
+        assert _index_blob(top, OLD_REL) == _blob(OLD)
+        assert (top / A_REL).read_bytes() == b"a old\n"
+        assert not _manifest(paths).exists()
+
+    def test_failed_write_before_the_delete_keeps_the_file(self, top: Path, paths: TiromexPaths) -> None:
+        locked = paths.folder / "locked"
+        locked.mkdir()
+        write_set = WriteSet(top=top, paths=paths, writes={}, originals={})
+        write_set.add(paths.folder / "a.md", b"a new\n", b"a old\n")
+        write_set.add(locked / "x.md", b"x new\n", None)  # a write that cannot land, planned before the delete
+        write_set.add(paths.folder / "gone.md", None, GONE)
+        before = head(top)
+        locked.chmod(0o555)
+        try:
+            with pytest.raises((ApplyError, OSError)):
+                _apply(write_set, paths)
+        finally:
+            locked.chmod(0o755)
+
+        assert head(top) == before
+        assert (top / GONE_REL).read_bytes() == GONE
+        assert (top / A_REL).read_bytes() == b"a old\n"
+        assert not (locked / "x.md").exists()
+        assert _status(top, A_REL, GONE_REL) == ""
+        assert _index_blob(top, GONE_REL) == _blob(GONE)
+
+    def test_file_recreated_after_the_unlink_stops_the_commit(
+        self, monkeypatch: pytest.MonkeyPatch, top: Path, paths: TiromexPaths
+    ) -> None:
+        fired = _recreate_after_unlink(monkeypatch, top / GONE_REL, OTHER)
+        before = head(top)
+
+        with pytest.raises(ApplyError):
+            _apply(_write_set(top, paths), paths)
+
+        assert fired == [True]
+        assert head(top) == before
+        assert git(top, "ls-tree", "--name-only", "HEAD", "--", GONE_REL).stdout.strip() == GONE_REL
+        assert (top / GONE_REL).read_bytes() == OTHER
         assert (top / OLD_REL).read_bytes() == OLD
         assert (top / A_REL).read_bytes() == b"a old\n"
         assert not _manifest(paths).exists()
@@ -281,11 +391,18 @@ class TestDeleteRecovery:
         assert not _manifest(paths).exists()
         assert recover_interrupted(paths, top) == []
 
-    def test_recreated_file_left_alone_on_recovery(self, top: Path, paths: TiromexPaths) -> None:
+    @pytest.mark.parametrize(
+        ("staged", "blob"), [(False, _blob(GONE)), (True, _blob(OTHER))], ids=["unstaged", "staged-by-another"]
+    )
+    def test_recreated_file_left_alone_on_recovery(
+        self, top: Path, paths: TiromexPaths, staged: bool, blob: str
+    ) -> None:
         before = head(top)
         _land_without_record(top, paths)
         _unland(top, before)
         (top / GONE_REL).write_bytes(OTHER)  # another writer re-creates the deleted file
+        if staged:
+            git(top, "add", "--", GONE_REL)
 
         lines = recover_interrupted(paths, top)
 
@@ -294,7 +411,58 @@ class TestDeleteRecovery:
         assert not any(_left_for(OLD_REL).search(line) or _left_for(A_REL).search(line) for line in lines)
         assert head(top) == before
         assert (top / GONE_REL).read_bytes() == OTHER
+        assert _index_blob(top, GONE_REL) == blob  # no staged removal of ours; another writer's stage kept
         assert (top / OLD_REL).read_bytes() == OLD
         assert (top / A_REL).read_bytes() == b"a old\n"
         assert _status(top, OLD_REL, A_REL) == ""
         assert not _manifest(paths).exists()
+
+    def test_apply_stopped_before_the_unlink_recovers_with_the_file_kept(
+        self, top: Path, paths: TiromexPaths, tmp_path: Path
+    ) -> None:
+        before = head(top)
+        journal = tmp_path / "journal-copy.json"
+        _pre_commit_hook(top, f"cp '{_manifest(paths)}' '{journal}'\nexit 1\n")
+        with pytest.raises(ApplyError):
+            _apply(_write_set(top, paths), paths)
+        (top / ".git" / "hooks" / "pre-commit").unlink()
+        _manifest(paths).write_bytes(journal.read_bytes())  # the journal a kill before any file change leaves
+        assert (top / GONE_REL).read_bytes() == GONE
+
+        lines = recover_interrupted(paths, top)
+
+        assert f"recovered interrupted apply: {SUBJECT}" in lines
+        assert not any(LEFT in line for line in lines)
+        assert head(top) == before
+        assert (top / GONE_REL).read_bytes() == GONE
+        assert (top / OLD_REL).read_bytes() == OLD
+        assert (top / A_REL).read_bytes() == b"a old\n"
+        assert _status(top) == ""
+        assert _index_blob(top, GONE_REL) == _blob(GONE)
+        assert not _manifest(paths).exists()
+
+    def test_tx_commit_lacking_a_delete_stops_recovery_and_keeps_the_manifest(
+        self, top: Path, paths: TiromexPaths
+    ) -> None:
+        before = head(top)
+        _land_without_record(top, paths, both=False)
+        _unland(top, before)
+        git(top, "reset", "-q", "--", GONE_REL)  # our removal leaves the index; the commit below holds only a.md
+        git(top, "-c", "commit.gpgsign=false", "commit", "-q", "-m", f"{SUBJECT}\n\nTx-Id: {TX_ID}", "--", A_REL)
+        sha = head(top)
+        assert _name_status(top, sha) == [f"M {A_REL}"]
+
+        with pytest.raises(RecoveryRequiredError) as raised:
+            recover_interrupted(paths, top)
+
+        message = str(raised.value)
+        assert str(_manifest(paths)) in message
+        assert sha in message
+        lacks = message.split("lacks:", 1)[1]
+        assert "gone.md" in lacks
+        assert "a.md" not in lacks
+        assert _manifest(paths).exists()
+        assert head(top) == sha
+        assert not (top / GONE_REL).exists()
+        assert (top / A_REL).read_bytes() == b"a new\n"
+        assert load_records(paths) == {}
