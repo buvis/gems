@@ -1,0 +1,167 @@
+use super::*;
+use crate::parser::front_matter;
+use crate::types::DEFAULT_NAIVE_TZ;
+use indexmap::IndexMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+const PREFIX: &str = "Failed to parse metadata: ";
+const NOT_A_MAPPING: &str = "Failed to parse metadata: expected a mapping, got ";
+
+static FILE_COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+fn temp_note_path(tag: &str) -> PathBuf {
+    std::env::temp_dir().join(format!(
+        "buvis-malformed-{tag}-{}-{}.md",
+        std::process::id(),
+        FILE_COUNTER.fetch_add(1, Ordering::SeqCst)
+    ))
+}
+
+fn title_of(meta: &IndexMap<String, YamlValue>) -> Option<&str> {
+    meta.get("title").and_then(YamlValue::as_str)
+}
+
+fn assert_front_matter_error(content: &str, prefix: &str) -> String {
+    match front_matter::extract_metadata(content, DEFAULT_NAIVE_TZ) {
+        Err(msg) => {
+            assert!(msg.starts_with(prefix), "{content:?} gave {msg:?}");
+            msg
+        }
+        Ok(found) => panic!("{content:?} must be an error, got {found:?}"),
+    }
+}
+
+#[test]
+fn rejects_unclosed_flow_sequence_front_matter() {
+    for front in ["id: [1\ntitle: x", "id: 1\ntitle: {x"] {
+        let content = format!("---\n{front}\n---\n\n# X\n\nBody.\n");
+        let msg = assert_front_matter_error(&content, PREFIX);
+        assert!(msg.len() > PREFIX.len(), "error must carry the YAML reason");
+    }
+}
+
+#[test]
+fn accepts_well_formed_front_matter_that_shares_the_malformed_shape() {
+    for title in ["x", "y"] {
+        let content = format!("---\nid: 1\ntitle: {title}\n---\n\n# X\n\nBody.\n");
+        let (meta, rest) = front_matter::extract_metadata(&content, DEFAULT_NAIVE_TZ)
+            .expect("well-formed front matter must parse");
+        let meta = meta.expect("well-formed front matter must yield metadata");
+        assert_eq!(title_of(&meta), Some(title));
+        assert!(rest.contains("Body."), "{rest:?}");
+        assert!(!rest.contains("title:"), "front matter must be removed: {rest:?}");
+    }
+}
+
+#[test]
+fn rejects_prose_between_two_rules_as_not_a_mapping() {
+    for content in [
+        "# Head\n\nPara\n\n---\nMiddle prose here\n---\n\nEnd.\n",
+        "# Other\n\n---\nAnother loose sentence\n---\n",
+    ] {
+        assert_front_matter_error(content, NOT_A_MAPPING);
+    }
+}
+
+#[test]
+fn rejects_a_list_block_as_not_a_mapping() {
+    for content in ["---\n- a\n- b\n---\n", "---\n- only\n---\n\nBody.\n"] {
+        assert_front_matter_error(content, NOT_A_MAPPING);
+    }
+    let (meta, _) = front_matter::extract_metadata("---\na: 1\nb: 2\n---\n", DEFAULT_NAIVE_TZ)
+        .expect("a mapping with the same keys must parse");
+    assert_eq!(meta.expect("mapping yields metadata").len(), 2);
+}
+
+#[test]
+fn empty_front_matter_blocks_stay_ok_and_keep_the_prose() {
+    for (block, prose) in [
+        ("---\n\n---\n", "First prose."),
+        ("---\n# c\n---\n", "Second prose."),
+    ] {
+        let content = format!("{block}\n{prose}\n");
+        let (meta, rest) = front_matter::extract_metadata(&content, DEFAULT_NAIVE_TZ)
+            .unwrap_or_else(|e| panic!("{block:?} must stay Ok, got {e:?}"));
+        assert!(meta.unwrap_or_default().is_empty(), "{block:?}");
+        assert!(rest.contains(prose), "{rest:?}");
+    }
+}
+
+#[test]
+fn content_without_front_matter_is_returned_unchanged() {
+    for content in ["# Just a note\n", ""] {
+        let (meta, rest) = front_matter::extract_metadata(content, DEFAULT_NAIVE_TZ)
+            .unwrap_or_else(|e| panic!("{content:?} must be Ok, got {e:?}"));
+        assert!(meta.is_none(), "{content:?}");
+        assert_eq!(rest, content);
+    }
+}
+
+#[test]
+fn rejects_a_multi_document_front_matter_block() {
+    for prose in ["Some prose", "Other trailing words"] {
+        let content = format!("---\nid: 1\n...\n{prose}\n---\n");
+        assert_front_matter_error(&content, PREFIX);
+    }
+}
+
+#[test]
+fn parse_content_surfaces_front_matter_errors_and_keeps_valid_notes() {
+    for front in ["id: [1\ntitle: x", "id: 1\ntitle: {x"] {
+        let content = format!("---\n{front}\n---\n\n# X\n\nBody.\n");
+        match parse_content(&content, DEFAULT_NAIVE_TZ) {
+            Err(ParseError::FrontMatter(msg)) => assert!(msg.starts_with(PREFIX), "{msg:?}"),
+            other => panic!("{front:?} must be a FrontMatter error, got {other:?}"),
+        }
+    }
+    for title in ["Alpha", "Beta"] {
+        let content = format!("---\nid: 1\ntitle: {title}\n---\n\n# X\n\nBody.\n");
+        let data = parse_content(&content, DEFAULT_NAIVE_TZ).expect("valid note must parse");
+        assert_eq!(title_of(&data.metadata), Some(title));
+    }
+}
+
+#[test]
+fn parse_file_reports_malformed_front_matter_without_touching_the_file() {
+    for front in ["id: [1\ntitle: x", "id: 1\ntitle: {x"] {
+        let path = temp_note_path("bad");
+        let bytes = format!("---\n{front}\n---\n\n# X\n\nBody.\n").into_bytes();
+        std::fs::write(&path, &bytes).unwrap();
+        let result = parse_file(&path, DEFAULT_NAIVE_TZ);
+        let after = std::fs::read(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        let err = result.expect_err("malformed file must be an error");
+        let ParseError::FrontMatter(msg) = &err else {
+            panic!("malformed file must be a FrontMatter error, got {err:?}");
+        };
+        assert!(msg.starts_with(PREFIX), "{msg:?}");
+        assert_eq!(err.to_string(), *msg);
+        assert_eq!(after, bytes, "the malformed file must not be rewritten");
+    }
+}
+
+#[test]
+fn parse_file_reads_a_valid_file_in_the_same_shape() {
+    for title in ["Gamma", "Delta"] {
+        let path = temp_note_path("good");
+        std::fs::write(&path, format!("---\nid: 1\ntitle: {title}\n---\n\n# X\n")).unwrap();
+        let result = parse_file(&path, DEFAULT_NAIVE_TZ);
+        std::fs::remove_file(&path).unwrap();
+        let data = result.expect("valid file must parse");
+        assert_eq!(title_of(&data.metadata), Some(title));
+    }
+}
+
+#[test]
+fn parse_file_reports_a_missing_file_as_a_read_error() {
+    let path = temp_note_path("missing");
+    let err = parse_file(&path, DEFAULT_NAIVE_TZ).expect_err("missing file must be an error");
+    let ParseError::Read(msg) = &err else {
+        panic!("missing file must be a Read error, got {err:?}");
+    };
+    assert!(msg.starts_with("Failed to read "), "{msg:?}");
+    let name = path.file_name().unwrap().to_str().unwrap();
+    assert!(msg.contains(name), "message must name the path: {msg:?}");
+    assert_eq!(err.to_string(), *msg);
+}
