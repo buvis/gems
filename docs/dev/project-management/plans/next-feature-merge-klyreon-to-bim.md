@@ -41,7 +41,7 @@
 - [x] Confirm the five extra existing-test sites changed for 00255 (test_run_safety.py x3, test_staging_safety.py, test_ingest_moves.py); the stop named six. Then resolve stall row 7d02f5c01b0d in autopilot/deferred/202611291200-deferred.json. (waiting for the user)
     Evidence: the user asked to update six tests; commits 0b6337f2 and 546475af also changed five more sites of the same kind. Each matches the PRD's intended behavior (Eve, review 00255).
     Decided 2026-12-13: the user keeps all five edits. The done gate already marked stall row 7d02f5c01b0d resolved (merge 536b84c8).
-- [ ] Save PRD draft docs/dev/tmp/quote-unsafe-strings-discovery.md (waiting for the autopilot run of 00255 to end)
+- [ ] Save PRD draft docs/dev/tmp/quote-unsafe-strings-discovery.md (waiting for the autopilot batch to end: state.json is present, 00154 and 00155 follow)
     Discovery doc is written (elicit-requirements, review-discovery-doc skipped). It could not be numbered and committed on master: state.json is present, so a merge under a running loop is refused. After the done gate of 00255: run /create-prd on it with the line `Scope: repo` below the title. Title: back matter values that start with a quote and hold more text parse as broken YAML.
     Cause: quote_unsafe_strings (back_matter_preprocessor.py lines 36-41) treats a value that starts with `"` but does not end with one as already quoted. Probe: `"mirror:git/a.md", mirror:git/b.md` and `'a', "b"` give "Failed to parse reference". Safe today: bim tx blocks a move by the raw-bytes check.
 - [x] Add a reftable note to the damaged-ref repair in docs/source/tools/bim.rst
