@@ -83,11 +83,11 @@ class WriteSet:
 
     top: Path
     paths: TiromexPaths
-    writes: dict[Path, bytes]
+    writes: dict[Path, bytes | None]
     originals: dict[Path, bytes | None]
 
-    def add(self, path: Path, data: bytes, original: bytes | None) -> None:
-        """Record a write of ``data``; ``original`` is the planned-from bytes, None for a new file.
+    def add(self, path: Path, data: bytes | None, original: bytes | None) -> None:
+        """Record a write of ``data``, None to delete; ``original`` is the planned-from bytes, None for a new file.
 
         Raises:
             ApplyError: ``path`` fails ``confine_write``.
@@ -160,7 +160,7 @@ def _undo(path: Path, ours: bool, current: bytes | None, original: bytes | None)
     return LEFT_IN_PLACE.format(path)
 
 
-def rollback(writes: dict[Path, bytes], originals: dict[Path, bytes | None]) -> list[str]:
+def rollback(writes: dict[Path, bytes | None], originals: dict[Path, bytes | None]) -> list[str]:
     """Restore each target that still holds our bytes; name each one another writer changed."""
     lines: list[str] = []
     for path, data in writes.items():
@@ -171,8 +171,8 @@ def rollback(writes: dict[Path, bytes], originals: dict[Path, bytes | None]) -> 
     return lines
 
 
-def _unstage_ours(top: Path, blobs: dict[Path, str]) -> None:
-    """Unstage the targets whose index entry still holds the blob we wrote."""
+def _unstage_ours(top: Path, blobs: dict[Path, str | None]) -> None:
+    """Unstage the targets whose index entry still holds the blob we wrote, or lacks the entry we deleted."""
     staged = index_blobs(top, list(blobs))
     ours = [path for path, blob in blobs.items() if staged.get(Path(unicodedata.normalize("NFC", str(path)))) == blob]
     unstage_paths(top, ours)
@@ -201,15 +201,18 @@ def _check_plan(write_set: WriteSet, targets: list[Path]) -> None:
 
 
 def _write_manifest(manifest: Path, write_set: WriteSet, paths: TiromexPaths, header: dict[str, object]) -> None:
-    entries = [
-        {
+    entries: list[dict[str, object]] = []
+    for target, original in sorted(write_set.originals.items()):
+        entry: dict[str, object] = {
             "path": to_vault_rel(paths, target),
             "original": None if original is None else base64.b64encode(original).decode("ascii"),
-            "sha256": hashlib.sha256(write_set.writes[target]).hexdigest(),
-            "blob": _blob_id(write_set.writes[target]),
         }
-        for target, original in sorted(write_set.originals.items())
-    ]
+        data = write_set.writes[target]
+        if data is None:
+            entry.update({"sha256": None, "blob": None, "deleted": True})
+        else:
+            entry.update({"sha256": hashlib.sha256(data).hexdigest(), "blob": _blob_id(data)})
+        entries.append(entry)
     manifest.parent.mkdir(parents=True, exist_ok=True)
     atomic_write_text(manifest, json.dumps({**header, "paths": entries}, indent=2) + "\n")
 
@@ -236,7 +239,12 @@ def _begin(
     except OSError as exc:
         raise ApplyError(f"cannot read the targets: {exc}") from exc
     expected = {
-        target: frozenset({planned.get(Path(unicodedata.normalize("NFC", str(target.resolve())))), _blob_id(data)})
+        target: frozenset(
+            {
+                planned.get(Path(unicodedata.normalize("NFC", str(target.resolve())))),
+                None if data is None else _blob_id(data),
+            }
+        )
         for target, data in write_set.writes.items()
     }
     try:
@@ -256,7 +264,8 @@ def _landed(top: Path, head_before: str, tx_id: str, manifest: Path, targets: li
 def _unwind(write_set: WriteSet, manifest: Path) -> list[str]:
     """Unstage and roll back an apply whose commit did not land; drop the manifest only when both succeed."""
     try:
-        _unstage_ours(write_set.top, {target: _blob_id(data) for target, data in write_set.writes.items()})
+        blobs = {target: None if data is None else _blob_id(data) for target, data in write_set.writes.items()}
+        _unstage_ours(write_set.top, blobs)
         lines = rollback(write_set.writes, write_set.originals)
     except (GitCommitError, OSError) as exc:
         raise RecoveryRequiredError(f"could not undo the apply, kept {manifest} for the next run: {exc}") from exc
@@ -291,8 +300,12 @@ def apply_and_commit(
     must_land = [target for target in targets if write_set.writes[target] != write_set.originals[target]]
     try:
         for target in targets:
+            data = write_set.writes[target]
+            if data is None:
+                target.unlink(missing_ok=True)
+                continue
             target.parent.mkdir(parents=True, exist_ok=True)
-            atomic_write_bytes(target, write_set.writes[target])
+            atomic_write_bytes(target, data)
         changed = [str(target) for target in targets if _read(target) != write_set.writes[target]]
         if changed:
             raise ConcurrentChangeError(f"targets changed before the commit: {', '.join(changed)}")
@@ -316,13 +329,13 @@ def apply_and_commit(
 
 @dataclass(frozen=True, slots=True)
 class _Journal:
-    """A validated manifest: per target its original bytes, written sha256 and written blob id."""
+    """A validated manifest: per target its original bytes, written sha256 and written blob id (None for a delete)."""
 
     subject: str
     tx_id: str
     head_before: str
     record: RecordUpdate | None
-    targets: dict[Path, tuple[bytes | None, str, str]]
+    targets: dict[Path, tuple[bytes | None, str | None, str | None]]
 
 
 def _load_manifest(paths: TiromexPaths, manifest: Path) -> _Journal:
@@ -331,8 +344,8 @@ def _load_manifest(paths: TiromexPaths, manifest: Path) -> _Journal:
         targets = {
             confine_write(paths, paths.vault_root / entry["path"]): (
                 None if entry["original"] is None else base64.b64decode(entry["original"], validate=True),
-                str(entry["sha256"]),
-                str(entry["blob"]),
+                None if entry["sha256"] is None else str(entry["sha256"]),
+                None if entry["blob"] is None else str(entry["blob"]),
             )
             for entry in data["paths"]
         }
@@ -343,12 +356,15 @@ def _load_manifest(paths: TiromexPaths, manifest: Path) -> _Journal:
 
 
 def _undo_journal(top: Path, journal: _Journal) -> list[str]:
-    """Unstage each target whose index entry holds our blob; restore each that still holds our bytes."""
+    """Unstage each target whose index entry holds our blob; restore each that still holds our bytes.
+
+    A deleted target is ours while its file is absent.
+    """
     current = {target: _read(target) for target in journal.targets}
     ours = {
         target
         for target, (_, sha256, _) in journal.targets.items()
-        if (data := current[target]) is not None and hashlib.sha256(data).hexdigest() == sha256
+        if (None if (data := current[target]) is None else hashlib.sha256(data).hexdigest()) == sha256
     }
     _unstage_ours(top, {target: blob for target, (_, _, blob) in journal.targets.items()})
     lines: list[str] = []
