@@ -25,7 +25,11 @@ class CommandDeleteNote:
             if not path.is_file():
                 warnings.append(f"{path} doesn't exist")
                 continue
-            zettel = self.repo.find_by_location(str(path))
+            try:
+                zettel = self.repo.find_by_location(str(path))
+            except (OSError, UnicodeError) as exc:  # unreadable file, e.g. not UTF-8
+                warnings.append(f"{path.name}: {exc}")
+                continue
             use_case.execute(zettel)
             deleted_count += 1
 
