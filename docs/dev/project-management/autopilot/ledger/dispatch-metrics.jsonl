@@ -2576,3 +2576,55 @@
 {"kind":"handoff","site":"build","edge":"leave","at":1797199153,"phase":"done","prd":"00261-bim-serve-patch-validates-backmatter-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1797199238,"phase":"done","prd":"00261-bim-serve-patch-validates-backmatter-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1797199265,"phase":"build","prd":"00261-bim-serve-patch-validates-backmatter-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797199308,"phase":"build","prd":"00265-bim-malformed-front-matter-note-rewritten-v1.md"}
+{"id":"a316f12b","kind":"tess","task":"1","queued_at":1797200802,"prompt_bytes":22935}
+{"id":"a316f12b","ended_at":1797200930,"elapsed_s":128,"outcome":"ok","detail":null}
+{"id":"d7c97a17","kind":"ivan","task":"1","queued_at":1797200958,"prompt_bytes":16278}
+{"id":"d7c97a17","ended_at":1797201207,"elapsed_s":249,"outcome":"ok","detail":null}
+{"id":"c51b1b17","kind":"pat","task":"1","queued_at":1797201234,"prompt_bytes":43335}
+{"id":"a8f8fc0e","kind":"ivan","task":"1","queued_at":1797201266,"prompt_bytes":8637}
+{"id":"a8f8fc0e","ended_at":1797201308,"elapsed_s":42,"outcome":"ok","detail":null}
+{"id":"def838b9","kind":"ivan","task":"2","queued_at":1797201394,"prompt_bytes":11778}
+{"id":"def838b9","ended_at":1797201483,"elapsed_s":89,"outcome":"ok","detail":null}
+{"id":"e00c1081","kind":"tess","task":"3","queued_at":1797201518,"prompt_bytes":18797}
+{"id":"e00c1081","ended_at":1797201925,"elapsed_s":407,"outcome":"ok","detail":null}
+{"id":"dff4c7c8","kind":"devon","task":"3","queued_at":1797201950,"prompt_bytes":3852}
+{"id":"dff4c7c8","ended_at":1797202174,"elapsed_s":224,"outcome":"ok","detail":null}
+{"id":"c11ce5c8","kind":"tess","task":"3","queued_at":1797202183,"prompt_bytes":3133}
+{"id":"c11ce5c8","ended_at":1797202312,"elapsed_s":129,"outcome":"ok","detail":null}
+{"id":"c406e29f","kind":"ivan","task":"3","queued_at":1797202331,"prompt_bytes":7291}
+{"id":"c406e29f","ended_at":1797202389,"elapsed_s":58,"outcome":"ok","detail":null}
+{"id":"3f2907ff","kind":"pat","task":"3","queued_at":1797202411,"prompt_bytes":11795}
+{"id":"4141e319","kind":"tess","task":"4","queued_at":1797202443,"prompt_bytes":29800}
+{"id":"4141e319","ended_at":1797202686,"elapsed_s":243,"outcome":"ok","detail":null}
+{"id":"f6d2028e","kind":"devon","task":"4","queued_at":1797202703,"prompt_bytes":3102}
+{"id":"f6d2028e","ended_at":1797203046,"elapsed_s":343,"outcome":"ok","detail":null}
+{"id":"ffa1a5e0","kind":"tess","task":"4","queued_at":1797203056,"prompt_bytes":3965}
+{"id":"ffa1a5e0","ended_at":1797203213,"elapsed_s":157,"outcome":"ok","detail":null}
+{"id":"d8a97093","kind":"ivan","task":"4","queued_at":1797203227,"prompt_bytes":6256}
+{"id":"d8a97093","ended_at":1797203290,"elapsed_s":63,"outcome":"ok","detail":null}
+{"id":"af2a1da6","kind":"pat","task":"4","queued_at":1797203325,"prompt_bytes":9528}
+{"id":"6c93ac49","kind":"tess","task":"6","queued_at":1797203354,"prompt_bytes":25697}
+{"id":"6c93ac49","ended_at":1797203434,"elapsed_s":80,"outcome":"ok","detail":null}
+{"id":"f749b7fb","kind":"devon","task":"6","queued_at":1797203445,"prompt_bytes":2605}
+{"id":"f749b7fb","ended_at":1797203538,"elapsed_s":93,"outcome":"ok","detail":null}
+{"id":"d99463fa","kind":"tess","task":"6","queued_at":1797203546,"prompt_bytes":3178}
+{"id":"d99463fa","ended_at":1797203641,"elapsed_s":95,"outcome":"ok","detail":null}
+{"id":"63a10cf3","kind":"ivan","task":"6","queued_at":1797203654,"prompt_bytes":5361}
+{"id":"63a10cf3","ended_at":1797203679,"elapsed_s":25,"outcome":"ok","detail":null}
+{"id":"00b60009","kind":"pat","task":"6","queued_at":1797203687,"prompt_bytes":6364}
+{"id":"a5ffbe65","kind":"tess","task":"5","queued_at":1797203723,"prompt_bytes":38882}
+{"id":"a5ffbe65","ended_at":1797204026,"elapsed_s":303,"outcome":"ok","detail":null}
+{"id":"46080f48","kind":"devon","task":"5","queued_at":1797204037,"prompt_bytes":2848}
+{"id":"46080f48","ended_at":1797204258,"elapsed_s":221,"outcome":"ok","detail":null}
+{"id":"6e14ea5c","kind":"tess","task":"5","queued_at":1797204267,"prompt_bytes":3451}
+{"id":"6e14ea5c","ended_at":1797204449,"elapsed_s":182,"outcome":"ok","detail":null}
+{"id":"075b483e","kind":"ivan","task":"5","queued_at":1797204460,"prompt_bytes":5634}
+{"id":"075b483e","ended_at":1797204552,"elapsed_s":92,"outcome":"ok","detail":null}
+{"id":"179bd32f","kind":"pat","task":"5","queued_at":1797204559,"prompt_bytes":8919}
+{"id":"c51b1b17","ended_at":1797204815,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"3f2907ff","ended_at":1797204815,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"af2a1da6","ended_at":1797204815,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"00b60009","ended_at":1797204815,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"179bd32f","ended_at":1797204815,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"kind":"handoff","site":"build","edge":"leave","at":1797204815,"phase":"review","prd":"00265-bim-malformed-front-matter-note-rewritten-v1.md"}
