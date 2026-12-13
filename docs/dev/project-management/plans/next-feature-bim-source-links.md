@@ -3,10 +3,10 @@
 2. [x] DONE 2026-12-13 — closed 257
    Build gate: 4 tasks, commits f6c7ffe0..685149b2, full gate green (4814 passed). Review cycle 1 converged: 14 single-voice rows, 3 deferred to PRD 00262 (owner recorded in the batch deferred JSON), 11 discarded. Done gate moved 00257 to `done/`, rendered its audit and the batch report, and updated the capsule. State is `phase: build`, ready for the next PRD by name.
    A run without a name selects from the whole backlog, which is outside the scope of this worktree (`autopilot select` resolves to unrelated 00160), so `pause-requested` stays in place.
->>> 3. Implement 260 (PRD is in `prds/wip/`)
-   Build and review done 2026-12-13 in the fast-track lane: commits d71306d9 (tests) and 58b3dbd7 (guard + CHANGELOG), full gate green (10893 passed). Review converged with no CRITICAL or HIGH (`reviews/00260-bim-unreadable-note-stops-batch-v1-review-1.md`). State is `phase: done`.
-   Next: run the done gate in a fresh session: `/autopilot:run-autopilot 00260-bim-unreadable-note-stops-batch-v1.md`
-   - [ ] Implement 264 (00260 review R1, R4, R5: other read sites and the unpinned `UnicodeError` arm; PRD is in `prds/backlog/`, eligible once 00260 is in `done/`)
+>>> 3. Run 260 and its follow-ups 264, 265 and 266
+   - [x] DONE 2026-12-13 — closed 260
+     Fast-track lane: commits d71306d9 (tests) and 58b3dbd7 (guard + CHANGELOG), full gate green (10893 passed). Review converged with no CRITICAL or HIGH (`reviews/00260-bim-unreadable-note-stops-batch-v1-review-1.md`). Done gate moved 00260 to `prds/done/`, rendered its audit and the batch report, and updated the capsule. State is `phase: build`, ready for the next PRD by name.
+   - [ ] Implement 264 (00260 review R1, R4, R5: other read sites and the unpinned `UnicodeError` arm; PRD is in `prds/backlog/`, 00260 is in `done/` now)
      Run it by name: `/autopilot:run-autopilot 00264-bim-unreadable-note-remaining-read-sites-v1.md`
    - [ ] Implement 265 (00260 review R7: DATA LOSS, the Rust parser rewrites a note whose front matter does not parse; reproduced 2026-12-13; PRD is in `prds/backlog/`)
      Run it by name: `/autopilot:run-autopilot 00265-bim-malformed-front-matter-note-rewritten-v1.md`. It rebuilds the `_core` extension.
