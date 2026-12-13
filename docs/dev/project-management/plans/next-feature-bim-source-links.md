@@ -26,12 +26,12 @@
     If master has one: give the branch PRD the next free number first, then correct each file that names it (`rg -l <number> docs/dev/project-management`).
 12. Merge `origin/master` into the branch (before the PR)
     Measured 2026-12-13, after the 00257 review: the branch is 7 commits behind `origin/master` and 84 ahead (the commit of this plan included). Master commit 6a4ec3f1 changes `prds/backlog/00256-bim-backmatter-operations-v1.md`, which this branch moved to `done/`. Resolve that rename/modify conflict by hand and keep the file in `done/`. The other 6 commits are dependency and CI updates (`uv.lock`, `Cargo.lock`, `Cargo.toml`, `pyproject.toml`, the bim frontend lock, two workflow files); run mypy after the merge.
-13. Open the PR (after 256, 257, 260, 261, 262, 264, 265 and 266 are in `done/`, and steps 11 and 12 are done)
-14. [x] DONE 2026-12-13 — optional reversal of discarded 00257 review rows R2, R3, R5, R6, R7, R8: not done
+13. Save PRD draft docs/dev/tmp/discovery-unreadable-note-guard-gaps.md (waiting for the autopilot run on this branch to end; `/create-prd` refuses while `autopilot/state.json` exists)
+    Scope: worktree feature/bim-source-links. `bim doc migrate-layout` stops on `UnicodeDecodeError`; `Path.is_file()` raises `PermissionError` outside every guard. Follow-ups gate the PR (step 15). Number it on `master` (shared number series), then run `/create-prd` on it.
+14. Save PRD draft docs/dev/tmp/discovery-import-force-overwrites-skipped-input.md (waiting for the autopilot run on this branch to end; same blocker as step 13)
+    Scope: worktree feature/bim-source-links. `bim import --force` overwrites an input that was skipped as unreadable when a later note has the same id. Follow-ups gate the PR (step 15).
+15. Open the PR (after 256, 257, 260, 261, 262, 264, 265, 266 and the PRDs of steps 13 and 14 are in `done/`, and steps 11 and 12 are done)
+16. [x] DONE 2026-12-13 — optional reversal of discarded 00257 review rows R2, R3, R5, R6, R7, R8: not done
     The review discarded these six medium rows. Each one came from one reviewer only (Bob). The reason for each row is in `docs/dev/project-management/reviews/00257-bim-create-sections-and-resources-v1-ledger.json`. The most debatable row is R5 (`bim create` for an article with an unknown `--section` name writes the archive file first and then removes it; the docs describe this rollback, and it leaves no file).
     Owner decision 2026-12-13: keep all six rows discarded. Nothing to change. To reverse one later: add it to PRD 00262 before that PRD runs, or write a new backlog PRD that runs on this branch before the PR.
-15. After the PR merges: run 00263-zettel-last-heading-without-newline-v1.md from master, not on this branch (owner decision 2026-12-13: the parser bug is older than the branch, so it does not gate the PR)
-16. Save PRD draft docs/dev/tmp/discovery-unreadable-note-guard-gaps.md (waiting for the autopilot run on this branch to end; `/create-prd` refuses while `autopilot/state.json` exists)
-    Scope: worktree feature/bim-source-links. `bim doc migrate-layout` stops on `UnicodeDecodeError`; `Path.is_file()` raises `PermissionError` outside every guard. Follow-ups gate the PR (step 13). Number it on `master` (shared number series), then run `/create-prd` on it.
-17. Save PRD draft docs/dev/tmp/discovery-import-force-overwrites-skipped-input.md (waiting for the autopilot run on this branch to end; same blocker as step 16)
-    Scope: worktree feature/bim-source-links. `bim import --force` overwrites an input that was skipped as unreadable when a later note has the same id. Follow-ups gate the PR (step 13).
+17. After the PR merges: run 00263-zettel-last-heading-without-newline-v1.md from master, not on this branch (owner decision 2026-12-13: the parser bug is older than the branch, so it does not gate the PR)
