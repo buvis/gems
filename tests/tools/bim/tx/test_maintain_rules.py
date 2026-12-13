@@ -8,6 +8,7 @@ one front matter line and leaves every other byte alone. Every vault lives under
 
 from __future__ import annotations
 
+import dataclasses
 from typing import TYPE_CHECKING
 
 import pytest
@@ -130,11 +131,17 @@ class TestLifecycleFleeting:
         tx_notes.write(_concept("20260411145307", sources=[SRC_Z], parent="delta"), "kid")
         tx_notes.write(_concept("20260411145308", sources=[SRC_V], links=[("see-also", "lone")]), "echo")
         tx_notes.write(_concept("20260411145309", sources=[SRC_Z]), "hotel")
+        tx_notes.write(_concept("20260411145310", sources=[SRC_W], links=[("exemplifies", "lone")]), "india")
+        juliet = _concept("20260411145311", links=_supports("lone"))  # mentions a source but has no source key
+        tx_notes.write(juliet.replace("A claim.", f"A claim from {SRC_X}."), "juliet")
         return TxGraph.build(paths)
 
     def test_rules_lifecycle_promotes_fleeting_with_a_source_and_an_outbound_relation(self, graph: TxGraph) -> None:
         _expect(plan_lifecycle(_note(graph, "alpha"), graph), _rel("alpha"), "lifecycle", "fleeting", "literature")
         _expect(plan_lifecycle(_note(graph, "foxtrot"), graph), _rel("foxtrot"), "lifecycle", "fleeting", "literature")
+        # an outbound relation other than supports, and no inbound link at all
+        assert graph.inbound(_rel("india")) == []
+        _expect(plan_lifecycle(_note(graph, "india"), graph), _rel("india"), "lifecycle", "fleeting", "literature")
 
     def test_rules_lifecycle_promotes_fleeting_with_a_source_and_only_an_inbound_relation(self, graph: TxGraph) -> None:
         assert graph.outbound_count(_rel("hotel")) == 0
@@ -150,6 +157,8 @@ class TestLifecycleFleeting:
     def test_rules_lifecycle_keeps_fleeting_with_relations_but_no_source(self, graph: TxGraph) -> None:
         assert plan_lifecycle(_note(graph, "lone"), graph) is None  # inbound relation, no source
         assert plan_lifecycle(_note(graph, "gamma"), graph) is None  # outbound relations, no source
+        assert SRC_X in _note(graph, "juliet").body
+        assert plan_lifecycle(_note(graph, "juliet"), graph) is None  # source text in the body is not a source
 
     def test_rules_lifecycle_ignores_links_that_are_not_relations(self, graph: TxGraph) -> None:
         assert plan_lifecycle(_note(graph, "echo"), graph) is None  # see-also is not a relation
@@ -209,7 +218,9 @@ class TestLifecycleOtherValues:
 class TestAssent:
     @pytest.fixture
     def graph(self, tx_notes: TxNoteBuilder, paths: TiromexPaths) -> TxGraph:
-        both = ["acc2", "acc3", "noown", "ownd", "ind", "regress", "acc", "rej", "unk", "miss"]
+        both = ["acc2", "acc3", "noown", "ownd", "ind", "regress", "acc", "rej", "unk", "miss", "capital", "listy"]
+        tx_notes.write(_concept("20260411145319", assent="Tentative", sources=[SRC_X]), "capital")
+        tx_notes.write(_concept("20260411145320", assent="[tentative]", sources=[SRC_X]), "listy")
         tx_notes.write(_concept("20260411145301", sources=[SRC_X]), "acc2")
         tx_notes.write(_concept("20260411145302", sources=[SRC_X]), "acc3")
         tx_notes.write(_concept("20260411145303"), "noown")
@@ -247,7 +258,8 @@ class TestAssent:
         _expect(plan_assent(_note(graph, "regress"), graph), _rel("regress"), "assent", "tentative", "accepted")
 
     def test_rules_assent_ignores_non_tentative_assent(self, graph: TxGraph) -> None:
-        for stem in ("acc", "rej", "unk", "miss"):
+        for stem in ("acc", "rej", "unk", "miss", "capital", "listy"):
+            assert _rel(stem) in graph.concepts
             assert len(graph.corroborating_sources(_rel(stem), include_own=False)) == 2
             assert plan_assent(_note(graph, stem), graph) is None, stem
 
@@ -292,6 +304,24 @@ class TestPlannersTogether:
         assert plan_assent(note, before) is None
         _expect(plan_lifecycle(note, after), _rel("alpha"), "lifecycle", "literature", "evergreen")
         _expect(plan_assent(note, after), _rel("alpha"), "assent", "tentative", "accepted")
+
+    @pytest.mark.parametrize("attribute", ["new", "reason"])
+    def test_rules_transition_is_a_frozen_slotted_record(self, attribute: str) -> None:
+        first = Transition(path=_rel("alpha"), field="lifecycle", old="fleeting", new="literature", reason="r1")
+        second = Transition(path=_rel("beta"), field="assent", old="tentative", new="accepted", reason="r2")
+
+        for transition in (first, second):
+            assert not hasattr(transition, "__dict__")
+            with pytest.raises(dataclasses.FrozenInstanceError):
+                setattr(transition, attribute, "rejected")
+        assert (first.new, first.reason) == ("literature", "r1")
+        assert (second.path, second.field, second.old, second.new, second.reason) == (
+            _rel("beta"),
+            "assent",
+            "tentative",
+            "accepted",
+            "r2",
+        )
 
     def test_rules_transition_path_is_the_notes_own_path(self, tx_vault: TxVault, tx_notes: TxNoteBuilder) -> None:
         other = tx_vault.zettelkasten / "other"
@@ -346,6 +376,13 @@ class TestSetFrontMatterField:
             pytest.param(_raw("lifecycle: literature\n"), id="different-old"),
             pytest.param(_raw("lifecycle: fleetingly\n"), id="old-is-a-prefix"),
             pytest.param(_raw("lifecycle: fleeting\nlifecycle: fleeting\n"), id="duplicated"),
+            pytest.param(_raw("lifecycle: fleeting\nlifecycle: literature\n"), id="duplicated-key-other-value"),
+            pytest.param(_raw("lifecycle: \"fleeting'\n"), id="mismatched-quotes"),
+            pytest.param(_raw('lifecycle: "fleeting\n'), id="half-quoted"),
+            pytest.param(_raw("lifecycle: FLEETING\n"), id="different-value-case"),
+            pytest.param(_raw("Lifecycle: fleeting\n"), id="different-key-case"),
+            pytest.param(_raw("lifecycle : fleeting\n"), id="space-before-colon"),
+            pytest.param("---\nlifecycle: fleeting\n", id="unclosed"),
             pytest.param(_raw("lifecycle: [fleeting]\n"), id="flow-list"),
             pytest.param(_raw("lifecycle:\n  - fleeting\n"), id="block-list"),
             pytest.param(_raw("claims:\n  - id: c1\n    lifecycle: fleeting\n"), id="nested"),
