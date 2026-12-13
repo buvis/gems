@@ -3,13 +3,19 @@
 2. [x] DONE 2026-12-13 — closed 257
    Build gate: 4 tasks, commits f6c7ffe0..685149b2, full gate green (4814 passed). Review cycle 1 converged: 14 single-voice rows, 3 deferred to PRD 00262 (owner recorded in the batch deferred JSON), 11 discarded. Done gate moved 00257 to `done/`, rendered its audit and the batch report, and updated the capsule. State is `phase: build`, ready for the next PRD by name.
    A run without a name selects from the whole backlog, which is outside the scope of this worktree (`autopilot select` resolves to unrelated 00160), so `pause-requested` stays in place.
->>> 3. Implement 260 (PRD is in `prds/backlog/`)
-   Run it by name in a fresh session: `/autopilot:run-autopilot 00260-bim-unreadable-note-stops-batch-v1.md`
+>>> 3. Implement 260 (PRD is in `prds/wip/`)
+   Build and review done 2026-12-13 in the fast-track lane: commits d71306d9 (tests) and 58b3dbd7 (guard + CHANGELOG), full gate green (10893 passed). Review converged with no CRITICAL or HIGH (`reviews/00260-bim-unreadable-note-stops-batch-v1-review-1.md`). State is `phase: done`.
+   Next: run the done gate in a fresh session: `/autopilot:run-autopilot 00260-bim-unreadable-note-stops-batch-v1.md`
+   - [ ] Implement 264 (00260 review R1, R4, R5: other read sites and the unpinned `UnicodeError` arm; PRD is in `prds/backlog/`, eligible once 00260 is in `done/`)
+     Run it by name: `/autopilot:run-autopilot 00264-bim-unreadable-note-remaining-read-sites-v1.md`
+   - [ ] Implement 265 (00260 review R7: DATA LOSS, the Rust parser rewrites a note whose front matter does not parse; reproduced 2026-12-13; PRD is in `prds/backlog/`)
+     Run it by name: `/autopilot:run-autopilot 00265-bim-malformed-front-matter-note-rewritten-v1.md`. It rebuilds the `_core` extension.
+   - [ ] Implement 266 (00260 review R6: a note that cannot be written or removed stops a batch; PRD is in `prds/backlog/`)
+     Run it by name: `/autopilot:run-autopilot 00266-bim-unwritable-note-stops-batch-v1.md`
 4. Implement 261 (serve `patch` validates backmatter; 00256 review row R1; PRD is in `prds/backlog/`)
    Run it by name: `/autopilot:run-autopilot 00261-bim-serve-patch-validates-backmatter-v1.md`
-5. Optional: reverse the lone `0`/`False` backmatter decision of 00256 task 7
-   The PRD says a non-list value is written exactly as today. Commit ab1c6590 keeps a lone `0` or `False` on save and pins it with a test.
-   To reverse: restore the truthiness test for non-list values in `format_reference`, and change `test_reference_lone_value_preserves_falsy_non_empty_values` and the CHANGELOG entry.
+5. [x] DONE 2026-12-13 — kept the lone `0`/`False` backmatter fix of 00256 task 7
+   Owner decision: keep commit ab1c6590 (a lone `0` or `False` is kept on save, like list items), although the 00256 PRD text says a non-list value is written exactly as today. The old behavior lost data. Nothing to change.
 6. Dispose the project-note indentation loss (found in the 00257 build, 2026-12-13)
    A project note is saved with the leading spaces of every section line removed, so a nested list given through `--section` or `--body-file` is flattened. A `note` keeps its indentation. Likely source: `src/lib/buvis/pybase/zettel/domain/entities/project/fixers/fix_lists_bullets.py:33`. It was there before 00257.
    The 00257 review decides: fix, backlog PRD, or reject. Evidence is in `docs/dev/project-management/meta/assumptions.md`, section "3:". A backlog PRD from this step runs on this branch before the PR.
@@ -19,4 +25,12 @@
      The Rust task must rebuild the `_core` extension, or the round-trip test still fails. The PRD names the steps.
 7. Merge `origin/master` into the branch (before the PR)
    Measured 2026-12-13, after the 00257 review: the branch is 7 commits behind `origin/master` and 84 ahead (the commit of this plan included). Master commit 6a4ec3f1 changes `prds/backlog/00256-bim-backmatter-operations-v1.md`, which this branch moved to `done/`. Resolve that rename/modify conflict by hand and keep the file in `done/`. The other 6 commits are dependency and CI updates (`uv.lock`, `Cargo.lock`, `Cargo.toml`, `pyproject.toml`, the bim frontend lock, two workflow files); run mypy after the merge.
-8. Open the PR (after 00256, 00257, 00260, 00261 and 00262, the PRD from step 6, are in `done/`, and step 7 is done)
+   - [ ] Check for a second PRD 00262 on `origin/master` before the merge
+     PRD 00262 is on this branch only, so another branch can take the number (follow-up of the 00257 review, 2026-12-13; no ref had one then). Run `git fetch origin`, then `git ls-tree -r --name-only origin/master docs/dev/project-management/prds docs/dev/project-management/intake`, and look for `00262-`.
+     If master has one: give the branch PRD the next free number first, then correct each file that names it (`rg -l 00262 docs/dev/project-management`).
+8. Open the PR (after 00256, 00257, 00260, 00261, 00262 (the PRD from step 6), 00264, 00265 and 00266 are in `done/`, and step 7 is done)
+   Step 7's number check also covers 00264, 00265 and 00266: they are on this branch only.
+9. Optional: reverse a discarded finding of the 00257 review (rows R2, R3, R5, R6, R7, R8)
+   The review discarded these six medium rows. Each one came from one reviewer only (Bob). The reason for each row is in `docs/dev/project-management/reviews/00257-bim-create-sections-and-resources-v1-ledger.json`.
+   The most debatable row is R5: `bim create` for an article with an unknown `--section` name writes the archive file first and then removes it. The docs describe this rollback, and it leaves no file.
+   To reverse a row: add it to PRD 00262 before that PRD runs, or write a new backlog PRD. A new PRD runs on this branch before the PR (step 8).

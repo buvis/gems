@@ -55,6 +55,8 @@ Ivan: the CHANGELOG bullet goes at the end of the existing `### Fixed` list.
 
 Orchestrator: Devon passed all 36 tests with 8 wrong versions (key-name check, two-item lists only, sorting, dedup, list keys first, empty list or `None` item, a fixed return string, slicing the printed list). Tess strengthened all 8 in one pass (two parametrized tests, 13 cases); red-check 11 failed, then 49 passed. Pat's one LOW is left for the PRD-level review: `if item:` treats `0` and `False` as empty, so `- n:: 0` is written back as `- n::`; scalars already did this, and the PRD contract pins this code. Noted, out of scope (Tess): the formatter writes two extra blank lines before `# P` for a note with no blank line after the frontmatter; stable across round trips.
 
+Disposition (owner, 2026-12-13): backlog PRD 00263-zettel-last-heading-without-newline-v1.md, run from master after the PR, not on this branch. Reproduced: the cause is the parser, not the formatter. A heading on the last line before the backmatter (or at the end of a file without a final newline) is not split as a section, in the Python and the Rust parser. The bug is older than the branch.
+
 ## 2: Add reference_extend and reference_delete targets to UpdateZettelUseCase
 
 Tess:

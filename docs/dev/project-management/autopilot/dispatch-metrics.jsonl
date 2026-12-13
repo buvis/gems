@@ -2502,3 +2502,21 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1797152155,"phase":"done","prd":"00257-bim-create-sections-and-resources-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1797158525,"phase":"done","prd":"00257-bim-create-sections-and-resources-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1797158592,"phase":"build","prd":"00257-bim-create-sections-and-resources-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797158748,"phase":"build","prd":"00260-bim-unreadable-note-stops-batch-v1.md"}
+{"id":"bba1db39","kind":"fast-track:tess","task":"00260-bim-unreadable-note-stops-batch-v1-c1","queued_at":1797158812,"prompt_bytes":32175}
+{"id":"bba1db39","ended_at":1797158878,"elapsed_s":66,"outcome":"ok","detail":null}
+{"id":"c176dd43","kind":"fast-track:ivan","task":"00260-bim-unreadable-note-stops-batch-v1-c1","queued_at":1797158896,"prompt_bytes":23789}
+{"id":"c176dd43","ended_at":1797158930,"elapsed_s":34,"outcome":"ok","detail":null}
+{"id":"af21b6f5","kind":"fast-track:alice","task":"00260-bim-unreadable-note-stops-batch-v1-c1","queued_at":1797159231,"prompt_bytes":6259}
+{"id":"9a41bd1c","kind":"fast-track:blake","task":"00260-bim-unreadable-note-stops-batch-v1-c1","queued_at":1797159232,"prompt_bytes":13527}
+{"id":"f47af6ff","kind":"fast-track:eve","task":"00260-bim-unreadable-note-stops-batch-v1-c1","queued_at":1797159233,"prompt_bytes":4868}
+{"id":"8edd63a1","kind":"fast-track:bob","task":"00260-bim-unreadable-note-stops-batch-v1-c1","queued_at":1797159235,"prompt_bytes":8811}
+{"id":"3ec7d0e4","kind":"fast-track:carl","task":"00260-bim-unreadable-note-stops-batch-v1-c1","queued_at":1797159236,"prompt_bytes":6615}
+{"id":"af21b6f5","ended_at":1797159267,"elapsed_s":36,"outcome":"ok","detail":null}
+{"id":"9a41bd1c","ended_at":1797159272,"elapsed_s":40,"outcome":"ok","detail":null}
+{"id":"8edd63a1","ended_at":1797159281,"elapsed_s":46,"outcome":"ok","detail":null}
+{"id":"b0cbd437","kind":"fast-track:bob","task":"00260-bim-unreadable-note-stops-batch-v1-c1","queued_at":1797159285,"prompt_bytes":8811}
+{"id":"b0cbd437","ended_at":1797159346,"elapsed_s":61,"outcome":"ok","detail":"codex sandbox failed; general-purpose substitute"}
+{"id":"3ec7d0e4","ended_at":1797159357,"elapsed_s":121,"outcome":"ok","detail":null}
+{"id":"f47af6ff","ended_at":1797159679,"elapsed_s":446,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1797159851,"phase":"done","prd":"00260-bim-unreadable-note-stops-batch-v1.md"}
