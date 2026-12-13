@@ -529,6 +529,90 @@ class TestStringDateWithoutIdParity:
         assert not any(line.startswith("id:") for line in lines)
 
 
+class TestMalformedFrontMatterParity:
+    """Front matter that does not parse fails the same way in both parsers."""
+
+    def test_rejects_unparseable_front_matter_with_value_error_in_both_parsers(self, tmp_path: Path):
+        fixtures = {
+            "b.md": "---\nid: [1\ntitle: x\n---\n\n# X\n\nBody.\n",
+            "c.md": "---\ntitle: {x\nid: 2\n---\n\n# Y\n\nBody.\n",
+        }
+        py_messages, rust_messages = [], []
+        for name, content in fixtures.items():
+            note = tmp_path / name
+            note.write_text(content, encoding="utf-8")
+            before = note.read_bytes()
+
+            with pytest.raises(ValueError) as py_exc:
+                ZettelFileParser.from_file(note)
+            with pytest.raises(ValueError) as rust_exc:
+                parse_file(str(note))
+
+            assert str(py_exc.value).startswith("Failed to parse metadata: "), str(py_exc.value)
+            assert str(rust_exc.value).startswith("Failed to parse metadata: "), str(rust_exc.value)
+            assert note.read_bytes() == before
+            py_messages.append(str(py_exc.value))
+            rust_messages.append(str(rust_exc.value))
+
+        # Distinct inputs give distinct messages, so a hardcoded message cannot pass.
+        assert py_messages[0] != py_messages[1], py_messages
+        assert rust_messages[0] != rust_messages[1], rust_messages
+
+    def test_rejects_missing_file_with_os_error_in_both_parsers(self, tmp_path: Path):
+        missing = tmp_path / "missing.md"
+
+        with pytest.raises(OSError):
+            ZettelFileParser.from_file(missing)
+        with pytest.raises(OSError):
+            parse_file(str(missing))
+
+    @pytest.mark.parametrize(
+        "content",
+        [
+            pytest.param("# Head\n\nPara\n\n---\nMiddle prose here\n---\n\nEnd.\n", id="prose-between-rules"),
+            pytest.param("---\n- a\n- b\n---\n\n# X\n", id="list-block"),
+        ],
+    )
+    def test_rejects_non_mapping_front_matter_in_both_parsers(self, tmp_path: Path, content: str):
+        note = tmp_path / "note.md"
+        note.write_text(content, encoding="utf-8")
+        prefix = "Failed to parse metadata: expected a mapping, got "
+
+        with pytest.raises(ValueError) as py_exc:
+            ZettelFileParser.from_file(note)
+        with pytest.raises(ValueError) as rust_exc:
+            parse_file(str(note))
+
+        assert str(py_exc.value).startswith(prefix), str(py_exc.value)
+        assert str(rust_exc.value).startswith(prefix), str(rust_exc.value)
+
+    @pytest.mark.parametrize(
+        "content",
+        [
+            pytest.param("---\n\n---\n\n# X\n\nBody.\n", id="blank-block"),
+            pytest.param("---\n# c\n---\n\n# X\n\nBody.\n", id="comment-only-block"),
+        ],
+    )
+    def test_accepts_empty_front_matter_block_in_both_parsers(self, tmp_path: Path, content: str):
+        note = tmp_path / "note.md"
+        note.write_text(content, encoding="utf-8")
+
+        ZettelFileParser.from_file(note)
+        parse_file(str(note))
+
+    def test_accepts_valid_front_matter_and_reads_title_in_both_parsers(self, tmp_path: Path):
+        note = tmp_path / "b.md"
+        note.write_text("---\nid: 1\ntitle: x\n---\n\n# X\n\nBody.\n", encoding="utf-8")
+
+        # Rust parse_file runs the consistency fixers, so Python runs them too.
+        py_zettel = Zettel(ZettelFileParser.from_file(note))
+        py_zettel.ensure_consistency()
+        py_title = py_zettel.get_data().metadata["title"]
+        rust_title = parse_file(str(note))["metadata"]["title"]
+
+        assert py_title == rust_title == "X"
+
+
 class TestReferenceOrderParity:
     """Verify Rust parser preserves reference key insertion order (IndexMap)."""
 
