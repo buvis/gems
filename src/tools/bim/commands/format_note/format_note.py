@@ -39,7 +39,11 @@ class CommandFormatNote:
                 if not path.is_file():
                     warnings.append(f"{path} doesn't exist")
                     continue
-                zettel = reader.execute(str(path))
+                try:
+                    zettel = reader.execute(str(path))
+                except (OSError, UnicodeError) as exc:  # unreadable file, e.g. not UTF-8
+                    warnings.append(f"{path.name}: {exc}")
+                    continue
                 try:
                     formatted_content = printer.execute(zettel.get_data())
                 except ValueError as exc:
@@ -57,8 +61,11 @@ class CommandFormatNote:
         if not path.is_file():
             return CommandResult(success=False, error=f"{path} doesn't exist")
 
-        original_content = path.read_text(encoding="utf-8")
-        zettel = reader.execute(str(path))
+        try:
+            original_content = path.read_text(encoding="utf-8")
+            zettel = reader.execute(str(path))
+        except (OSError, UnicodeError) as exc:  # unreadable file, e.g. not UTF-8
+            return CommandResult(success=False, error=f"{path.name}: {exc}")
         try:
             formatted_content = printer.execute(zettel.get_data())
         except ValueError as exc:

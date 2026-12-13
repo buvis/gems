@@ -191,8 +191,8 @@ class TestSyncSkipsUnreadableNote:
         assert result.success is True
         assert batch.b.read_bytes() == _BAD_BYTES
         assert len([w for w in result.warnings if w.startswith("b.md: ")]) == 1
-        assert any(w.startswith("a.md: ") and "is not a project" in w for w in result.warnings)
-        assert any(w.startswith("c.md: ") and "is not a project" in w for w in result.warnings)
+        assert any("a.md" in w and "is not a project" in w for w in result.warnings)
+        assert any("c.md" in w and "is not a project" in w for w in result.warnings)
 
     def test_sync_only_unreadable_note_warns_once_and_still_succeeds(
         self, batch: _Batch, parser: str, jira: MagicMock

@@ -41,7 +41,11 @@ class CommandImportNote:
                 continue
 
             reader = ReadZettelUseCase(self.repo)
-            note = reader.execute(str(path))
+            try:
+                note = reader.execute(str(path))
+            except (OSError, UnicodeError) as exc:  # unreadable file, e.g. not UTF-8
+                warnings.append(f"{path.name}: {exc}")
+                continue
 
             if note.type == "project":
                 note.data.metadata["resources"] = f"[project resources]({path.parent.resolve().as_uri()})"
