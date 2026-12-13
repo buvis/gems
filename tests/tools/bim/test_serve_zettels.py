@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -16,6 +17,7 @@ from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.m
     MarkdownZettelRepository,
 )
 from buvis.pybase.zettel.naive_timezone import get_naive_timezone, set_naive_timezone, to_naive_timezone
+from starlette.requests import Request
 from starlette.testclient import TestClient
 
 from tests.tools.bim.date_range_cases import DATE_RANGE
@@ -23,6 +25,7 @@ from tests.tools.bim.unreadable_note_helpers import (
     FOREIGN_LOAD_ERRORS,
     MALFORMED_BYTES,
     MALFORMED_OTHER_BYTES,
+    READ_ERRORS,
     fail_on_b,
     load_error,
 )
@@ -30,7 +33,14 @@ from tests.tools.bim.unreadable_note_helpers import (
 GOOD_NOTE = b"---\ntitle: Good Note\n---\n\n# Good Note\n\nBody.\n"
 # Valid front matter; the malformed text `id: [1` sits only in the body.
 NEAR_MISS_NOTE = b"---\ntitle: Near Miss\n---\n\n# Near Miss\n\nid: [1\ntitle: x\n"
-ESCAPING_ERRORS = [p for p in FOREIGN_LOAD_ERRORS if p.id != "keyboard-interrupt"]
+ESCAPING_ERRORS = [p for p in FOREIGN_LOAD_ERRORS if p.id != "keyboard-interrupt"] + [
+    # Neighbours of the contract types, so a handler that catches a wider net fails.
+    pytest.param(IndexError("x"), id="index"),
+    pytest.param(NameError("x"), id="name"),
+    pytest.param(ImportError("x"), id="import"),
+    pytest.param(NotImplementedError("x"), id="not-implemented"),
+    pytest.param(LookupError("x"), id="lookup"),
+]
 
 
 class TestServeZettels:
@@ -465,3 +475,52 @@ class TestServeUnreadableNote:
                 client.get(f"/api/zettels/{failing}")
 
         assert failing.read_bytes() == GOOD_NOTE
+
+    @pytest.mark.parametrize("error", READ_ERRORS)
+    def test_get_note_whose_load_cannot_read_it_returns_422_with_its_message(
+        self, client: TestClient, tmp_path: Path, error: Exception
+    ) -> None:
+        good = _write_note(tmp_path, "a.md", GOOD_NOTE)
+        failing = _write_note(tmp_path, "b.md", GOOD_NOTE)
+
+        with patch.object(MarkdownZettelRepository, "find_by_location", fail_on_b(error)):
+            assert client.get(f"/api/zettels/{good}").json()["metadata"]["title"] == "Good Note"
+            response = client.get(f"/api/zettels/{failing}")
+
+        # Any OSError or ValueError from the load is a 422 with its own message: not a 404, not a 500.
+        assert (response.status_code, response.json()) == (422, {"detail": str(error)})
+        assert failing.read_bytes() == GOOD_NOTE
+
+    def test_get_lets_keyboard_interrupt_from_the_load_raise(self, client: TestClient, tmp_path: Path) -> None:
+        from bim.commands.serve._routes import get_zettel
+
+        failing = _write_note(tmp_path, "b.md", GOOD_NOTE)
+        request = Request({"type": "http", "app": client.app})
+
+        # The TestClient portal turns a KeyboardInterrupt into CancelledError and stops,
+        # so the handler runs directly: the interrupt must leave it as itself, not a 422.
+        with (
+            patch.object(MarkdownZettelRepository, "find_by_location", fail_on_b(KeyboardInterrupt())),
+            pytest.raises(KeyboardInterrupt),
+        ):
+            asyncio.run(get_zettel(str(failing), request))
+
+        assert failing.read_bytes() == GOOD_NOTE
+
+    @pytest.mark.parametrize("error", [OSError("denied"), ValueError("bad data")], ids=["oserror", "value"])
+    def test_get_lets_an_error_after_the_load_raise_instead_of_422(
+        self, client: TestClient, tmp_path: Path, error: Exception
+    ) -> None:
+        repo = MagicMock()
+        repo.find_by_location.return_value.get_data.side_effect = error
+
+        # Only the load is guarded; the same error types from get_data() still raise.
+        with pytest.raises(type(error), match=str(error)):
+            _get_note(client, tmp_path, repo)
+
+    def test_get_lets_a_malformed_section_raise_instead_of_422(self, client: TestClient, tmp_path: Path) -> None:
+        data = SimpleNamespace(metadata={}, reference={}, sections=[("Heading", "Body", "extra")], file_path="note.md")
+
+        # A ValueError while building the response is a bug, not an unreadable note.
+        with pytest.raises(ValueError, match="unpack"):
+            _get_note(client, tmp_path, _note_repo(data))
