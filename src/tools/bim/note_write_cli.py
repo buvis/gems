@@ -79,7 +79,7 @@ def import_note(
         formatter=get_formatter(),
     )
     result = cmd.execute()
-    console.report_result(result, failure_msg="Import failed", exit_on_failure=True)
+    console.report_result(result, failure_msg="Import failed", literal=True, exit_on_failure=True)
 
 
 @click.command("create", help="Create a new zettel from template")
@@ -428,7 +428,7 @@ def edit_note(
     params = EditNoteParams(paths=resolved, changes=entries, target=target, **kwargs)
     cmd = CommandEditNote(params=params, repo=get_repo())
     result = cmd.execute()
-    console.report_result(result, failure_msg="Edit failed", exit_on_failure=True)
+    console.report_result(result, failure_msg="Edit failed", literal=True, exit_on_failure=True)
 
 
 def _run_edit_tui(ctx: click.Context, resolved: list[Path]) -> None:
@@ -505,7 +505,7 @@ def archive_note(
         repo=get_repo(),
     )
     result = cmd.execute()
-    console.report_result(result, failure_msg="Archive failed", exit_on_failure=True)
+    console.report_result(result, failure_msg="Archive failed", literal=True, exit_on_failure=True)
 
 
 @click.command("delete", help="Permanently delete zettel(s)")
@@ -551,5 +551,6 @@ def delete_note(
             else None
         ),
         failure_msg="Delete failed",
+        literal=True,
         exit_on_failure=True,
     )
