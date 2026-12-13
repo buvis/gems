@@ -595,7 +595,8 @@ class TestRecoverInterrupted:
     ) -> None:
         before = head(top)
         _land_without_record(top, paths, {"c.md": b"c ours\n"})
-        git(top, "reset", "-q", "--soft", before)  # the commit never landed; our blobs stay staged
+        git(top, "reset", "-q", "--soft", before)  # our blobs stay staged
+        git(top, "reflog", "expire", "--expire=now", "--all")  # recovery cannot find the commit
         (paths.folder / "c.md").write_bytes(b"C OURS\n")  # same length as our bytes, different content
 
         lines = recover_interrupted(paths, top)
