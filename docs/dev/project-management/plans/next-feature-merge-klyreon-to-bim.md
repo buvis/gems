@@ -48,7 +48,9 @@
     Blake M, review 00255. Done in this session (see its commit).
 - [x] Split a single-quoted whole citation list in sources()
     Eve LOW, review 00255. Done in this session (see its commit).
-- [ ] Make the codex review lane start under the Seatbelt profile (waiting for the user)
-    codex-run.sh exits 0 but codex logs `sandbox_apply: Operation not permitted`, so no file can be read (twice, 2026-12-13). The profile is ~/.config/seatbelt/ai-agents.sb. The agent must not change it. Until then every review roster lacks the Bob lens.
+- [ ] Run the codex review lane with -y under Seatbelt, and fix it in the plugin (waiting for a session in buvis/agent-plugins)
+    codex-run.sh exits 0 but codex logs `sandbox_apply: Operation not permitted`, so no file can be read (twice, 2026-12-13). The profile is ~/.config/seatbelt/ai-agents.sb; the agent does not change it.
+    Decided 2026-12-13: run codex without its own sandbox; the outer Seatbelt confines it. Probe, same day: `codex-run.sh -y -f <prompt> -o <out>` read a scratchpad file and answered (sandbox: danger-full-access). Not tested on a real review prompt; codex can then write inside the project dirs, so the reviewer's read-only rule rests on the prompt and Seatbelt.
+    Next review before the plugin fix: dispatch the codex lane with `-y` by hand. The fix belongs in buvis/agent-plugins/plugins/autopilot (the use-codex script or the fast-track and review dispatch text); buvis/claude-autopilot is frozen.
 - [ ] Fix the changelog field parse quirk in cards_from_prd.py (waiting for a session in buvis/agent-plugins)
     Seen on 00255: the card's `changelog` field held a task line, not the PRD's CHANGELOG text. The script is in the autopilot plugin; buvis/claude-autopilot is frozen, so the fix goes to buvis/agent-plugins/plugins/autopilot.
