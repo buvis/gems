@@ -305,11 +305,13 @@ class TestLandedCommit:
         assert landed_commit(top, "", "Tx-Id: dup") == second
         assert landed_commit(top, "", "Tx-Id: late") == later
         assert landed_commit(top, first, "Tx-Id: dup") == second
-        assert landed_commit(top, second, "Tx-Id: dup") is None
+        with pytest.raises(GitCommitError, match=rf"not in {second}\.\.HEAD;"):
+            landed_commit(top, second, "Tx-Id: dup")
         assert landed_commit(top, second, "Tx-Id: late") == later
-        assert landed_commit(top, later, "Tx-Id: late") is None
+        with pytest.raises(GitCommitError, match=rf"commit {later} .* not in {later}\.\.HEAD;"):
+            landed_commit(top, later, "Tx-Id: late")
 
-    def test_commit_on_a_branch_head_does_not_contain_is_not_landed(self, tx_vault: TxVault) -> None:
+    def test_commit_on_a_side_branch_stops_recovery_until_it_reaches_head(self, tx_vault: TxVault) -> None:
         top = init_git_vault(tx_vault.root)
         base = head(top)
         git(top, "checkout", "-q", "-b", "side")
@@ -317,8 +319,10 @@ class TestLandedCommit:
         git(top, "checkout", "-q", "-")
         assert head(top) == base
 
-        assert landed_commit(top, "", "Tx-Id: x-side") is None
-        assert landed_commit(top, base, "Tx-Id: x-side") is None
+        with pytest.raises(GitCommitError, match=rf"commit {side} .* not in HEAD;"):
+            landed_commit(top, "", "Tx-Id: x-side")
+        with pytest.raises(GitCommitError, match=rf"commit {side} .* not in {base}\.\.HEAD;"):
+            landed_commit(top, base, "Tx-Id: x-side")
         git(top, "merge", "-q", "--ff-only", "side")
         assert landed_commit(top, base, "Tx-Id: x-side") == side
 

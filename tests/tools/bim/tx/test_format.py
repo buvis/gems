@@ -457,6 +457,20 @@ class TestSources:
     def test_splits_before_each_later_mirror_prefix(self, value: object, expected: list[str]) -> None:
         assert sources(ZettelData(reference={"source": value})) == expected
 
+    @pytest.mark.parametrize(
+        ("value", "expected"),
+        [
+            ("'mirror:git/a.md'", ["mirror:git/a.md"]),
+            ('"mirror:git/a.md"', ["mirror:git/a.md"]),
+            ('x.md, "mirror:git/a.md"', ["x.md", "mirror:git/a.md"]),
+            ("mirror:git/a.md, 'mirror:git/b.md'", ["mirror:git/a.md", "mirror:git/b.md"]),
+            ("'mirror:git/a.md", ["'mirror:git/a.md"]),
+        ],
+        ids=["single-quoted", "double-quoted", "double-quoted-after-a-comma", "single-quoted-second", "unbalanced"],
+    )
+    def test_sources_unquotes_each_entry(self, value: str, expected: list[str]) -> None:
+        assert sources(ZettelData(reference={"source": value})) == expected
+
     def test_reads_only_the_source_key(self) -> None:
         assert sources(ZettelData(reference={"sources": "mirror:a/x.md"})) == []
         assert sources(ZettelData()) == []

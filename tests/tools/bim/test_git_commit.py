@@ -677,14 +677,15 @@ class TestHeadProbe:
             landed_commit(repo, base, NEEDLE)
         with pytest.raises(GitCommitError) as from_landed:
             landed_commit(repo, landed, NEEDLE)
-        unborn = landed_commit(repo, "", NEEDLE)
+        with pytest.raises(GitCommitError) as unborn:  # the commit is still on the default branch
+            landed_commit(repo, "", NEEDLE)
         calls = list(spy.call_args_list)
         mocker.stopall()
 
         lost = "when the transaction began and names no commit now"
         assert str(from_base.value) == f"HEAD named commit {base} {lost}"
         assert str(from_landed.value) == f"HEAD named commit {landed} {lost}"
-        assert unborn is None
+        assert f"commit {landed} holds the transaction but is not in HEAD" in str(unborn.value)
         subcommands = {_subcommand(_argv(call)) for call in calls}
         assert "symbolic-ref" in subcommands  # the probe that tells unborn apart ran, so its timeout is checked
         for call in calls:
@@ -705,7 +706,8 @@ class TestLandedCommitPaths:
         assert landed_commit(repo, base, NEEDLE, [a, b]) == sha
         assert landed_commit(repo / "vault", "", NEEDLE, [b]) == sha
         assert landed_commit(repo, base, NEEDLE) == sha
-        assert landed_commit(repo, sha, NEEDLE, [a]) is None  # the range sha..HEAD is empty
+        with pytest.raises(GitCommitError, match="is not in"):  # the range sha..HEAD is empty, the commit is outside it
+            landed_commit(repo, sha, NEEDLE, [a])
         assert landed_commit(repo, base, "Tx-Id: other", [a]) is None
         with pytest.raises(GitCommitError) as one_missing:
             landed_commit(repo, base, NEEDLE, [a, seed])

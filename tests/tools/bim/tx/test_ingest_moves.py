@@ -117,6 +117,7 @@ def _leave_manifest(bed: IngestBed, *, landed: bool) -> tuple[bytes, bytes]:
     state.unlink()
     if not landed:
         git(bed.top, "reset", "-q", "--soft", before)
+        git(bed.top, "reflog", "expire", "--expire=now", "--all")  # no ref or reflog holds the lost commit
     assert manifest.is_file()
     return original, edited
 

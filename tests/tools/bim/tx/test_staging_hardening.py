@@ -663,7 +663,8 @@ class TestRecoveryUnstagesByIndexOwnership:
     ) -> None:
         before = head(top)
         _land_without_record(top, paths, {"c.md": OURS[C_REL]})
-        git(top, "reset", "-q", "--soft", before)  # the commit never landed; our blobs stay staged
+        git(top, "reset", "-q", "--soft", before)  # our blobs stay staged
+        git(top, "reflog", "expire", "--expire=now", "--all")  # recovery cannot find the commit
         if they_stage is not None:  # they stage these bytes, then their work tree moves on to ``theirs``
             (top / C_REL).write_bytes(they_stage)
             git(top, "add", "--", C_REL)

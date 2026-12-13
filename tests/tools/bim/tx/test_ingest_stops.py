@@ -11,6 +11,8 @@ bytes a source read returns come from a wrapper on ``pipeline.read_source``.
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
+import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -18,7 +20,7 @@ import pytest
 from bim.commands.tx.ingest import CommandTxIngest, IngestLimits
 from bim.commands.tx.shared import pipeline
 from bim.commands.tx.shared.paths import resolve_tiromex
-from bim.commands.tx.shared.sources import MAX_SOURCE_BYTES
+from bim.commands.tx.shared.sources import MAX_SOURCE_BYTES, SourcePathError, file_for_path, scan_mirrors
 from bim.commands.tx.shared.staging import ApplyError, RecoveryRequiredError
 from bim.commands.tx.shared.state import load_records
 from bim.shared.git_commit import GitIdentity
@@ -247,6 +249,29 @@ class TestJournalRetryStops:
         assert f"{NOT_COMMITTED} {DISK_FULL}" in warnings
         assert f"{NOT_COMMITTED} {UNREADABLE}" in warnings
 
+    def test_committed_transaction_clears_the_pending_journal(
+        self, bed: IngestBed, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _sources(bed, "a.md", "b.md", "c.md")
+        base = head(bed.top)
+        seen = _fault(monkeypatch, {JOURNAL: [ApplyError(DISK_FULL), ApplyError(UNREADABLE)]})
+
+        result = _ingest(bed, _alpha_fails_backend(), now=NOW)
+
+        beta_subject, gamma_subject = f"tx ingest: {BETA}", f"tx ingest: {GAMMA}"
+        assert subjects(bed.top, base) == [beta_subject, gamma_subject]
+        before_beta = seen[: seen.index(beta_subject)]
+        assert len(before_beta) == 2  # the journal commit and its retry, both failed
+        assert all(subject.startswith(JOURNAL) for subject in before_beta)
+        between = seen[seen.index(beta_subject) + 1 : seen.index(gamma_subject)]
+        assert between == []  # the b commit carried the journal; nothing was pending
+        assert _not_committed(result) == [f"{NOT_COMMITTED} {DISK_FULL}", f"{NOT_COMMITTED} {UNREADABLE}"]
+        assert not any(warning.endswith("git commit failed: ") for warning in result.warnings)
+        records = load_records(bed.paths)
+        assert BETA in records
+        assert GAMMA in records
+        assert ALPHA not in records
+
 
 def _answer_reads(monkeypatch: pytest.MonkeyPatch, answers: dict[Path, bytes | OSError]) -> list[Path]:
     """Wrap ``pipeline.read_source``; return every path it got, resolved, in call order.
@@ -420,3 +445,59 @@ class TestSourceReads:
         records = load_records(bed.paths)
         assert holder in records
         assert other not in records
+
+
+class _SmallStat:
+    """A real ``stat`` result that reports ``st_size`` 10: the size the check saw before the file grew."""
+
+    st_size = 10
+
+    def __init__(self, real: os.stat_result) -> None:
+        self._real = real
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self._real, name)
+
+
+def _grown_source(bed: IngestBed, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Write ``big.md`` of ``MAX_SOURCE_BYTES + 1`` bytes whose ``Path.stat`` reports 10 bytes; return it."""
+    big = write_source(bed.mirror, "big.md", "x" * (MAX_SOURCE_BYTES + 1), (NOW - dt.timedelta(hours=1)).timestamp())
+    real_stat = Path.stat
+
+    def stat(self: Path, *args: object, **kwargs: object) -> object:
+        result = real_stat(self, *args, **kwargs)
+        return _SmallStat(result) if os.path.realpath(self) == str(big.resolve()) else result
+
+    monkeypatch.setattr(Path, "stat", stat)
+    return big
+
+
+class TestBoundedSourceHash:
+    def test_source_that_grows_past_the_cap_during_the_scan_is_skipped(
+        self, bed: IngestBed, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _sources(bed, "a.md", "b.md")
+        big = _grown_source(bed, monkeypatch)
+        assert big.stat().st_size == 10
+
+        scan = scan_mirrors(bed.mirrors)
+
+        assert [file.citation for file in scan.files] == [ALPHA, BETA]
+        assert scan.files[0].sha256 == hashlib.sha256(TEXTS["a.md"].encode()).hexdigest()
+        assert scan.files[1].sha256 == hashlib.sha256(TEXTS["b.md"].encode()).hexdigest()
+        assert scan.warnings == [f"skipped {bed.mirror / 'big.md'}: larger than 1048576 bytes"]
+
+    def test_explicit_path_that_grows_past_the_cap_is_too_large(
+        self, bed: IngestBed, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _sources(bed, "a.md")
+        big = _grown_source(bed, monkeypatch)
+
+        with pytest.raises(SourcePathError) as raised:
+            file_for_path(bed.mirrors, big)
+
+        assert str(raised.value).startswith("source too large:")
+        assert str(big) in str(raised.value)
+        alpha = file_for_path(bed.mirrors, bed.mirror / "a.md")
+        assert alpha.citation == ALPHA
+        assert alpha.sha256 == hashlib.sha256(TEXTS["a.md"].encode()).hexdigest()

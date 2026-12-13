@@ -145,6 +145,20 @@ class TestMoveRefusesIncompleteRewrites:
         assert original == text.encode()
         assert new == text.replace(f"- source:: {OLD}, {OTHER}", f"- source:: {NEW}, {OTHER}").encode()
 
+    def test_quoted_citation_moves_to_the_new_path(self, top: Path, paths: TiromexPaths) -> None:
+        text = _note(f"'{OLD}'")
+        commit_file(top, NOTE_REL, text, "owner: a note citing the old path in single quotes")
+        snapshots, _ = read_snapshots(paths)
+
+        writes, why = move_writes(top, paths, snapshots, OLD, NEW)
+
+        assert why is None
+        assert set(writes) == {NOTE_REL}
+        new, original = writes[NOTE_REL]
+        assert original == text.encode()
+        assert f"- source:: {NEW}\n".encode() in new
+        assert OLD.encode() not in new
+
     @pytest.mark.skipif(os.geteuid() == 0, reason="root reads mode-000 files")
     def test_unreadable_note_blocks_the_move(self, top: Path, paths: TiromexPaths) -> None:
         commit_file(top, NOTE_REL, _note(OTHER), "owner: an unrelated note")
