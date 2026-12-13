@@ -158,15 +158,19 @@ fn parse_terminal(text: &str) -> Result<serde_yml::Value, serde_yml::Error> {
 
 /// Parse one YAML document; a stream of more than one (a `...` or `---` line inside the block)
 /// is an error, because serde_yml would silently keep only the first.
-/// Documents are counted only when a line can start a document marker.
+/// Documents are counted only when a line can start a document marker; a stream that does not
+/// parse is an error too, because a malformed later document would be dropped the same way.
 fn from_single_document(src: &str) -> Result<serde_yml::Value, serde_yml::Error> {
     let may_have_markers = src
         .lines()
         .any(|line| line.starts_with("...") || line.starts_with("---"));
-    if may_have_markers && noyalib::load_all(src).is_ok_and(|docs| docs.len() > 1) {
-        return Err(serde_yml::Error::Parse(
-            "front matter holds more than one YAML document".to_string(),
-        ));
+    if may_have_markers {
+        let docs = noyalib::load_all(src).map_err(|e| serde_yml::Error::Parse(e.to_string()))?;
+        if docs.len() > 1 {
+            return Err(serde_yml::Error::Parse(
+                "front matter holds more than one YAML document".to_string(),
+            ));
+        }
     }
     serde_yml::from_str(src)
 }

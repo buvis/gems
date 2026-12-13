@@ -107,6 +107,12 @@ fn rejects_a_multi_document_front_matter_block() {
 }
 
 #[test]
+fn rejects_a_multi_document_block_whose_later_document_is_malformed() {
+    let content = "---\nid: 1\n...\ntitle: [x\n---\n\nBody.\n";
+    assert_front_matter_error(content, PREFIX);
+}
+
+#[test]
 fn parse_content_surfaces_front_matter_errors_and_keeps_valid_notes() {
     for front in ["id: [1\ntitle: x", "id: 1\ntitle: {x"] {
         let content = format!("---\n{front}\n---\n\n# X\n\nBody.\n");
