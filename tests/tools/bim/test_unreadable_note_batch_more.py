@@ -98,6 +98,9 @@ def _assert_b_skipped(result: CommandResult, batch: _Batch) -> None:
 
 class TestFormatSkipsUnreadableNote:
     def test_format_skips_unreadable_note_and_formats_the_rest(self, batch: _Batch, parser: str) -> None:
+        batch.note(batch.a, 202401151030, "good")
+        batch.note(batch.c, 202401151045, "last")
+
         result = batch.format([batch.a, batch.b, batch.c]).execute()
 
         _assert_b_skipped(result, batch)
