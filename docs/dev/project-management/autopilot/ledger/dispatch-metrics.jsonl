@@ -2492,3 +2492,11 @@
 {"id":"9875a0d2","kind":"pat","task":"4","queued_at":1797117318,"prompt_bytes":14344}
 {"id":"9875a0d2","ended_at":1797117336,"elapsed_s":18,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1797117498,"phase":"review","prd":"00257-bim-create-sections-and-resources-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1797150190,"phase":"review","prd":"00257-bim-create-sections-and-resources-v1.md"}
+{"id":"90ee3e8d","kind":"bob","task":"review-00257-c1","queued_at":1797150263,"prompt_bytes":13538}
+{"id":"b0dde28c","kind":"carl","task":"review-00257-c1","queued_at":1797150263,"prompt_bytes":6630}
+{"id":"90ee3e8d","ended_at":1797150700,"elapsed_s":437,"outcome":"ok","detail":null}
+{"id":"b0dde28c","ended_at":1797150701,"elapsed_s":438,"outcome":"ok","detail":null}
+{"id":"90ee3e8d","ended_at":1797151864,"elapsed_s":1601,"outcome":"ok","detail":null}
+{"id":"b0dde28c","ended_at":1797151864,"elapsed_s":1601,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1797152155,"phase":"done","prd":"00257-bim-create-sections-and-resources-v1.md"}
