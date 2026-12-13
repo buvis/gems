@@ -30,7 +30,7 @@
      If master has one: give the branch PRD the next free number first, then correct each file that names it (`rg -l 00262 docs/dev/project-management`).
 8. Open the PR (after 00256, 00257, 00260, 00261, 00262 (the PRD from step 6), 00264, 00265 and 00266 are in `done/`, and step 7 is done)
    Step 7's number check also covers 00264, 00265 and 00266: they are on this branch only.
-9. Optional: reverse a discarded finding of the 00257 review (rows R2, R3, R5, R6, R7, R8) DONE 2026-12-13.
+9. Optional: reverse a discarded finding of the 00257 review (rows R2, R3, R5, R6, R7, R8)
    The review discarded these six medium rows. Each one came from one reviewer only (Bob). The reason for each row is in `docs/dev/project-management/reviews/00257-bim-create-sections-and-resources-v1-ledger.json`.
    The most debatable row is R5: `bim create` for an article with an unknown `--section` name writes the archive file first and then removes it. The docs describe this rollback, and it leaves no file.
    To reverse a row: add it to PRD 00262 before that PRD runs, or write a new backlog PRD. A new PRD runs on this branch before the PR (step 8).
