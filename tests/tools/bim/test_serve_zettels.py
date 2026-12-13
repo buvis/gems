@@ -12,10 +12,25 @@ pytest.importorskip("fastapi")
 pytest.importorskip("httpx2")
 
 from buvis.pybase.result import CommandResult
+from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.markdown_zettel_repository import (
+    MarkdownZettelRepository,
+)
 from buvis.pybase.zettel.naive_timezone import get_naive_timezone, set_naive_timezone, to_naive_timezone
 from starlette.testclient import TestClient
 
 from tests.tools.bim.date_range_cases import DATE_RANGE
+from tests.tools.bim.unreadable_note_helpers import (
+    FOREIGN_LOAD_ERRORS,
+    MALFORMED_BYTES,
+    MALFORMED_OTHER_BYTES,
+    fail_on_b,
+    load_error,
+)
+
+GOOD_NOTE = b"---\ntitle: Good Note\n---\n\n# Good Note\n\nBody.\n"
+# Valid front matter; the malformed text `id: [1` sits only in the body.
+NEAR_MISS_NOTE = b"---\ntitle: Near Miss\n---\n\n# Near Miss\n\nid: [1\ntitle: x\n"
+ESCAPING_ERRORS = [p for p in FOREIGN_LOAD_ERRORS if p.id != "keyboard-interrupt"]
 
 
 class TestServeZettels:
@@ -367,3 +382,86 @@ def _get_note(client: TestClient, tmp_path: Path, repo: MagicMock) -> Any:
         patch("bim.commands.serve._routes.get_repo", return_value=repo),
     ):
         return client.get(f"/api/zettels/{tmp_path / 'zettels' / 'note.md'}")
+
+
+def _write_note(tmp_path: Path, name: str, content: bytes) -> Path:
+    path = tmp_path / "zettels" / name
+    path.write_bytes(content)
+    return path
+
+
+class TestServeUnreadableNote:
+    """GET of a note whose front matter does not parse (PRD 00265), on the real repository."""
+
+    def test_get_malformed_note_returns_422_with_loader_message_and_keeps_bytes(
+        self, client: TestClient, tmp_path: Path, parser: str
+    ) -> None:
+        first = _write_note(tmp_path, "a.md", MALFORMED_BYTES)
+        second = _write_note(tmp_path, "c.md", MALFORMED_OTHER_BYTES)
+        expected = {first: load_error(first), second: load_error(second)}
+        # Two different parse errors, so a hardcoded detail cannot satisfy both notes.
+        assert expected[first] != expected[second]
+
+        for path, content in ((first, MALFORMED_BYTES), (second, MALFORMED_OTHER_BYTES)):
+            response = client.get(f"/api/zettels/{path}")
+            assert (response.status_code, response.json()) == (422, {"detail": expected[path]})
+            assert path.read_bytes() == content
+        assert sorted(p.name for p in (tmp_path / "zettels").iterdir()) == ["a.md", "c.md"]
+
+    def test_get_note_with_malformed_text_only_in_body_returns_200(
+        self, client: TestClient, tmp_path: Path, parser: str
+    ) -> None:
+        path = _write_note(tmp_path, "a.md", NEAR_MISS_NOTE)
+
+        response = client.get(f"/api/zettels/{path}")
+
+        assert response.status_code == 200
+        assert response.json()["metadata"]["title"] == "Near Miss"
+        assert path.read_bytes() == NEAR_MISS_NOTE
+
+    def test_get_good_note_beside_malformed_note_returns_200(
+        self, client: TestClient, tmp_path: Path, parser: str
+    ) -> None:
+        bad = _write_note(tmp_path, "a.md", MALFORMED_BYTES)
+        good = _write_note(tmp_path, "b.md", GOOD_NOTE)
+        near_miss = _write_note(tmp_path, "c.md", NEAR_MISS_NOTE)
+
+        titles = {}
+        for path in (good, near_miss):
+            response = client.get(f"/api/zettels/{path}")
+            assert response.status_code == 200
+            titles[path.name] = response.json()["metadata"]["title"]
+
+        assert titles == {"b.md": "Good Note", "c.md": "Near Miss"}
+        assert bad.read_bytes() == MALFORMED_BYTES
+
+    def test_get_missing_note_beside_malformed_note_keeps_404(
+        self, client: TestClient, tmp_path: Path, parser: str
+    ) -> None:
+        bad = _write_note(tmp_path, "a.md", MALFORMED_BYTES)
+        missing = tmp_path / "zettels" / "a.md.bak"
+
+        response = client.get(f"/api/zettels/{missing}")
+
+        assert response.status_code == 404
+        assert response.json() == {"detail": f"File not found: {missing}"}
+        assert not missing.exists()
+        assert bad.read_bytes() == MALFORMED_BYTES
+
+    @pytest.mark.parametrize("error", ESCAPING_ERRORS)
+    def test_get_lets_a_non_load_error_raise_instead_of_422(
+        self, client: TestClient, tmp_path: Path, error: Exception
+    ) -> None:
+        good = _write_note(tmp_path, "a.md", GOOD_NOTE)
+        failing = _write_note(tmp_path, "b.md", GOOD_NOTE)
+
+        with patch.object(MarkdownZettelRepository, "find_by_location", fail_on_b(error)):
+            # The unaffected note still loads through the real repository.
+            response = client.get(f"/api/zettels/{good}")
+            assert response.status_code == 200
+            assert response.json()["metadata"]["title"] == "Good Note"
+            # Only OSError/ValueError become a 422; any other error still raises.
+            with pytest.raises(type(error)):
+                client.get(f"/api/zettels/{failing}")
+
+        assert failing.read_bytes() == GOOD_NOTE
