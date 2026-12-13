@@ -39,3 +39,5 @@
 - [ ] Before the pull request: clean docs/dev/tmp and the merged fast-track branch
     Do it after 00255, 00154 and 00155 are in prds/done. Run /purge-devtmp: docs/dev/tmp holds the scratch files of 00152, 00153, 00252, 00253, 00254 and 00255 (2026-12-13).
     Delete the branch fast-track/00255-bim-tx-recovery-refs-and-citations-v1-c1 when the 00255 session does not use it. It is merged (536b84c8).
+- [ ] Confirm the five extra existing-test sites changed for 00255 (test_run_safety.py x3, test_staging_safety.py, test_ingest_moves.py); the stop named six. Then resolve stall row 7d02f5c01b0d in autopilot/deferred/.
+- [ ] Write backlog PRDs for 00255 leftovers: quote_unsafe_strings makes a double-quoted first citation unparseable; a single-quoted whole citation list does not split; bim.rst lacks a reftable git reflog show note; cards_from_prd changelog field parse quirk; codex review lane cannot start under Seatbelt.

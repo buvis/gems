@@ -2994,3 +2994,15 @@
 {"id":"99c97be2","ended_at":1797157986,"elapsed_s":212,"outcome":"ok","detail":null}
 {"id":"46fb5155","kind":"fast-track:ivan","task":"00255-bim-tx-recovery-refs-and-citations-v1-c1","queued_at":1797158024,"prompt_bytes":114022}
 {"id":"46fb5155","ended_at":1797158259,"elapsed_s":235,"outcome":"ok","detail":null}
+{"id":"d832885b","kind":"fast-track:alice","task":"00255-bim-tx-recovery-refs-and-citations-v1-c1","queued_at":1797159321,"prompt_bytes":6191}
+{"id":"86efd6f7","kind":"fast-track:blake","task":"00255-bim-tx-recovery-refs-and-citations-v1-c1","queued_at":1797159322,"prompt_bytes":16449}
+{"id":"8b825504","kind":"fast-track:eve","task":"00255-bim-tx-recovery-refs-and-citations-v1-c1","queued_at":1797159324,"prompt_bytes":15516}
+{"id":"d2475cd5","kind":"fast-track:bob","task":"00255-bim-tx-recovery-refs-and-citations-v1-c1","queued_at":1797159325,"prompt_bytes":8789}
+{"id":"633bcd08","kind":"fast-track:carl","task":"00255-bim-tx-recovery-refs-and-citations-v1-c1","queued_at":1797159326,"prompt_bytes":6547}
+{"id":"d2475cd5","ended_at":1797159374,"elapsed_s":49,"outcome":"ok","detail":null}
+{"id":"d2475cd5","ended_at":1797159378,"elapsed_s":53,"outcome":"error","detail":"codex sandbox could not start a shell; no review produced"}
+{"id":"86efd6f7","ended_at":1797159451,"elapsed_s":129,"outcome":"ok","detail":null}
+{"id":"d832885b","ended_at":1797159505,"elapsed_s":184,"outcome":"ok","detail":null}
+{"id":"633bcd08","ended_at":1797159587,"elapsed_s":261,"outcome":"ok","detail":null}
+{"id":"8b825504","ended_at":1797187323,"elapsed_s":27999,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1797187860,"phase":"done","prd":"00255-bim-tx-recovery-refs-and-citations-v1.md"}
