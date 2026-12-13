@@ -418,24 +418,7 @@ def edit_note(
         return
 
     if not changes and not edits:
-        if len(resolved) > 1:
-            console.failure("TUI edit requires a single path")
-            ctx.exit(1)
-            return
-        path = resolved[0]
-        if not path.is_file():
-            console.failure(f"{path} doesn't exist")
-            ctx.exit(1)
-            return
-        from bim.tui.edit_note import EditNoteApp
-
-        try:
-            app = EditNoteApp(path=path)
-        except (OSError, UnicodeError) as exc:  # unreadable file, e.g. not UTF-8
-            console.failure(escape(f"{path.name}: {exc}"))
-            ctx.exit(1)
-            return
-        app.run()
+        _run_edit_tui(ctx, resolved)
         return
 
     from bim.commands.edit_note.edit_note import CommandEditNote
@@ -446,6 +429,27 @@ def edit_note(
     cmd = CommandEditNote(params=params, repo=get_repo())
     result = cmd.execute()
     console.report_result(result, failure_msg="Edit failed", exit_on_failure=True)
+
+
+def _run_edit_tui(ctx: click.Context, resolved: list[Path]) -> None:
+    if len(resolved) > 1:
+        console.failure("TUI edit requires a single path")
+        ctx.exit(1)
+        return
+    path = resolved[0]
+    if not path.is_file():
+        console.failure(f"{path} doesn't exist")
+        ctx.exit(1)
+        return
+    from bim.tui.edit_note import EditNoteApp
+
+    try:
+        app = EditNoteApp(path=path)
+    except (OSError, UnicodeError) as exc:  # unreadable file, e.g. not UTF-8
+        console.failure(escape(f"{path.name}: {exc}"))
+        ctx.exit(1)
+        return
+    app.run()
 
 
 def _parse_edit_changes(
