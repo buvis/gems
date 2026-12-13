@@ -11,6 +11,7 @@ from buvis.pybase.zettel.application.use_cases.print_zettel_use_case import Prin
 from bim.params.import_note import ImportNoteParams
 
 if TYPE_CHECKING:
+    from buvis.pybase.zettel.domain.entities import Zettel
     from buvis.pybase.zettel.domain.interfaces.zettel_formatter import ZettelFormatter
     from buvis.pybase.zettel.domain.interfaces.zettel_repository import ZettelRepository
 
@@ -30,6 +31,13 @@ class CommandImportNote:
         self.repo = repo
         self.formatter = formatter
 
+    def _prepare(self, note: Zettel, path: Path) -> None:
+        if note.type == "project":
+            note.data.metadata["resources"] = f"[project resources]({path.parent.resolve().as_uri()})"
+
+        if self.params.tags is not None:
+            note.tags = self.params.tags
+
     def execute(self) -> CommandResult:
         messages: list[str] = []
         warnings: list[str] = []
@@ -47,11 +55,7 @@ class CommandImportNote:
                 warnings.append(f"{path.name}: {exc}")
                 continue
 
-            if note.type == "project":
-                note.data.metadata["resources"] = f"[project resources]({path.parent.resolve().as_uri()})"
-
-            if self.params.tags is not None:
-                note.tags = self.params.tags
+            self._prepare(note, path)
 
             if note.id is None:
                 warnings.append(f"Note at {path} has no ID, skipping")

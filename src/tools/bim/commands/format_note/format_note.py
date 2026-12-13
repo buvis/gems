@@ -27,35 +27,38 @@ class CommandFormatNote:
         self.repo = repo
         self.formatter = formatter
 
-    def execute(self) -> CommandResult:
+    def _format_many(self, reader: ReadZettelUseCase, printer: PrintZettelUseCase) -> CommandResult:
         warnings: list[str] = []
+        formatted_count = 0
+        for path in self.params.paths:
+            if not path.is_file():
+                warnings.append(f"{path} doesn't exist")
+                continue
+            try:
+                zettel = reader.execute(str(path))
+            except (OSError, UnicodeError) as exc:  # unreadable file, e.g. not UTF-8
+                warnings.append(f"{path.name}: {exc}")
+                continue
+            try:
+                formatted_content = printer.execute(zettel.get_data())
+            except ValueError as exc:
+                warnings.append(f"{path.name}: {exc}")
+                continue
+            atomic_write_text(path, formatted_content)
+            formatted_count += 1
+        return CommandResult(
+            success=True,
+            metadata={"formatted_count": formatted_count},
+            warnings=warnings,
+        )
+
+    def execute(self) -> CommandResult:
         reader = ReadZettelUseCase(self.repo)
         printer = PrintZettelUseCase(self.formatter)
         path_output = self.params.path_output.resolve() if self.params.path_output else None
 
         if len(self.params.paths) > 1:
-            formatted_count = 0
-            for path in self.params.paths:
-                if not path.is_file():
-                    warnings.append(f"{path} doesn't exist")
-                    continue
-                try:
-                    zettel = reader.execute(str(path))
-                except (OSError, UnicodeError) as exc:  # unreadable file, e.g. not UTF-8
-                    warnings.append(f"{path.name}: {exc}")
-                    continue
-                try:
-                    formatted_content = printer.execute(zettel.get_data())
-                except ValueError as exc:
-                    warnings.append(f"{path.name}: {exc}")
-                    continue
-                atomic_write_text(path, formatted_content)
-                formatted_count += 1
-            return CommandResult(
-                success=True,
-                metadata={"formatted_count": formatted_count},
-                warnings=warnings,
-            )
+            return self._format_many(reader, printer)
 
         path = self.params.paths[0]
         if not path.is_file():
