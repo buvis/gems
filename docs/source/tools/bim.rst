@@ -100,6 +100,15 @@ wrapping, so it can be redirected into a file or piped to another tool.
 Commands
 --------
 
+A note that cannot load is skipped, never rewritten. This covers a file that is
+not UTF-8, front matter that is not valid YAML, a front matter block that is
+not a mapping (also two ``---`` lines with prose between them and no front
+matter), and a date outside years 1-9999. The batch commands (``edit``,
+``archive``, ``delete``, ``show``, ``format``, ``import``, ``sync``) warn
+``<file>: <error>`` and go on with the other notes, and the file stays
+unchanged. Per-file commands show the YAML error. Bulk reads such as ``query``
+list only the skipped paths. To remove such a note, fix or delete it outside bim.
+
 bim create
 ~~~~~~~~~~
 
