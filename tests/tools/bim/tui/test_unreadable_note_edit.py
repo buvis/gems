@@ -2,10 +2,18 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import click
 import pytest
 from bim.cli import cli
 from bim.tui.query import KanbanCard, KanbanTuiApp, QueryTuiApp
 from textual.widgets import DataTable
+
+from tests.tools.bim.unreadable_note_helpers import (
+    FOREIGN_LOAD_ERRORS,
+    MALFORMED_BYTES,
+    MALFORMED_OTHER_BYTES,
+    load_error,
+)
 
 _REPO_PKG = "buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository"
 _RUST_OFF = f"{_REPO_PKG}.markdown_zettel_repository._HAS_RUST"
@@ -353,3 +361,189 @@ class TestKanbanTuiEditUnreadableNote:
             await pilot.pause()
 
             assert any("[bad] denied" in n.message for n in app._notifications)
+
+
+# PRD 00265: a note whose front matter does not parse (the loader raises ValueError).
+_BODY_ONLY_BRACKET = _GOOD_BYTES + b"id: [1\n"
+
+_MALFORMED_CASES = [
+    pytest.param(("b.md", MALFORMED_BYTES), id="b-unclosed-id"),
+    pytest.param(("a.md", MALFORMED_OTHER_BYTES), id="a-unclosed-title"),
+]
+
+_APPS = [pytest.param(_query_app, id="query"), pytest.param(_kanban_app, id="kanban")]
+
+
+@pytest.fixture(params=_MALFORMED_CASES)
+def malformed_notes(request, tmp_path):
+    """``a.md`` and ``b.md`` readable, then the named one overwritten with front matter that does not parse."""
+    name, data = request.param
+    a = tmp_path / "a.md"
+    b = tmp_path / "b.md"
+    a.write_bytes(_GOOD_BYTES)
+    b.write_bytes(_GOOD_BYTES)
+    bad = tmp_path / name
+    bad.write_bytes(data)
+    return a, b, bad
+
+
+async def _select(app, pilot, a: Path, path: Path) -> None:
+    if isinstance(app, KanbanTuiApp):
+        await _select_kanban(app, pilot, path)
+    else:
+        await _select_query(app, pilot, 0 if path == a else 1)
+
+
+def _shown(app, path: Path):
+    if isinstance(app, KanbanTuiApp):
+        return dict(_card_for(app, path).row)
+    return _table_rows(app)
+
+
+def _all_bytes(*paths: Path) -> list[bytes]:
+    return [p.read_bytes() for p in paths]
+
+
+class TestTuiEditMalformedFrontMatter:
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("make_app", _APPS)
+    async def test_tui_edit_on_malformed_note_notifies_parse_error_and_opens_no_screen(
+        self, mocker, malformed_notes, parser, make_app
+    ):
+        a, b, bad = malformed_notes
+        detail = load_error(bad)
+        before = _all_bytes(a, b)
+        app = make_app(a, b)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await _select(app, pilot, a, bad)
+            notify_mock = mocker.patch.object(app, "notify")
+            push_mock = mocker.patch.object(app, "push_screen")
+            app.action_edit()
+            await pilot.pause()
+
+            assert len(app.screen_stack) == 1
+        _assert_error_toast(notify_mock, bad.name, detail)
+        push_mock.assert_not_called()
+        assert _all_bytes(a, b) == before
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("make_app", _APPS)
+    async def test_tui_edit_done_on_malformed_note_notifies_parse_error_and_keeps_entry(
+        self, mocker, malformed_notes, parser, make_app
+    ):
+        a, b, bad = malformed_notes
+        detail = load_error(bad)
+        before_bytes = _all_bytes(a, b)
+        app = make_app(a, b)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await _select(app, pilot, a, bad)
+            before = _shown(app, bad)
+            notify_mock = mocker.patch.object(app, "notify")
+            app._on_edit_done({"file_path": str(bad)})
+            await pilot.pause()
+            after = _shown(app, bad)
+
+        _assert_error_toast(notify_mock, bad.name, detail)
+        assert after == before
+        assert _all_bytes(a, b) == before_bytes
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("make_app", _APPS)
+    async def test_tui_edit_opens_screen_when_bracket_sits_only_in_the_body(self, mocker, tmp_path, parser, make_app):
+        a = tmp_path / "a.md"
+        b = tmp_path / "b.md"
+        a.write_bytes(_GOOD_BYTES)
+        b.write_bytes(_BODY_ONLY_BRACKET)
+        app = make_app(a, b)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await _select(app, pilot, a, b)
+            notify_mock = mocker.patch.object(app, "notify")
+            app.action_edit()
+            await pilot.pause()
+
+            assert len(app.screen_stack) == 2
+        notify_mock.assert_not_called()
+        assert b.read_bytes() == _BODY_ONLY_BRACKET
+
+
+class TestTuiLoadErrorOutsideSkipContractEscapes:
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("entry", ["edit", "edit_done"])
+    @pytest.mark.parametrize("make_app", _APPS)
+    @pytest.mark.parametrize("exc", FOREIGN_LOAD_ERRORS)
+    async def test_tui_lets_a_load_error_that_is_not_oserror_or_valueerror_escape(
+        self, mocker, notes, make_app, entry, exc
+    ):
+        a, b = notes
+        before = _all_bytes(a, b)
+        app = make_app(a, b)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await _select(app, pilot, a, a)
+            mocker.patch(_FIND, side_effect=exc)
+            notify_mock = mocker.patch.object(app, "notify")
+            with pytest.raises(type(exc)) as raised:
+                if entry == "edit":
+                    app.action_edit()
+                else:
+                    app._on_edit_done({"file_path": str(a)})
+
+        assert raised.value is exc
+        notify_mock.assert_not_called()
+        assert _all_bytes(a, b) == before
+
+
+def _squash(text: str) -> str:
+    return " ".join(text.split())
+
+
+class TestEditCliMalformedFrontMatter:
+    @pytest.mark.parametrize(
+        ("name", "data"),
+        [
+            pytest.param("b.md", MALFORMED_BYTES, id="b-unclosed-id"),
+            pytest.param("other-note.md", MALFORMED_OTHER_BYTES, id="other-unclosed-title"),
+        ],
+    )
+    def test_edit_malformed_note_exits_1_with_parse_error_and_never_runs_the_app(
+        self, runner, tmp_path, mocker, parser, name, data
+    ):
+        note = tmp_path / name
+        note.write_bytes(data)
+        detail = load_error(note)
+        run = mocker.patch("bim.tui.edit_note.EditNoteApp.run")
+
+        result = runner.invoke(cli, ["edit", str(note)])
+
+        assert isinstance(result.exception, SystemExit)
+        assert result.exit_code == 1
+        assert f"{name}:" in result.output
+        assert _squash(detail) in _squash(result.output)
+        assert "Traceback" not in result.output
+        run.assert_not_called()
+        assert note.read_bytes() == data
+
+    def test_edit_runs_the_app_when_bracket_sits_only_in_the_body(self, runner, tmp_path, mocker, parser):
+        note = tmp_path / "b.md"
+        note.write_bytes(_BODY_ONLY_BRACKET)
+        run = mocker.patch("bim.tui.edit_note.EditNoteApp.run")
+
+        result = runner.invoke(cli, ["edit", str(note)])
+
+        run.assert_called_once()
+        assert "Failed to parse metadata" not in result.output
+        assert note.read_bytes() == _BODY_ONLY_BRACKET
+
+    @pytest.mark.parametrize("exc", FOREIGN_LOAD_ERRORS)
+    def test_edit_lets_a_load_error_that_is_not_oserror_or_valueerror_escape(self, runner, tmp_path, mocker, exc):
+        note = tmp_path / "b.md"
+        note.write_bytes(_GOOD_BYTES)
+        mocker.patch(_FIND, side_effect=exc)
+        run = mocker.patch("bim.tui.edit_note.EditNoteApp.run")
+
+        # Click turns KeyboardInterrupt into Abort, chained to the original.
+        with pytest.raises((type(exc), click.exceptions.Abort)) as raised:
+            runner.invoke(cli, ["edit", str(note)], catch_exceptions=False, standalone_mode=False)
+
+        assert raised.value is exc or raised.value.__cause__ is exc
+        run.assert_not_called()
+        assert note.read_bytes() == _GOOD_BYTES

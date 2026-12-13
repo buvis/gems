@@ -14,6 +14,13 @@ from click.testing import CliRunner
 from pytest_mock import MockerFixture
 from rich.markup import escape
 
+from tests.tools.bim.unreadable_note_helpers import (
+    FOREIGN_LOAD_ERRORS,
+    MALFORMED_BYTES,
+    MALFORMED_OTHER_BYTES,
+    load_error,
+)
+
 HAS_RUST = (
     "buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.markdown_zettel_repository._HAS_RUST"
 )
@@ -152,6 +159,100 @@ class TestInteractiveImportUnreadableSource:
         console.failure.assert_not_called()
         assert [p.name for p in zettels.iterdir()] == [DEST_NAME]
         assert path_note.read_bytes() == GOOD_NOTE
+
+
+class TestInteractiveImportMalformedFrontMatter:
+    @PARSERS
+    @pytest.mark.parametrize(
+        ("name", "data"),
+        [
+            pytest.param("b.md", MALFORMED_BYTES, id="b-unclosed-id"),
+            pytest.param("other-note.md", MALFORMED_OTHER_BYTES, id="other-unclosed-title"),
+        ],
+    )
+    def test_interactive_import_reports_malformed_front_matter_and_stops(
+        self, tmp_path: Path, mocker: MockerFixture, use_rust: bool, name: str, data: bytes
+    ) -> None:
+        inbox, zettels = _vault(tmp_path)
+        path_note = inbox / name
+        path_note.write_bytes(data)
+        console = mocker.patch("bim.shared.import_helpers.console")
+        console.confirm.return_value = True
+
+        with _parser(use_rust):
+            detail = load_error(path_note)
+            interactive_import(path_note, zettels, _settings(zettels))
+
+        console.failure.assert_called_once()
+        message = console.failure.call_args.args[0]
+        assert message.startswith(f"{name}:")
+        assert escape(detail) in message
+        console.confirm.assert_not_called()
+        console.print_side_by_side.assert_not_called()
+        console.panic.assert_not_called()
+        console.success.assert_not_called()
+        _assert_untouched(path_note, data, zettels)
+
+    @PARSERS
+    def test_bim_import_cli_skips_malformed_note_without_traceback(
+        self, tmp_path: Path, mocker: MockerFixture, use_rust: bool
+    ) -> None:
+        inbox, zettels = _vault(tmp_path)
+        path_note = inbox / "b.md"
+        path_note.write_bytes(MALFORMED_BYTES)
+        console = mocker.patch("bim.shared.import_helpers.console")
+        console.confirm.return_value = True
+        mocker.patch("bim.note_write_cli.get_settings", return_value=_settings(zettels))
+
+        with _parser(use_rust):
+            detail = load_error(path_note)
+            result = CliRunner().invoke(cli, ["import", str(path_note)])
+
+        assert result.exception is None
+        assert result.exit_code == 0
+        assert "Traceback" not in result.output
+        console.failure.assert_called_once()
+        assert console.failure.call_args.args[0].startswith("b.md:")
+        assert escape(detail) in console.failure.call_args.args[0]
+        console.confirm.assert_not_called()
+        _assert_untouched(path_note, MALFORMED_BYTES, zettels)
+
+    @PARSERS
+    def test_interactive_import_still_imports_a_note_with_a_bracket_only_in_the_body(
+        self, tmp_path: Path, mocker: MockerFixture, use_rust: bool
+    ) -> None:
+        inbox, zettels = _vault(tmp_path)
+        path_note = inbox / "b.md"
+        data = GOOD_NOTE + b"\nid: [1\n"
+        path_note.write_bytes(data)
+        console = mocker.patch("bim.shared.import_helpers.console")
+        console.confirm.side_effect = [True, False]
+
+        with _parser(use_rust):
+            interactive_import(path_note, zettels, _settings(zettels))
+
+        console.failure.assert_not_called()
+        assert [p.name for p in zettels.iterdir()] == [DEST_NAME]
+        assert path_note.read_bytes() == data
+
+    @pytest.mark.parametrize("error", FOREIGN_LOAD_ERRORS)
+    def test_interactive_import_lets_a_load_error_that_is_not_oserror_or_valueerror_escape(
+        self, tmp_path: Path, mocker: MockerFixture, error: BaseException
+    ) -> None:
+        inbox, zettels = _vault(tmp_path)
+        path_note = inbox / "b.md"
+        path_note.write_bytes(GOOD_NOTE)
+        console = mocker.patch("bim.shared.import_helpers.console")
+        console.confirm.return_value = True
+        mocker.patch(FIND_BY_LOCATION, side_effect=error)
+
+        with pytest.raises(type(error)) as raised:
+            interactive_import(path_note, zettels, _settings(zettels))
+
+        assert raised.value is error
+        console.failure.assert_not_called()
+        console.confirm.assert_not_called()
+        _assert_untouched(path_note, GOOD_NOTE, zettels)
 
 
 class TestResolveOutputPathUnreadableDestination:
