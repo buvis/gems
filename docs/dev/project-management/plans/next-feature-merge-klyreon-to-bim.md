@@ -27,13 +27,9 @@
     The measurement is from one macOS machine. No CI run was measured.
 - [ ] After the pull request is merged: move 00207-bim-migrate-articles-hardening-v1.md from prds/hold to prds/backlog
     The PRD holds review rows of 00152. Its header says to hold it until this branch is on master.
-- [ ] Commit and push the review-fanout rule in ~/.buvis (waiting for the user: two warrant approvals)
+- [x] Commit and push the review-fanout rule in ~/.buvis
     Follow-up of 00253. The installed plugin 0.10.0 tells a session to pass the scriptPath of ~/.claude/workflows/review-fanout.workflow.js. The Workflow tool refuses that path outside ~/.claude. The fix on buvis/agent-plugins master arrives only at the cutover.
-    Edited 2026-12-13: one new line at the end of ~/.claude/rules/claude-environment.md (not committed). A new session loads it now.
-    Open: approve the two requests in this order, outside the sandbox. They were made on 2026-12-13 and expire after 24 hours.
-    ~/bin/warrant approve 5f317206349920962f002d1b32a39888 (the commit of that file)
-    ~/bin/warrant approve 5e8acdf8ab3d69ea01ddb4c566d418ae (the push)
-    After an expiry, a session makes the two requests again with `warrant request`.
+    Closed 2026-12-13: one new line at the end of ~/.claude/rules/claude-environment.md, committed in ~/.buvis as 2d1eee2c and pushed (the user approved both warrant requests). The line says to delete it at the autopilot cutover to buvis/agent-plugins.
 - [ ] Review PRD 00122 in buvis/agent-plugins before it runs (waiting for the user: /review-prd-backlog in that repo)
     Follow-up of 00253. File: ~/git/src/github.com/buvis/agent-plugins/docs/dev/project-management/prds/backlog/00122-autopilot-review-workflow-by-name-and-solo-model-v1.md (42b3045e, pushed).
     Run /review-prd-backlog in that repo. The PRD has one guess: the form of the model id for a host that is not Claude. It had no discovery doc.
