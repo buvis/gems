@@ -10,6 +10,39 @@
       "action": "deferred",
       "reason": "deferred by review-close",
       "prd": "00256-bim-backmatter-operations-v1.md"
+    },
+    {
+      "cycle": 1,
+      "issue": "`--section` text for a `project` note loses its indentation. `fix_lists_bullets` runs `line.strip()` on every section line (src/lib/buvis/pybase/zettel/domain/entities/project/fixers/fix_lists_bullets.py:33), so a nested checklist in `--section Plan=plan.md` is saved flat. The same happens to `--body-file`. This was there before the PRD, but it hits the main use case of the new option (a project's `## Description` and `## Plan`). The tests cover indentation only on a `note` template (tests/tools/bim/test_create_note_sections.py:80). Decide fix or backlog PRD (the plan's step 6 holds this decision). A backlog PRD must be done on this branch before the PR. If it is not fixed, SKILL.md and bim.rst should say that project notes drop section indentation.",
+      "severity": "medium",
+      "file": "src/lib/buvis/pybase/zettel/domain/entities/project/fixers/fix_lists_bullets.py:33",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "type": "deferred_decision",
+      "owner": "00262-bim-project-indentation-and-section-file-errors-v1.md",
+      "prd": "00257-bim-create-sections-and-resources-v1.md"
+    },
+    {
+      "cycle": 1,
+      "issue": "The section file error handler misses `RuntimeError` from `Path.expanduser()` when a home directory cannot be resolved. Catch it at the file read so `--json` returns the required error object. Include the file name in decoding errors as well.",
+      "severity": "medium",
+      "file": "src/tools/bim/note_write_cli.py:202",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "type": "deferred_decision",
+      "owner": "00262-bim-project-indentation-and-section-file-errors-v1.md",
+      "prd": "00257-bim-create-sections-and-resources-v1.md"
+    },
+    {
+      "cycle": 1,
+      "issue": "The JSON contract describes `linked_contacts` as links added to the body only. Update it to include links added to named sections.",
+      "severity": "low",
+      "file": "docs/source/tools/bim.rst:306",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "type": "deferred_decision",
+      "owner": "00262-bim-project-indentation-and-section-file-errors-v1.md",
+      "prd": "00257-bim-create-sections-and-resources-v1.md"
     }
   ]
 }
