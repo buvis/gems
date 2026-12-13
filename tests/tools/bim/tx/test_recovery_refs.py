@@ -110,7 +110,7 @@ class TestLandedCommitSearchesOffHead:
         base = head(repo)
         git(repo, "checkout", "-q", "-b", "other")
         _tx_commit(repo, NEAR_MISS)
-        _tx_commit(repo, f"{NEEDLE} ", name="spaced.md")  # trailing space: no line equals the needle
+        _tx_commit(repo, f" {NEEDLE}", name="spaced.md")  # leading space survives git cleanup
         git(repo, "checkout", "-q", "-b", "work", base)
 
         assert landed_commit(repo, base, NEEDLE) is None

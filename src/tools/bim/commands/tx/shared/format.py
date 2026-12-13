@@ -112,7 +112,7 @@ MEMBERS_CLOSE = "<!-- /tx:members -->"
 _FRONT_MATTER = re.compile(r"\A---\n.*?\n---\n", re.DOTALL)
 _SEPARATOR = re.compile(r"^---$", re.MULTILINE)
 _WIKILINK = re.compile(r"\[\[([^\]|]+)(?:\|([^\]]*))?\]\]")
-_MIRROR_SPLIT = re.compile(rf",\s*(?={MIRROR_PREFIX})")
+_MIRROR_SPLIT = re.compile(rf",\s*(?=[\"']?{MIRROR_PREFIX})")
 _H1 = re.compile(r"^#[ \t]+(\S.*)$", re.MULTILINE)
 _TITLE_DROP = str.maketrans("", "", '"\\[]|')
 
@@ -208,9 +208,17 @@ def parents(data: ZettelData) -> list[WikiLink]:
     return parse_links(data.reference.get("parent"))
 
 
+def _unquote(text: str) -> str:
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in "'\"":
+        return text[1:-1].strip()
+    return text
+
+
 def sources(data: ZettelData) -> list[str]:
-    """Return the ``source`` values, split before every later ``mirror:``, stripped."""
-    return [part.strip() for item in _strings(data.reference.get("source")) for part in _MIRROR_SPLIT.split(item)]
+    """Return the ``source`` values, split before every later ``mirror:`` (quoted or not), stripped and unquoted."""
+    return [
+        _unquote(part.strip()) for item in _strings(data.reference.get("source")) for part in _MIRROR_SPLIT.split(item)
+    ]
 
 
 def link_file(target: str) -> str:

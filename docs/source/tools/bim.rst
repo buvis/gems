@@ -1583,7 +1583,7 @@ with the next source. At the end the command exits 1 with
 
 Recovery stops: ingest stops with an error when it cannot tell what a
 transaction left in git. It keeps the transaction manifest under
-``$XDG_STATE_HOME/bim/tx/staging/<digest>/``. Three stops need your action:
+``$XDG_STATE_HOME/bim/tx/staging/<digest>/``. Four stops need your action:
 
 - ``commit <sha> holds only part of the transaction; it lacks: <path>, <path>``
 
@@ -1610,30 +1610,62 @@ transaction left in git. It keeps the transaction manifest under
 
   When this prints a commit, check out a branch that holds it
   (``git branch --contains <commit>`` lists them; when none does, make one
-  with ``git branch <name> <commit>``). When it prints nothing, the
-  transaction did not land; check out a branch that holds ``<sha>``. Then run
-  ``bim tx ingest`` again. It keeps a landed commit and stores its record, or
-  undoes a transaction that did not land. Do not delete the manifest.
+  with ``git branch <name> <commit>``). Then run ``bim tx ingest`` again. It
+  keeps the landed commit and stores its record.
+
+  When it prints nothing, no ref and no reflog holds the transaction commit:
+  the transaction did not land, or git expired or pruned the commit. Copy the
+  manifest file to a place outside the staging directory first. Then check
+  out a branch that holds ``<sha>`` and run ``bim tx ingest`` again. That run
+  undoes the transaction and deletes the manifest. Do not delete the manifest
+  yourself.
 
 - ``cannot tell an unborn HEAD from a broken branch ref: git symbolic-ref failed: <git error>``
 
   The text after ``git symbolic-ref failed:`` is the error of git. When it is
-  ``No such ref: HEAD``, the branch ref is damaged. Restore the branch ref to
-  its last commit using the branch's own reflog, not the worktree's HEAD
-  reflog: ``git rev-parse --git-path logs/refs/heads/<branch>`` prints that
-  file. Take the new-id column of its last line; that is the branch's last
-  tip, whatever kind of entry it is. Use ``logs/HEAD``
-  (``git rev-parse --git-path logs/HEAD``) only when the branch's own reflog
-  file is missing; that file mixes every branch the worktree checked out.
-  Find the last ``checkout: moving from X to <branch>`` line, then take the
-  new-id column of the last line before the next
-  ``checkout: moving from <branch> to ...`` line (or of the file's last line,
-  when no such line follows). Then run ``bim tx ingest`` again. For
-  a different git error, correct that error and run again. Do not delete the
-  manifest.
+  ``No such ref: HEAD``, the branch ref is damaged. Repair it, then run
+  ``bim tx ingest`` again. Do not delete the manifest.
+
+  1. Find the branch name. ``git rev-parse --git-path HEAD`` prints the HEAD
+     file. It holds ``ref: refs/heads/<branch>``.
+  2. Find the last tip of the branch in its own reflog.
+     ``git rev-parse --git-path logs/refs/heads/<branch>`` prints that file.
+     Take the new-id column of its last line, whatever kind of entry it is.
+  3. When that file is missing, search for the transaction commit:
+     ``git log --all --reflog --format=%H -E --grep='^Tx-Id: <tx_id>$' --``,
+     with ``tx_id`` from the manifest file. The search also reads the
+     reflogs of the other worktrees. When it prints a commit, use that
+     commit as the tip.
+  4. When the search prints nothing, use ``logs/HEAD``
+     (``git rev-parse --git-path logs/HEAD``). It mixes every branch that
+     this worktree checked out. Find the last
+     ``checkout: moving from X to <branch>`` line, or start at the first
+     line when there is none (a branch made by ``git init``, a clone or
+     ``git checkout --orphan``). Take the new-id column of the last line
+     before the next ``checkout: moving from <branch> to ...`` line, or of
+     the last line of the file. This tip is old when another worktree moved
+     the branch later; ingest still stops when a ref or a reflog holds the
+     transaction commit.
+  5. Write the tip: ``git update-ref refs/heads/<branch> <commit>``.
+
+  For a different git error, correct that error and run again. Do not delete
+  the manifest.
 
   ``HEAD names an object that is not a commit`` is the same damage. Repair it
   in the same way.
+
+- ``commit <sha> holds the transaction but is not in <range>; check out a branch that contains it``
+
+  Check out a branch that contains the named commit (``git branch --contains <sha>``)
+  and run ``bim tx ingest`` again; it finishes the transaction there. When no
+  branch contains it (only a reflog holds it) and you do not want the
+  transaction, delete the named manifest file. Do not delete the manifest
+  before that.
+
+Recovery judges that a commit holds the whole transaction by the names of the
+files it changed. When another writer commits one of the notes with exactly
+bim's bytes during a run, recovery stops as partial although nothing is lost;
+clear it as described for that stop.
 
 Journal: each run that commits, moves, skips or fails something writes one
 ``tx-run`` note under ``<tiromex>/runs/``. It lists the sources committed,

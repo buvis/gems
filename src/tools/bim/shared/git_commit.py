@@ -190,24 +190,43 @@ def head_sha(root: Path) -> str:
         return ""
 
 
+def _refuse_elsewhere(root: Path, grep: str, revision: str) -> None:
+    """Raise when any ref or reflog holds a commit that ``grep`` matches; ``revision`` names the searched range."""
+    hits = _run(root, ["log", "--format=%H", "-E", grep, "--all", "--reflog", "--"]).stdout.split()
+    if hits:
+        raise GitCommitError(
+            f"commit {hits[0]} holds the transaction but is not in {revision}; check out a branch that contains it"
+        )
+
+
 def landed_commit(root: Path, since: str, needle: str, paths: Sequence[Path] = ()) -> str | None:
     """The newest commit in ``since..HEAD`` (all of HEAD when ``since`` is "") with a line equal to ``needle``.
 
     Returns None when there is no such commit, or when HEAD is unborn and ``since`` is "".
 
+    Limit: "landed whole" is judged by the changed file names of the commit, not by its content.
+    Two rare answers are wrong: another writer who commits one target with our exact bytes during
+    the apply makes the commit look partial (recovery stops, nothing changes), and a work-tree write
+    in the documented index window of ``commit_paths`` is accepted as landed (the same result as a
+    run without a crash). A content check needs blob ids that follow git's clean filters.
+    Decision 2026-12-10: keep the name check.
+
     Raises:
         GitCommitError: Git fails (the HEAD probe included), HEAD is unborn although ``since``
-            names a commit, or that commit did not change every one of ``paths``.
+            names a commit, that commit did not change every one of ``paths``, or a commit
+            outside the searched range carries ``needle`` (another branch, or only a reflog).
     """
     top = _toplevel(root)  # outside a work tree this raises
+    grep = f"--grep=^{re.escape(needle)}$"
     if not _has_head(root):
         if since:
             raise GitCommitError(f"HEAD named commit {since} when the transaction began and names no commit now")
+        _refuse_elsewhere(root, grep, "HEAD")
         return None
     revision = f"{since}..HEAD" if since else "HEAD"
-    grep = f"--grep=^{re.escape(needle)}$"
     out = _run(root, ["log", "--format=%H", "-E", grep, revision, "--"]).stdout.split()
     if not out:
+        _refuse_elsewhere(root, grep, revision)
         return None
     if not paths:
         return out[0]

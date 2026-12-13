@@ -153,6 +153,7 @@ class _Runner:
         )
         self.run.commits.append(sha)
         self.journal_raw = journal
+        self.journal_pending = False
 
     def transact(
         self, saved: RunJournal, label: str, writes: Writes, subject: str, record: RecordUpdate | None

@@ -77,11 +77,6 @@ class Scan:
     warnings: list[str]  # "skipped <path>: larger than 1048576 bytes" / "unreadable: <err>"
 
 
-def _hash(path: Path) -> str:
-    with path.open("rb") as handle:
-        return hashlib.file_digest(handle, "sha256").hexdigest()
-
-
 def read_source(path: Path) -> bytes:
     """Read a source, at most ``MAX_SOURCE_BYTES + 1`` bytes, so a file that grew is never read whole."""
     with path.open("rb") as handle:
@@ -104,7 +99,11 @@ def _scan_root(name: str, root: Path, files: list[MirrorFile], warnings: list[st
                 if stat.st_size > MAX_SOURCE_BYTES:
                     warnings.append(f"skipped {path}: larger than {MAX_SOURCE_BYTES} bytes")
                     continue
-                files.append(MirrorFile(name, rel, path, _hash(path), stat.st_mtime))
+                data = read_source(path)
+                if len(data) > MAX_SOURCE_BYTES:
+                    warnings.append(f"skipped {path}: larger than {MAX_SOURCE_BYTES} bytes")
+                    continue
+                files.append(MirrorFile(name, rel, path, hashlib.sha256(data).hexdigest(), stat.st_mtime))
             except (OSError, RuntimeError) as exc:  # RuntimeError: a symlink loop on Python 3.11/3.12
                 warnings.append(f"unreadable: {exc}")
 
@@ -241,7 +240,11 @@ def file_for_path(mirrors: MirrorRoots, path: Path) -> MirrorFile:
         if stat.st_size > MAX_SOURCE_BYTES:
             msg = f"source too large: {path} is larger than {MAX_SOURCE_BYTES} bytes"
             raise SourcePathError(msg)
-        digest = _hash(target)
+        data = read_source(target)
+        if len(data) > MAX_SOURCE_BYTES:
+            msg = f"source too large: {path} is larger than {MAX_SOURCE_BYTES} bytes"
+            raise SourcePathError(msg)
+        digest = hashlib.sha256(data).hexdigest()
     except OSError as exc:
         msg = f"source unreadable: {path}: {exc}"
         raise SourcePathError(msg) from exc
