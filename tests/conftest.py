@@ -29,6 +29,30 @@ def _no_real_auto_update(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("BUVIS_DEV_MODE", "1")
 
 
+@pytest.fixture(autouse=True)
+def _isolated_git_config(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep git in every test off the host's global and system config.
+
+    A host that signs commits would otherwise ask its signing agent to sign
+    test commits. A test or fixture that sets its own `GIT_CONFIG_GLOBAL` or
+    `GIT_CONFIG_COUNT` still wins, because its `setenv` runs after this one.
+    """
+    path = tmp_path_factory.mktemp("gitconfig") / "config"
+    path.write_text(
+        "[user]\n"
+        "\tname = Test User\n"
+        "\temail = test@example.invalid\n"
+        "[commit]\n"
+        "\tgpgsign = false\n"
+        "[tag]\n"
+        "\tgpgsign = false\n"
+        "[init]\n"
+        "\tdefaultBranch = master\n"
+    )
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(path))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+
+
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     """Auto-apply tool/lib markers by path and gate snapshot tests to canonical env."""
     canonical = _snapshot_env_is_canonical()
