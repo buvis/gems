@@ -2574,3 +2574,5 @@
 {"id":"e2c426a8","ended_at":1797198618,"elapsed_s":127,"outcome":"ok","detail":null}
 {"id":"874525c0","ended_at":1797198902,"elapsed_s":413,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1797199153,"phase":"done","prd":"00261-bim-serve-patch-validates-backmatter-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1797199238,"phase":"done","prd":"00261-bim-serve-patch-validates-backmatter-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1797199265,"phase":"build","prd":"00261-bim-serve-patch-validates-backmatter-v1.md"}
