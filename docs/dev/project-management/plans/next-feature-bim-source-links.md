@@ -12,7 +12,7 @@
 6. Implement 266 (00260 review R6: a note that cannot be written or removed stops a batch)
    PRD is in `prds/backlog/`. Run it by name: `/autopilot:run-autopilot 00266-bim-unwritable-note-stops-batch-v1.md`
 >>> 7. Implement 261 (serve `patch` validates backmatter; 00256 review row R1)
-   PRD is in `prds/wip/`. The build gate started in the `state.json` batch after 00264 closed (phase `build`, 0 tasks planned when checked 2026-12-13). Continue by name: `/autopilot:run-autopilot 00261-bim-serve-patch-validates-backmatter-v1.md`. Steps 5 and 6 (265, 266) are still open and run after it, or before it if you re-point `>>>`.
+   PRD is in `prds/wip/`. The build gate is running in the `state.json` batch after 00264 closed (phase `build`, 1 task, 0 completed when checked 2026-12-13; commits 53c755ba tests and a165759b fix are in, the task is not yet marked done). The review gate and the done gate are still open. Continue by name: `/autopilot:run-autopilot 00261-bim-serve-patch-validates-backmatter-v1.md`. Steps 5 and 6 (265, 266) are still open and run after it, or before it if you re-point `>>>`.
 8. [x] DONE 2026-12-13 — kept the lone `0`/`False` backmatter fix of 00256 task 7
    Owner decision: keep commit ab1c6590 (a lone `0` or `False` is kept on save, like list items), although the 00256 PRD text says a non-list value is written exactly as today. The old behavior lost data. Nothing to change.
 9. [x] DONE 2026-12-13 — decided the project-note indentation loss (found in the 00257 build): backlog PRD 00262
