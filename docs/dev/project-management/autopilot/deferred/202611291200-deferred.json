@@ -348,6 +348,13 @@
       "cycle": 2,
       "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md",
       "op_id": "56e948796d9c-dd1"
+    },
+    {
+      "type": "stall",
+      "site": "fast_track_blocked",
+      "detail": "fast-track/00255-bim-tx-recovery-refs-and-citations-v1-c1: stopped: premise gate. Branch fast-track/00255-bim-tx-recovery-refs-and-citations-v1-c1 (884537f8) holds tests + impl; 11 of 12 new tests and sources/format/move/docs gates pass. Six EXISTING tests now fail because the new off-HEAD search correctly stops where they pin None/rollback: tests/tools/bim/tx/test_staging_hardening.py::TestRecoveryUnstagesByIndexOwnership::test_recovery_leaves_no_index_entry_holding_our_blob (4 cases; soft-reset leaves the tx commit in the reflog), tests/tools/bim/test_git_commit.py::TestHeadProbe::test_lost_branch_raises_when_the_transaction_began_on_a_commit (unborn, landed_commit(repo,'',NEEDLE) expects None; conflicts with the PRD's own unborn test), tests/tools/bim/test_git_commit.py::TestLandedCommitPaths::test_landed_commit_raises_for_a_commit_that_lacks_a_path (line 708, since == tx commit expects None). PRD premise forbids changing them; a human must update them (e.g. expire the reflog or delete the orphan commit in the soft-reset setup, and expect GitCommitError in the two landed_commit asserts) and merge the branch. Sphinx build passes.",
+      "op_id": "7d02f5c01b0d",
+      "prd": "00255-bim-tx-recovery-refs-and-citations-v1.md"
     }
   ]
 }

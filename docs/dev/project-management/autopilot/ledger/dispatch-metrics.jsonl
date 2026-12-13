@@ -2989,3 +2989,8 @@
 {"kind":"handoff","site":"build","edge":"leave","at":1797151296,"phase":"done","prd":"00253-tests-isolate-host-git-config-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1797151704,"phase":"done","prd":"00253-tests-isolate-host-git-config-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1797151800,"phase":"build","prd":"00253-tests-isolate-host-git-config-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797157719,"phase":"build","prd":"00255-bim-tx-recovery-refs-and-citations-v1.md"}
+{"id":"99c97be2","kind":"fast-track:tess","task":"00255-bim-tx-recovery-refs-and-citations-v1-c1","queued_at":1797157774,"prompt_bytes":96863}
+{"id":"99c97be2","ended_at":1797157986,"elapsed_s":212,"outcome":"ok","detail":null}
+{"id":"46fb5155","kind":"fast-track:ivan","task":"00255-bim-tx-recovery-refs-and-citations-v1-c1","queued_at":1797158024,"prompt_bytes":114022}
+{"id":"46fb5155","ended_at":1797158259,"elapsed_s":235,"outcome":"ok","detail":null}
