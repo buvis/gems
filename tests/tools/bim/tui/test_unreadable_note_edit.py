@@ -130,7 +130,8 @@ class TestEditCliUnreadableNote:
 
         result = runner.invoke(cli, ["edit", str(note)])
 
-        assert result.exit_code == 1
+        assert isinstance(result.exception, SystemExit)
+        assert "c.md:" in result.output
         run.assert_not_called()
 
 
