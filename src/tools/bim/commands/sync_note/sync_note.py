@@ -82,7 +82,7 @@ class CommandSyncNote:
 
         try:
             note = ReadZettelUseCase(self.repo).execute(str(path))
-        except (OSError, UnicodeError) as exc:  # unreadable file, e.g. not UTF-8
+        except (OSError, ValueError) as exc:  # unreadable file or front matter, e.g. not UTF-8
             return [], [f"{path.name}: {exc}"], 0
         return self._sync_note(path, note, target)
 

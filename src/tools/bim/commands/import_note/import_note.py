@@ -52,7 +52,7 @@ class CommandImportNote:
             reader = ReadZettelUseCase(self.repo)
             try:
                 note = reader.execute(str(path))
-            except (OSError, UnicodeError) as exc:  # unreadable file, e.g. not UTF-8
+            except (OSError, ValueError) as exc:  # unreadable file or front matter, e.g. not UTF-8
                 warnings.append(f"{path.name}: {exc}")
                 continue
 

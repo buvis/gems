@@ -37,7 +37,7 @@ class CommandFormatNote:
                 continue
             try:
                 zettel = reader.execute(str(path))
-            except (OSError, UnicodeError) as exc:  # unreadable file, e.g. not UTF-8
+            except (OSError, ValueError) as exc:  # unreadable file or front matter, e.g. not UTF-8
                 warnings.append(f"{path.name}: {exc}")
                 continue
             try:
@@ -68,7 +68,7 @@ class CommandFormatNote:
         try:
             original_content = path.read_text(encoding="utf-8")
             zettel = reader.execute(str(path))
-        except (OSError, UnicodeError) as exc:  # unreadable file, e.g. not UTF-8
+        except (OSError, ValueError) as exc:  # unreadable file or front matter, e.g. not UTF-8
             return CommandResult(success=False, error=f"{path.name}: {exc}")
         try:
             formatted_content = printer.execute(zettel.get_data())
