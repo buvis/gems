@@ -445,7 +445,7 @@ def _run_edit_tui(ctx: click.Context, resolved: list[Path]) -> None:
 
     try:
         app = EditNoteApp(path=path)
-    except (OSError, UnicodeError) as exc:  # unreadable file, e.g. not UTF-8
+    except (OSError, ValueError) as exc:  # unreadable file, e.g. not UTF-8
         console.failure(escape(f"{path.name}: {exc}"))
         ctx.exit(1)
         return

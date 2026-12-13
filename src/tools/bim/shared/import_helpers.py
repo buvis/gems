@@ -66,7 +66,7 @@ def interactive_import(path_note: Path, path_zettelkasten: Path, global_settings
     try:
         original_content = path_note.read_text(encoding="utf-8")
         note = _load_note_for_import(path_note)
-    except (OSError, UnicodeError) as exc:  # unreadable file, e.g. not UTF-8
+    except (OSError, ValueError) as exc:  # unreadable file, e.g. not UTF-8
         console.failure(escape(f"{path_note.name}: {exc}"))
         return
 
