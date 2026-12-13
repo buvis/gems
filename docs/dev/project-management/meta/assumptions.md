@@ -1,3 +1,56 @@
+# Assumptions ledger: PRD 00264 (bim unreadable note, remaining read sites)
+
+## 1: Skip an unreadable note in bim format, scripted import and sync
+
+Tess:
+- `jira_adapter_config={}` is enough to build `CommandSyncNote` in the tests.
+- `get_formatter()` works for all three commands.
+- Format content assertions check only the `title:` line.
+- "No Jira call" is checked as `jira.method_calls == []`.
+- `find_by_location` takes the path as its first argument.
+- Import destinations are `tmp_path/zettelkasten/<id>.md`.
+- The only-unreadable format case uses two bad files (`b.md`, `d.md`).
+- Project notes use `type: project` with no other fields.
+
+Ivan:
+- The tests need the "not a project" warning to name the file with `a.md: `. He changed it to `f"{path.name}: note is not a project"`. The orchestrator reverted this (the task said to keep the body unchanged) and relaxed the two test asserts to `"a.md" in w and "is not a project" in w`.
+
+Orchestrator: the style gate flagged `CommandFormatNote.execute` (52 lines) and `CommandImportNote.execute` (54 lines); one refactor commit (6fb59a73) moved the multi-path loop into `_format_many` and the project/tags step into `_prepare`, and the re-run is clean. Pat returned three LOWs, left for the PRD-level review: no docstring on `_format_many` and `_prepare`, `_prepare` mutates its argument, and the new test file repeats `_Batch`, `_BAD_BYTES`, `_NOTE` and the parser fixture instead of sharing them with `test_unreadable_note_batch.py` (Tess chose the sibling file; the existing file had only 123 lines, so the 800-line limit did not force it).
+
+## 2: Report an unreadable note in interactive bim import
+
+Tess:
+- The destination note id is `202401151030`, from the frontmatter of the good note.
+- For the `SystemExit` cases, `console.panic` gets `side_effect=SystemExit(1)`; the real `panic` is used only in the markup test.
+- The CLI test patches `bim.note_write_cli.get_settings` with a `SimpleNamespace` of settings.
+- The destination `failure` call is found by its `<dest name>:` prefix, because the earlier "already exists" failure call is allowed.
+
+Ivan: none.
+
+Orchestrator: Pat's three LOWs are left for the PRD-level review: the `try` in `resolve_output_path` also covers `console.print`, `_parser` in the test file can be `nullcontext()`/`patch`, and the bad-bytes destination case aims its `read_text` patch at a dummy path. Not changed here: the existing unescaped `console.panic(f"Can't import {path_note}")` at the end of the overwrite loop (a note path with `[brackets]` would render as markup; outside this PRD's sites).
+
+## 3: Show a failure message for an unreadable note in the edit TUI launch and the query and kanban TUIs
+
+Tess:
+- The `runner` fixture comes from `tests/tools/conftest.py`; `bim.cli.cli` is the group.
+- `QueryTuiApp.action_edit` uses the DataTable cursor row (`move_cursor(row=n)`); `KanbanTuiApp.action_edit` uses the focused card (`card.focus()`).
+- `_on_edit_done` receives `{"file_path": str(path)}` or `None`.
+- Query rows and kanban cards expose their values through `table.get_row_at(i)` and `card.row`.
+- `app._notifications` (Textual's internal toast store) shows that the real `notify` surfaced the text without a `MarkupError`.
+
+Ivan:
+- The four `*_edit_on_unreadable_note_notifies_error_and_opens_no_screen` tests asserted `len(app.screen_stack) == 1` after `run_test` had exited, when Textual has torn the app down (`screen_stack` is `[]`). The orchestrator verified the failure and moved the two assertions inside the `async with` block (a44383b5); the implementation was not changed for it.
+
+Orchestrator: the style gate flagged `edit_note` (51 lines); one refactor commit (966fdfbf) moved the TUI launch into `_run_edit_tui`, and the re-run is clean. Pat's two LOWs are left for the PRD-level review: the `EditScreen` try and the metadata-read try are repeated in both apps (the design pins a guard per method), and the query and kanban test classes are near copies.
+
+## 4: Run the four PRD 00260 commands under the pure-Python parser in the unreadable-note tests
+
+Ivan:
+- The class-level `usefixtures("parser")` is also on the new `TestUnreadableNoteWhenReadRaises` class, so the raise tests run under both parsers (16 combinations per test from the stacked `command` and `exc` parametrizations).
+- `from typing import Any` was added for the `_fail_on_b` helper (copied from `test_unreadable_note_batch_more.py` so the file stays self-contained).
+
+Orchestrator: test-only task, so Tess, Devon, the red-check, self-deslop and Pat were skipped by rule; the new tests pass on today's code because the 00260 guards exist. Mutation check (the PRD's build-time check) was run for all seven commands at once on this task: `UnicodeError` removed from every guard in each command file in turn (format has two guards in one file, mutated together), with the files restored afterwards. Every mutation fails tests: edit 6, archive 6, delete 6, show 6, format 6, import 5, sync 6 failures (of 80, over `test_unreadable_note_batch.py` and `test_unreadable_note_batch_more.py`). The interactive-import, TUI and CLI guards (tasks 2 and 3) are not covered by this check.
+
 # Assumptions ledger: PRD 00257 (bim create sections and resources)
 
 ## 1: Create use case: place section texts (sections keyword and _fill_sections)
