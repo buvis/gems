@@ -83,6 +83,14 @@ def read_source(path: Path) -> bytes:
         return handle.read(MAX_SOURCE_BYTES + 1)
 
 
+def _capped_digest(path: Path, size: int) -> str | None:
+    """Return the sha256 of ``path``, or None when it is over ``MAX_SOURCE_BYTES`` (``size``: its stat size)."""
+    if size > MAX_SOURCE_BYTES:
+        return None
+    data = read_source(path)
+    return None if len(data) > MAX_SOURCE_BYTES else hashlib.sha256(data).hexdigest()
+
+
 def _scan_root(name: str, root: Path, files: list[MirrorFile], warnings: list[str]) -> None:
     resolved_root = root.resolve()
     for dirpath, dirnames, filenames in os.walk(root):
@@ -96,14 +104,11 @@ def _scan_root(name: str, root: Path, files: list[MirrorFile], warnings: list[st
                 if not path.is_file() or not path.resolve().is_relative_to(resolved_root):
                     continue
                 stat = path.stat()
-                if stat.st_size > MAX_SOURCE_BYTES:
+                digest = _capped_digest(path, stat.st_size)
+                if digest is None:
                     warnings.append(f"skipped {path}: larger than {MAX_SOURCE_BYTES} bytes")
                     continue
-                data = read_source(path)
-                if len(data) > MAX_SOURCE_BYTES:
-                    warnings.append(f"skipped {path}: larger than {MAX_SOURCE_BYTES} bytes")
-                    continue
-                files.append(MirrorFile(name, rel, path, hashlib.sha256(data).hexdigest(), stat.st_mtime))
+                files.append(MirrorFile(name, rel, path, digest, stat.st_mtime))
             except (OSError, RuntimeError) as exc:  # RuntimeError: a symlink loop on Python 3.11/3.12
                 warnings.append(f"unreadable: {exc}")
 
@@ -237,14 +242,10 @@ def file_for_path(mirrors: MirrorRoots, path: Path) -> MirrorFile:
     target = root / rel
     try:
         stat = target.stat()
-        if stat.st_size > MAX_SOURCE_BYTES:
+        digest = _capped_digest(target, stat.st_size)
+        if digest is None:
             msg = f"source too large: {path} is larger than {MAX_SOURCE_BYTES} bytes"
             raise SourcePathError(msg)
-        data = read_source(target)
-        if len(data) > MAX_SOURCE_BYTES:
-            msg = f"source too large: {path} is larger than {MAX_SOURCE_BYTES} bytes"
-            raise SourcePathError(msg)
-        digest = hashlib.sha256(data).hexdigest()
     except OSError as exc:
         msg = f"source unreadable: {path}: {exc}"
         raise SourcePathError(msg) from exc

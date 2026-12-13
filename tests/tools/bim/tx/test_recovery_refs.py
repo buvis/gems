@@ -175,3 +175,18 @@ class TestRecoveryOffHead:
         assert head(top) == sha
         assert not manifest.exists()
         assert load_records(paths)[CITATION].sha256 == RECORD.sha256
+
+    def test_a_failing_all_ref_search_stops_recovery_and_keeps_the_files(self, top: Path, paths: TiromexPaths) -> None:
+        head_before = head(top)
+        _land_without_record(top, paths)
+        manifest = manifest_dir(paths) / f"{TX_ID}.json"
+        git(top, "branch", "elsewhere", head_before)
+        git(top, "symbolic-ref", "HEAD", "refs/heads/elsewhere")
+        (top / ".git" / "refs" / "heads" / "dangling").write_text("1" * 40 + "\n")  # git log --all fails on it
+
+        with pytest.raises(RecoveryRequiredError):
+            recover_interrupted(paths, top)
+
+        assert manifest.exists()
+        assert (top / A_REL).read_bytes() == b"a new\n"
+        assert (top / N_REL).read_bytes() == b"n new\n"

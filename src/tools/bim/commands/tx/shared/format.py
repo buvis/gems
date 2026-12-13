@@ -209,7 +209,8 @@ def parents(data: ZettelData) -> list[WikiLink]:
 
 
 def _unquote(text: str) -> str:
-    if len(text) >= 2 and text[0] == text[-1] and text[0] in "'\"":
+    # Limit: a value with the same quote inside, or a quoted list of citations, stays as it is.
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in "'\"" and text[0] not in text[1:-1]:
         return text[1:-1].strip()
     return text
 

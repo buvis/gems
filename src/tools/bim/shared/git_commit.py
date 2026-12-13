@@ -202,7 +202,7 @@ def _refuse_elsewhere(root: Path, grep: str, revision: str) -> None:
 def landed_commit(root: Path, since: str, needle: str, paths: Sequence[Path] = ()) -> str | None:
     """The newest commit in ``since..HEAD`` (all of HEAD when ``since`` is "") with a line equal to ``needle``.
 
-    Returns None when there is no such commit, or when HEAD is unborn and ``since`` is "".
+    Returns None only when no ref and no reflog holds such a commit.
 
     Limit: "landed whole" is judged by the changed file names of the commit, not by its content.
     Two rare answers are wrong: another writer who commits one target with our exact bytes during

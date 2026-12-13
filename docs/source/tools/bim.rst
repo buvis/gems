@@ -1603,8 +1603,9 @@ transaction left in git. It keeps the transaction manifest under
   The branch that HEAD names lost its ref after the transaction began (a
   deleted branch, ``git checkout --orphan``, or a directory at the ref path),
   and the transaction commit can be on that lost branch. Do not check out
-  ``<sha>`` itself: ingest then finds no transaction commit after it, rolls
-  back files and deletes the manifest. Find the transaction commit first. The
+  ``<sha>`` itself: ingest then finds no transaction commit after it and,
+  when no ref and no reflog holds the commit, rolls back files and deletes
+  the manifest. Find the transaction commit first. The
   manifest file that the error names holds the transaction id (``tx_id``):
   ``git log --all --reflog --format=%H -E --grep='^Tx-Id: <tx_id>$' --``
 
@@ -1658,8 +1659,11 @@ transaction left in git. It keeps the transaction manifest under
 
   Check out a branch that contains the named commit (``git branch --contains <sha>``)
   and run ``bim tx ingest`` again; it finishes the transaction there. When no
-  branch contains it (only a reflog holds it) and you do not want the
-  transaction, delete the named manifest file. Do not delete the manifest
+  branch contains it (only a reflog holds it), make one with
+  ``git branch <name> <sha>`` and check it out. When you do not want the
+  transaction, delete the named manifest file. The delete restores no note
+  and drops the only copy of the pre-run bytes (``paths[].original`` in the
+  manifest); the next run takes the source again. Do not delete the manifest
   before that.
 
 Recovery judges that a commit holds the whole transaction by the names of the

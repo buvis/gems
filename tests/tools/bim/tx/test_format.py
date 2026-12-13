@@ -465,8 +465,16 @@ class TestSources:
             ('x.md, "mirror:git/a.md"', ["x.md", "mirror:git/a.md"]),
             ("mirror:git/a.md, 'mirror:git/b.md'", ["mirror:git/a.md", "mirror:git/b.md"]),
             ("'mirror:git/a.md", ["'mirror:git/a.md"]),
+            ("'a' and 'b'", ["'a' and 'b'"]),
         ],
-        ids=["single-quoted", "double-quoted", "double-quoted-after-a-comma", "single-quoted-second", "unbalanced"],
+        ids=[
+            "single-quoted",
+            "double-quoted",
+            "double-quoted-after-a-comma",
+            "single-quoted-second",
+            "unbalanced",
+            "same-quote-inside",
+        ],
     )
     def test_sources_unquotes_each_entry(self, value: str, expected: list[str]) -> None:
         assert sources(ZettelData(reference={"source": value})) == expected
