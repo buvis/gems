@@ -2520,3 +2520,5 @@
 {"id":"3ec7d0e4","ended_at":1797159357,"elapsed_s":121,"outcome":"ok","detail":null}
 {"id":"f47af6ff","ended_at":1797159679,"elapsed_s":446,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1797159851,"phase":"done","prd":"00260-bim-unreadable-note-stops-batch-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1797176644,"phase":"done","prd":"00260-bim-unreadable-note-stops-batch-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1797176672,"phase":"build","prd":"00260-bim-unreadable-note-stops-batch-v1.md"}
