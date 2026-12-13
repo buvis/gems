@@ -27,16 +27,16 @@
     The measurement is from one macOS machine. No CI run was measured.
 - [ ] After the pull request is merged: move 00207-bim-migrate-articles-hardening-v1.md from prds/hold to prds/backlog
     The PRD holds review rows of 00152. Its header says to hold it until this branch is on master.
-- [ ] Optional: add a rule for all repos to call the review-fanout workflow by name
+- [ ] Commit and push the review-fanout rule in ~/.buvis (waiting for the user: warrant approval)
     Follow-up of 00253. The installed plugin 0.10.0 still tells a session to use scriptPath. The fix on buvis/agent-plugins master arrives only at the cutover. Only the gems project memory has the note now.
     Add one line to ~/.claude/rules/claude-environment.md: call the review-fanout workflow by name, because the Workflow tool refuses a scriptPath outside the working directory.
     The commit in ~/.buvis needs a warrant that the user approves.
-- [ ] Review PRD 00122 in buvis/agent-plugins before it runs
+- [ ] Review PRD 00122 in buvis/agent-plugins before it runs (waiting for the user: /review-prd-backlog in that repo)
     Follow-up of 00253. File: ~/git/src/github.com/buvis/agent-plugins/docs/dev/project-management/prds/backlog/00122-autopilot-review-workflow-by-name-and-solo-model-v1.md (42b3045e, pushed).
     Run /review-prd-backlog in that repo. The PRD has one guess: the form of the model id for a host that is not Claude. It had no discovery doc.
     Its design differs from the chosen options in two points. The workflow call is by name only, with no path step. A new field orchestrator_model holds the real model, and model stays unchanged.
     It does not gate the pull request of this branch, because the work is in another repo.
-- [ ] Before the pull request: clean docs/dev/tmp and the merged fast-track branch
+- [ ] Before the pull request: clean docs/dev/tmp and the merged fast-track branch (waiting for 00255, 00154 and 00155 in prds/done)
     Do it after 00255, 00154 and 00155 are in prds/done. Run /purge-devtmp: docs/dev/tmp holds the scratch files of 00152, 00153, 00252, 00253, 00254 and 00255 (2026-12-13).
     Delete the branch fast-track/00255-bim-tx-recovery-refs-and-citations-v1-c1 when the 00255 session does not use it. It is merged (536b84c8).
 - [ ] Confirm the five extra existing-test sites changed for 00255 (test_run_safety.py x3, test_staging_safety.py, test_ingest_moves.py); the stop named six. Then resolve stall row 7d02f5c01b0d in autopilot/deferred/202611291200-deferred.json. (waiting for the user)
