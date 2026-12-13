@@ -6,8 +6,23 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from tests.tools.bim.unreadable_note_helpers import HAS_RUST
+
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from tests.tools.bim.create_note_helpers import ScratchVault
+
+
+@pytest.fixture(params=["rust", "python"])
+def parser(request: pytest.FixtureRequest) -> Iterator[str]:
+    """Run a test once with the Rust parser and once with the pure-Python one."""
+    if request.param == "python":
+        with patch(HAS_RUST, False):
+            yield "python"
+    else:
+        yield "rust"
+
 
 MINIMAL_ZETTEL = """\
 ---

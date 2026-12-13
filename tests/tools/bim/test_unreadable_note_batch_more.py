@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -18,9 +17,11 @@ from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.m
     MarkdownZettelRepository,
 )
 
-_REPO_MODULE = "buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.markdown_zettel_repository"
-
-_BAD_BYTES = b"---\nid: 1\n---\n\xff\xfe bad\n"
+from tests.tools.bim.unreadable_note_helpers import (
+    BAD_BYTES as _BAD_BYTES,
+    READ_ERRORS as _READ_ERRORS,
+    fail_on_b as _fail_on_b,
+)
 
 _NOTE = """---
 id: {id}
@@ -36,11 +37,6 @@ processed: false
 
 Body of {title}.
 """
-
-_READ_ERRORS = [
-    pytest.param(OSError("denied"), id="oserror"),
-    pytest.param(UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"), id="unicode"),
-]
 
 
 class _Batch:
@@ -77,15 +73,6 @@ class _Batch:
         )
 
 
-@pytest.fixture(params=["rust", "python"])
-def parser(request: pytest.FixtureRequest) -> Iterator[str]:
-    if request.param == "python":
-        with patch(f"{_REPO_MODULE}._HAS_RUST", False):
-            yield "python"
-    else:
-        yield "rust"
-
-
 @pytest.fixture
 def batch(tmp_path: Path) -> _Batch:
     b = _Batch(tmp_path)
@@ -107,17 +94,6 @@ def _assert_b_skipped(result: CommandResult, batch: _Batch) -> None:
     assert result.success is True
     assert batch.b.read_bytes() == _BAD_BYTES
     assert len([w for w in result.warnings if w.startswith("b.md: ")]) == 1
-
-
-def _fail_on_b(exc: Exception) -> Any:
-    original = MarkdownZettelRepository.find_by_location
-
-    def find_by_location(self: MarkdownZettelRepository, location: Any, *args: Any, **kwargs: Any) -> Any:
-        if Path(str(location)).name == "b.md":
-            raise exc
-        return original(self, location, *args, **kwargs)
-
-    return find_by_location
 
 
 class TestFormatSkipsUnreadableNote:
