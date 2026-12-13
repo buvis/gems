@@ -38,7 +38,12 @@ Body of {title}.
 _BRACKET_NOTES = [
     pytest.param("b.md", b"---\nid: [/x\ntitle: [word\n---\n\n# X\n\nBody.\n", ("[/x", "[word"), id="closing-tag"),
     pytest.param("d.md", b"---\ntitle: ok\nid: [/q, [zz\n---\n\n# Z\n", ("[/q", "[zz"), id="swallowed-span"),
+    # Escaping markup alone still turns these emoji codes into emoji.
+    pytest.param("e.md", b"---\nid: [:smile: :x:\n---\n\n# E\n", (":smile:", ":x:"), id="emoji-code"),
 ]
+
+# Wide enough that Rich never wraps a line, so each output line can be compared whole.
+_WIDE = {"COLUMNS": "500"}
 
 
 class _Vault:
@@ -104,6 +109,17 @@ def _loader_warning(vault: _Vault, parser: str, tokens: tuple[str, ...]) -> str:
     return f"{vault.bad.name}: {message}"
 
 
+def _assert_reported_line_by_line(output: str, parser: str, mark: str, warning: str, tokens: tuple[str, ...]) -> None:
+    """Assert the loader message keeps its own lines (snippet, caret) and, for Python, its raw tokens."""
+    first, *rest = warning.splitlines()
+    lines = output.splitlines()
+    assert f" {mark} {first}" in lines, output
+    for line in rest:
+        assert line in lines, (line, output)
+    if parser == "python":
+        assert all(token in output for token in tokens), output
+
+
 def _assert_good_notes_processed(command: str, vault: _Vault, output: str, jira: MagicMock) -> None:
     if command == "edit":
         assert "title: Changed" in vault.a.read_text(encoding="utf-8")
@@ -139,11 +155,12 @@ class TestSkippedNoteWarningIsLiteral:
         vault = _Vault(tmp_path, bad_name, bad_bytes)
         warning = _loader_warning(vault, parser, tokens)
 
-        result = runner.invoke(cli, _ARGV[command]([vault.a, vault.bad, vault.c]))
+        result = runner.invoke(cli, _ARGV[command]([vault.a, vault.bad, vault.c]), env=_WIDE)
 
         assert result.exception is None, repr(result.exception)
         assert result.exit_code == 0
         assert _squash(result.output).count(_squash(f"{WARNING_MARK} {warning}")) == 1
+        _assert_reported_line_by_line(result.output, parser, WARNING_MARK, warning, tokens)
         assert "a.md:" not in result.output
         assert "c.md:" not in result.output
         assert vault.bad.read_bytes() == bad_bytes
@@ -166,11 +183,12 @@ class TestSkippedNoteWarningIsLiteral:
         # sync still succeeds when every note is skipped; the others fail the lone note.
         mark, exit_code = (WARNING_MARK, 0) if command == "sync" else (FAILURE_MARK, 1)
 
-        result = runner.invoke(cli, _ARGV[command]([vault.bad]))
+        result = runner.invoke(cli, _ARGV[command]([vault.bad]), env=_WIDE)
 
         assert result.exception is None or isinstance(result.exception, SystemExit), repr(result.exception)
         assert result.exit_code == exit_code
         assert _squash(result.output).count(_squash(f"{mark} {warning}")) == 1
+        _assert_reported_line_by_line(result.output, parser, mark, warning, tokens)
         assert vault.snapshot() == before
         assert jira.method_calls == []
 
@@ -190,3 +208,39 @@ class TestShowPrintsTitleLiterally:
         assert result.exception is None, repr(result.exception)
         assert result.exit_code == 0
         assert f"# {title}" in result.output
+
+
+# Commands whose success text names the note. delete ("Deleted N zettel(s)"), format ("Formatted N files"
+# or the note content) and show (the note content) never name it, so they are left out.
+_NAMING_COMMANDS = ["edit", "archive", "import", "sync"]
+
+
+class TestSuccessTextNamingANoteIsLiteral:
+    @pytest.mark.parametrize("command", _NAMING_COMMANDS)
+    def test_success_text_keeps_a_bracketed_note_name_with_no_skipped_note(
+        self, runner: CliRunner, tmp_path: Path, jira: MagicMock, command: str
+    ) -> None:
+        for directory in ("zettelkasten", "archive", "src"):
+            (tmp_path / directory).mkdir()
+        note = tmp_path / "src" / "[draft] a.md"
+        note.write_text(_GOOD.format(id=202401151030, title="Alpha"), encoding="utf-8")
+
+        result = runner.invoke(cli, _ARGV[command]([note]), env=_WIDE)
+
+        assert result.exception is None, repr(result.exception)
+        assert result.exit_code == 0
+        assert WARNING_MARK not in result.output
+        assert "[draft] a.md" in result.output, result.output
+
+
+class TestFormatPrintsNoteContentAsWritten:
+    def test_single_note_format_prints_markup_in_the_body_unescaped(self, runner: CliRunner, tmp_path: Path) -> None:
+        note = tmp_path / "a.md"
+        note.write_text(_GOOD.format(id=202401151030, title="Alpha") + "\n[bold]x[/bold]\n", encoding="utf-8")
+
+        result = runner.invoke(cli, ["format", str(note)], env=_WIDE)
+
+        assert result.exception is None, repr(result.exception)
+        assert result.exit_code == 0
+        assert "[bold]x[/bold]" in result.output, result.output
+        assert "\\" not in result.output, result.output
