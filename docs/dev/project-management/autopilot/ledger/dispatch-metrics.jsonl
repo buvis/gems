@@ -2985,3 +2985,5 @@
 {"kind":"handoff","site":"done","edge":"leave","at":1796971693,"phase":"done","prd":"00252-bim-tx-ingest-git-errors-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1796990067,"phase":"done","prd":"00252-bim-tx-ingest-git-errors-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1796990110,"phase":"build","prd":"00252-bim-tx-ingest-git-errors-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797150151,"phase":"build","prd":"00253-tests-isolate-host-git-config-v1.md"}
+{"kind":"handoff","site":"build","edge":"leave","at":1797151296,"phase":"done","prd":"00253-tests-isolate-host-git-config-v1.md"}
