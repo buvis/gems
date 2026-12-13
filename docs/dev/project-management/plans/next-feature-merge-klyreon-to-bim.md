@@ -3,8 +3,10 @@
 - [x] Optional: call the review-fanout workflow by name, not by scriptPath
     Follow-up of 00253. The Workflow tool refuses the scriptPath form because the path is outside the worktree. The name form starts (probed 2026-12-13).
     Closed 2026-12-13: sessions call it by name (the project memory says so). The fast-track and solo text is already fixed on buvis/agent-plugins master (7d0ceda6, not released). PRD 00122 there (backlog, 42b3045e) fixes the review skill text and the solo model label.
+    Decided 2026-12-13: the two attempt rows of 00253 (autopilot/ledger/attempts.jsonl, lines 304 and 305) keep the label model sonnet, although the session ran on another model.
 - [x] Make the 00253 test check all the isolated config keys
     Follow-up of 00253, review row R1 (LOW). Closed in 9ba605e2 (2026-12-13), after the review. The full suite ran at 9ba605e2: 12813 passed, 0 failed, 18 skipped.
+    Not run: autopilot lane-check at 9ba605e2 (the done gate had cleared work_start_sha) and a mutation check of the new assertion. Alice's delta review found no issues.
 - [ ] /autopilot:run-autopilot 00255-bim-tx-recovery-refs-and-citations-v1.md
     2026-12-13: stalled (fast_track_blocked), PRD moved to prds/hold. Work is on branch fast-track/00255-bim-tx-recovery-refs-and-citations-v1-c1 (884537f8). It is not on this branch.
 >>> - [ ] Finish 00255 by hand
@@ -22,5 +24,18 @@
     Open it only when no follow-up PRD of this branch is open.
 - [x] After the push: compare the CI suite duration with a run before ba84896d
     Follow-up of 00253. Closed 2026-12-13 without a CI comparison: a timing plugin measured the fixture at 3.36 s of a 322 s full local run (about 1 %).
+    The measurement is from one macOS machine. No CI run was measured.
 - [ ] After the pull request is merged: move 00207-bim-migrate-articles-hardening-v1.md from prds/hold to prds/backlog
     The PRD holds review rows of 00152. Its header says to hold it until this branch is on master.
+- [ ] Optional: add a rule for all repos to call the review-fanout workflow by name
+    Follow-up of 00253. The installed plugin 0.10.0 still tells a session to use scriptPath. The fix on buvis/agent-plugins master arrives only at the cutover. Only the gems project memory has the note now.
+    Add one line to ~/.claude/rules/claude-environment.md: call the review-fanout workflow by name, because the Workflow tool refuses a scriptPath outside the working directory.
+    The commit in ~/.buvis needs a warrant that the user approves.
+- [ ] Review PRD 00122 in buvis/agent-plugins before it runs
+    Follow-up of 00253. File: ~/git/src/github.com/buvis/agent-plugins/docs/dev/project-management/prds/backlog/00122-autopilot-review-workflow-by-name-and-solo-model-v1.md (42b3045e, pushed).
+    Run /review-prd-backlog in that repo. The PRD has one guess: the form of the model id for a host that is not Claude. It had no discovery doc.
+    Its design differs from the chosen options in two points. The workflow call is by name only, with no path step. A new field orchestrator_model holds the real model, and model stays unchanged.
+    It does not gate the pull request of this branch, because the work is in another repo.
+- [ ] Before the pull request: clean docs/dev/tmp and the merged fast-track branch
+    Do it after 00255, 00154 and 00155 are in prds/done. Run /purge-devtmp: docs/dev/tmp holds the scratch files of 00152, 00153, 00252, 00253, 00254 and 00255 (2026-12-13).
+    Delete the branch fast-track/00255-bim-tx-recovery-refs-and-citations-v1-c1 when the 00255 session does not use it. It is merged (536b84c8).
