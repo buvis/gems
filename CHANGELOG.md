@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **bim**: `bim edit`, `bim archive`, `bim delete` and `bim show` skip a note they cannot read (for example one that is not UTF-8) with a warning and go on with the other notes, instead of stopping with a traceback after the earlier notes were already changed
+- **bim**: `bim format`, `bim import` (scripted and interactive), `bim sync` and the edit and query TUIs report a note they cannot read instead of stopping with a traceback; the batch commands skip it with a warning and go on with the other notes, and the unreadable file is left unchanged
 - **bim**: saving a backmatter field that holds `0` or `False`, alone or in a repeated list, no longer turns that value into an empty slot
 - **bim**: `bim serve` installed from PyPI serves its web UI again; the wheel had left out the built frontend
 - **dot**: preserve existing host links when pulling their removal from tracking.
