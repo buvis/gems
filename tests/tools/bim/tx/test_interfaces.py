@@ -10,6 +10,7 @@ the schedule installer's subprocess seam ``_run`` by a recording host.
 
 from __future__ import annotations
 
+import datetime as dt
 import importlib
 import inspect
 import json
@@ -42,6 +43,8 @@ if TYPE_CHECKING:
 
 MAINTAIN = ("bim.commands.tx.maintain", "CommandTxMaintain")
 INGEST = ("bim.commands.tx.ingest", "CommandTxIngest")
+STATUS = ("bim.commands.tx.status", "CommandTxStatus")
+VALIDATE = ("bim.commands.tx.validate", "CommandTxValidate")
 NEVER = "maintenance has never run"
 
 
@@ -169,6 +172,40 @@ def _plist() -> Path:
     return Path.home() / "Library" / "LaunchAgents" / "net.buvis.bim.tx.plist"
 
 
+def _roots(mirrors: Any) -> dict[str, Path | None]:
+    """Return a comparable view of a ``MirrorRoots`` (it has no ``__eq__``)."""
+    return {name: mirrors.root_path(name) for name in mirrors.names()}
+
+
+def _mirror_dirs(tmp_path: Path) -> dict[str, str]:
+    """Create two mirror root directories; return the ``mirrors`` setting for them."""
+    mirrors = {"git": tmp_path / "mirror-git", "web": tmp_path / "mirror-web"}
+    for path in mirrors.values():
+        path.mkdir()
+    return {name: str(path) for name, path in mirrors.items()}
+
+
+def _write_stale_state(vault: TxVault) -> None:
+    """Record a last maintain run 40 days ago, so a staleness warning would fire."""
+    stamp = (dt.datetime.now().astimezone() - dt.timedelta(days=40)).isoformat()
+    state_file = vault.state_home / "bim" / "tx" / "state.json"
+    state_file.parent.mkdir(parents=True, exist_ok=True)
+    state_file.write_text(json.dumps({"last_maintain": stamp}), encoding="utf-8")
+
+
+def _spy_build(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Wrap ``build_tx_command``; return the list of verbs it was called with."""
+    verbs: list[str] = []
+    real = bim.dependencies.build_tx_command
+
+    def spy(verb: str, settings: BimSettings, args: Any) -> Any:
+        verbs.append(verb)
+        return real(verb, settings, args)
+
+    monkeypatch.setattr(bim.dependencies, "build_tx_command", spy)
+    return verbs
+
+
 # ------------------------------------------------------- build_tx_command
 
 
@@ -197,6 +234,24 @@ class TestBuildTxCommandVerbs:
 
         assert isinstance(message, str)
 
+    @pytest.mark.parametrize("verb", ["new", "bogus"])
+    def test_build_tx_command_unknown_verb_raises_even_with_a_bad_folder_setting(self, verb: str) -> None:
+        settings = _settings(tiromex_folder="../tiromex")
+
+        message = _value_error(lambda: build_tx_command(verb, settings, {}))
+
+        assert isinstance(message, str)
+
+    def test_build_tx_command_is_typed_by_the_tx_command_protocol(self) -> None:
+        protocol = bim.dependencies.TxCommand
+
+        assert isinstance(protocol, type)
+        assert getattr(protocol, "_is_protocol", False) is True
+        assert callable(getattr(protocol, "execute", None))
+        annotation = str(inspect.signature(build_tx_command).return_annotation)
+        assert "TxCommand" in annotation
+        assert "CommandResult" in annotation
+
     @pytest.mark.parametrize("verb", ["status", "validate", "ingest", "maintain"])
     @pytest.mark.parametrize("folder", ["../tiromex", "a/b"])
     def test_build_tx_command_bad_folder_setting_returns_failed_result_with_its_message(
@@ -210,6 +265,51 @@ class TestBuildTxCommandVerbs:
         assert isinstance(result, CommandResult)
         assert result.success is False
         assert result.error == expected
+
+
+class TestBuildTxCommandStatusValidate:
+    TX = {
+        "maintenance_window_days": 11,
+        "prune_window_days": 45,
+        "pruning_enabled": True,
+        "mirror_settle_minutes": 6,
+        "max_sources_per_run": 9,
+        "max_zettel_body_lines": 33,
+    }
+
+    def test_build_tx_command_status_takes_every_tx_setting_and_the_mirrors(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        built = _record(monkeypatch, STATUS)
+        settings = _settings(tx=self.TX, mirrors=_mirror_dirs(tmp_path))
+
+        command = build_tx_command("status", settings, {})
+
+        assert not isinstance(command, CommandResult)
+        [call] = built.calls
+        assert call["paths"] == get_tiromex_paths(settings)
+        assert call["maintenance_window_days"] == 11
+        assert call["prune_window_days"] == 45
+        assert call["pruning_enabled"] is True
+        assert call["settle_minutes"] == 6
+        assert call["max_sources"] == 9
+        assert _roots(call["mirrors"]) == {"git": tmp_path / "mirror-git", "web": tmp_path / "mirror-web"}
+
+    @pytest.mark.parametrize(("args", "as_json"), [({"json": True}, True), ({}, False)])
+    def test_build_tx_command_validate_takes_body_lines_json_and_mirrors(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, args: dict[str, Any], as_json: bool
+    ) -> None:
+        built = _record(monkeypatch, VALIDATE)
+        settings = _settings(tx=self.TX, mirrors=_mirror_dirs(tmp_path))
+
+        command = build_tx_command("validate", settings, args)
+
+        assert not isinstance(command, CommandResult)
+        [call] = built.calls
+        assert call["paths"] == get_tiromex_paths(settings)
+        assert call["max_body_lines"] == 33
+        assert call["as_json"] is as_json
+        assert _roots(call["mirrors"]) == {"git": tmp_path / "mirror-git", "web": tmp_path / "mirror-web"}
 
 
 class TestBuildTxCommandMaintain:
@@ -344,6 +444,9 @@ class TestBuildTxCommandValidation:
             ("ingest", {"max_sources": False}),
             ("ingest", {"max_sources": 2.0}),
             ("ingest", {"max_sources": "3"}),
+            ("ingest", {"dry_run": True, "backend": 5}),
+            ("ingest", {"dry_run": True, "backend": "alph"}),
+            ("ingest", {"dry_run": True, "max_sources": 101}),
         ],
     )
     def test_build_tx_command_rejects_bad_args_and_builds_nothing(
@@ -404,13 +507,23 @@ class TestCliMaintain:
         ("output", "warning"),
         [("lint: 0\npruned: notes/tiromex/a.md", "skipped note notes/tiromex/b.md"), ("lint: 2", "recovered apply 7")],
     )
+    @pytest.mark.parametrize("flags", [[], ["--dry-run"]])
+    @pytest.mark.parametrize("stale", [False, True])
     def test_cli_maintain_success_prints_output_on_stdout_warnings_on_stderr_and_no_staleness(
-        self, monkeypatch: pytest.MonkeyPatch, output: str, warning: str
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        tx_vault: TxVault,
+        output: str,
+        warning: str,
+        flags: list[str],
+        stale: bool,
     ) -> None:
+        if stale:
+            _write_stale_state(tx_vault)
         built = _record(monkeypatch, MAINTAIN)
         built.result = CommandResult(success=True, output=output, warnings=[warning])
 
-        result = _invoke("tx", "maintain")
+        result = _invoke("tx", "maintain", *flags)
 
         assert result.exit_code == 0, result.output
         assert _flat(output) in _flat(result.stdout)
@@ -418,19 +531,66 @@ class TestCliMaintain:
         assert _flat(warning) not in _flat(result.stdout)
         assert NEVER not in " ".join(result.output.split())
         assert "maintenance" not in result.stderr
+        assert "maintenance" not in result.stdout
 
     @pytest.mark.parametrize("error", ["tiromex vault lock is busy", "not a git work tree: /v"])
-    def test_cli_maintain_failed_result_prints_error_and_exits_1(
-        self, monkeypatch: pytest.MonkeyPatch, error: str
+    @pytest.mark.parametrize("stale", [False, True])
+    def test_cli_maintain_failed_result_prints_error_warnings_on_stderr_and_exits_1(
+        self, monkeypatch: pytest.MonkeyPatch, tx_vault: TxVault, error: str, stale: bool
     ) -> None:
+        if stale:
+            _write_stale_state(tx_vault)
         built = _record(monkeypatch, MAINTAIN)
-        built.result = CommandResult(success=False, error=error)
+        built.result = CommandResult(success=False, error=error, warnings=["w1-recovered-apply"])
 
         result = _invoke("tx", "maintain", "--dry-run")
 
         assert result.exit_code == 1
         assert _flat(error) in _flat(result.output)
+        assert "w1-recovered-apply" in _flat(result.stderr)
+        assert "w1-recovered-apply" not in _flat(result.stdout)
+        assert "maintenance" not in result.output
         assert built.calls[0]["dry_run"] is True
+
+
+class TestCliRoutesThroughBuildTxCommand:
+    @pytest.mark.parametrize(
+        ("args", "verb"),
+        [
+            (["status"], "status"),
+            (["validate"], "validate"),
+            (["validate", "--json"], "validate"),
+            (["ingest", "--dry-run"], "ingest"),
+            (["maintain", "--dry-run"], "maintain"),
+        ],
+    )
+    def test_cli_handler_builds_its_command_through_build_tx_command(
+        self, monkeypatch: pytest.MonkeyPatch, args: list[str], verb: str
+    ) -> None:
+        verbs = _spy_build(monkeypatch)
+
+        _invoke("tx", *args)
+
+        assert verbs == [verb]
+
+    @pytest.mark.parametrize(("max_sources", "timeout"), [("3", "50"), ("8", "120")])
+    def test_cli_ingest_builds_the_same_command_as_build_tx_command(
+        self, monkeypatch: pytest.MonkeyPatch, max_sources: str, timeout: str
+    ) -> None:
+        built = _record(monkeypatch, INGEST)
+        flags = ["--dry-run", "--max-sources", max_sources, "--timeout", timeout]
+
+        result = _invoke("tx", "ingest", *flags)
+        shared = {"dry_run": True, "max_sources": int(max_sources), "timeout": int(timeout)}
+        build_tx_command("ingest", BimSettings(), shared)
+
+        assert result.exit_code == 0, result.output
+        cli_call, shared_call = built.calls
+        assert _roots(cli_call.pop("mirrors")) == _roots(shared_call.pop("mirrors"))
+        assert cli_call == shared_call
+        assert cli_call["limits"].max_sources == int(max_sources)
+        assert cli_call["limits"].timeout_seconds == int(timeout)
+        assert cli_call["backend"] is None
 
 
 # ---------------------------------------------------------- CLI: schedule
@@ -456,14 +616,15 @@ class TestCliSchedule:
         assert host.calls == []
         assert not _plist().exists()
 
+    @pytest.mark.parametrize("at", [[], ["--at", "04:30"]])
     @pytest.mark.parametrize("unattended", [False, True])
     def test_cli_schedule_install_refuses_unsafe_backend_before_any_platform_call(
-        self, tx_vault: TxVault, host: FakeHost, unattended: bool
+        self, tx_vault: TxVault, host: FakeHost, unattended: bool, at: list[str]
     ) -> None:
         llm = {"cli": _command_backend(unattended=unattended)}
         _configure(tx_vault, llm=llm, tx={"backend": "cli"})
 
-        result = _invoke("tx", "schedule", "install")
+        result = _invoke("tx", "schedule", "install", *at)
 
         if unattended:
             assert result.exit_code == 0, result.output
