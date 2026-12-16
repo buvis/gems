@@ -7,9 +7,11 @@ the span between the markers. Every vault lives under ``tmp_path``.
 
 from __future__ import annotations
 
+import dataclasses
 from typing import TYPE_CHECKING
 
 import pytest
+from bim.commands.tx.shared.format import parents
 from bim.commands.tx.shared.graph import TxGraph
 from bim.commands.tx.shared.moc_sync import MocDrift, plan_moc_sync, reconciled_text
 from bim.commands.tx.shared.paths import TiromexPaths, resolve_tiromex
@@ -30,6 +32,12 @@ ALPHA = f"{PREFIX}/alpha.md"
 ALPHABET = f"{PREFIX}/alphabet.md"
 BETA = f"{PREFIX}/beta.md"
 DELTA = f"{PREFIX}/delta.md"
+KAPPA = f"{PREFIX}/kappa.md"
+MULTI = f"{PREFIX}/multi.md"
+TOPIC = f"{PREFIX}/topic.md"
+OTHER_ALPHA = "notes/other/alpha.md"
+GONE = f"{PREFIX}/gone.md"
+BACK = "\n---\n\n- parent:: [[notes/tiromex/root|§ Root]]\n- source:: mirror:books/x.md\n"
 
 
 def _front(note_id: str, title: str, note_type: str) -> str:
@@ -220,3 +228,70 @@ class TestReconciledText:
 
         assert text == _expected("20260411140000", f"- [[{PREFIX}/beta|Beta  follows]]\n")
         assert ALPHA in {drift.moc_path: drift for drift in plan_moc_sync(graph)}[EPI].desired
+
+    def test_moc_drift_is_a_frozen_slotted_record(self) -> None:
+        drift = MocDrift(moc_path=EPI, desired=(ALPHA,), added=(ALPHA,), removed=())
+        field = "moc_path"
+
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            setattr(drift, field, STALE)
+        assert drift.moc_path == EPI
+        assert not hasattr(drift, "__dict__")
+
+
+@pytest.fixture
+def wide(tx_notes: TxNoteBuilder, paths: TiromexPaths) -> TxGraph:
+    """Several members to add and remove, a two-parent concept, an index child and an index backmatter."""
+    one = f"- parent:: [[{PREFIX}/epistemology|§ Epistemology]]"
+    multi = tx_notes.concept("20260411145305", "Multi parent", parent_id="epistemology")
+    tx_notes.write(multi.replace(one, one + f", [[{PREFIX}/ethics|§ Ethics]]"), "multi")
+    tx_notes.write(tx_notes.concept("20260411145309", "Zeno late id", parent_id="epistemology"), "alpha")
+    tx_notes.write(tx_notes.concept("20260411145302", "Kappa kept", parent_id="epistemology"), "kappa")
+    tx_notes.write(tx_notes.concept("20260411145301", "Beta early id", parent_id="epistemology"), "beta")
+    rows = f"- [[{PREFIX}/gone|Gone]]\n- [[{PREFIX}/kappa|Kappa kept]]\n- [[notes/other/alpha|Alpha elsewhere]]\n"
+    tx_notes.write(_index("20260411140000", f"{OPEN}\n{rows}{CLOSE}") + BACK, "epistemology")
+    tx_notes.write(_index("20260411140001", _block([])), "ethics")
+    tx_notes.write(_with_parent(_index("20260411140002", _block([])), "epistemology"), "topic")
+    return TxGraph.build(paths)
+
+
+class TestMocWideBlocks:
+    def test_moc_plan_sorts_desired_added_and_removed_by_path(self, wide: TxGraph) -> None:
+        assert plan_moc_sync(wide) == [
+            MocDrift(
+                moc_path=EPI,
+                desired=(ALPHA, BETA, KAPPA, MULTI),
+                added=(ALPHA, BETA, MULTI),
+                removed=(OTHER_ALPHA, GONE),
+            ),
+            MocDrift(moc_path=ETHICS, desired=(MULTI,), added=(MULTI,), removed=()),
+        ]
+
+    def test_moc_plan_counts_every_parent_link_of_a_concept(self, wide: TxGraph) -> None:
+        assert len(parents(wide.concepts[MULTI].note.data)) == 2
+        drifts = {drift.moc_path: drift for drift in plan_moc_sync(wide)}
+
+        assert MULTI in drifts[EPI].desired
+        assert MULTI in drifts[ETHICS].desired
+
+    def test_moc_plan_does_not_count_an_index_with_a_parent_link(self, wide: TxGraph) -> None:
+        assert [link.target for link in parents(wide.indexes[TOPIC].note.data)] == [f"{PREFIX}/epistemology"]
+        drifts = {drift.moc_path: drift for drift in plan_moc_sync(wide)}
+
+        assert TOPIC not in drifts[EPI].desired
+        assert TOPIC not in drifts  # its own empty block has no member concepts
+
+    def test_moc_plan_reads_a_same_stem_row_in_another_folder_as_a_different_note(self, wide: TxGraph) -> None:
+        drift = {drift.moc_path: drift for drift in plan_moc_sync(wide)}[EPI]
+
+        assert OTHER_ALPHA in drift.removed
+        assert ALPHA in drift.added
+
+    def test_moc_reconciled_text_keeps_the_backmatter_after_the_block(self, wide: TxGraph) -> None:
+        drift = {drift.moc_path: drift for drift in plan_moc_sync(wide)}[EPI]
+        lines = (
+            f"- [[{PREFIX}/alpha|Zeno late id]]\n- [[{PREFIX}/beta|Beta early id]]\n"
+            f"- [[{PREFIX}/kappa|Kappa kept]]\n- [[{PREFIX}/multi|Multi parent]]\n"
+        )
+
+        assert reconciled_text(wide.indexes[EPI], drift, wide) == _expected("20260411140000", lines) + BACK
