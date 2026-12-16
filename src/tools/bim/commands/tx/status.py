@@ -10,20 +10,18 @@ from typing import TYPE_CHECKING
 from buvis.pybase.result import CommandResult
 
 from bim.commands.tx.shared.format import (
-    Assent,
     ConceptType,
     DoubtMode,
-    Lifecycle,
     NoteKind,
-    Relation,
     TxNote,
     as_datetime,
-    link_file,
     read_note,
     relations,
     sources,
 )
+from bim.commands.tx.shared.graph import TxGraph
 from bim.commands.tx.shared.paths import iter_note_files, read_last_maintain, to_vault_rel
+from bim.commands.tx.shared.prune import find_candidates
 from bim.commands.tx.shared.sources import scan_mirrors, select_sources
 from bim.commands.tx.shared.state import StateError, load_records
 
@@ -60,33 +58,6 @@ def staleness_line(now: dt.datetime, window_days: int) -> tuple[bool, str]:
     if reason == "stale":
         return True, f"maintenance: last run {days}d ago (stale, window {window_days}d)"
     return False, f"maintenance: last run {days}d ago (fresh)"
-
-
-def _corroboration(note: TxNote, notes: list[TxNote]) -> set[str]:
-    """Return the sources of every note that supports ``note``, minus ``note``'s own sources."""
-    supporters: set[str] = set()
-    for other in notes:
-        if any(
-            rel == Relation.SUPPORTS.value and link_file(link.target) == note.path
-            for rel, link in relations(other.data)
-        ):
-            supporters.update(sources(other.data))
-    return supporters - set(sources(note.data))
-
-
-def _is_prune_candidate(note: TxNote, notes: list[TxNote], now: dt.datetime, window_days: int) -> bool:
-    meta = note.data.metadata
-    if meta.get("lifecycle") != Lifecycle.FLEETING.value or meta.get("assent") == Assent.REJECTED.value:
-        return False
-    if meta.get("delivered-as") or relations(note.data):
-        return False
-    inbound = any(
-        link_file(link.target) == note.path for other in notes if other is not note for _, link in relations(other.data)
-    )
-    if inbound or _corroboration(note, notes):
-        return False
-    anchor = as_datetime(meta.get("updated")) or as_datetime(meta.get("date"))
-    return anchor is not None and now - anchor > dt.timedelta(days=window_days)
 
 
 def _git_tracked(vault_root: Path) -> bool:
@@ -185,7 +156,7 @@ class CommandTxStatus:
             for doubt in doubts
             if isinstance(doubt, dict) and doubt.get("mode") == DoubtMode.DISAGREEMENT.value
         )
-        prune = sum(1 for n in concepts if _is_prune_candidate(n, notes, now, self.prune_window_days))
+        prune = len(find_candidates(TxGraph.build(self.paths), window_days=self.prune_window_days, now=now))
         sources_line, pending_sources, source_warnings = self._sources(notes, now)
         lines = [
             f"tiromex: {self.paths.folder}",
@@ -195,7 +166,8 @@ class CommandTxStatus:
             f"assent: {_fmt(assent)}",
             f"mean links/note: {mean_links}",
             f"aporia notes: {aporia}  open disagreement doubts: {disagreements}",
-            f"prune candidates: {prune} (deletion {'enabled' if self.pruning_enabled else 'report-only'})",
+            f"prune candidates: {prune} before backlink check "
+            f"(deletion {'enabled' if self.pruning_enabled else 'report-only'})",
             "git: tracked" if _git_tracked(self.paths.vault_root) else "git: NOT a git work tree",
             staleness_line(now, self.maintenance_window_days)[1],
             sources_line,
