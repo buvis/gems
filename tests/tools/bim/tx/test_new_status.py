@@ -1,4 +1,4 @@
-"""Tests for ``CommandTxNew``, ``CommandTxStatus``, ``staleness``, ``staleness_line`` and ``_corroboration``."""
+"""Tests for ``CommandTxNew``, ``CommandTxStatus``, ``staleness`` and ``staleness_line``."""
 
 from __future__ import annotations
 
@@ -11,9 +11,9 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from bim.commands.tx.new import CommandTxNew
-from bim.commands.tx.shared.format import NoteKind, as_datetime, body_lines, h1_titles, parse_note, read_note
+from bim.commands.tx.shared.format import NoteKind, as_datetime, body_lines, h1_titles, parse_note
 from bim.commands.tx.shared.paths import TiromexPaths, iter_note_files, resolve_tiromex
-from bim.commands.tx.status import CommandTxStatus, _corroboration, staleness, staleness_line
+from bim.commands.tx.status import CommandTxStatus, staleness, staleness_line
 from bim.dependencies import get_repo
 
 if TYPE_CHECKING:
@@ -65,9 +65,6 @@ RELATIONS = (
     "narrower-than",
 )
 PUNCTUATED_TITLES = ("Knowledge: a view", 'Say "no"')
-SRC_OWN = "https://a.example/own"
-SRC_OTHER = "https://b.example/other"
-SRC_MIRROR = "mirror:https://c.example/copy"
 
 
 def _tree(base: Path) -> list[str]:
@@ -425,40 +422,6 @@ class TestStaleness:
         assert staleness_line(NOW, window) == expected
 
 
-class TestCorroboration:
-    def _notes(self, paths: TiromexPaths, tx_notes: TxNoteBuilder, supporter_sources: str) -> list[TxNote]:
-        _concept(tx_notes, A_ID, backmatter=[f"- source:: {SRC_OWN}"])
-        _concept(tx_notes, B_ID, backmatter=[_link("supports", A_ID), f"- source:: {supporter_sources}"])
-        _concept(tx_notes, C_ID, backmatter=[_link("contradicts", A_ID), "- source:: https://z.example/contra"])
-        _concept(tx_notes, D_ID, backmatter=[_link("supports", A_ID[:-1]), "- source:: https://w.example/prefix"])
-        return [read_note(paths, file) for file in iter_note_files(paths)]
-
-    @pytest.mark.parametrize(
-        ("supporter_sources", "expected"),
-        [
-            (SRC_OWN, set()),
-            (SRC_OTHER, {SRC_OTHER}),
-            (f"{SRC_OTHER}, {SRC_MIRROR}", {SRC_OTHER, SRC_MIRROR}),
-            (f"{SRC_OWN}, {SRC_MIRROR}", {SRC_MIRROR}),
-        ],
-        ids=["own-source", "other-source", "two-sources", "own-plus-mirror"],
-    )
-    def test_supporter_sources_minus_own_sources(
-        self, paths: TiromexPaths, tx_notes: TxNoteBuilder, supporter_sources: str, expected: set[str]
-    ) -> None:
-        notes = self._notes(paths, tx_notes, supporter_sources)
-        [target] = [note for note in notes if note.path == f"notes/tiromex/{A_ID}.md"]
-
-        assert _corroboration(target, notes) == expected
-
-    def test_no_supporters_gives_an_empty_set(self, paths: TiromexPaths, tx_notes: TxNoteBuilder) -> None:
-        notes = self._notes(paths, tx_notes, SRC_OTHER)
-        [target] = [note for note in notes if note.path == f"notes/tiromex/{A_ID}.md"]
-
-        assert _corroboration(target, []) == set()
-        assert _corroboration(target, [target]) == set()
-
-
 @pytest.fixture
 def status_vault(tx_vault: TxVault, tx_notes: TxNoteBuilder) -> TxVault:
     """Write one index, run and plain note, four concept notes, two broken files and outside notes."""
@@ -509,7 +472,7 @@ class TestStatusOutput:
         assert _pairs(lines[3], "assent: ") == {"tentative": 2, "accepted": 1, "rejected": 1}
         assert lines[4] == "mean links/note: 0.75"
         assert lines[5] == "aporia notes: 1  open disagreement doubts: 3"
-        assert lines[6] == "prune candidates: 1 (deletion enabled)"
+        assert lines[6] == "prune candidates: 1 before backlink check (deletion enabled)"
         assert lines[7] == "git: tracked"
         assert lines[8] == "maintenance: last run 10d ago (fresh)"
         assert lines[8] == staleness_line(NOW, 14)[1]
@@ -530,7 +493,7 @@ class TestStatusOutput:
         assert meta["prune_candidates"] == 1
         assert meta["pruning_enabled"] is False
         assert meta["pending_sources"] == 0
-        assert result.output.splitlines()[6] == "prune candidates: 1 (deletion report-only)"
+        assert result.output.splitlines()[6] == "prune candidates: 1 before backlink check (deletion report-only)"
         assert result.output.splitlines()[8] == "maintenance: last run 10d ago (stale, window 7d)"
 
     def test_each_unparseable_file_becomes_one_warning(
@@ -559,7 +522,7 @@ class TestStatusOutput:
             "assent: (none)",
             "mean links/note: 0.0",
             "aporia notes: 0  open disagreement doubts: 0",
-            "prune candidates: 0 (deletion report-only)",
+            "prune candidates: 0 before backlink check (deletion report-only)",
             "git: NOT a git work tree",
             "maintenance: never run (stale)",
             "sources: no mirror roots configured",
@@ -660,7 +623,10 @@ class TestStatusPrune:
         result = CommandTxStatus(paths, prune_window_days=window, now=NOW).execute()
 
         assert result.metadata["prune_candidates"] == expected
-        assert result.output.splitlines()[6] == f"prune candidates: {expected} (deletion report-only)"
+        assert (
+            result.output.splitlines()[6]
+            == f"prune candidates: {expected} before backlink check (deletion report-only)"
+        )
         assert result.metadata["zettels"] == 9
         assert result.metadata["mean_links"] == 0.11
         assert result.metadata["aporia"] == 2
