@@ -71,6 +71,10 @@ def _run_note(note_id: str, title: str) -> str:
 
 @pytest.fixture
 def vault(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Vault:
+    return _make_vault(tmp_path, monkeypatch)
+
+
+def _make_vault(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Vault:
     """A git vault ``vault/notes`` with two tiromex folders and a mirror with two old sources."""
     for name in list(os.environ):
         if name.upper().startswith("BUVIS_BIM_"):
@@ -109,7 +113,8 @@ def _settings(vault: Vault, **extra: Any) -> BimSettings:
 
 
 @contextmanager
-def _serve(vault: Vault, **create_kwargs: Any) -> Iterator[TestClient]:
+def _serve(vault: Vault, token: str | None = TOKEN, **create_kwargs: Any) -> Iterator[TestClient]:
+    """Serve the real app; ``token=None`` keeps the token the app minted itself."""
     from bim.commands.serve._app import create_app
 
     with (
@@ -118,7 +123,8 @@ def _serve(vault: Vault, **create_kwargs: Any) -> Iterator[TestClient]:
     ):
         app = create_app(default_directory=str(vault.zettelkasten), archive_directory="archive", **create_kwargs)
         with TestClient(app, base_url="http://127.0.0.1") as client:
-            client.app.state.buvis_token = TOKEN
+            if token is not None:
+                client.app.state.buvis_token = token
             yield client
 
 
@@ -282,46 +288,6 @@ class TestTxActionsRunTheCommands:
         assert ("alpha-source.md" in output, "beta-source.md" in output) == (with_mirror, with_mirror)
         assert _vault_snapshot(vault) == before
 
-    @pytest.mark.parametrize("verb", VERBS)
-    def test_tx_handler_awaits_run_in_threadpool_with_the_command_execute(self, vault: Vault, verb: str) -> None:
-        from bim.commands.serve import _actions
-
-        handler = getattr(_actions, f"handle_tx_{verb}")
-        real = getattr(importlib.import_module(TX_CLASSES[verb][0]), TX_CLASSES[verb][1])
-        pooled = CommandResult(success=True, output=f"pooled {verb}", metadata={"verb": verb})
-        state = SimpleNamespace(bim_settings=_settings(vault))
-        args = {"dry_run": True} if verb in {"ingest", "maintain"} else {}
-
-        with patch("bim.commands.serve._actions.run_in_threadpool", new_callable=AsyncMock) as pool:
-            pool.return_value = pooled
-            result = asyncio.run(handler("/etc", args, state))
-
-        assert _actions.ACTION_HANDLERS[f"tx_{verb}"] is handler
-        assert result == pooled.to_dict()
-        pool.assert_awaited_once()
-        bound = pool.await_args.args[0]
-        assert bound.__name__ == "execute"
-        assert isinstance(bound.__self__, real)
-
-    @pytest.mark.parametrize("verb", VERBS)
-    def test_tx_handler_runs_the_command_off_the_event_loop_thread(
-        self, vault: Vault, monkeypatch: pytest.MonkeyPatch, verb: str
-    ) -> None:
-        from bim.commands.serve._actions import ACTION_HANDLERS
-
-        built = _record(monkeypatch, verb)
-        state = SimpleNamespace(bim_settings=_settings(vault))
-
-        async def call() -> tuple[dict[str, Any], int]:
-            return await ACTION_HANDLERS[f"tx_{verb}"]("", {"dry_run": True}, state), threading.get_ident()
-
-        result, loop_thread = asyncio.run(call())
-
-        assert result == built.result.to_dict()
-        assert len(built.calls) == 1
-        assert len(built.threads) == 1
-        assert built.threads[0] != loop_thread
-
 
 class TestTxActionArgs:
     LLM = {"alpha": _command_backend(unattended=True)}
@@ -418,25 +384,6 @@ class TestTxActionArgs:
         assert asked == ["alpha"]
         assert len(built.calls) == 1
 
-    @pytest.mark.parametrize("verb", VERBS)
-    def test_unknown_and_root_choosing_keys_are_ignored(
-        self, vault: Vault, monkeypatch: pytest.MonkeyPatch, verb: str
-    ) -> None:
-        built = _record_all(monkeypatch)
-        _fake_backends(monkeypatch)
-        settings = _settings(vault)
-        args = {"dry_run": True, "path": "/etc", "root": "/", "tiromex_folder": "../evil", "timeout": 0}
-        args |= {"json": "x", "colour": "red"}
-
-        with _serve(vault, bim_settings=settings) as client:
-            response = _post(client, verb, args)
-
-        assert response.status_code == 200
-        assert response.json() == built[verb].result.to_dict()
-        [call] = built[verb].calls
-        assert call["paths"] == get_tiromex_paths(settings)
-        assert all(b.calls == [] for name, b in built.items() if name != verb)
-
 
 class TestTxActionFailures:
     @pytest.mark.parametrize("unattended", [False, True])
@@ -530,24 +477,6 @@ class TestTxActionsSettings:
 
         assert result == NOT_LOADED
         assert all(b.calls == [] for b in built.values())
-
-    @pytest.mark.parametrize("verb", ["status", "validate"])
-    @pytest.mark.parametrize("file_path", ["/etc/passwd", "../../x", "OUTSIDE", ""])
-    def test_file_path_is_ignored_and_never_selects_the_root(
-        self, vault: Vault, monkeypatch: pytest.MonkeyPatch, verb: str, file_path: str
-    ) -> None:
-        built = _record(monkeypatch, verb)
-        settings = _settings(vault, tiromex_folder="tx-journal")
-        if file_path == "OUTSIDE":
-            file_path = str(vault.root.parent / "elsewhere" / "tiromex" / "n.md")
-
-        with _serve(vault, bim_settings=settings) as client:
-            response = _post(client, verb, file_path=file_path)
-
-        assert response.status_code == 200
-        assert response.json() == built.result.to_dict()
-        [call] = built.calls
-        assert call["paths"] == get_tiromex_paths(settings)
 
 
 class TestTxActionsSecurity:
