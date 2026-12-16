@@ -113,6 +113,10 @@ def _write_manifest(platform: str, artifact: str, rendered: str, binary: str, no
     atomic_write_text(path, json.dumps(payload, indent=2) + "\n")
 
 
+def _failure_detail(done: subprocess.CompletedProcess[str]) -> str:
+    return done.stderr.strip() or f"exit {done.returncode}"
+
+
 def _refusal(artifact: str, action: str) -> ScheduleResult:
     message = f"refusing to {action} {artifact}: bim tx does not own it or it was changed by hand"
     return ScheduleResult(success=False, message=message, artifact_path=artifact)
@@ -180,8 +184,8 @@ def _install_launchd(binary: str, hour: int, minute: int, path_env: str, now: dt
         _run(["launchctl", "bootout", f"{_domain()}/{LABEL}"], check=False)
     done = _run(["launchctl", "bootstrap", _domain(), str(plist)], check=False)
     if done.returncode != 0:
-        detail = done.stderr.strip() or f"exit {done.returncode}"
-        return ScheduleResult(False, f"wrote {plist} but launchctl bootstrap failed: {detail}", str(plist))
+        message = f"wrote {plist} but launchctl bootstrap failed: {_failure_detail(done)}"
+        return ScheduleResult(False, message, str(plist))
     return ScheduleResult(True, f"installed {LABEL} daily at {hour:02d}:{minute:02d} ({plist})", str(plist))
 
 
@@ -228,9 +232,14 @@ def _cron_log() -> Path:
     return tx_state_dir().parent / "tx.log"
 
 
-def _read_crontab() -> str:
+def _read_crontab() -> tuple[str, str | None]:
+    """Return the crontab text and a read error (``None`` on success); "no crontab" reads as empty."""
     done = _run(["crontab", "-l"], check=False)
-    return done.stdout if done.returncode == 0 else ""
+    if done.returncode == 0:
+        return done.stdout, None
+    if done.returncode == 1 and "no crontab" in done.stderr:
+        return "", None
+    return "", f"cannot read the crontab: {_failure_detail(done)}"
 
 
 def _split_block(crontab: str) -> tuple[str, str | None]:
@@ -248,15 +257,17 @@ def _split_block(crontab: str) -> tuple[str, str | None]:
 def _apply_crontab(text: str, message: str) -> ScheduleResult:
     done = _run(["crontab", "-"], check=False, input_text=text)
     if done.returncode != 0:
-        detail = done.stderr.strip() or f"exit {done.returncode}"
-        return ScheduleResult(False, f"crontab write failed: {detail}", _CRON_ARTIFACT)
+        return ScheduleResult(False, f"crontab write failed: {_failure_detail(done)}", _CRON_ARTIFACT)
     return ScheduleResult(True, message, _CRON_ARTIFACT)
 
 
 def _install_cron(binary: str, hour: int, minute: int, path_env: str, now: dt.datetime) -> ScheduleResult:
     log = _cron_log()
     rendered = render_cron_line(binary=binary, hour=hour, minute=minute, path_env=path_env, log_path=str(log))
-    rest, block = _split_block(_read_crontab())
+    crontab, error = _read_crontab()
+    if error is not None:
+        return ScheduleResult(False, error, _CRON_ARTIFACT)
+    rest, block = _split_block(crontab)
     if block is not None and block != rendered and not _owned(block.encode("utf-8")):
         return _refusal(_CRON_ARTIFACT, "overwrite")
     log.parent.mkdir(parents=True, exist_ok=True)
@@ -275,7 +286,7 @@ def _cron_time(block: str | None) -> str | None:
 
 
 def _status_cron(last_maintain: str | None) -> ScheduleInfo:
-    _, block = _split_block(_read_crontab())
+    _, block = _split_block(_read_crontab()[0])
     return _info(
         artifact=_CRON_ARTIFACT,
         current=block.encode("utf-8") if block is not None else None,
@@ -286,7 +297,10 @@ def _status_cron(last_maintain: str | None) -> ScheduleInfo:
 
 
 def _uninstall_cron() -> ScheduleResult:
-    rest, block = _split_block(_read_crontab())
+    crontab, error = _read_crontab()
+    if error is not None:
+        return ScheduleResult(False, error, _CRON_ARTIFACT)
+    rest, block = _split_block(crontab)
     if block is None:
         _manifest_path().unlink(missing_ok=True)
         return ScheduleResult(True, "no managed crontab block; nothing to remove", _CRON_ARTIFACT)
