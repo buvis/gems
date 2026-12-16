@@ -225,6 +225,7 @@ combine-as-imports = true
 "src/tools/bim/commands/tx/shared/staging.py" = ["PLR0913"]
 "src/tools/bim/commands/tx/shared/render.py" = ["PLR0913"]
 "src/tools/bim/commands/tx/shared/conflicts.py" = ["PLR0913"]
+"src/tools/bim/commands/tx/shared/prune.py" = ["PLR0913"]
 "src/tools/bim/commands/tx/prompts/__init__.py" = ["PLR0913"]
 "src/tools/bim/commands/tx/ingest.py" = ["PLR0913"]
 # Engram port (PRD 00174): parity forbids the code changes these rules ask for. sha1 is the git blob
