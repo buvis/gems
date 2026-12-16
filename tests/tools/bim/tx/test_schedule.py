@@ -1,0 +1,191 @@
+"""The pure launchd plist and cron fragment renderers for ``bim tx`` scheduling."""
+
+from __future__ import annotations
+
+import plistlib
+import shlex
+from typing import Any
+
+import pytest
+from bim.commands.tx.shared.schedule.cron import MANAGED_MARKER, render_cron_line
+from bim.commands.tx.shared.schedule.launchd import LABEL, render_plist, scheduled_command
+
+ODD_BINARY = "/opt/o'b tools/a&b/bim"
+ODD_BINARY_QUOTED = "'/opt/o'\"'\"'b tools/a&b/bim'"
+
+
+def _parse_plist(**overrides: Any) -> dict[str, Any]:
+    kwargs: dict[str, Any] = {
+        "binary": "/usr/local/bin/bim",
+        "hour": 3,
+        "minute": 30,
+        "path_env": "/usr/local/bin:/usr/bin",
+        "log_path": "/tmp/bim-tx.log",
+    }
+    kwargs.update(overrides)
+    return plistlib.loads(render_plist(**kwargs).encode("utf-8"))
+
+
+def _cron(**overrides: Any) -> str:
+    kwargs: dict[str, Any] = {
+        "binary": "/usr/local/bin/bim",
+        "hour": 5,
+        "minute": 15,
+        "path_env": "/usr/local/bin:/bin",
+        "log_path": "/var/log/bim-tx.log",
+    }
+    kwargs.update(overrides)
+    return render_cron_line(**kwargs)
+
+
+class TestSchedulePackage:
+    def test_schedule_package_exposes_both_renderer_modules(self) -> None:
+        from bim.commands.tx.shared import schedule
+        from bim.commands.tx.shared.schedule import cron, launchd
+
+        assert schedule.launchd is launchd
+        assert schedule.cron is cron
+        assert launchd.render_plist is render_plist
+        assert cron.render_cron_line is render_cron_line
+
+
+class TestLaunchdRender:
+    def test_render_label_is_the_bim_tx_namespace(self) -> None:
+        assert LABEL == "net.buvis.bim.tx"
+        assert _parse_plist()["Label"] == "net.buvis.bim.tx"
+
+    def test_render_scheduled_command_runs_ingest_then_maintain_with_semicolon(self) -> None:
+        assert scheduled_command("bim") == "bim tx ingest; bim tx maintain"
+        assert scheduled_command("/opt/bin/bim") == "/opt/bin/bim tx ingest; /opt/bin/bim tx maintain"
+        assert "&&" not in scheduled_command("bim")
+
+    def test_render_scheduled_command_quotes_odd_binary_in_both_commands(self) -> None:
+        assert scheduled_command("/opt/my bim") == "'/opt/my bim' tx ingest; '/opt/my bim' tx maintain"
+        assert scheduled_command(ODD_BINARY) == (f"{ODD_BINARY_QUOTED} tx ingest; {ODD_BINARY_QUOTED} tx maintain")
+        assert shlex.split(scheduled_command(ODD_BINARY)) == [ODD_BINARY, "tx", "ingest;", ODD_BINARY, "tx", "maintain"]
+
+    def test_render_plist_program_arguments_are_exactly_sh_c_command(self) -> None:
+        parsed = _parse_plist(binary="/usr/local/bin/bim")
+        assert parsed["ProgramArguments"] == [
+            "/bin/sh",
+            "-c",
+            "/usr/local/bin/bim tx ingest; /usr/local/bin/bim tx maintain",
+        ]
+        other = _parse_plist(binary="/opt/homebrew/bin/bim")
+        assert other["ProgramArguments"] == ["/bin/sh", "-c", scheduled_command("/opt/homebrew/bin/bim")]
+        assert other["ProgramArguments"][2] == "/opt/homebrew/bin/bim tx ingest; /opt/homebrew/bin/bim tx maintain"
+
+    def test_render_plist_quotes_and_escapes_odd_binary(self) -> None:
+        parsed = _parse_plist(binary=ODD_BINARY)
+        assert parsed["ProgramArguments"] == [
+            "/bin/sh",
+            "-c",
+            f"{ODD_BINARY_QUOTED} tx ingest; {ODD_BINARY_QUOTED} tx maintain",
+        ]
+
+    def test_render_plist_carries_schedule_log_and_path_values(self) -> None:
+        first = _parse_plist(hour=3, minute=30, path_env="/usr/local/bin:/usr/bin", log_path="/tmp/a.log")
+        assert first["StartCalendarInterval"] == {"Hour": 3, "Minute": 30}
+        assert first["StandardOutPath"] == "/tmp/a.log"
+        assert first["StandardErrorPath"] == "/tmp/a.log"
+        assert first["EnvironmentVariables"]["PATH"] == "/usr/local/bin:/usr/bin"
+
+        second = _parse_plist(hour=17, minute=4, path_env="/opt/x & y/bin", log_path="/var/log/b <tx>.log")
+        assert second["StartCalendarInterval"] == {"Hour": 17, "Minute": 4}
+        assert second["StandardOutPath"] == "/var/log/b <tx>.log"
+        assert second["StandardErrorPath"] == "/var/log/b <tx>.log"
+        assert second["EnvironmentVariables"]["PATH"] == "/opt/x & y/bin"
+
+    @pytest.mark.parametrize(("hour", "minute"), [(0, 0), (23, 59), (0, 59), (23, 0)])
+    def test_render_plist_accepts_boundary_hour_and_minute(self, hour: int, minute: int) -> None:
+        parsed = _parse_plist(hour=hour, minute=minute)
+        assert parsed["StartCalendarInterval"] == {"Hour": hour, "Minute": minute}
+
+    @pytest.mark.parametrize(("hour", "minute"), [(24, 0), (-1, 0), (0, 60), (0, -1)])
+    def test_render_plist_rejects_out_of_range_hour_or_minute(self, hour: int, minute: int) -> None:
+        with pytest.raises(ValueError):
+            _parse_plist(hour=hour, minute=minute)
+
+
+class TestCronRender:
+    def test_render_cron_marker_constant_is_exact(self) -> None:
+        assert MANAGED_MARKER == "# bim-tx-managed"
+
+    def test_render_cron_fragment_is_three_lines_with_trailing_newline(self) -> None:
+        fragment = _cron()
+        assert fragment.endswith("\n")
+        assert not fragment.endswith("\n\n")
+        lines = fragment.split("\n")
+        assert len(lines) == 4
+        assert lines[3] == ""
+        assert lines[0] == "# bim-tx-managed begin"
+        assert lines[2] == "# bim-tx-managed end"
+        assert lines[0].startswith(MANAGED_MARKER)
+        assert lines[2].startswith(MANAGED_MARKER)
+        assert "bim-tx-managed" not in lines[1]
+
+    def test_render_cron_entry_exact_text(self) -> None:
+        entry = _cron().split("\n")[1]
+        assert entry == (
+            "15 5 * * * PATH=/usr/local/bin:/bin /usr/local/bin/bim tx ingest; "
+            "PATH=/usr/local/bin:/bin /usr/local/bin/bim tx maintain >> /var/log/bim-tx.log 2>&1"
+        )
+        assert "&&" not in entry
+
+    def test_render_cron_entry_tracks_each_argument(self) -> None:
+        entry = _cron(
+            binary="/opt/homebrew/bin/bim",
+            hour=23,
+            minute=7,
+            path_env="/opt/homebrew/bin:/usr/bin:/bin",
+            log_path="/home/u/.local/state/tx.log",
+        ).split("\n")[1]
+        assert entry == (
+            "7 23 * * * PATH=/opt/homebrew/bin:/usr/bin:/bin /opt/homebrew/bin/bim tx ingest; "
+            "PATH=/opt/homebrew/bin:/usr/bin:/bin /opt/homebrew/bin/bim tx maintain "
+            ">> /home/u/.local/state/tx.log 2>&1"
+        )
+
+    @pytest.mark.parametrize(
+        ("hour", "minute", "prefix"),
+        [(0, 0, "0 0 * * * "), (23, 59, "59 23 * * * "), (9, 5, "5 9 * * * "), (0, 59, "59 0 * * * ")],
+    )
+    def test_render_cron_fields_are_minute_first_and_unpadded(self, hour: int, minute: int, prefix: str) -> None:
+        entry = _cron(hour=hour, minute=minute).split("\n")[1]
+        assert entry.startswith(prefix + "PATH=")
+
+    def test_render_cron_quotes_binary_path_and_log_with_spaces(self) -> None:
+        entry = _cron(
+            binary="/opt/my tools/bim",
+            path_env="/opt/my tools:/usr/bin",
+            log_path="/var/log/bim tx.log",
+        ).split("\n")[1]
+        assert entry == (
+            "15 5 * * * PATH='/opt/my tools:/usr/bin' '/opt/my tools/bim' tx ingest; "
+            "PATH='/opt/my tools:/usr/bin' '/opt/my tools/bim' tx maintain >> '/var/log/bim tx.log' 2>&1"
+        )
+
+    def test_render_cron_quotes_shell_metacharacters_in_binary(self) -> None:
+        entry = _cron(binary=ODD_BINARY).split("\n")[1]
+        assert entry == (
+            f"15 5 * * * PATH=/usr/local/bin:/bin {ODD_BINARY_QUOTED} tx ingest; "
+            f"PATH=/usr/local/bin:/bin {ODD_BINARY_QUOTED} tx maintain >> /var/log/bim-tx.log 2>&1"
+        )
+
+    @pytest.mark.parametrize(
+        "overrides",
+        [
+            {"binary": "/opt/50%/bim"},
+            {"path_env": "/usr/bin:/opt/%bin"},
+            {"log_path": "/var/log/tx-%d.log"},
+        ],
+        ids=["binary", "path_env", "log_path"],
+    )
+    def test_render_cron_refuses_percent_sign(self, overrides: dict[str, str]) -> None:
+        with pytest.raises(ValueError):
+            _cron(**overrides)
+
+    @pytest.mark.parametrize(("hour", "minute"), [(24, 0), (-1, 0), (0, 60), (0, -1)])
+    def test_render_cron_rejects_out_of_range_hour_or_minute(self, hour: int, minute: int) -> None:
+        with pytest.raises(ValueError):
+            _cron(hour=hour, minute=minute)
