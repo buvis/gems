@@ -52,6 +52,18 @@
       "file": "src/tools/bim/commands/import_note/import_note.py:54",
       "reason": "deferred by review-close; owned by plan step 14",
       "prd": "00264-bim-unreadable-note-remaining-read-sites-v1.md"
+    },
+    {
+      "type": "review-single-voice-tail",
+      "issue": "Rust tests do not pin the falsy-scalar empty-map rule (0, 0.0, false, empty string, []) or the non-mapping kind names; yaml_to_map labels integer blocks float (src/rust/src/parser/malformed_tests.rs, front_matter.rs:222). Raised by Alice (R4, R3) and Bob (R5). Single-voice rows are not swept.",
+      "severity": "medium",
+      "prd": "00265-bim-malformed-front-matter-note-rewritten-v1.md"
+    },
+    {
+      "type": "review-single-voice-tail",
+      "issue": "CHANGELOG.md:40 says malformed notes were rewritten by delete; bim delete removed them. Say rewritten or deleted and limit the parity claim to inputs both YAML engines reject (Alice R11, Bob R17).",
+      "severity": "low",
+      "prd": "00265-bim-malformed-front-matter-note-rewritten-v1.md"
     }
   ]
 }

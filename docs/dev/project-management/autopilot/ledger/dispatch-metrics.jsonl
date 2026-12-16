@@ -2628,3 +2628,10 @@
 {"id":"00b60009","ended_at":1797204815,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
 {"id":"179bd32f","ended_at":1797204815,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
 {"kind":"handoff","site":"build","edge":"leave","at":1797204815,"phase":"review","prd":"00265-bim-malformed-front-matter-note-rewritten-v1.md"}
+{"id":"127179d3","kind":"bob","task":"review-c1-00265","queued_at":1797457555,"prompt_bytes":13486}
+{"id":"8b27d1af","kind":"carl","task":"review-c1-00265","queued_at":1797457555,"prompt_bytes":6630}
+{"id":"8b27d1af","ended_at":1797457595,"elapsed_s":40,"outcome":"error","detail":"exit 1: copilot model gemini-3.8-flash not available"}
+{"id":"127179d3","ended_at":1797457642,"elapsed_s":87,"outcome":"ok","detail":null}
+{"id":"127179d3","ended_at":1797457801,"elapsed_s":246,"outcome":"ok","detail":null}
+{"id":"8b27d1af","ended_at":1797457801,"elapsed_s":246,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1797458135,"phase":"done","prd":"00265-bim-malformed-front-matter-note-rewritten-v1.md"}
