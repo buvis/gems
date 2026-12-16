@@ -44,6 +44,7 @@ class FakeHost:
         self.crontab: str | None = None
         self.loaded = False
         self.crash_on: str | None = None
+        self.read_failure: tuple[int, str] | None = None
 
     def run(self, args: Any, *, check: bool, input_text: str | None = None) -> subprocess.CompletedProcess[str]:
         argv = [str(a) for a in args]
@@ -53,30 +54,37 @@ class FakeHost:
             raise HostCrash(f"crashed during {argv}")
         if self.crash_on == "crontab-write" and is_crontab_write:
             raise HostCrash(f"crashed during {argv}")
-        rc, out = self._dispatch(argv, input_text)
+        rc, out, err = self._dispatch(argv, input_text)
         if check and rc != 0:
-            raise subprocess.CalledProcessError(rc, argv, out, "failed")
-        return subprocess.CompletedProcess(args=argv, returncode=rc, stdout=out, stderr="" if rc == 0 else "failed")
+            raise subprocess.CalledProcessError(rc, argv, out, err)
+        return subprocess.CompletedProcess(args=argv, returncode=rc, stdout=out, stderr=err)
 
-    def _dispatch(self, argv: list[str], input_text: str | None) -> tuple[int, str]:
+    def _dispatch(self, argv: list[str], input_text: str | None) -> tuple[int, str, str]:
         if argv[0] == "crontab":
-            if input_text is not None:
-                self.crontab = input_text
-                return 0, ""
-            if "-r" in argv:
-                self.crontab = None
-                return 0, ""
-            return (1, "") if self.crontab is None else (0, self.crontab)
+            return self._crontab(argv, input_text)
         if argv[0] == "launchctl":
             if argv[1] == "bootstrap":
                 self.loaded = True
             elif argv[1] == "bootout":
                 was_loaded, self.loaded = self.loaded, False
-                return (0 if was_loaded else 3), ""
+                return (0, "", "") if was_loaded else (3, "", "No such process")
             elif argv[1] == "print":
-                return (0 if self.loaded else 113), ""
-            return 0, ""
+                return (0, "", "") if self.loaded else (113, "", "Could not find service")
+            return 0, "", ""
         raise AssertionError(f"unexpected command {argv}")
+
+    def _crontab(self, argv: list[str], input_text: str | None) -> tuple[int, str, str]:
+        if input_text is not None:
+            self.crontab = input_text
+            return 0, "", ""
+        if "-r" in argv:
+            self.crontab = None
+            return 0, "", ""
+        if self.read_failure is not None:
+            return self.read_failure[0], "", self.read_failure[1]
+        if self.crontab is None:
+            return 1, "", "no crontab for tester\n"
+        return 0, self.crontab, ""
 
     def text(self) -> str:
         """Return the current crontab, failing when none is installed."""
@@ -498,6 +506,47 @@ class TestOwnershipLinux:
         assert res.success is True
         assert _begin_count(linux) == 1
         assert installer.status().hash_matches is True
+
+
+CRONTAB_READ_FAILURES = [
+    pytest.param((1, "crontab: permission denied\n"), id="rc1-permission-denied"),
+    pytest.param((2, ""), id="rc2-empty-stderr"),
+    pytest.param((127, "crontab: command not found\n"), id="rc127-missing-binary"),
+]
+
+
+class TestCrontabReadFailureLinux:
+    @pytest.mark.parametrize("failure", CRONTAB_READ_FAILURES)
+    def test_install_refuses_when_crontab_read_fails(self, failure: tuple[int, str], linux: FakeHost) -> None:
+        linux.crontab = USER_CRONTAB
+        linux.read_failure = failure
+
+        res = installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+
+        assert res.success is False
+        assert "crontab" in res.message.lower()
+        assert linux.crontab == USER_CRONTAB
+        assert linux.crontab_writes() == 0
+        assert not _manifest_path().exists()
+
+    @pytest.mark.parametrize("failure", CRONTAB_READ_FAILURES)
+    def test_install_then_uninstall_refuses_when_crontab_read_fails(
+        self, failure: tuple[int, str], linux: FakeHost
+    ) -> None:
+        linux.crontab = USER_CRONTAB
+        installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+        installed_crontab = linux.text()
+        manifest_before = _manifest_path().read_bytes()
+        linux.calls.clear()
+        linux.read_failure = failure
+
+        res = installer.uninstall()
+
+        assert res.success is False
+        assert "crontab" in res.message.lower()
+        assert linux.crontab == installed_crontab
+        assert linux.crontab_writes() == 0
+        assert _manifest_path().read_bytes() == manifest_before
 
 
 class TestUnsupportedPlatform:
