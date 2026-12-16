@@ -597,8 +597,12 @@ class TestMalformedFrontMatterParity:
         note = tmp_path / "note.md"
         note.write_text(content, encoding="utf-8")
 
-        ZettelFileParser.from_file(note)
-        parse_file(str(note))
+        py_data = ZettelFileParser.from_file(note)
+        rust_raw = parse_file(str(note))
+
+        # An empty block is not an error and must not eat the note body.
+        assert [body for _, body in py_data.sections] == ["\nBody.\n"]
+        assert [body for _, body in rust_raw["sections"]] == ["\nBody.\n"]
 
     def test_accepts_valid_front_matter_and_reads_title_in_both_parsers(self, tmp_path: Path):
         note = tmp_path / "b.md"
