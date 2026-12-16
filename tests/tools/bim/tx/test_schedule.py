@@ -12,6 +12,22 @@ from bim.commands.tx.shared.schedule.launchd import LABEL, render_plist, schedul
 
 ODD_BINARY = "/opt/o'b tools/a&b/bim"
 ODD_BINARY_QUOTED = "'/opt/o'\"'\"'b tools/a&b/bim'"
+METACHAR_BINARIES = [
+    "/opt/$HOME/bim",
+    "/opt/a;b/bim",
+    "/opt/`id`/bim",
+    "/opt/a|b/bim",
+    "/opt/*/bim",
+    "/opt/(x)/bim",
+]
+PLIST_KEYS = {
+    "Label",
+    "ProgramArguments",
+    "EnvironmentVariables",
+    "StartCalendarInterval",
+    "StandardOutPath",
+    "StandardErrorPath",
+}
 
 
 def _parse_plist(**overrides: Any) -> dict[str, Any]:
@@ -96,6 +112,33 @@ class TestLaunchdRender:
         assert second["StandardErrorPath"] == "/var/log/b <tx>.log"
         assert second["EnvironmentVariables"]["PATH"] == "/opt/x & y/bin"
 
+    @pytest.mark.parametrize("binary", METACHAR_BINARIES)
+    def test_render_scheduled_command_and_plist_quote_shell_metacharacters(self, binary: str) -> None:
+        q = shlex.quote(binary)
+        assert q != binary
+        expected = f"{q} tx ingest; {q} tx maintain"
+        assert scheduled_command(binary) == expected
+        assert shlex.split(scheduled_command(binary))[0] == binary
+        assert _parse_plist(binary=binary)["ProgramArguments"] == ["/bin/sh", "-c", expected]
+
+    def test_render_plist_has_only_the_contract_keys(self) -> None:
+        for path_env in ("/usr/local/bin:/usr/bin", "/opt/bin"):
+            parsed = _parse_plist(path_env=path_env)
+            assert set(parsed) - {"RunAtLoad"} == PLIST_KEYS
+            assert parsed.get("RunAtLoad", False) is False
+            assert "KeepAlive" not in parsed
+            assert parsed["EnvironmentVariables"] == {"PATH": path_env}
+            assert set(parsed["StartCalendarInterval"]) == {"Hour", "Minute"}
+
+    def test_render_plist_hour_and_minute_are_plist_integers(self) -> None:
+        xml = render_plist(binary="/usr/local/bin/bim", hour=3, minute=30, path_env="/bin", log_path="/tmp/l.log")
+        interval = plistlib.loads(xml.encode("utf-8"))["StartCalendarInterval"]
+        assert type(interval["Hour"]) is int
+        assert type(interval["Minute"]) is int
+        assert "<integer>3</integer>" in xml
+        assert "<integer>30</integer>" in xml
+        assert "<real>" not in xml
+
     @pytest.mark.parametrize(("hour", "minute"), [(0, 0), (23, 59), (0, 59), (23, 0)])
     def test_render_plist_accepts_boundary_hour_and_minute(self, hour: int, minute: int) -> None:
         parsed = _parse_plist(hour=hour, minute=minute)
@@ -172,18 +215,37 @@ class TestCronRender:
             f"PATH=/usr/local/bin:/bin {ODD_BINARY_QUOTED} tx maintain >> /var/log/bim-tx.log 2>&1"
         )
 
+    @pytest.mark.parametrize("binary", METACHAR_BINARIES)
+    def test_render_cron_quotes_shell_metacharacters_in_every_binary(self, binary: str) -> None:
+        q = shlex.quote(binary)
+        assert q != binary
+        entry = _cron(binary=binary).split("\n")[1]
+        assert entry == (
+            f"15 5 * * * PATH=/usr/local/bin:/bin {q} tx ingest; "
+            f"PATH=/usr/local/bin:/bin {q} tx maintain >> /var/log/bim-tx.log 2>&1"
+        )
+
     @pytest.mark.parametrize(
-        "overrides",
-        [
-            {"binary": "/opt/50%/bim"},
-            {"path_env": "/usr/bin:/opt/%bin"},
-            {"log_path": "/var/log/tx-%d.log"},
-        ],
-        ids=["binary", "path_env", "log_path"],
+        ("path_env", "log_path"),
+        [("/opt/a;b:/usr/bin", "/var/log/$USER.log"), ("/opt/$X/bin:/bin", "/var/log/a;rm.log")],
     )
-    def test_render_cron_refuses_percent_sign(self, overrides: dict[str, str]) -> None:
+    def test_render_cron_quotes_metacharacters_in_path_and_log(self, path_env: str, log_path: str) -> None:
+        qp, ql = shlex.quote(path_env), shlex.quote(log_path)
+        assert qp != path_env
+        assert ql != log_path
+        entry = _cron(path_env=path_env, log_path=log_path).split("\n")[1]
+        assert entry == (
+            f"15 5 * * * PATH={qp} /usr/local/bin/bim tx ingest; PATH={qp} /usr/local/bin/bim tx maintain >> {ql} 2>&1"
+        )
+
+    @pytest.mark.parametrize("field", ["binary", "path_env", "log_path"])
+    @pytest.mark.parametrize(
+        "value", ["/opt/50%/x", "/opt/x%", "%/opt/x", "%"], ids=["middle", "end", "start", "alone"]
+    )
+    def test_render_cron_refuses_percent_sign(self, field: str, value: str) -> None:
         with pytest.raises(ValueError):
-            _cron(**overrides)
+            _cron(**{field: value})
+        assert _cron(**{field: value.replace("%", "p")}).count("\n") == 3
 
     @pytest.mark.parametrize(("hour", "minute"), [(24, 0), (-1, 0), (0, 60), (0, -1)])
     def test_render_cron_rejects_out_of_range_hour_or_minute(self, hour: int, minute: int) -> None:
