@@ -1,0 +1,340 @@
+"""Install, report and remove the daily ``bim tx`` schedule: launchd on macOS, cron on Linux.
+
+macOS writes ``~/Library/LaunchAgents/net.buvis.bim.tx.plist`` and bootstraps it
+into ``gui/<uid>``; Linux keeps one marker-delimited block in the user's crontab.
+``tx_state_dir() / "schedule.json"`` records the artifact and the sha256 of its
+rendered content, written before the artifact so a crash in between leaves an
+owned, re-installable artifact. An artifact that is unowned or changed by hand
+is never overwritten or removed, unless it equals the fresh render.
+
+Every subprocess call (``launchctl``, ``crontab``) goes through :func:`_run`.
+The platform is read from ``sys.platform`` at call time; any platform other than
+``darwin`` or ``linux`` raises :class:`UnsupportedPlatformError` before any work.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from buvis.pybase.filesystem import atomic_write_text
+
+from bim.commands.tx.shared.paths import tx_state_dir
+from bim.commands.tx.shared.schedule.cron import MANAGED_MARKER, render_cron_line
+from bim.commands.tx.shared.schedule.launchd import LABEL, render_plist
+
+__all__ = ["ScheduleInfo", "ScheduleResult", "UnsupportedPlatformError", "install", "status", "uninstall"]
+
+_BEGIN = f"{MANAGED_MARKER} begin"
+_END = f"{MANAGED_MARKER} end"
+_CRON_ARTIFACT = f"crontab ({MANAGED_MARKER} block)"
+
+
+class UnsupportedPlatformError(RuntimeError):
+    """Raised on a platform with neither launchd nor cron support."""
+
+
+@dataclass(frozen=True, slots=True)
+class ScheduleResult:
+    """What one install or uninstall did."""
+
+    success: bool
+    message: str
+    artifact_path: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class ScheduleInfo:
+    """What ``status`` found."""
+
+    installed: bool
+    message: str
+    artifact_path: str | None
+    present_on_disk: bool
+    hash_matches: bool
+    loaded: bool
+    scheduled_time: str | None
+    last_maintain: str | None
+
+
+def _run(args: list[str], *, check: bool, input_text: str | None = None) -> subprocess.CompletedProcess[str]:
+    """Run one ``launchctl`` or ``crontab`` command: the only subprocess call site."""
+    return subprocess.run(args, capture_output=True, text=True, input=input_text, check=check)
+
+
+def _platform() -> str:
+    if sys.platform in ("darwin", "linux"):
+        return sys.platform
+    msg = f"no supported scheduler on platform {sys.platform!r}: bim tx schedule needs macOS launchd or Linux cron"
+    raise UnsupportedPlatformError(msg)
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _manifest_path() -> Path:
+    return tx_state_dir() / "schedule.json"
+
+
+def _load_manifest() -> dict[str, Any] | None:
+    try:
+        data = json.loads(_manifest_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _owned(current: bytes) -> bool:
+    """Return whether the manifest records ``current`` as the installed artifact."""
+    manifest = _load_manifest()
+    return manifest is not None and manifest.get("sha256") == _sha(current)
+
+
+def _write_manifest(platform: str, artifact: str, rendered: str, binary: str, now: dt.datetime) -> None:
+    payload = {
+        "version": 1,
+        "platform": platform,
+        "artifact": artifact,
+        "sha256": _sha(rendered.encode("utf-8")),
+        "binary": binary,
+        "installed_at": now.isoformat(),
+    }
+    path = _manifest_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write_text(path, json.dumps(payload, indent=2) + "\n")
+
+
+def _refusal(artifact: str, action: str) -> ScheduleResult:
+    message = f"refusing to {action} {artifact}: bim tx does not own it or it was changed by hand"
+    return ScheduleResult(success=False, message=message, artifact_path=artifact)
+
+
+def _status_message(*, installed: bool, present: bool, matches: bool, loaded: bool) -> str:
+    if not installed:
+        return "schedule artifact present but not owned by bim tx" if present else "no schedule installed"
+    if not present:
+        return "schedule recorded but its artifact is missing"
+    if not matches:
+        return "schedule artifact was changed by hand since install"
+    return "schedule installed and loaded" if loaded else "schedule installed but not loaded"
+
+
+def _info(
+    *, artifact: str, current: bytes | None, loaded: bool, scheduled_time: str | None, last_maintain: str | None
+) -> ScheduleInfo:
+    installed = _load_manifest() is not None
+    present = current is not None
+    matches = current is not None and _owned(current)
+    return ScheduleInfo(
+        installed=installed,
+        message=_status_message(installed=installed, present=present, matches=matches, loaded=loaded),
+        artifact_path=artifact,
+        present_on_disk=present,
+        hash_matches=matches,
+        loaded=loaded,
+        scheduled_time=scheduled_time,
+        last_maintain=last_maintain,
+    )
+
+
+# --- macOS launchd -----------------------------------------------------------
+
+
+def _plist_path() -> Path:
+    return Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
+
+
+def _mac_log() -> Path:
+    return Path.home() / "Library" / "Logs" / "bim" / "tx.log"
+
+
+def _domain() -> str:
+    return f"gui/{os.getuid()}"
+
+
+def _launchd_loaded() -> bool:
+    return _run(["launchctl", "print", f"{_domain()}/{LABEL}"], check=False).returncode == 0
+
+
+def _install_launchd(binary: str, hour: int, minute: int, path_env: str, now: dt.datetime) -> ScheduleResult:
+    plist = _plist_path()
+    rendered = render_plist(binary=binary, hour=hour, minute=minute, path_env=path_env, log_path=str(_mac_log()))
+    if plist.exists():
+        current = plist.read_bytes()
+        if current != rendered.encode("utf-8") and not _owned(current):
+            return _refusal(str(plist), "overwrite")
+    _mac_log().parent.mkdir(parents=True, exist_ok=True)
+    _write_manifest("darwin", str(plist), rendered, binary, now)
+    plist.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write_text(plist, rendered)
+    if _launchd_loaded():
+        _run(["launchctl", "bootout", f"{_domain()}/{LABEL}"], check=False)
+    done = _run(["launchctl", "bootstrap", _domain(), str(plist)], check=False)
+    if done.returncode != 0:
+        detail = done.stderr.strip() or f"exit {done.returncode}"
+        return ScheduleResult(False, f"wrote {plist} but launchctl bootstrap failed: {detail}", str(plist))
+    return ScheduleResult(True, f"installed {LABEL} daily at {hour:02d}:{minute:02d} ({plist})", str(plist))
+
+
+def _plist_time(current: bytes | None) -> str | None:
+    if current is None:
+        return None
+    text = current.decode("utf-8", errors="replace")
+    hour = re.search(r"<key>Hour</key>\s*<integer>(\d+)</integer>", text)
+    minute = re.search(r"<key>Minute</key>\s*<integer>(\d+)</integer>", text)
+    if hour is None or minute is None:
+        return None
+    return f"{int(hour.group(1)):02d}:{int(minute.group(1)):02d}"
+
+
+def _status_launchd(last_maintain: str | None) -> ScheduleInfo:
+    plist = _plist_path()
+    current = plist.read_bytes() if plist.is_file() else None
+    return _info(
+        artifact=str(plist),
+        current=current,
+        loaded=_launchd_loaded(),
+        scheduled_time=_plist_time(current),
+        last_maintain=last_maintain,
+    )
+
+
+def _uninstall_launchd() -> ScheduleResult:
+    plist = _plist_path()
+    if not plist.exists():
+        _manifest_path().unlink(missing_ok=True)
+        return ScheduleResult(True, f"no schedule at {plist}; nothing to remove", str(plist))
+    if not _owned(plist.read_bytes()):
+        return _refusal(str(plist), "remove")
+    _run(["launchctl", "bootout", f"{_domain()}/{LABEL}"], check=False)
+    plist.unlink()
+    _manifest_path().unlink(missing_ok=True)
+    return ScheduleResult(True, f"removed {LABEL} ({plist})", str(plist))
+
+
+# --- Linux cron --------------------------------------------------------------
+
+
+def _cron_log() -> Path:
+    return tx_state_dir().parent / "tx.log"
+
+
+def _read_crontab() -> str:
+    done = _run(["crontab", "-l"], check=False)
+    return done.stdout if done.returncode == 0 else ""
+
+
+def _split_block(crontab: str) -> tuple[str, str | None]:
+    """Return the crontab without its managed block, and the block (``None`` when absent)."""
+    lines = crontab.splitlines(keepends=True)
+    bare = [line.rstrip("\r\n") for line in lines]
+    if _BEGIN not in bare or _END not in bare[bare.index(_BEGIN) :]:
+        return crontab, None
+    start = bare.index(_BEGIN)
+    end = bare.index(_END, start)
+    block = "\n".join(bare[start : end + 1]) + "\n"
+    return "".join(lines[:start] + lines[end + 1 :]), block
+
+
+def _apply_crontab(text: str, message: str) -> ScheduleResult:
+    done = _run(["crontab", "-"], check=False, input_text=text)
+    if done.returncode != 0:
+        detail = done.stderr.strip() or f"exit {done.returncode}"
+        return ScheduleResult(False, f"crontab write failed: {detail}", _CRON_ARTIFACT)
+    return ScheduleResult(True, message, _CRON_ARTIFACT)
+
+
+def _install_cron(binary: str, hour: int, minute: int, path_env: str, now: dt.datetime) -> ScheduleResult:
+    log = _cron_log()
+    rendered = render_cron_line(binary=binary, hour=hour, minute=minute, path_env=path_env, log_path=str(log))
+    rest, block = _split_block(_read_crontab())
+    if block is not None and block != rendered and not _owned(block.encode("utf-8")):
+        return _refusal(_CRON_ARTIFACT, "overwrite")
+    log.parent.mkdir(parents=True, exist_ok=True)
+    _write_manifest("linux", _CRON_ARTIFACT, rendered, binary, now)
+    if rest and not rest.endswith("\n"):
+        rest += "\n"
+    return _apply_crontab(rest + rendered, f"installed crontab entry daily at {hour:02d}:{minute:02d}")
+
+
+def _cron_time(block: str | None) -> str | None:
+    for line in (block or "").splitlines():
+        fields = line.split()
+        if len(fields) >= 2 and fields[0].isdigit() and fields[1].isdigit():
+            return f"{int(fields[1]):02d}:{int(fields[0]):02d}"
+    return None
+
+
+def _status_cron(last_maintain: str | None) -> ScheduleInfo:
+    _, block = _split_block(_read_crontab())
+    return _info(
+        artifact=_CRON_ARTIFACT,
+        current=block.encode("utf-8") if block is not None else None,
+        loaded=block is not None,
+        scheduled_time=_cron_time(block),
+        last_maintain=last_maintain,
+    )
+
+
+def _uninstall_cron() -> ScheduleResult:
+    rest, block = _split_block(_read_crontab())
+    if block is None:
+        _manifest_path().unlink(missing_ok=True)
+        return ScheduleResult(True, "no managed crontab block; nothing to remove", _CRON_ARTIFACT)
+    if not _owned(block.encode("utf-8")):
+        return _refusal(_CRON_ARTIFACT, "remove")
+    result = _apply_crontab(rest, "removed the managed crontab block")
+    if result.success:
+        _manifest_path().unlink(missing_ok=True)
+    return result
+
+
+# --- Public API --------------------------------------------------------------
+
+
+def install(
+    *, binary: str, hour: int, minute: int, path_env: str | None = None, now: dt.datetime | None = None
+) -> ScheduleResult:
+    """Install or re-install the daily schedule for ``binary`` at ``hour:minute``.
+
+    Raises:
+        UnsupportedPlatformError: On a platform other than macOS or Linux.
+        OSError: When writing the manifest or the artifact fails.
+    """
+    platform = _platform()
+    env = path_env if path_env is not None else os.environ.get("PATH", "")
+    stamp = now if now is not None else dt.datetime.now().astimezone()
+    if platform == "darwin":
+        return _install_launchd(binary, hour, minute, env, stamp)
+    return _install_cron(binary, hour, minute, env, stamp)
+
+
+def status(*, last_maintain: str | None = None) -> ScheduleInfo:
+    """Report the schedule; ``last_maintain`` is passed through.
+
+    Raises:
+        UnsupportedPlatformError: On a platform other than macOS or Linux.
+    """
+    if _platform() == "darwin":
+        return _status_launchd(last_maintain)
+    return _status_cron(last_maintain)
+
+
+def uninstall() -> ScheduleResult:
+    """Remove an owned, unmodified schedule artifact; refuse anything else.
+
+    Raises:
+        UnsupportedPlatformError: On a platform other than macOS or Linux.
+    """
+    if _platform() == "darwin":
+        return _uninstall_launchd()
+    return _uninstall_cron()
