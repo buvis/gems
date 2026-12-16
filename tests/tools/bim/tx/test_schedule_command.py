@@ -104,7 +104,23 @@ def _bim_symlink(tmp_path: Path) -> tuple[Path, Path]:
 
 
 class TestScheduleCommandInstall:
-    @pytest.mark.parametrize("at", ["25:00", "3:60", "3am", "", "24:00", "12:5x"])
+    @pytest.mark.parametrize(
+        "at",
+        [
+            "25:00",
+            "3:60",
+            "3am",
+            "",
+            "24:00",
+            "12:5x",
+            "+3:-0",
+            " 3:05",
+            "3:5",
+            "03:5",
+            chr(0x0660) + chr(0x0663) + ":" + chr(0x0660) + chr(0x0660),
+            "03:00 ",
+        ],
+    )
     def test_schedule_command_rejects_malformed_at(self, at: str, host: FakeHost) -> None:
         res = _install(at=at)
 
@@ -176,17 +192,31 @@ class TestScheduleCommandResolveBinary:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         real, link = _bim_symlink(tmp_path)
-        asked: list[str] = []
+        asked: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = []
 
         def fake_which(name: str, *args: Any, **kwargs: Any) -> str | None:
-            asked.append(name)
+            asked.append((name, args, kwargs))
             return str(link) if name == "bim" else None
 
         monkeypatch.setattr(shutil, "which", fake_which)
         monkeypatch.setattr(sys, "argv", ["/somewhere/else/bim", "tx"])
 
         assert resolve_binary() == str(real)
-        assert asked == ["bim"]
+        assert asked == [("bim", (), {})]
+
+    def test_schedule_command_resolve_binary_searches_the_users_path(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        real, link = _bim_symlink(tmp_path)
+        real.chmod(0o755)
+        decoy = tmp_path.resolve() / "decoy"
+        decoy.mkdir()
+        (decoy / "bim").write_text("#!/bin/sh\n", encoding="utf-8")
+        (decoy / "bim").chmod(0o644)
+        monkeypatch.setenv("PATH", f"{tmp_path.resolve() / 'empty'}:{decoy}:{link.parent}")
+        monkeypatch.setattr(sys, "argv", ["/somewhere/else/bim", "tx"])
+
+        assert resolve_binary() == str(real)
 
     def test_schedule_command_resolve_binary_falls_back_to_absolute_argv0(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

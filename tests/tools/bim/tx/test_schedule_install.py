@@ -192,6 +192,17 @@ class TestInstallDarwin:
         assert manifest["binary"] == BIN2
         assert manifest["installed_at"] == NOW2.isoformat()
 
+    def test_install_without_now_stamps_aware_current_time(self, darwin: FakeHost) -> None:
+        before = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+
+        res = installer.install(binary=BIN, hour=3, minute=0, path_env="/bin")
+
+        after = dt.datetime.now(dt.timezone.utc)
+        assert res.success is True
+        stamped = dt.datetime.fromisoformat(_manifest()["installed_at"])
+        assert stamped.tzinfo is not None
+        assert before <= stamped <= after
+
     def test_install_reinstall_boots_out_loaded_label_before_bootstrap(self, darwin: FakeHost) -> None:
         installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
         darwin.calls.clear()
@@ -261,18 +272,46 @@ class TestUninstallDarwin:
         assert info.installed is False and info.present_on_disk is False
         assert installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW).success is True
 
-    def test_install_refuses_unowned_plist_and_leaves_it(self, darwin: FakeHost) -> None:
+    @pytest.mark.parametrize("variant", ["foreign", "other-hour", "other-path", "trailing-space"])
+    def test_install_refuses_unowned_plist_and_leaves_it(self, variant: str, darwin: FakeHost) -> None:
+        unowned = {
+            "foreign": "<plist>mine</plist>\n",
+            "other-hour": _expected_plist(BIN, 4, 0, "/bin"),
+            "other-path": _expected_plist(BIN, 3, 0, "/usr/bin:/bin"),
+            "trailing-space": _expected_plist(BIN, 3, 0, "/bin") + " \n",
+        }[variant]
         _plist().parent.mkdir(parents=True)
-        _plist().write_text("<plist>mine</plist>\n", encoding="utf-8")
+        _plist().write_text(unowned, encoding="utf-8")
         before = _plist().read_bytes()
+        darwin.loaded = True
 
         res = installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
 
         assert res.success is False
         assert str(_plist()) in res.message
         assert _plist().read_bytes() == before
-        assert "bootstrap" not in darwin.launchctl_verbs()
+        assert darwin.calls == []
+        assert darwin.loaded is True
         assert not _manifest_path().exists()
+
+    def test_install_writes_manifest_before_plist(self, darwin: FakeHost) -> None:
+        agents = _plist().parent
+        agents.mkdir(parents=True)
+        agents.chmod(0o500)
+        try:
+            with pytest.raises(OSError):
+                installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+        finally:
+            agents.chmod(0o700)
+
+        assert not _plist().exists()
+        assert _manifest()["sha256"] == _sha(_expected_plist(BIN, 3, 0, "/bin"))
+        assert "bootstrap" not in darwin.launchctl_verbs()
+
+        res = installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+
+        assert res.success is True
+        assert _plist().read_text(encoding="utf-8") == _expected_plist(BIN, 3, 0, "/bin")
 
     def test_install_accepts_unowned_plist_equal_to_fresh_render(self, darwin: FakeHost) -> None:
         _plist().parent.mkdir(parents=True)
@@ -288,12 +327,15 @@ class TestUninstallDarwin:
         installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
         _plist().write_text(_plist().read_text(encoding="utf-8") + "<!-- hand edit -->\n", encoding="utf-8")
         edited = _plist().read_bytes()
+        darwin.calls.clear()
 
         reinstall = installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW2)
         removal = installer.uninstall()
 
         assert reinstall.success is False and str(_plist()) in reinstall.message
         assert removal.success is False and str(_plist()) in removal.message
+        assert darwin.calls == []
+        assert darwin.loaded is True
         assert _plist().read_bytes() == edited
         info = installer.status()
         assert info.present_on_disk is True and info.hash_matches is False
@@ -377,8 +419,13 @@ class TestInstallLinux:
         assert info.scheduled_time == "06:15"
         assert info.last_maintain == "2026-12-02T03:00:00+01:00"
 
+        linux.crontab = linux.text().replace("15 6 * * *", "20 6 * * *")
+        edited = installer.status()
+        assert (edited.present_on_disk, edited.hash_matches) == (True, False)
+
         linux.crontab = USER_CRONTAB
-        assert installer.status().loaded is False
+        gone = installer.status()
+        assert (gone.present_on_disk, gone.loaded) == (False, False)
 
 
 class TestOwnershipLinux:
@@ -411,14 +458,19 @@ class TestOwnershipLinux:
         assert linux.crontab == edited
         assert linux.crontab_writes() == writes_before
 
-    def test_install_refuses_unowned_marker_block(self, linux: FakeHost) -> None:
-        foreign = f"{MANAGED_MARKER} begin\n0 1 * * * echo someone-else\n{MANAGED_MARKER} end\n"
+    @pytest.mark.parametrize("variant", ["foreign", "other-time"])
+    def test_install_refuses_unowned_marker_block(self, variant: str, linux: FakeHost) -> None:
+        foreign = {
+            "foreign": f"{MANAGED_MARKER} begin\n0 1 * * * echo someone-else\n{MANAGED_MARKER} end\n",
+            "other-time": _fragment(BIN, 4, 30, "/bin"),
+        }[variant]
         linux.crontab = USER_CRONTAB + foreign
 
         res = installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
 
         assert res.success is False and res.message
         assert linux.crontab == USER_CRONTAB + foreign
+        assert linux.crontab_writes() == 0
         assert not _manifest_path().exists()
 
     def test_install_accepts_unowned_block_equal_to_fresh_render(self, linux: FakeHost) -> None:
@@ -449,14 +501,20 @@ class TestOwnershipLinux:
 
 
 class TestUnsupportedPlatform:
+    @pytest.mark.parametrize("action", ["install", "status", "uninstall"])
     @pytest.mark.parametrize("platform", ["win32", "emscripten"])
-    def test_install_on_unsupported_platform_raises_and_writes_nothing(
-        self, platform: str, host: FakeHost, monkeypatch: pytest.MonkeyPatch
+    def test_install_status_uninstall_on_unsupported_platform_raise_and_write_nothing(
+        self, platform: str, action: str, host: FakeHost, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setattr(sys, "platform", platform)
+        call = {
+            "install": lambda: installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW),
+            "status": lambda: installer.status(last_maintain="2026-12-01T03:00:00+01:00"),
+            "uninstall": installer.uninstall,
+        }[action]
 
         with pytest.raises(UnsupportedPlatformError):
-            installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+            call()
 
         assert host.calls == []
         assert not _manifest_path().exists()
