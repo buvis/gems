@@ -10,6 +10,7 @@ round-trips. Every vault and git repository lives under ``tmp_path``.
 from __future__ import annotations
 
 import datetime as dt
+import re
 from typing import TYPE_CHECKING
 
 import pytest
@@ -41,6 +42,8 @@ T_ID, K_ID, D1_ID, D2_ID, D3_ID = (
 INDEX_ID = "20260411140000"
 T, K, D1, D2, D3 = (f"{PREFIX}/{note_id}.md" for note_id in (T_ID, K_ID, D1_ID, D2_ID, D3_ID))
 INDEX = f"{PREFIX}/{INDEX_ID}.md"
+INDEX2_ID, INDEX3_ID, U_ID, LINKER_ID = "20260411140001", "20260411140002", "20260420090000", "20260411160000"
+INDEX2, INDEX3, U = (f"{PREFIX}/{note_id}.md" for note_id in (INDEX2_ID, INDEX3_ID, U_ID))
 JOURNAL = "notes/journal/today.md"
 NOW = dt.datetime(2026, 6, 1, tzinfo=dt.timezone.utc)
 T_ANCHOR = dt.datetime(2026, 4, 11, 12, 53, 1, tzinfo=dt.timezone.utc)
@@ -206,9 +209,12 @@ class TestPruneSuccess:
     def test_prune_deletes_the_candidate_and_rewrites_its_referrers_in_one_commit(
         self, top: Path, paths: TiromexPaths, candidate: PruneCandidate, tx_notes: TxNoteBuilder
     ) -> None:
+        commit_file(top, INDEX2, tx_notes.index(INDEX2_ID, "§ Other", members=[(K_ID, "Kept")]), "feat: drift")
+        commit_file(top, INDEX3, tx_notes.index(INDEX3_ID, "§ Third", members=[]), "feat: third")
+        _write(top, INDEX3, _replace(top, INDEX3, "knowledge is.", "it is."))  # dirty index not listing T
         tx_notes.write(tx_notes.plain(), "scratch")  # untracked and unrelated: no reason to cancel
         (top / D3).write_text(D3_TEXT.replace("A claim.", "A changed claim."), encoding="utf-8")  # dirty non-referrer
-        untouched = {rel: (top / rel).read_bytes() for rel in (K, D3, JOURNAL)}
+        untouched = {rel: (top / rel).read_bytes() for rel in (K, D3, JOURNAL, INDEX2, INDEX3)}
         before = head(top)
 
         outcome = _prune(top, paths, candidate)
@@ -225,8 +231,24 @@ class TestPruneSuccess:
         assert (top / INDEX).read_text(encoding="utf-8") == _index_text(tx_notes, members)
         assert {rel: (top / rel).read_bytes() for rel in untouched} == untouched
         assert git(top, "log", "-1", "--format=%an <%ae>").stdout.strip() == "Tess Prune <tess@example.org>"
-        assert _status(top) == f" M {D3}\n?? {PREFIX}/scratch.md\n"
+        assert _status(top) == f" M {INDEX3}\n M {D3}\n?? {PREFIX}/scratch.md\n"
         assert _manifests(paths) == []
+
+    def test_prune_gives_every_commit_its_own_tx_id(
+        self, tx_notes: TxNoteBuilder, tx_vault: TxVault, paths: TiromexPaths
+    ) -> None:
+        tx_notes.write(_concept(T_ID), T_ID)
+        tx_notes.write(_concept(U_ID, "Later"), U_ID)
+        top = init_git_vault(tx_vault.root)
+        first, second = find_candidates(TxGraph.build(paths), window_days=30, now=NOW)
+
+        assert _prune(top, paths, first).sha is not None
+        assert _prune(top, paths, second).sha is not None
+
+        ids = re.findall(r"^Tx-Id: (\S+)$", git(top, "log", "-2", "--format=%B").stdout, flags=re.MULTILINE)
+        assert len(ids) == 2
+        assert ids[0] != ids[1]
+        assert all(re.fullmatch(r"[0-9a-f]{32}", tx_id) for tx_id in ids)
 
     def test_prune_of_a_candidate_without_referrers_commits_only_the_delete(
         self, tx_notes: TxNoteBuilder, tx_vault: TxVault, paths: TiromexPaths
@@ -261,11 +283,29 @@ def _write(top: Path, rel: str, text: str) -> None:
 
 OPPONENT = _concept("20260411145306", "Opponent", extra=EVERGREEN, back=(f"- contradicts:: [[{PREFIX}/{T_ID}|K]]",))
 UPDATED_RECENTLY = _concept(T_ID, extra=FLEETING + "updated: 2026-05-30T00:00:00+00:00\n")
+
+
+def _note(note_id: str, note_type: str, body: str) -> str:
+    """A hand-written non-concept note of ``note_type`` with ``body``."""
+    front = f"---\nid: {note_id}\ntitle: Linker\ndate: {_date(note_id)}\ntags: []\ntype: {note_type}\n---\n"
+    return front + f"\n# Linker\n\n{body}\n"
+
+
+def _swap_candidate(top: Path, text: str) -> None:
+    """Commit T as ``text`` beside a new idle fleeting U, so the candidate list stays non-empty without T."""
+    _commit(top, U, _concept(U_ID, "Later"))
+    _commit(top, T, text)
+
+
 CHANGES: dict[str, Callable[[Path], None]] = {
-    "candidate edited": lambda top: _commit(top, T, _concept(T_ID, extra=EVERGREEN)),
+    "candidate edited": lambda top: _swap_candidate(top, _concept(T_ID, extra=EVERGREEN)),
     "new inbound relation": lambda top: _commit(top, f"{PREFIX}/20260411145306.md", OPPONENT),
     "new outside link": lambda top: _commit(top, "notes/journal/later.md", f"See [[{T_ID}]].\n"),
-    "window not elapsed": lambda top: _commit(top, T, UPDATED_RECENTLY),
+    "new plain link in folder": lambda top: _commit(
+        top, f"{PREFIX}/later.md", _note(LINKER_ID, "note", f"See [[{T_ID}]].")
+    ),
+    "new run link in folder": lambda top: _commit(top, f"{PREFIX}/run.md", _note(LINKER_ID, "tx-run", f"[[{T_ID}]]")),
+    "window not elapsed": lambda top: _swap_candidate(top, UPDATED_RECENTLY),
     "dirty target": lambda top: _write(top, T, _concept(T_ID, body="A changed claim.")),
     "dirty doubt referrer": lambda top: _write(top, D1, D1_TEXT.replace("A claim.", "A changed claim.")),
     "dirty index referrer": lambda top: _write(top, INDEX, _replace(top, INDEX, "knowledge is.", "it is.")),

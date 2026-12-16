@@ -208,14 +208,18 @@ RUN_LINKS = {
 RUN_NEAR = (
     f"Mentions {T_ID} bare. [[notes/other/{T_ID}]] [[{PREFIX}/{T_ID}-old]] [[tiromex/sub/{T_ID}]] [[{T_ID[:-1]}]]"
 )
-T_REFERRERS = [
-    "inbox.md",
-    "notes/journal/bare.md",
-    "notes/journal/run-combo.md",
-    "notes/other/concept.md",
-    *sorted(f"{PREFIX}/{stem}.md" for stem in RUN_LINKS),
-    f"{PREFIX}/shopping.md",
-]
+T_REFERRERS = sorted(
+    [
+        "inbox.md",
+        "notes/journal/bare.md",
+        "notes/journal/run-combo.md",
+        "notes/other/concept.md",
+        "notes/other/index.md",  # an index note outside the folder is scanned
+        *(f"{PREFIX}/{stem}.md" for stem in RUN_LINKS),
+        f"{PREFIX}/plain-bare.md",  # a bare id in a PLAIN note inside the folder counts
+        f"{PREFIX}/shopping.md",
+    ]
+)
 K_REFERRERS = ["notes/journal/near.md"]
 
 
@@ -234,8 +238,11 @@ def refs(tx_notes: TxNoteBuilder, tx_vault: TxVault, tmp_path: Path) -> Path:
     for offset, (stem, link) in enumerate(RUN_LINKS.items()):
         tx_notes.write(_run(tx_notes, f"2026041115000{offset}", f"Linked {link}."), stem)
     tx_notes.write(_run(tx_notes, "20260411150009", RUN_NEAR), "run-near")
+    tx_notes.write(tx_notes.plain("20260411160001").replace("Buy bread.", f"Mentions {T_ID}."), "plain-bare")
     top = init_git_vault(tx_vault.root)
     tx_notes.write(_run(tx_notes, "20260411151000", f"[[tiromex/{T_ID}.md#Claims|c]]"), "run-combo", folder=journal)
+    tx_notes.write(_run(tx_notes, "20260411151001", f"Mentions {T_ID} bare only."), "run-bare", folder=journal)
+    tx_notes.write(tx_notes.index("20260411170001", "§ Elsewhere", members=[(T_ID, "K")]), "index", folder=other)
     tx_notes.write(f"Talked about {T_ID} today.\n", "bare", folder=journal)
     tx_notes.write(f"Not 2{T_ID}, not {T_ID}2, not {T_ID[:-1]}; but {K_ID}.\n", "near", folder=journal)
     tx_notes.write(_concept("20260411170000", "Elsewhere", body=f"See [[{T_ID}|it]]."), "concept", folder=other)
@@ -276,6 +283,7 @@ class TestExternalInbound:
         locked.chmod(0)
         try:
             assert external_inbound(top, paths, T) == ["notes/journal/locked.md"]
+            assert build_reference_index(top, paths).external_inbound(T) == ["notes/journal/locked.md"]
         finally:
             locked.chmod(0o644)
 
