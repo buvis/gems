@@ -4,11 +4,12 @@ import functools
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 from buvis.pybase.zettel.infrastructure.query import output_formatter, query_spec_parser
 
 if TYPE_CHECKING:
+    from buvis.pybase.result import CommandResult
     from buvis.pybase.zettel.domain.interfaces.expression_evaluator import ExpressionEvaluator
     from buvis.pybase.zettel.domain.interfaces.zettel_formatter import ZettelFormatter
     from buvis.pybase.zettel.domain.interfaces.zettel_repository import ZettelRepository
@@ -65,6 +66,122 @@ def get_tx_backend(settings: BimSettings, name: str | None = None) -> Backend:
     if name == "claude" and name not in entries:
         entries[name] = ClaudeBackendSettings(kind="claude")
     return build_registry(entries).get(name, unattended=True)
+
+
+class TxCommand(Protocol):
+    """A built ``bim tx`` command; ``execute`` runs it."""
+
+    def execute(self) -> CommandResult: ...
+
+
+_TX_VERBS = ("status", "validate", "ingest", "maintain")
+
+
+def _tx_args_error(settings: BimSettings, args: Mapping[str, object]) -> str | None:
+    """Return why ``args`` are bad for ``build_tx_command``, or ``None``. Unknown keys are ignored."""
+    for key in ("dry_run", "json"):
+        if key in args and not isinstance(args[key], bool):
+            return f"{key} must be true or false, got {args[key]!r}"
+    if "backend" in args:
+        backend = args["backend"]
+        if not isinstance(backend, str):
+            return f"backend must be a string, got {backend!r}"
+        if backend != "claude" and backend not in settings.llm:
+            return f"unknown LLM backend {backend!r}; configured: {sorted(settings.llm)}"
+    for key, top in (("max_sources", 100), ("timeout", None)):
+        value = args.get(key)
+        if key in args and (
+            isinstance(value, bool) or not isinstance(value, int) or value < 1 or (top is not None and value > top)
+        ):
+            bound = f"from 1 to {top}" if top is not None else "of at least 1"
+            return f"{key} must be an integer {bound}, got {value!r}"
+    if not isinstance(args.get("path"), Path | None):
+        return f"path must be a path, got {args['path']!r}"
+    return None
+
+
+def _build_tx_ingest(
+    settings: BimSettings, paths: TiromexPaths, args: Mapping[str, object]
+) -> TxCommand | CommandResult:
+    from buvis.pybase.result import CommandResult
+
+    from bim.commands.tx.ingest import CommandTxIngest, IngestLimits
+    from bim.commands.tx.shared.git import tx_identity
+    from bim.shared.llm import LLMConfigError
+
+    dry_run = args.get("dry_run") is True
+    backend = None
+    if not dry_run:
+        name = args.get("backend")
+        try:
+            backend = get_tx_backend(settings, name if isinstance(name, str) else None)
+        except LLMConfigError as exc:
+            return CommandResult(success=False, error=str(exc))
+    tx = settings.tx
+    max_sources, timeout, path = args.get("max_sources"), args.get("timeout"), args.get("path")
+    limits = IngestLimits(
+        max_sources=max_sources if isinstance(max_sources, int) else tx.max_sources_per_run,
+        timeout_seconds=timeout if isinstance(timeout, int) else tx.source_timeout_seconds,
+        max_body_lines=tx.max_zettel_body_lines,
+        settle_minutes=tx.mirror_settle_minutes,
+    )
+    return CommandTxIngest(
+        paths,
+        get_mirror_roots(settings),
+        backend=backend,
+        identity=tx_identity(tx),
+        limits=limits,
+        path=path if isinstance(path, Path) else None,
+        dry_run=dry_run,
+    )
+
+
+def build_tx_command(verb: str, settings: BimSettings, args: Mapping[str, object]) -> TxCommand | CommandResult:
+    """Build the tx ``verb`` command; bad args, folder or backend give a failed result, a bad verb ValueError."""
+    from buvis.pybase.result import CommandResult
+
+    if verb not in _TX_VERBS:
+        raise ValueError(f"unknown tx verb {verb!r}; expected one of {', '.join(_TX_VERBS)}")
+    error = _tx_args_error(settings, args)
+    if error is not None:
+        return CommandResult(success=False, error=error)
+    try:
+        paths = get_tiromex_paths(settings)
+    except ValueError as exc:
+        return CommandResult(success=False, error=str(exc))
+    tx = settings.tx
+    if verb == "status":
+        from bim.commands.tx.status import CommandTxStatus
+
+        return CommandTxStatus(
+            paths,
+            maintenance_window_days=tx.maintenance_window_days,
+            prune_window_days=tx.prune_window_days,
+            pruning_enabled=tx.pruning_enabled,
+            mirrors=get_mirror_roots(settings),
+            settle_minutes=tx.mirror_settle_minutes,
+            max_sources=tx.max_sources_per_run,
+        )
+    if verb == "validate":
+        from bim.commands.tx.validate import CommandTxValidate
+
+        as_json = args.get("json") is True
+        return CommandTxValidate(
+            paths, as_json=as_json, max_body_lines=tx.max_zettel_body_lines, mirrors=get_mirror_roots(settings)
+        )
+    if verb == "maintain":
+        from bim.commands.tx.maintain import CommandTxMaintain
+        from bim.commands.tx.shared.git import tx_identity
+
+        return CommandTxMaintain(
+            paths,
+            identity=tx_identity(tx),
+            max_body_lines=tx.max_zettel_body_lines,
+            prune_window_days=tx.prune_window_days,
+            pruning_enabled=tx.pruning_enabled,
+            dry_run=args.get("dry_run") is True,
+        )
+    return _build_tx_ingest(settings, paths, args)
 
 
 def get_repo(*, extensions: list[str] | None = None) -> ZettelRepository:
