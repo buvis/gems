@@ -18,6 +18,13 @@ __all__ = ["LABEL", "render_plist", "scheduled_command"]
 
 LABEL = "net.buvis.bim.tx"
 
+_PLIST_HEAD = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+    '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+    '<plist version="1.0">\n'
+)
+
 
 def scheduled_command(binary: str) -> str:
     """Return the ``tx ingest; tx maintain`` shell command for ``binary``.
@@ -46,10 +53,7 @@ def render_plist(*, binary: str, hour: int, minute: int, path_env: str, log_path
         raise ValueError(f"hour must be 0-23 and minute 0-59, got {hour}:{minute}")
     command = scheduled_command(binary)
     return (
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
-        '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
-        '<plist version="1.0">\n'
+        f"{_PLIST_HEAD}"
         "<dict>\n"
         "  <key>Label</key>\n"
         f"  <string>{escape(LABEL)}</string>\n"
