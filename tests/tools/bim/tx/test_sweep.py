@@ -16,7 +16,7 @@ from bim.commands.tx.shared.graph import TxGraph
 from bim.commands.tx.shared.moc_sync import plan_moc_sync
 from bim.commands.tx.shared.paths import TiromexPaths, resolve_tiromex, tx_state_dir
 from bim.commands.tx.shared.prune import find_candidates
-from bim.commands.tx.shared.staging import manifest_dir
+from bim.commands.tx.shared.staging import ApplyError, manifest_dir
 from bim.commands.tx.shared.sweep import MaintainResult, run_maintain
 from bim.commands.tx.shared.validator import validate_tiromex
 from bim.shared.git_commit import GitIdentity
@@ -168,10 +168,21 @@ def write_converging(tx_notes: TxNoteBuilder, *, extra_lines: int = 0) -> None:
     tx_notes.write(concept_text("20260411145302"), "beta")
 
 
+def write_uneditable(tx_notes: TxNoteBuilder) -> Path:
+    """``kilo`` qualifies for literature, but its lifecycle line carries a comment, so it cannot be edited."""
+    odd = concept_text("20260411145309", lifecycle="fleeting # kept by hand", sources=[SRC_X])
+    return tx_notes.write(odd.replace("- source::", f"- exemplifies:: [[{PREFIX}/beta|beta]]\n- source::"), "kilo")
+
+
+def section(text: str, heading: str) -> str:
+    """The journal text between ``heading`` and the next ``## `` heading."""
+    return text.split(f"\n{heading}\n", 1)[1].split("\n## ", 1)[0]
+
+
 def write_prunable(tx_vault: TxVault, tx_notes: TxNoteBuilder) -> None:
-    """``old`` and ``old-two`` idle as fleeting notes; a daily note links ``kept``; ``anchor`` is evergreen."""
-    tx_notes.write(concept_text("20260411145311"), "old")
-    tx_notes.write(concept_text("20260411145312"), "old-two")
+    """``old-a`` and ``old-b`` idle as fleeting notes; a daily note links ``kept``; ``anchor`` is evergreen."""
+    tx_notes.write(concept_text("20260411145311"), "old-a")
+    tx_notes.write(concept_text("20260411145312"), "old-b")
     tx_notes.write(concept_text("20260411145313"), "kept")
     tx_notes.write(concept_text("20260411145314", lifecycle=EVERGREEN), "anchor")
     daily = tx_vault.root / "journal" / "daily.md"
@@ -356,8 +367,7 @@ class TestSweepRules:
         self, paths: TiromexPaths, tx_vault: TxVault, tx_notes: TxNoteBuilder
     ) -> None:
         write_converging(tx_notes)
-        odd = concept_text("20260411145309", lifecycle="fleeting # kept by hand", sources=[SRC_X])
-        kilo = tx_notes.write(odd.replace("- source::", f"- exemplifies:: [[{PREFIX}/beta|beta]]\n- source::"), "kilo")
+        kilo = write_uneditable(tx_notes)
         original = kilo.read_bytes()
         top = init_git_vault(tx_vault.root)
         assert meta(paths, "kilo")["lifecycle"] == "fleeting"
@@ -465,7 +475,7 @@ class TestSweepPrune:
         self, paths: TiromexPaths, prune_vault: Path, tx_vault: TxVault
     ) -> None:
         expected = expected_candidates(paths, 5)
-        assert [path for path, _ in expected] == [rel("old"), rel("old-two")]
+        assert [path for path, _ in expected] == [rel("old-a"), rel("old-b")]
         base = head(prune_vault)
 
         result = sweep(paths, prune_vault, prune_window_days=5)
@@ -473,10 +483,10 @@ class TestSweepPrune:
         assert [(c.path, c.reason) for c in result.prune_candidates] == expected
         assert (result.pruned, result.prune_skipped, result.commits) == ([], [], [])
         assert result.journal is None
-        assert (tx_vault.folder / "old.md").exists()
+        assert (tx_vault.folder / "old-a.md").exists()
         assert head(prune_vault) == base
 
-    @pytest.mark.parametrize(("window", "stems"), [(5, ["old", "old-two"]), (30, [])])
+    @pytest.mark.parametrize(("window", "stems"), [(5, ["old-a", "old-b"]), (30, [])])
     def test_sweep_candidates_follow_the_prune_window(
         self, paths: TiromexPaths, prune_vault: Path, window: int, stems: list[str]
     ) -> None:
@@ -491,19 +501,19 @@ class TestSweepPrune:
 
         result = sweep(paths, prune_vault, prune_window_days=5, pruning_enabled=True)
 
-        assert result.pruned == [rel("old"), rel("old-two")]
+        assert result.pruned == [rel("old-a"), rel("old-b")]
         assert result.prune_skipped == []
-        assert not (tx_vault.folder / "old.md").exists()
-        assert not (tx_vault.folder / "old-two.md").exists()
+        assert not (tx_vault.folder / "old-a.md").exists()
+        assert not (tx_vault.folder / "old-b.md").exists()
         assert (tx_vault.folder / "kept.md").exists()
         assert (tx_vault.folder / "anchor.md").exists()
         log = log_since(prune_vault, base)
-        assert [subject for _, subject in log[:2]] == [f"tx: prune {rel('old')}", f"tx: prune {rel('old-two')}"]
-        assert changed_files(prune_vault, log[0][0]) == [rel("old")]
-        assert changed_files(prune_vault, log[1][0]) == [rel("old-two")]
+        assert [subject for _, subject in log[:2]] == [f"tx: prune {rel('old-a')}", f"tx: prune {rel('old-b')}"]
+        assert changed_files(prune_vault, log[0][0]) == [rel("old-a")]
+        assert changed_files(prune_vault, log[1][0]) == [rel("old-b")]
         assert {log[0][0], log[1][0]} <= set(result.commits)
         assert result.journal is not None
-        assert rel("old-two") in journals(paths)[0].read_text(encoding="utf-8")
+        assert rel("old-b") in journals(paths)[0].read_text(encoding="utf-8")
 
     def test_sweep_dry_run_reports_candidates_but_prunes_nothing(
         self, paths: TiromexPaths, prune_vault: Path, tx_vault: TxVault
@@ -512,23 +522,23 @@ class TestSweepPrune:
 
         result = sweep(paths, prune_vault, prune_window_days=5, pruning_enabled=True, dry_run=True)
 
-        assert [c.path for c in result.prune_candidates] == [rel("old"), rel("old-two")]
+        assert [c.path for c in result.prune_candidates] == [rel("old-a"), rel("old-b")]
         assert (result.pruned, result.commits) == ([], [])
-        assert (tx_vault.folder / "old.md").exists()
+        assert (tx_vault.folder / "old-a.md").exists()
         assert head(prune_vault) == base
 
     def test_sweep_records_a_skipped_prune_outcome(
         self, paths: TiromexPaths, prune_vault: Path, tx_vault: TxVault
     ) -> None:
-        old = tx_vault.folder / "old.md"
+        old = tx_vault.folder / "old-a.md"
         old.write_text(old.read_text(encoding="utf-8").replace("A claim.", "A claim, edited."), encoding="utf-8")
 
         result = sweep(paths, prune_vault, prune_window_days=5, pruning_enabled=True)
 
-        assert result.pruned == [rel("old-two")]
+        assert result.pruned == [rel("old-b")]
         assert len(result.prune_skipped) == 1
         assert "uncommitted changes" in result.prune_skipped[0]
-        assert rel("old") in result.prune_skipped[0]
+        assert rel("old-a") in result.prune_skipped[0]
         assert old.exists()
 
 
@@ -555,3 +565,78 @@ class TestSweepDryRun:
         assert last_maintain() is None
         assert sorted(manifest_dir(paths).glob("*")) == []
         assert sorted(tx_vault.state_home.rglob("*")) == state_before
+
+    def test_sweep_dry_run_plans_assent_without_writing(
+        self, paths: TiromexPaths, tx_vault: TxVault, tx_notes: TxNoteBuilder
+    ) -> None:
+        write_parity(tx_notes)
+        top = init_git_vault(tx_vault.root)
+        base = head(top)
+        files = tree_bytes(tx_vault.root)
+
+        result = sweep(paths, top, dry_run=True)
+
+        assert moves(result) == [
+            (rel("lit-two"), "lifecycle", "literature", "evergreen"),
+            (rel("acc"), "assent", "tentative", "accepted"),
+        ]
+        assert result.commits == []
+        assert tree_bytes(tx_vault.root) == files
+        assert head(top) == base
+        assert last_maintain() is None
+
+    def test_sweep_dry_run_plans_index_sync_without_writing(
+        self, paths: TiromexPaths, moc_vault: Path, tx_vault: TxVault
+    ) -> None:
+        base = head(moc_vault)
+        files = tree_bytes(tx_vault.root)
+
+        result = sweep(paths, moc_vault, dry_run=True)
+
+        assert result.moc_reconciled == [rel("epistemology"), rel("ontology")]
+        assert result.commits == []
+        assert tree_bytes(tx_vault.root) == files
+        assert head(moc_vault) == base
+        assert status(moc_vault) == ""
+
+
+class TestSweepJournalAndFailure:
+    def test_sweep_journal_lists_lint_mocs_and_skipped_items_under_their_headings(
+        self, paths: TiromexPaths, tx_vault: TxVault, tx_notes: TxNoteBuilder
+    ) -> None:
+        write_converging(tx_notes, extra_lines=5)
+        tx_notes.write(concept_text("20260411145311"), "old-a")
+        tx_notes.write(index_text("20260411140000", "epistemology", ["alpha"]), "epistemology")
+        top = init_git_vault(tx_vault.root)
+        old = tx_vault.folder / "old-a.md"
+        old.write_text(old.read_text(encoding="utf-8").replace("A claim.", "A claim, edited."), encoding="utf-8")
+
+        result = sweep(paths, top, max_body_lines=2, prune_window_days=5, pruning_enabled=True)
+
+        assert any(d.path == rel("alpha") and d.rule == "oversized-body" for d in result.lint)
+        assert result.moc_reconciled == [rel("epistemology")]
+        assert len(result.prune_skipped) == 1
+        text = journals(paths)[0].read_text(encoding="utf-8")
+        assert rel("alpha") in section(text, "## Lint")
+        mocs = section(text, "## Mocs")
+        assert rel("epistemology") in mocs or "§ Epistemology" in mocs
+        skipped = section(text, "## Skipped")
+        assert "uncommitted changes" in skipped
+        assert rel("old-a") in skipped
+        assert section(text, "## Pruned").strip() == "_none_"
+        assert rel("alpha") in section(text, "## Transitions")
+
+    def test_sweep_that_fails_after_committing_does_not_stamp_last_maintain(
+        self, paths: TiromexPaths, tx_vault: TxVault, tx_notes: TxNoteBuilder
+    ) -> None:
+        write_converging(tx_notes)
+        (tx_vault.folder / "runs").write_text("a file where the runs folder belongs\n", encoding="utf-8")
+        top = init_git_vault(tx_vault.root)
+        base = head(top)
+
+        with pytest.raises((ApplyError, OSError)):
+            sweep(paths, top)
+
+        assert len(log_since(top, base)) == 2  # both transitions landed before the journal failed
+        assert meta(paths, "alpha")["lifecycle"] == "evergreen"
+        assert last_maintain() is None

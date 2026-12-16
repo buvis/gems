@@ -33,6 +33,7 @@ from bim.shared.git_commit import GitCommitError, GitIdentity
 
 from tests.tools.bim.tx.fixtures.ingest import git, git_env, head, init_git_vault
 from tests.tools.bim.tx.test_sweep import (
+    ALPHA_STEPS,
     IDENTITY,
     IDENTITY_VARS,
     NOW,
@@ -45,6 +46,7 @@ from tests.tools.bim.tx.test_sweep import (
     rel,
     write_converging,
     write_prunable,
+    write_uneditable,
 )
 
 if TYPE_CHECKING:
@@ -111,6 +113,11 @@ def starting(result: CommandResult, prefix: str) -> list[str]:
     return [line for line in lines(result) if line.startswith(prefix)]
 
 
+def attr(item: object, name: str) -> object:
+    """A field of a metadata item, whether it is the sweep's record or a plain dict."""
+    return item[name] if isinstance(item, dict) else getattr(item, name)
+
+
 @pytest.fixture
 def converging(tx_vault: TxVault, tx_notes: TxNoteBuilder) -> Path:
     write_converging(tx_notes)
@@ -127,9 +134,9 @@ def prune_vault(tx_vault: TxVault, tx_notes: TxNoteBuilder) -> Path:
 
 @pytest.fixture
 def full_vault(tx_vault: TxVault, tx_notes: TxNoteBuilder) -> Path:
-    """``alpha`` converges, ``epistemology`` misses ``beta`` and ``old``, ``old`` is an idle fleeting note."""
+    """``alpha`` converges, ``epistemology`` misses ``beta`` and ``old-a``, ``old-a`` is an idle fleeting note."""
     write_converging(tx_notes)
-    tx_notes.write(concept_text("20260411145311"), "old")
+    tx_notes.write(concept_text("20260411145311"), "old-a")
     tx_notes.write(index_text("20260411140000", "epistemology", ["alpha"]), "epistemology")
     return init_git_vault(tx_vault.root)
 
@@ -138,28 +145,70 @@ class TestMaintainCommandReport:
     def test_maintain_command_reports_every_step_in_its_line_format(
         self, paths: TiromexPaths, full_vault: Path
     ) -> None:
-        lint = len(validate_tiromex(paths, max_body_lines=60))
+        diagnostics = validate_tiromex(paths, max_body_lines=60)
         reasons = {c.path: c.reason for c in find_candidates(TxGraph.build(paths), window_days=5, now=NOW)}
-        assert sorted(reasons) == [rel("old")]
+        assert sorted(reasons) == [rel("old-a")]
         base = head(full_vault)
 
         result = run_command(paths, prune_window_days=5, pruning_enabled=True)
 
         assert result.success is True
-        assert f"lint: {lint}" in lines(result)
+        assert f"lint: {len(diagnostics)}" in lines(result)
         assert starting(result, "transition: ") == STEP_LINES
         assert f"moc: {rel('epistemology')}" in lines(result)
-        assert starting(result, "candidate: ") == [f"candidate: {rel('old')}: {reasons[rel('old')]}"]
-        assert starting(result, "pruned: ") == [f"pruned: {rel('old')}"]
+        assert starting(result, "candidate: ") == [f"candidate: {rel('old-a')}: {reasons[rel('old-a')]}"]
+        assert starting(result, "pruned: ") == [f"pruned: {rel('old-a')}"]
         assert set(result.metadata) == METADATA_KEYS
         assert result.metadata["dry_run"] is False
         assert result.metadata["journal"] is not None
         assert {sha for sha, _ in log_since(full_vault, base)[:-1]} <= set(result.metadata["commits"])
 
+    def test_maintain_command_metadata_carries_the_sweep_values(self, paths: TiromexPaths, full_vault: Path) -> None:
+        diagnostics = validate_tiromex(paths, max_body_lines=60)
+
+        metadata = run_command(paths, prune_window_days=5, pruning_enabled=True).metadata
+
+        steps = [tuple(attr(t, name) for name in ("path", "field", "old", "new")) for t in metadata["transitions"]]
+        assert steps == ALPHA_STEPS
+        assert metadata["moc_reconciled"] == [rel("epistemology")]
+        assert [attr(c, "path") for c in metadata["prune_candidates"]] == [rel("old-a")]
+        assert metadata["pruned"] == [rel("old-a")]
+        assert metadata["lint"] in (diagnostics, len(diagnostics))
+
+    def test_maintain_command_passes_sweep_warnings_through(
+        self, paths: TiromexPaths, tx_vault: TxVault, tx_notes: TxNoteBuilder
+    ) -> None:
+        write_converging(tx_notes)
+        write_uneditable(tx_notes)
+        init_git_vault(tx_vault.root)
+        findings = [d.message for d in validate_tiromex(paths, max_body_lines=60) if d.path == rel("kilo")]
+
+        result = run_command(paths)
+
+        assert result.success is True
+        named = [w for w in warnings(result) if rel("kilo") in w and not any(m in w for m in findings)]
+        assert len(named) == 1  # the skip warning, once; lint lines for kilo, if listed, do not count
+        assert starting(result, "transition: ") == STEP_LINES
+
+    def test_maintain_command_that_fails_after_committing_does_not_stamp_last_maintain(
+        self, paths: TiromexPaths, tx_vault: TxVault, tx_notes: TxNoteBuilder
+    ) -> None:
+        write_converging(tx_notes)
+        (tx_vault.folder / "runs").write_text("a file where the runs folder belongs\n", encoding="utf-8")
+        top = init_git_vault(tx_vault.root)
+        base = head(top)
+
+        result = run_command(paths)
+
+        assert result.success is False
+        assert result.error
+        assert len(log_since(top, base)) == 2  # both transitions landed before the journal failed
+        assert last_maintain() is None
+
     def test_maintain_command_reports_a_skipped_prune_as_a_skipped_line(
         self, paths: TiromexPaths, prune_vault: Path, tx_vault: TxVault
     ) -> None:
-        old = tx_vault.folder / "old.md"
+        old = tx_vault.folder / "old-a.md"
         old.write_text(old.read_text(encoding="utf-8").replace("A claim.", "A claim, edited."), encoding="utf-8")
 
         result = run_command(paths, prune_window_days=5, pruning_enabled=True)
@@ -167,8 +216,8 @@ class TestMaintainCommandReport:
         skipped = starting(result, "skipped: ")
         assert len(skipped) == 1
         assert "uncommitted changes" in skipped[0]
-        assert rel("old") in skipped[0]
-        assert starting(result, "pruned: ") == [f"pruned: {rel('old-two')}"]
+        assert rel("old-a") in skipped[0]
+        assert starting(result, "pruned: ") == [f"pruned: {rel('old-b')}"]
         assert result.success is True
 
     def test_maintain_command_succeeds_with_lint_findings_and_transitions(
@@ -207,17 +256,25 @@ class TestMaintainCommandPassThrough:
         [GitIdentity(name="Tess One", email="one@example.org"), GitIdentity(name="Tess Two", email="two@example.net")],
         ids=["one", "two"],
     )
-    def test_maintain_command_commits_under_the_given_identity(
-        self, paths: TiromexPaths, converging: Path, identity: GitIdentity
+    def test_maintain_command_commits_every_step_under_the_given_identity(
+        self, paths: TiromexPaths, full_vault: Path, identity: GitIdentity
     ) -> None:
-        base = head(converging)
+        base = head(full_vault)
 
-        result = run_command(paths, identity=identity)
+        result = run_command(paths, identity=identity, prune_window_days=5, pruning_enabled=True)
 
         assert result.success is True
-        authors = git(converging, "log", "--format=%an <%ae>", f"{base}..HEAD").stdout.splitlines()
-        assert len(authors) >= 2
-        assert set(authors) == {f"{identity.name} <{identity.email}>"}
+        log = git(full_vault, "log", "--reverse", "--format=%an <%ae>|%s", f"{base}..HEAD").stdout.splitlines()
+        subjects = [line.split("|", 1)[1] for line in log]
+        assert subjects[:4] == [
+            f"tx maintain: {rel('alpha')} lifecycle fleeting to literature",
+            f"tx maintain: {rel('alpha')} lifecycle literature to evergreen",
+            "tx maintain: reconcile index epistemology",
+            f"tx: prune {rel('old-a')}",
+        ]
+        assert subjects[4].startswith("tx maintain: run journal ")
+        assert len(log) == 5
+        assert {line.split("|", 1)[0] for line in log} == {f"{identity.name} <{identity.email}>"}
 
     def test_maintain_command_lint_follows_max_body_lines(
         self, paths: TiromexPaths, tx_vault: TxVault, tx_notes: TxNoteBuilder
@@ -247,8 +304,8 @@ class TestMaintainCommandPassThrough:
         result = run_command(paths, prune_window_days=5, pruning_enabled=enabled)
 
         assert result.success is True
-        assert (tx_vault.folder / "old.md").exists() is not enabled
-        assert (f"pruned: {rel('old')}" in lines(result)) is enabled
+        assert (tx_vault.folder / "old-a.md").exists() is not enabled
+        assert (f"pruned: {rel('old-a')}" in lines(result)) is enabled
         assert (tx_vault.folder / "kept.md").exists()
 
 
@@ -323,6 +380,8 @@ class TestMaintainCommandRecovery:
 
 class TestMaintainCommandGates:
     def test_maintain_command_reports_a_busy_lock_as_nothing_done(self, paths: TiromexPaths, converging: Path) -> None:
+        land_without_record(converging, paths)
+        manifest = manifest_dir(paths) / f"{TX_ID}.json"
         base = head(converging)
 
         with tx_lock(paths):
@@ -331,6 +390,7 @@ class TestMaintainCommandGates:
         assert result.success is True
         assert result.output == "nothing done"
         assert warnings(result) == [f"another bim tx run holds the lock: {lock_path(paths)}"]
+        assert manifest.exists()  # recovery waits for the lock
         assert head(converging) == base
         assert last_maintain() is None
         assert meta(paths, "alpha")["lifecycle"] == "fleeting"
