@@ -6,7 +6,7 @@ tiromex folder does not lower the count, a relation link from inside the folder 
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 import bim.commands.tx.status as status_module
@@ -39,6 +39,10 @@ if TYPE_CHECKING:
 
 AT_WINDOW = "2027-05-02T12:00:00+00:00"  # exactly 30 days before NOW
 PAST_WINDOW = "2027-05-02T11:59:59+00:00"  # one second more than 30 days before NOW
+TWO_DAYS_BEFORE = "2027-05-30T12:00:00+00:00"
+TEN_DAYS_BEFORE = "2027-05-22T12:00:00+00:00"
+PLAIN_ID = "20260420170000"
+OUTSIDE_PLAIN_ID = "20260421180000"
 PRUNE_LINE = 6
 
 
@@ -119,6 +123,44 @@ class TestStatusPruneCount:
         assert count == _shared_count(paths, 30, now)
         assert lines[PRUNE_LINE] == f"prune candidates: {expected} before backlink check (deletion report-only)"
 
+    @pytest.mark.parametrize(("window", "expected"), [(0, 2), (1, 2), (7, 1), (365, 0)])
+    def test_status_prune_small_windows_reach_the_count(
+        self, paths: TiromexPaths, tx_notes: TxNoteBuilder, git: FakeGit, window: int, expected: int
+    ) -> None:
+        _concept(tx_notes, A_ID, extra=f"updated: {TWO_DAYS_BEFORE}\n")
+        _concept(tx_notes, B_ID, extra=f"updated: {TEN_DAYS_BEFORE}\n")
+
+        count, lines, _ = _status(paths, prune_window_days=window, now=NOW)
+
+        assert count == expected
+        assert count == _shared_count(paths, window)
+        assert lines[PRUNE_LINE] == f"prune candidates: {expected} before backlink check (deletion report-only)"
+
+    def test_status_prune_counts_every_idle_candidate(
+        self, paths: TiromexPaths, tx_notes: TxNoteBuilder, git: FakeGit
+    ) -> None:
+        for note_id in (A_ID, B_ID, C_ID, D_ID, E_ID, F_ID):
+            _concept(tx_notes, note_id)
+
+        count, lines, _ = _status(paths, prune_window_days=30, now=NOW)
+
+        assert count == 6
+        assert count == _shared_count(paths, 30)
+        assert lines[PRUNE_LINE] == "prune candidates: 6 before backlink check (deletion report-only)"
+
+    def test_status_prune_without_now_uses_the_real_clock(
+        self, paths: TiromexPaths, tx_notes: TxNoteBuilder, git: FakeGit
+    ) -> None:
+        real_now = datetime.now(UTC)
+        _concept(tx_notes, A_ID, extra=f"updated: {(real_now - timedelta(days=1)).isoformat()}\n")
+        _concept(tx_notes, B_ID, extra=f"updated: {(real_now - timedelta(days=100)).isoformat()}\n")
+
+        count, lines, _ = _status(paths, prune_window_days=30)
+
+        assert count == 1
+        assert count == _shared_count(paths, 30, datetime.now(UTC))
+        assert lines[PRUNE_LINE] == "prune candidates: 1 before backlink check (deletion report-only)"
+
     @pytest.mark.parametrize("pruning_enabled", [True, False])
     def test_status_prune_empty_folder_counts_zero(
         self, paths: TiromexPaths, git: FakeGit, pruning_enabled: bool
@@ -144,6 +186,22 @@ class TestStatusPruneBacklinks:
 
         assert count == 1
         assert count == _shared_count(paths, 30)
+        assert lines[PRUNE_LINE] == "prune candidates: 1 before backlink check (deletion report-only)"
+
+    def test_status_prune_ignores_plain_notes_naming_the_candidate(
+        self, paths: TiromexPaths, tx_vault: TxVault, tx_notes: TxNoteBuilder, git: FakeGit
+    ) -> None:
+        _concept(tx_notes, A_ID)
+        mention = f"Buy bread.\n\nSee [[notes/tiromex/{A_ID}]] and {A_ID}.\n"
+        tx_notes.write(tx_notes.plain(PLAIN_ID).replace("Buy bread.\n", mention), PLAIN_ID)
+        outside = tx_notes.plain(OUTSIDE_PLAIN_ID).replace("Buy bread.\n", mention)
+        tx_notes.write(outside, OUTSIDE_PLAIN_ID, tx_vault.zettelkasten / "other")
+
+        count, lines, _ = _status(paths, prune_window_days=30, now=NOW)
+
+        assert count == 1
+        assert count == _shared_count(paths, 30)
+        assert lines[1] == "notes: 2 (concept: 1, index: 0, runs: 0, plain: 1)"
         assert lines[PRUNE_LINE] == "prune candidates: 1 before backlink check (deletion report-only)"
 
     def test_status_prune_drops_a_note_linked_from_inside_the_folder(
