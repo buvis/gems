@@ -248,6 +248,45 @@ async def handle_triage_approve(file_path: str, args: dict[str, Any], app_state:
     return cmd.execute().to_dict()
 
 
+# The only request args a tx action forwards; roots, paths, timeouts and settings come from the server.
+_TX_ARG_KEYS = ("dry_run", "backend", "max_sources")
+
+
+async def _run_tx(verb: str, args: dict[str, Any], app_state: AppState) -> dict[str, Any]:
+    """Build the tx ``verb`` command from the server's own settings and run it off the event loop."""
+    settings = getattr(app_state, "bim_settings", None)
+    if settings is None:
+        return CommandResult(success=False, error="bim settings are not loaded").to_dict()
+    from bim import dependencies
+
+    cmd = dependencies.build_tx_command(verb, settings, {k: args[k] for k in _TX_ARG_KEYS if k in args})
+    if isinstance(cmd, CommandResult):
+        return cmd.to_dict()
+    # Ingest can run for a long time; keep every tx command off the event loop.
+    result = await run_in_threadpool(cmd.execute)
+    return result.to_dict()
+
+
+async def handle_tx_status(file_path: str, args: dict[str, Any], app_state: AppState) -> dict[str, Any]:
+    """Run ``tx status``; ``file_path`` is ignored and never selects a root."""
+    return await _run_tx("status", args, app_state)
+
+
+async def handle_tx_validate(file_path: str, args: dict[str, Any], app_state: AppState) -> dict[str, Any]:
+    """Run ``tx validate``; ``file_path`` is ignored and never selects a root."""
+    return await _run_tx("validate", args, app_state)
+
+
+async def handle_tx_ingest(file_path: str, args: dict[str, Any], app_state: AppState) -> dict[str, Any]:
+    """Run ``tx ingest``; ``file_path`` is ignored and never selects a root."""
+    return await _run_tx("ingest", args, app_state)
+
+
+async def handle_tx_maintain(file_path: str, args: dict[str, Any], app_state: AppState) -> dict[str, Any]:
+    """Run ``tx maintain``; ``file_path`` is ignored and never selects a root."""
+    return await _run_tx("maintain", args, app_state)
+
+
 ActionHandler = Callable[[str, dict[str, Any], AppState], Coroutine[Any, Any, dict[str, Any]]]
 
 ACTION_HANDLERS: dict[str, ActionHandler] = {
@@ -262,4 +301,8 @@ ACTION_HANDLERS: dict[str, ActionHandler] = {
     "import": handle_import,
     "triage_list": handle_triage_list,
     "triage_approve": handle_triage_approve,
+    "tx_status": handle_tx_status,
+    "tx_validate": handle_tx_validate,
+    "tx_ingest": handle_tx_ingest,
+    "tx_maintain": handle_tx_maintain,
 }

@@ -1,0 +1,42 @@
+filter:
+  type: {eq: tx-run}
+
+sort:
+  - field: date
+    order: desc
+
+columns:
+  - field: title
+  - field: date
+  - field: file_path
+
+dashboard:
+  title: Tiromex runs
+
+item:
+  title: "{title}"
+  sections:
+    - heading: Properties
+      fields:
+        - field: type
+        - field: date
+
+actions:
+  - name: tx_status
+    label: Tiromex status
+    handler: tx_status
+    scope: both
+  - name: tx_validate
+    label: Validate tiromex
+    handler: tx_validate
+    scope: both
+  - name: tx_ingest
+    label: Ingest sources
+    handler: tx_ingest
+    scope: both
+    confirm: "Ingest new mirror sources into the tiromex folder? This runs the LLM backend."
+  - name: tx_maintain
+    label: Maintain tiromex
+    handler: tx_maintain
+    scope: both
+    confirm: "Run tiromex maintenance? This can rewrite and prune notes."

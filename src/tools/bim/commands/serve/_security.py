@@ -22,6 +22,8 @@ from starlette.responses import JSONResponse
 if TYPE_CHECKING:
     from starlette.types import ASGIApp, Receive, Scope, Send
 
+    from bim.settings import BimSettings
+
 TOKEN_HEADER = "X-Buvis-Token"
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
@@ -51,6 +53,8 @@ class AppState:
     # Mirror root paths by name and the root that receives new article originals.
     mirrors: dict[str, str | None] | None = None
     mirror_articles_root: str | None = None
+    # The server's own loaded bim settings; the tx actions never take settings from a request.
+    bim_settings: BimSettings | None = None
 
 
 def confine_path(file_path: str, app_state: AppState) -> Path:
