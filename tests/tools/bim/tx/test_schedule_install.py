@@ -1,0 +1,463 @@
+"""The ``bim tx`` schedule installer: launchd and cron, with every subprocess mocked.
+
+``launchctl`` and ``crontab`` only run through ``installer._run``, which each
+test replaces with a stateful fake host. ``HOME`` and ``XDG_STATE_HOME`` point
+under ``tmp_path`` (the package conftest), and a tripwire fails any test that
+reaches the real ``subprocess`` module.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+from bim.commands.tx.shared.paths import tx_state_dir
+from bim.commands.tx.shared.schedule import installer
+from bim.commands.tx.shared.schedule.cron import MANAGED_MARKER, render_cron_line
+from bim.commands.tx.shared.schedule.installer import UnsupportedPlatformError
+from bim.commands.tx.shared.schedule.launchd import render_plist
+
+BIN = "/opt/tools/bim"
+BIN2 = "/usr/local/bin/bim"
+NOW = dt.datetime(2026, 12, 1, 3, 0, tzinfo=dt.timezone.utc)
+NOW2 = dt.datetime(2026, 12, 9, 22, 15, tzinfo=dt.timezone(dt.timedelta(hours=1)))
+USER_CRONTAB = "MAILTO=me@example.invalid\n0 0 * * * echo hi\n# bim-tx notes kept by hand\n"
+PRINT_ARGV = ["launchctl", "print", "gui/501/net.buvis.bim.tx"]
+
+
+class HostCrash(OSError):
+    """A simulated crash (an ``OSError``) inside a subprocess call."""
+
+
+class FakeHost:
+    """A stateful stand-in for ``launchctl`` and ``crontab`` behind ``_run``."""
+
+    def __init__(self) -> None:
+        self.calls: list[list[str]] = []
+        self.crontab: str | None = None
+        self.loaded = False
+        self.crash_on: str | None = None
+
+    def run(self, args: Any, *, check: bool, input_text: str | None = None) -> subprocess.CompletedProcess[str]:
+        argv = [str(a) for a in args]
+        self.calls.append(argv)
+        is_crontab_write = argv[0] == "crontab" and input_text is not None
+        if self.crash_on in argv:
+            raise HostCrash(f"crashed during {argv}")
+        if self.crash_on == "crontab-write" and is_crontab_write:
+            raise HostCrash(f"crashed during {argv}")
+        rc, out = self._dispatch(argv, input_text)
+        if check and rc != 0:
+            raise subprocess.CalledProcessError(rc, argv, out, "failed")
+        return subprocess.CompletedProcess(args=argv, returncode=rc, stdout=out, stderr="" if rc == 0 else "failed")
+
+    def _dispatch(self, argv: list[str], input_text: str | None) -> tuple[int, str]:
+        if argv[0] == "crontab":
+            if input_text is not None:
+                self.crontab = input_text
+                return 0, ""
+            if "-r" in argv:
+                self.crontab = None
+                return 0, ""
+            return (1, "") if self.crontab is None else (0, self.crontab)
+        if argv[0] == "launchctl":
+            if argv[1] == "bootstrap":
+                self.loaded = True
+            elif argv[1] == "bootout":
+                was_loaded, self.loaded = self.loaded, False
+                return (0 if was_loaded else 3), ""
+            elif argv[1] == "print":
+                return (0 if self.loaded else 113), ""
+            return 0, ""
+        raise AssertionError(f"unexpected command {argv}")
+
+    def text(self) -> str:
+        """Return the current crontab, failing when none is installed."""
+        assert self.crontab is not None, "no crontab installed"
+        return self.crontab
+
+    def launchctl_verbs(self) -> list[str]:
+        return [argv[1] for argv in self.calls if argv[0] == "launchctl"]
+
+    def crontab_writes(self) -> int:
+        return sum(1 for argv in self.calls if argv[0] == "crontab" and "-l" not in argv)
+
+
+@pytest.fixture(autouse=True)
+def no_real_subprocess(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError(f"real subprocess reached: {args!r}")
+
+    for name in ("run", "Popen", "call", "check_call", "check_output"):
+        monkeypatch.setattr(subprocess, name, refuse)
+
+
+@pytest.fixture
+def host(monkeypatch: pytest.MonkeyPatch) -> FakeHost:
+    fake = FakeHost()
+    monkeypatch.setattr(installer, "_run", fake.run)
+    monkeypatch.setattr(os, "getuid", lambda: 501, raising=False)
+    return fake
+
+
+@pytest.fixture
+def darwin(monkeypatch: pytest.MonkeyPatch, host: FakeHost) -> FakeHost:
+    monkeypatch.setattr(sys, "platform", "darwin")
+    return host
+
+
+@pytest.fixture
+def linux(monkeypatch: pytest.MonkeyPatch, host: FakeHost) -> FakeHost:
+    monkeypatch.setattr(sys, "platform", "linux")
+    return host
+
+
+def _plist() -> Path:
+    return Path.home() / "Library" / "LaunchAgents" / "net.buvis.bim.tx.plist"
+
+
+def _mac_log() -> Path:
+    return Path.home() / "Library" / "Logs" / "bim" / "tx.log"
+
+
+def _linux_log() -> Path:
+    return Path(os.environ["XDG_STATE_HOME"]) / "bim" / "tx.log"
+
+
+def _manifest_path() -> Path:
+    return tx_state_dir() / "schedule.json"
+
+
+def _manifest() -> dict[str, Any]:
+    return json.loads(_manifest_path().read_text(encoding="utf-8"))
+
+
+def _sha(data: str | bytes) -> str:
+    raw = data.encode("utf-8") if isinstance(data, str) else data
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _expected_plist(binary: str, hour: int, minute: int, path_env: str) -> str:
+    return render_plist(binary=binary, hour=hour, minute=minute, path_env=path_env, log_path=str(_mac_log()))
+
+
+def _fragment(binary: str, hour: int, minute: int, path_env: str, log: Path | None = None) -> str:
+    log_path = str(log if log is not None else _linux_log())
+    return render_cron_line(binary=binary, hour=hour, minute=minute, path_env=path_env, log_path=log_path)
+
+
+def _begin_count(host: FakeHost) -> int:
+    return host.text().count(f"{MANAGED_MARKER} begin")
+
+
+class TestInstallDarwin:
+    def test_install_writes_rendered_plist_and_manifest(self, darwin: FakeHost) -> None:
+        res = installer.install(binary=BIN, hour=4, minute=30, path_env="/opt/a:/bin", now=NOW)
+
+        assert res.success is True
+        assert res.artifact_path == str(_plist())
+        written = _plist().read_text(encoding="utf-8")
+        assert written == _expected_plist(BIN, 4, 30, "/opt/a:/bin")
+        assert "tx ingest; " in written and "&&" not in written
+        assert _mac_log().parent.is_dir()
+        assert _manifest() == {
+            "version": 1,
+            "platform": "darwin",
+            "artifact": str(_plist()),
+            "sha256": _sha(_plist().read_bytes()),
+            "binary": BIN,
+            "installed_at": NOW.isoformat(),
+        }
+        bootstrap = [argv for argv in darwin.calls if argv[:2] == ["launchctl", "bootstrap"]]
+        assert len(bootstrap) == 1
+        assert "gui/501" in bootstrap[0] and str(_plist()) in bootstrap[0]
+
+    def test_install_captures_default_path_from_environment(
+        self, darwin: FakeHost, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("PATH", "/env/one:/usr/bin")
+
+        res = installer.install(binary=BIN2, hour=22, minute=5, now=NOW2)
+
+        assert res.success is True
+        assert _plist().read_text(encoding="utf-8") == _expected_plist(BIN2, 22, 5, "/env/one:/usr/bin")
+        manifest = _manifest()
+        assert manifest["binary"] == BIN2
+        assert manifest["installed_at"] == NOW2.isoformat()
+
+    def test_install_reinstall_boots_out_loaded_label_before_bootstrap(self, darwin: FakeHost) -> None:
+        installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+        darwin.calls.clear()
+
+        res = installer.install(binary=BIN, hour=5, minute=0, path_env="/bin", now=NOW2)
+
+        assert res.success is True
+        verbs = darwin.launchctl_verbs()
+        assert "bootout" in verbs and "bootstrap" in verbs
+        assert verbs.index("bootout") < verbs.index("bootstrap")
+        bootout = next(argv for argv in darwin.calls if argv[:2] == ["launchctl", "bootout"])
+        assert any("gui/501" in arg for arg in bootout[2:])
+        assert _plist().read_text(encoding="utf-8") == _expected_plist(BIN, 5, 0, "/bin")
+        assert _manifest()["sha256"] == _sha(_plist().read_bytes())
+        assert installer.status().scheduled_time == "05:00"
+
+    def test_install_same_inputs_twice_is_idempotent(self, darwin: FakeHost) -> None:
+        first = installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+        before = _plist().read_bytes()
+
+        second = installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+
+        assert first.success is True and second.success is True
+        assert _plist().read_bytes() == before
+        assert _manifest()["sha256"] == _sha(before)
+        assert sorted(p.name for p in _plist().parent.iterdir()) == ["net.buvis.bim.tx.plist"]
+
+
+class TestStatusDarwin:
+    def test_install_status_reports_loaded_from_launchctl_print(self, darwin: FakeHost) -> None:
+        installer.install(binary=BIN, hour=6, minute=15, path_env="/bin", now=NOW)
+
+        info = installer.status(last_maintain="2026-12-01T03:00:00+01:00")
+
+        assert (info.installed, info.present_on_disk, info.hash_matches, info.loaded) == (True, True, True, True)
+        assert info.scheduled_time == "06:15"
+        assert info.last_maintain == "2026-12-01T03:00:00+01:00"
+        assert info.artifact_path == str(_plist())
+        assert PRINT_ARGV in darwin.calls
+
+        darwin.loaded = False
+        unloaded = installer.status()
+        assert unloaded.loaded is False
+        assert unloaded.present_on_disk is True
+        assert unloaded.last_maintain is None
+
+    def test_install_status_before_any_install_reports_nothing(self, darwin: FakeHost) -> None:
+        info = installer.status()
+
+        assert info.installed is False
+        assert info.present_on_disk is False
+        assert info.loaded is False
+        assert info.scheduled_time is None
+
+
+class TestUninstallDarwin:
+    def test_install_then_uninstall_removes_owned_plist(self, darwin: FakeHost) -> None:
+        installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+        darwin.calls.clear()
+
+        res = installer.uninstall()
+
+        assert res.success is True
+        assert not _plist().exists()
+        assert "bootout" in darwin.launchctl_verbs()
+        info = installer.status()
+        assert info.installed is False and info.present_on_disk is False
+        assert installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW).success is True
+
+    def test_install_refuses_unowned_plist_and_leaves_it(self, darwin: FakeHost) -> None:
+        _plist().parent.mkdir(parents=True)
+        _plist().write_text("<plist>mine</plist>\n", encoding="utf-8")
+        before = _plist().read_bytes()
+
+        res = installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+
+        assert res.success is False
+        assert str(_plist()) in res.message
+        assert _plist().read_bytes() == before
+        assert "bootstrap" not in darwin.launchctl_verbs()
+        assert not _manifest_path().exists()
+
+    def test_install_accepts_unowned_plist_equal_to_fresh_render(self, darwin: FakeHost) -> None:
+        _plist().parent.mkdir(parents=True)
+        _plist().write_text(_expected_plist(BIN, 3, 0, "/bin"), encoding="utf-8")
+
+        res = installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+
+        assert res.success is True
+        assert _manifest()["sha256"] == _sha(_plist().read_bytes())
+        assert installer.status().hash_matches is True
+
+    def test_install_and_uninstall_refuse_hand_edited_plist(self, darwin: FakeHost) -> None:
+        installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+        _plist().write_text(_plist().read_text(encoding="utf-8") + "<!-- hand edit -->\n", encoding="utf-8")
+        edited = _plist().read_bytes()
+
+        reinstall = installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW2)
+        removal = installer.uninstall()
+
+        assert reinstall.success is False and str(_plist()) in reinstall.message
+        assert removal.success is False and str(_plist()) in removal.message
+        assert _plist().read_bytes() == edited
+        info = installer.status()
+        assert info.present_on_disk is True and info.hash_matches is False
+
+    def test_install_after_bootstrap_crash_leaves_owned_reinstallable_plist(self, darwin: FakeHost) -> None:
+        darwin.crash_on = "bootstrap"
+        with pytest.raises(OSError, match="crashed during") as raised:
+            installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+        assert isinstance(raised.value, HostCrash)
+        assert _plist().read_text(encoding="utf-8") == _expected_plist(BIN, 3, 0, "/bin")
+        assert _manifest()["sha256"] == _sha(_plist().read_bytes())
+
+        darwin.crash_on = None
+        res = installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+
+        assert res.success is True
+        assert installer.status().loaded is True
+
+
+class TestInstallLinux:
+    def test_install_appends_fragment_to_existing_crontab(self, linux: FakeHost) -> None:
+        linux.crontab = USER_CRONTAB
+
+        res = installer.install(binary=BIN, hour=5, minute=15, path_env="/p:/bin", now=NOW)
+
+        assert res.success is True
+        fragment = _fragment(BIN, 5, 15, "/p:/bin")
+        assert linux.text().startswith(USER_CRONTAB)
+        assert fragment in linux.text()
+        assert _begin_count(linux) == 1
+        assert _linux_log().parent.is_dir()
+        manifest = _manifest()
+        assert {k: manifest[k] for k in ("version", "platform", "sha256", "binary", "installed_at")} == {
+            "version": 1,
+            "platform": "linux",
+            "sha256": _sha(fragment),
+            "binary": BIN,
+            "installed_at": NOW.isoformat(),
+        }
+        assert isinstance(manifest["artifact"], str) and manifest["artifact"]
+
+    def test_install_logs_under_home_state_without_xdg(self, linux: FakeHost, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("XDG_STATE_HOME")
+        monkeypatch.setenv("PATH", "/env/two:/bin")
+        log = Path.home() / ".local" / "state" / "bim" / "tx.log"
+
+        res = installer.install(binary=BIN2, hour=23, minute=59, now=NOW2)
+
+        assert res.success is True
+        fragment = _fragment(BIN2, 23, 59, "/env/two:/bin", log=log)
+        assert linux.text().strip("\n") == fragment.strip("\n")
+        assert log.parent.is_dir()
+        assert _manifest()["sha256"] == _sha(fragment)
+
+    def test_install_twice_keeps_one_block_and_new_time_rerenders(self, linux: FakeHost) -> None:
+        linux.crontab = USER_CRONTAB
+        installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+        after_first = linux.crontab
+
+        again = installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+        assert again.success is True
+        assert linux.crontab == after_first
+
+        moved = installer.install(binary=BIN, hour=4, minute=45, path_env="/bin", now=NOW2)
+
+        assert moved.success is True
+        assert _begin_count(linux) == 1
+        assert _fragment(BIN, 4, 45, "/bin") in linux.text()
+        assert _fragment(BIN, 3, 0, "/bin") not in linux.text()
+        assert linux.text().startswith(USER_CRONTAB)
+        assert _manifest()["sha256"] == _sha(_fragment(BIN, 4, 45, "/bin"))
+        assert installer.status().scheduled_time == "04:45"
+
+    def test_install_status_reports_fragment_presence(self, linux: FakeHost) -> None:
+        linux.crontab = USER_CRONTAB
+        installer.install(binary=BIN, hour=6, minute=15, path_env="/bin", now=NOW)
+
+        info = installer.status(last_maintain="2026-12-02T03:00:00+01:00")
+
+        assert (info.installed, info.present_on_disk, info.hash_matches, info.loaded) == (True, True, True, True)
+        assert info.scheduled_time == "06:15"
+        assert info.last_maintain == "2026-12-02T03:00:00+01:00"
+
+        linux.crontab = USER_CRONTAB
+        assert installer.status().loaded is False
+
+
+class TestOwnershipLinux:
+    def test_uninstall_strips_only_the_managed_block(self, linux: FakeHost) -> None:
+        linux.crontab = USER_CRONTAB
+        installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+        linux.crontab = linux.text() + "30 1 * * * echo after\n"
+
+        res = installer.uninstall()
+
+        assert res.success is True
+        kept = [line for line in linux.text().splitlines() if line]
+        assert kept == [*USER_CRONTAB.splitlines(), "30 1 * * * echo after"]
+        assert MANAGED_MARKER not in linux.text()
+        assert installer.status().installed is False
+
+    def test_install_and_uninstall_refuse_hand_edited_block(self, linux: FakeHost) -> None:
+        linux.crontab = USER_CRONTAB
+        installer.install(binary=BIN, hour=5, minute=15, path_env="/bin", now=NOW)
+        edited = linux.text().replace("15 5 * * *", "20 5 * * *")
+        assert edited != linux.crontab
+        linux.crontab = edited
+        writes_before = linux.crontab_writes()
+
+        reinstall = installer.install(binary=BIN, hour=5, minute=15, path_env="/bin", now=NOW2)
+        removal = installer.uninstall()
+
+        assert reinstall.success is False and reinstall.message
+        assert removal.success is False and removal.message
+        assert linux.crontab == edited
+        assert linux.crontab_writes() == writes_before
+
+    def test_install_refuses_unowned_marker_block(self, linux: FakeHost) -> None:
+        foreign = f"{MANAGED_MARKER} begin\n0 1 * * * echo someone-else\n{MANAGED_MARKER} end\n"
+        linux.crontab = USER_CRONTAB + foreign
+
+        res = installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+
+        assert res.success is False and res.message
+        assert linux.crontab == USER_CRONTAB + foreign
+        assert not _manifest_path().exists()
+
+    def test_install_accepts_unowned_block_equal_to_fresh_render(self, linux: FakeHost) -> None:
+        linux.crontab = USER_CRONTAB + _fragment(BIN, 3, 0, "/bin")
+
+        res = installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+
+        assert res.success is True
+        assert _begin_count(linux) == 1
+        assert linux.text().startswith(USER_CRONTAB)
+        assert _manifest()["sha256"] == _sha(_fragment(BIN, 3, 0, "/bin"))
+
+    def test_install_crash_before_crontab_write_leaves_reinstallable_state(self, linux: FakeHost) -> None:
+        linux.crontab = USER_CRONTAB
+        linux.crash_on = "crontab-write"
+        with pytest.raises(OSError, match="crashed during") as raised:
+            installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+        assert isinstance(raised.value, HostCrash)
+        assert _manifest()["sha256"] == _sha(_fragment(BIN, 3, 0, "/bin"))
+        assert linux.crontab == USER_CRONTAB
+
+        linux.crash_on = None
+        res = installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+
+        assert res.success is True
+        assert _begin_count(linux) == 1
+        assert installer.status().hash_matches is True
+
+
+class TestUnsupportedPlatform:
+    @pytest.mark.parametrize("platform", ["win32", "emscripten"])
+    def test_install_on_unsupported_platform_raises_and_writes_nothing(
+        self, platform: str, host: FakeHost, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(sys, "platform", platform)
+
+        with pytest.raises(UnsupportedPlatformError):
+            installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+
+        assert host.calls == []
+        assert not _manifest_path().exists()
+        assert not (Path.home() / "Library").exists()
