@@ -48,6 +48,7 @@ def serve(
         jira_config=settings.adapters.get("jira", {}),
         mirrors=dict(settings.mirrors),
         mirror_articles_root=settings.mirror_articles_root,
+        bim_settings=settings,
     )
     cmd = CommandServe(params=params)
     cmd.execute()

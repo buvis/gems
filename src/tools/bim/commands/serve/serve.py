@@ -42,6 +42,7 @@ class CommandServe:
             jira_config=self.params.jira_config,
             mirrors=self.params.mirrors,
             mirror_articles_root=self.params.mirror_articles_root,
+            bim_settings=self.params.bim_settings,
         )
 
         import uvicorn

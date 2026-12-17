@@ -27,3 +27,6 @@ class ServeParams(BaseModel):
     jira_config: dict[str, Any] | None = Field(None, description="Configured Jira adapter for sync_note")
     mirrors: dict[str, str | None] | None = Field(None, description="Mirror root paths by name, for article creation")
     mirror_articles_root: str | None = Field(None, description="Mirror root that receives new article originals")
+    bim_settings: Any = Field(
+        None, description="The tx-action settings the CLI already loaded, passed through to create_app"
+    )

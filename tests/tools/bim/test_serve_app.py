@@ -285,6 +285,7 @@ class TestCommandServeExecute:
             jira_config=None,
             mirrors=None,
             mirror_articles_root=None,
+            bim_settings=None,
         )
         mock_uvicorn_run.assert_called_once_with(
             mock_app, host="0.0.0.0", port=9001, log_level="info", access_log=False
@@ -306,6 +307,22 @@ class TestCommandServeExecute:
         kwargs = mock_create_app.call_args.kwargs
         assert kwargs["mirrors"] == {"git": "/srv/mirror-git", "lab": None}
         assert kwargs["mirror_articles_root"] == "lab"
+
+    def test_execute_passes_the_cli_loaded_bim_settings_to_create_app(self) -> None:
+        from bim.params.serve import ServeParams
+        from bim.settings import BimSettings
+
+        settings = BimSettings(path_zettelkasten="zettels")
+        params = ServeParams(default_directory="zettels", bim_settings=settings, no_browser=True)
+        cmd = CommandServe(params=params)
+
+        with (
+            patch("bim.commands.serve._app.create_app") as mock_create_app,
+            patch("uvicorn.run"),
+        ):
+            cmd.execute()
+
+        assert mock_create_app.call_args.kwargs["bim_settings"] is settings
 
     def test_create_app_keeps_mirror_roots_on_app_state(self, tmp_path: Path) -> None:
         mirrors = {"git": str(tmp_path / "git"), "lab": None}
