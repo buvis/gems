@@ -143,7 +143,8 @@ def build_reference_index(top: Path, paths: TiromexPaths) -> ReferenceIndex:
         unreadable.add(culprit)
 
     scanned: list[Path] = []
-    for dirpath, _dirnames, filenames in os.walk(top, onerror=_on_walk_error):
+    for dirpath, dirnames, filenames in os.walk(top, onerror=_on_walk_error):
+        dirnames[:] = [d for d in dirnames if d != ".git"]
         scanned.extend(Path(dirpath, name) for name in filenames if name.endswith(".md"))
 
     for file in sorted(scanned):

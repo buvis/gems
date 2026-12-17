@@ -430,7 +430,7 @@ class TestMocSyncGuardsMissingTitle:
         assert f"[[{_rel('alpha').removesuffix('.md')}|" in text
         assert f"[[{_rel('beta').removesuffix('.md')}|" in text
 
-    def test_reconciled_text_skips_a_desired_member_with_no_title_but_keeps_the_others(
+    def test_reconciled_text_keeps_a_desired_member_with_no_title_using_its_stem(
         self, tx_notes: TxNoteBuilder, paths: TiromexPaths
     ) -> None:
         tx_notes.write(_concept("20260411145301"), "alpha")
@@ -447,9 +447,9 @@ class TestMocSyncGuardsMissingTitle:
         assert text is not None
         assert f"[[{_rel('alpha').removesuffix('.md')}|" in text
         assert f"[[{_rel('alpha-extra').removesuffix('.md')}|" in text
-        assert f"[[{_rel('alpha-blank').removesuffix('.md')}|" not in text
+        assert f"[[{_rel('alpha-blank').removesuffix('.md')}|alpha-blank]]" in text
 
-    def test_reconciled_text_skips_the_sole_desired_member_when_it_has_no_title(
+    def test_reconciled_text_keeps_the_sole_desired_member_when_it_has_no_title(
         self, tx_notes: TxNoteBuilder, paths: TiromexPaths
     ) -> None:
         tx_notes.write(_concept_no_title("20260411145303"), "alpha-blank")
@@ -461,4 +461,4 @@ class TestMocSyncGuardsMissingTitle:
         text = reconciled_text(snapshot, drift, graph)
 
         assert text is not None
-        assert "[[" not in text
+        assert f"[[{_rel('alpha-blank').removesuffix('.md')}|alpha-blank]]" in text

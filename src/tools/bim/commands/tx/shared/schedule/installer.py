@@ -176,17 +176,13 @@ def _launchd_loaded() -> bool:
 def _install_launchd(binary: str, hour: int, minute: int, path_env: str, now: dt.datetime) -> ScheduleResult:
     plist = _plist_path()
     rendered = render_plist(binary=binary, hour=hour, minute=minute, path_env=path_env, log_path=str(_mac_log()))
-    replacing_owned = False
     if plist.exists():
         current = plist.read_bytes()
-        if current != rendered.encode("utf-8"):
-            if not _owned(current):
-                return _refusal(str(plist), "overwrite")
-            replacing_owned = True
+        if current != rendered.encode("utf-8") and not _owned(current):
+            return _refusal(str(plist), "overwrite")
     _mac_log().parent.mkdir(parents=True, exist_ok=True)
     plist.parent.mkdir(parents=True, exist_ok=True)
-    if not replacing_owned:
-        _write_manifest("darwin", str(plist), rendered, binary, now)
+    _write_manifest("darwin", str(plist), rendered, binary, now)
     atomic_write_text(plist, rendered)
     if _launchd_loaded():
         bootout_done = _run(["launchctl", "bootout", f"{_domain()}/{LABEL}"], check=False)
@@ -197,8 +193,6 @@ def _install_launchd(binary: str, hour: int, minute: int, path_env: str, now: dt
     if done.returncode != 0:
         message = f"wrote {plist} but launchctl bootstrap failed: {_failure_detail(done)}"
         return ScheduleResult(False, message, str(plist))
-    if replacing_owned:
-        _write_manifest("darwin", str(plist), rendered, binary, now)
     return ScheduleResult(True, f"installed {LABEL} daily at {hour:02d}:{minute:02d} ({plist})", str(plist))
 
 
