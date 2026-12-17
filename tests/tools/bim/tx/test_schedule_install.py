@@ -568,3 +568,70 @@ class TestUnsupportedPlatform:
         assert host.calls == []
         assert not _manifest_path().exists()
         assert not (Path.home() / "Library").exists()
+
+
+class TestReinstallFailureLinux:
+    """Regression for review finding: a failed replacement must not orphan the previous owned job."""
+
+    def test_crash_during_reinstall_with_a_new_time_leaves_the_old_job_owned(self, linux: FakeHost) -> None:
+        linux.crontab = USER_CRONTAB
+        installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+        installed = linux.text()
+
+        linux.crash_on = "crontab-write"
+        with pytest.raises(OSError, match="crashed during"):
+            installer.install(binary=BIN, hour=4, minute=45, path_env="/bin", now=NOW2)
+        assert linux.text() == installed
+
+        linux.crash_on = None
+        res = installer.uninstall()
+
+        assert res.success is True
+        assert MANAGED_MARKER not in linux.text()
+
+
+class TestUninstallBootoutFailureDarwin:
+    """Regression for review finding: a failed unload must not be reported as a successful removal."""
+
+    def test_uninstall_fails_and_keeps_the_plist_when_bootout_fails_while_loaded(
+        self, darwin: FakeHost, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+        darwin.loaded = True
+        real_run = installer._run
+
+        def flaky_run(args: Any, *, check: bool, input_text: str | None = None) -> subprocess.CompletedProcess[str]:
+            if [str(a) for a in args][:2] == ["launchctl", "bootout"]:
+                return subprocess.CompletedProcess(args=args, returncode=1, stdout="", stderr="still loaded")
+            return real_run(args, check=check, input_text=input_text)
+
+        monkeypatch.setattr(installer, "_run", flaky_run)
+
+        res = installer.uninstall()
+
+        assert res.success is False
+        assert _plist().exists()
+        assert darwin.loaded is True
+        assert _manifest_path().exists()
+
+
+class TestCorruptMarkersLinux:
+    """Regression for review finding: a hand-removed marker must be rejected, not read as 'no block'."""
+
+    @pytest.mark.parametrize(
+        "stray",
+        [
+            f"{MANAGED_MARKER} end\n0 1 * * * echo orphan\n",
+            f"{MANAGED_MARKER} begin\n0 1 * * * echo orphan\n",
+        ],
+        ids=["end-without-begin", "begin-without-end"],
+    )
+    def test_install_rejects_a_crontab_with_an_unmatched_marker(self, stray: str, linux: FakeHost) -> None:
+        linux.crontab = USER_CRONTAB + stray
+
+        res = installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+
+        assert res.success is False
+        assert linux.crontab == USER_CRONTAB + stray
+        assert linux.crontab_writes() == 0
+        assert not _manifest_path().exists()

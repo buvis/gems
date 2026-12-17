@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import plistlib
 import shlex
+import subprocess
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -251,3 +253,24 @@ class TestCronRender:
     def test_render_cron_rejects_out_of_range_hour_or_minute(self, hour: int, minute: int) -> None:
         with pytest.raises(ValueError):
             _cron(hour=hour, minute=minute)
+
+
+class TestCronEntryRedirectsBothCommands:
+    """Regression for review finding: the Linux entry must retain ingest output too."""
+
+    def test_cron_entry_captures_both_ingest_and_maintain_output_in_the_log(self, tmp_path: Path) -> None:
+        bim = tmp_path / "bim"
+        bim.write_text('#!/bin/sh\nif [ "$2" = "ingest" ]; then echo INGEST-OUT; else echo MAINTAIN-OUT; fi\n')
+        bim.chmod(0o755)
+        log = tmp_path / "tx.log"
+
+        entry = render_cron_line(binary=str(bim), hour=5, minute=15, path_env="/usr/bin:/bin", log_path=str(log)).split(
+            "\n"
+        )[1]
+        command = entry.split("* * * ", 1)[1]
+        done = subprocess.run(["/bin/sh", "-c", command], capture_output=True, text=True, timeout=5)
+
+        assert done.returncode == 0
+        contents = log.read_text() if log.exists() else ""
+        assert "MAINTAIN-OUT" in contents
+        assert "INGEST-OUT" in contents

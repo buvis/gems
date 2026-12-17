@@ -8,6 +8,7 @@ under ``tmp_path``, and git never sees the host's config or a repository above `
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import json
 import os
@@ -17,6 +18,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from bim.commands.tx.shared import prune as prune_module
+from bim.commands.tx.shared.graph import TxGraph
 from bim.commands.tx.shared.paths import TiromexPaths, resolve_tiromex
 from bim.commands.tx.shared.staging import (
     ApplyError,
@@ -37,7 +40,7 @@ from tests.tools.bim.tx.fixtures.ingest import commit_file, git, git_env, head, 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
-    from tests.tools.bim.tx.conftest import TxVault
+    from tests.tools.bim.tx.conftest import TxNoteBuilder, TxVault
 
 IDENTITY_VARS = ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL")
 IDENTITY = GitIdentity(name="Tess Prune", email="tess@example.org")
@@ -466,3 +469,162 @@ class TestDeleteRecovery:
         assert not (top / GONE_REL).exists()
         assert (top / A_REL).read_bytes() == b"a new\n"
         assert load_records(paths) == {}
+
+
+# --------------------------------------------------------------------------- #
+# Regression tests for the prune sweep's own candidate-recheck pipeline:
+# ``prune``, ``find_candidates`` and ``build_reference_index`` (via ``external_inbound``).
+# Every vault and git repository below lives under ``tx_vault``/``tmp_path`` too.
+# --------------------------------------------------------------------------- #
+
+PRUNE_NOW = dt.datetime(2026, 6, 1, tzinfo=dt.timezone.utc)
+PRUNE_WINDOW_DAYS = 30
+PRUNE_CANDIDATE_ID = "20260411145300"
+
+
+def _prune_candidate(paths: TiromexPaths, target: str) -> prune_module.PruneCandidate:
+    """Return the sole found candidate matching ``target``, rebuilding the graph fresh."""
+    found = prune_module.find_candidates(TxGraph.build(paths), window_days=PRUNE_WINDOW_DAYS, now=PRUNE_NOW)
+    [match] = [candidate for candidate in found if candidate.path == target]
+    return match
+
+
+def _run_prune(top: Path, paths: TiromexPaths, candidate: prune_module.PruneCandidate) -> prune_module.PruneOutcome:
+    return prune_module.prune(top, paths, candidate, window_days=PRUNE_WINDOW_DAYS, now=PRUNE_NOW, identity=IDENTITY)
+
+
+class TestReferenceScanSafety:
+    """prune.py:131 — an incomplete or unsafe work-tree scan must not be treated as a clean one."""
+
+    def test_prune_refuses_the_delete_when_a_work_tree_directory_cannot_be_scanned(
+        self, tx_vault: TxVault, tx_notes: TxNoteBuilder, paths: TiromexPaths
+    ) -> None:
+        target = f"{tx_notes.prefix}/{PRUNE_CANDIDATE_ID}.md"
+        tx_notes.write(tx_notes.concept(PRUNE_CANDIDATE_ID), PRUNE_CANDIDATE_ID)
+        root = init_git_vault(tx_vault.root)
+        blocked = root / "notes" / "blocked"
+        blocked.mkdir(parents=True)
+        (blocked / "hidden.md").write_text(f"See [[{PRUNE_CANDIDATE_ID}]].\n", encoding="utf-8")
+        candidate = _prune_candidate(paths, target)
+        before = head(root)
+        blocked.chmod(0o000)
+        try:
+            outcome = _run_prune(root, paths, candidate)
+        finally:
+            blocked.chmod(0o755)
+
+        assert outcome.sha is None
+        assert outcome.skipped is not None
+        assert outcome.skipped.strip()
+        assert head(root) == before
+        assert (root / target).exists()
+
+    def test_prune_still_deletes_when_every_work_tree_directory_is_readable(
+        self, tx_vault: TxVault, tx_notes: TxNoteBuilder, paths: TiromexPaths
+    ) -> None:
+        """Control for the test above: an extra, fully readable directory must not block the prune."""
+        target = f"{tx_notes.prefix}/{PRUNE_CANDIDATE_ID}.md"
+        tx_notes.write(tx_notes.concept(PRUNE_CANDIDATE_ID), PRUNE_CANDIDATE_ID)
+        root = init_git_vault(tx_vault.root)
+        open_dir = root / "notes" / "open"
+        open_dir.mkdir(parents=True)
+        (open_dir / "unrelated.md").write_text("Nothing to do with it.\n", encoding="utf-8")
+        candidate = _prune_candidate(paths, target)
+
+        outcome = _run_prune(root, paths, candidate)
+
+        assert outcome.skipped is None
+        assert outcome.sha is not None
+        assert not (root / target).exists()
+
+
+class TestPruneGraphFreshness:
+    """prune.py:249 — the write plan must reflect a relation that lands during the reference scan."""
+
+    def test_prune_cancels_when_a_relation_lands_during_the_reference_scan(
+        self, tx_vault: TxVault, tx_notes: TxNoteBuilder, paths: TiromexPaths, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        target = f"{tx_notes.prefix}/{PRUNE_CANDIDATE_ID}.md"
+        tx_notes.write(tx_notes.concept(PRUNE_CANDIDATE_ID), PRUNE_CANDIDATE_ID)
+        root = init_git_vault(tx_vault.root)
+        candidate = _prune_candidate(paths, target)
+        opponent_id = "20260411145306"
+        opponent_text = tx_notes.concept(
+            opponent_id,
+            "Opponent",
+            backmatter=[f"- contradicts:: [[{tx_notes.prefix}/{PRUNE_CANDIDATE_ID}|Knowledge is justified belief]]"],
+        )
+        real_external_inbound = prune_module.external_inbound
+        landed: list[bool] = []
+
+        def _external_inbound_after_late_relation(
+            scan_top: Path, scan_paths: TiromexPaths, scan_target: str
+        ) -> list[str]:
+            # Simulate a relation landing on disk exactly as the reference scan starts: the scan
+            # itself does not create this, but it is the only point ``prune`` reaches between
+            # building its graph and planning the write set, so this is where the race lands.
+            if not landed:
+                landed.append(True)
+                commit_file(scan_top, f"{tx_notes.prefix}/{opponent_id}.md", opponent_text, "feat: late opponent")
+            return real_external_inbound(scan_top, scan_paths, scan_target)
+
+        monkeypatch.setattr(prune_module, "external_inbound", _external_inbound_after_late_relation)
+
+        outcome = _run_prune(root, paths, candidate)
+
+        assert landed == [True]
+        assert outcome.skipped is not None
+        assert outcome.skipped.strip()
+        assert outcome.sha is None
+        assert (root / target).exists()
+
+
+class TestMalformedIndexProtection:
+    """prune.py:179 — a malformed index with two members blocks must not hide a live reference."""
+
+    def test_prune_refuses_when_a_malformed_index_still_lists_the_target_in_a_second_block(
+        self, tx_vault: TxVault, tx_notes: TxNoteBuilder, paths: TiromexPaths
+    ) -> None:
+        index_id = "20260411140000"
+        target = f"{tx_notes.prefix}/{PRUNE_CANDIDATE_ID}.md"
+        index_rel = f"{tx_notes.prefix}/{index_id}.md"
+        tx_notes.write(tx_notes.concept(PRUNE_CANDIDATE_ID), PRUNE_CANDIDATE_ID)
+        well_formed = tx_notes.index(index_id, members=[])
+        malformed = (
+            well_formed
+            + "<!-- tx:members -->\n"
+            + f"- [[{tx_notes.prefix}/{PRUNE_CANDIDATE_ID}|Knowledge is justified belief]]\n"
+            + "<!-- /tx:members -->\n"
+        )
+        tx_notes.write(malformed, index_id)
+        root = init_git_vault(tx_vault.root)
+        candidate = _prune_candidate(paths, target)
+        before = head(root)
+
+        outcome = _run_prune(root, paths, candidate)
+
+        assert outcome.skipped is not None
+        assert outcome.skipped.strip()
+        assert outcome.sha is None
+        assert head(root) == before
+        assert (root / target).exists()
+        assert (root / index_rel).read_text(encoding="utf-8") == malformed
+
+    def test_prune_rewrites_a_well_formed_index_that_lists_the_target_in_its_one_block(
+        self, tx_vault: TxVault, tx_notes: TxNoteBuilder, paths: TiromexPaths
+    ) -> None:
+        """Control for the test above: a single, well-formed block must still be read and rewritten."""
+        index_id = "20260411140000"
+        target = f"{tx_notes.prefix}/{PRUNE_CANDIDATE_ID}.md"
+        index_rel = f"{tx_notes.prefix}/{index_id}.md"
+        tx_notes.write(tx_notes.concept(PRUNE_CANDIDATE_ID), PRUNE_CANDIDATE_ID)
+        tx_notes.write(tx_notes.index(index_id), index_id)
+        root = init_git_vault(tx_vault.root)
+        candidate = _prune_candidate(paths, target)
+
+        outcome = _run_prune(root, paths, candidate)
+
+        assert outcome.skipped is None
+        assert outcome.sha is not None
+        assert not (root / target).exists()
+        assert f"[[{tx_notes.prefix}/{PRUNE_CANDIDATE_ID}|" not in (root / index_rel).read_text(encoding="utf-8")

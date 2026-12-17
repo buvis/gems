@@ -10,19 +10,35 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import bim.commands.tx.shared.sweep as sweep_module
 import pytest
 from bim.commands.tx.shared.graph import InboundLink, TxGraph
+from bim.commands.tx.shared.moc_sync import MocDrift, reconciled_text
 from bim.commands.tx.shared.paths import TiromexPaths, resolve_tiromex
-from bim.commands.tx.shared.staging import read_snapshots
+from bim.commands.tx.shared.staging import ApplyError, read_snapshots
+from bim.shared.git_commit import GitCommitError
+
+from tests.tools.bim.tx.fixtures.ingest import git_env, head, init_git_vault
+from tests.tools.bim.tx.test_sweep import (
+    EVERGREEN,
+    SRC_X,
+    SRC_Y,
+    SRC_Z,
+    concept_text,
+    log_since,
+    mentions,
+    meta,
+    moves,
+    sweep,
+)
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from tests.tools.bim.tx.conftest import TxNoteBuilder, TxVault
 
 PREFIX = "notes/tiromex"
 PARENT = "epistemology"
-SRC_X = "mirror:books/x.md"
-SRC_Y = "mirror:books/y.md"
-SRC_Z = "mirror:books/z.md"
 SRC_W = "mirror:books/w.md"
 SRC_V = "mirror:books/v.md"
 
@@ -87,6 +103,39 @@ def _with_relations(text: str, links: list[tuple[str, str]], sources: list[str] 
     """Append a backmatter of ``source`` and relation links to a note that has none."""
     back = [f"- source:: {', '.join(sources)}"] if sources else []
     return text + "\n---\n\n" + "\n".join(back + _relation_lines(links)) + "\n"
+
+
+def _front_no_title(note_id: str, note_type: str, extra: str = "") -> str:
+    """Front matter with no ``title`` field at all."""
+    date = f"{note_id[0:4]}-{note_id[4:6]}-{note_id[6:8]}T{note_id[8:10]}:{note_id[10:12]}:{note_id[12:14]}+02:00"
+    return (
+        f"---\nid: {note_id}\ndate: {date}\ntags: []\ntype: {note_type}\npublish: false\nprocessed: false\n{extra}---\n"
+    )
+
+
+def _concept_no_title(note_id: str, *, parent: str = PARENT) -> str:
+    """A concept note shaped like ``_concept`` but missing its ``title`` field."""
+    extra = "concept-type: thesis\nassent: tentative\nlifecycle: fleeting\n"
+    back = [f"- parent:: [[{PREFIX}/{parent}|§ Epistemology]]"]
+    body = "\n# Concept\n\nA claim.\n\n---\n\n"
+    return _front_no_title(note_id, "note", extra) + body + "\n".join(back) + "\n"
+
+
+def _inject_doubts(text: str, extra: str, doubts: list[tuple[str, str | None]]) -> str:
+    """Insert a ``doubts:`` block right after the note's known front-matter ``extra`` lines."""
+    assert text.count(extra) == 1
+    return text.replace(extra, extra + _doubts(doubts), 1)
+
+
+IDENTITY_VARS = ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL")
+
+
+@pytest.fixture(autouse=True)
+def isolated_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for name, value in git_env(tmp_path).items():
+        monkeypatch.setenv(name, value)
+    for name in IDENTITY_VARS:
+        monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture
@@ -291,3 +340,125 @@ class TestGraphDisagreements:
         assert graph.all_notes[_rel("shopping")].note.kind.value == "plain"
         assert graph.open_disagreements(_rel("hotel")) is False
         assert graph.open_disagreements(_rel("shopping")) is False
+
+
+class TestSweepApplyFailureRecovery:
+    """Regression for sweep.py:110: one failed apply must not abort the whole sweep."""
+
+    @pytest.mark.parametrize(
+        ("exc_cls", "message"),
+        [(ApplyError, "apply broke for alpha"), (GitCommitError, "git broke for alpha")],
+        ids=["apply-error", "git-commit-error"],
+    )
+    def test_sweep_continues_past_a_failed_step_and_still_lands_the_other_steps(
+        self,
+        paths: TiromexPaths,
+        tx_vault: TxVault,
+        tx_notes: TxNoteBuilder,
+        monkeypatch: pytest.MonkeyPatch,
+        exc_cls: type[Exception],
+        message: str,
+    ) -> None:
+        links = [("exemplifies", "anchor")]
+        tx_notes.write(concept_text("20260411145301", sources=[SRC_X, SRC_Y], links=links), "alpha")
+        tx_notes.write(concept_text("20260411145302", sources=[SRC_X, SRC_Y], links=links), "echo")
+        tx_notes.write(concept_text("20260411145303"), "anchor")
+        top = init_git_vault(tx_vault.root)
+        base = head(top)
+        real_apply_and_commit = sweep_module.apply_and_commit
+
+        def flaky(write_set: object, *, subject: str, **kwargs: object) -> str:
+            if _rel("alpha") in subject:
+                raise exc_cls(message)
+            return real_apply_and_commit(write_set, subject=subject, **kwargs)
+
+        monkeypatch.setattr(sweep_module, "apply_and_commit", flaky)
+
+        result = sweep(paths, top)
+
+        assert mentions(result.warnings, _rel("alpha"))
+        assert any(message in warning for warning in result.warnings)
+        assert (_rel("echo"), "lifecycle", "fleeting", "literature") in moves(result)
+        assert (_rel("alpha"), "lifecycle", "fleeting", "literature") not in moves(result)
+        assert meta(paths, "alpha")["lifecycle"] == "fleeting"
+        assert len(log_since(top, base)) >= 1
+
+
+class TestSweepAssentSettlesAgainstPostPruneGraph:
+    """Regression for sweep.py:204: assent must settle against the post-prune graph within one invocation."""
+
+    def test_sweep_grants_assent_in_the_same_run_that_prunes_the_objecting_note(
+        self, paths: TiromexPaths, tx_vault: TxVault, tx_notes: TxNoteBuilder
+    ) -> None:
+        objector_extra = "concept-type: thesis\nassent: tentative\nlifecycle: fleeting\n"
+        tx_notes.write(concept_text("20260411145301", lifecycle=EVERGREEN, sources=[SRC_X]), "focal")
+        tx_notes.write(
+            concept_text("20260411145302", lifecycle=EVERGREEN, sources=[SRC_Y], links=[("supports", "focal")]),
+            "corroborator-one",
+        )
+        tx_notes.write(
+            concept_text("20260411145303", lifecycle=EVERGREEN, sources=[SRC_Z], links=[("supports", "focal")]),
+            "corroborator-two",
+        )
+        objector = _inject_doubts(concept_text("20260411145311"), objector_extra, [("disagreement", _rel("focal"))])
+        tx_notes.write(objector, "idle-objector")
+        top = init_git_vault(tx_vault.root)
+
+        result = sweep(paths, top, prune_window_days=5, pruning_enabled=True)
+
+        assert (_rel("focal"), "assent", "tentative", "accepted") in moves(result)
+        assert meta(paths, "focal")["assent"] == "accepted"
+        assert _rel("idle-objector") in result.pruned
+
+
+class TestMocSyncGuardsMissingTitle:
+    """Regression for moc_sync.py:67: a member note with no title must not crash reconciliation."""
+
+    def test_reconciled_text_includes_every_desired_member_when_each_has_a_title(
+        self, tx_notes: TxNoteBuilder, paths: TiromexPaths
+    ) -> None:
+        tx_notes.write(_concept("20260411145301"), "alpha")
+        tx_notes.write(_concept("20260411145302"), "beta")
+        tx_notes.write(tx_notes.index("20260411140000", "§ Epistemology"), PARENT)
+        graph = TxGraph.build(paths)
+        snapshot = graph.indexes[_rel(PARENT)]
+        drift = MocDrift(moc_path=_rel(PARENT), desired=(_rel("alpha"), _rel("beta")), added=(), removed=())
+
+        text = reconciled_text(snapshot, drift, graph)
+
+        assert text is not None
+        assert f"[[{_rel('alpha').removesuffix('.md')}|" in text
+        assert f"[[{_rel('beta').removesuffix('.md')}|" in text
+
+    def test_reconciled_text_skips_a_desired_member_with_no_title_but_keeps_the_others(
+        self, tx_notes: TxNoteBuilder, paths: TiromexPaths
+    ) -> None:
+        tx_notes.write(_concept("20260411145301"), "alpha")
+        tx_notes.write(_concept("20260411145302"), "alpha-extra")  # near miss: shares the "alpha" prefix, has a title
+        tx_notes.write(_concept_no_title("20260411145303"), "alpha-blank")  # same shape, no title
+        tx_notes.write(tx_notes.index("20260411140000", "§ Epistemology"), PARENT)
+        graph = TxGraph.build(paths)
+        snapshot = graph.indexes[_rel(PARENT)]
+        desired = (_rel("alpha"), _rel("alpha-blank"), _rel("alpha-extra"))
+        drift = MocDrift(moc_path=_rel(PARENT), desired=desired, added=(), removed=())
+
+        text = reconciled_text(snapshot, drift, graph)
+
+        assert text is not None
+        assert f"[[{_rel('alpha').removesuffix('.md')}|" in text
+        assert f"[[{_rel('alpha-extra').removesuffix('.md')}|" in text
+        assert f"[[{_rel('alpha-blank').removesuffix('.md')}|" not in text
+
+    def test_reconciled_text_skips_the_sole_desired_member_when_it_has_no_title(
+        self, tx_notes: TxNoteBuilder, paths: TiromexPaths
+    ) -> None:
+        tx_notes.write(_concept_no_title("20260411145303"), "alpha-blank")
+        tx_notes.write(tx_notes.index("20260411140000", "§ Epistemology"), PARENT)
+        graph = TxGraph.build(paths)
+        snapshot = graph.indexes[_rel(PARENT)]
+        drift = MocDrift(moc_path=_rel(PARENT), desired=(_rel("alpha-blank"),), added=(), removed=())
+
+        text = reconciled_text(snapshot, drift, graph)
+
+        assert text is not None
+        assert "[[" not in text
