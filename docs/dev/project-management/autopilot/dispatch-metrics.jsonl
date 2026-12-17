@@ -3148,3 +3148,10 @@
 {"id":"e2c1e249","ended_at":1797495989,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
 {"id":"4712ba38","ended_at":1797495989,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
 {"kind":"handoff","site":"review","edge":"leave","at":1797495989,"phase":"review","prd":"00154-bim-tiromex-maintenance-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1797496352,"phase":"review","prd":"00154-bim-tiromex-maintenance-v1.md"}
+{"id":"2d2c85f3","kind":"bob","task":"review-00154c2","queued_at":1797496476,"prompt_bytes":35681}
+{"id":"2e8140ec","kind":"carl","task":"review-00154c2","queued_at":1797496476,"prompt_bytes":30000}
+{"id":"674756e7","kind":"carl","task":"review-00154c2","queued_at":1797497135,"detail":"retry of 2e8140ec"}
+{"id":"2d2c85f3","ended_at":1797497199,"elapsed_s":723,"outcome":"ok","detail":null}
+{"id":"2e8140ec","ended_at":1797497202,"elapsed_s":726,"outcome":"error","detail":"exit 1"}
+{"id":"674756e7","ended_at":1797497205,"elapsed_s":70,"outcome":"error","detail":"retry: exit 1"}
