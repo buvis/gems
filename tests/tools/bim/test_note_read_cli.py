@@ -8,6 +8,7 @@ from bim.params.format_note import FormatNoteParams
 from bim.params.query import QueryParams
 from bim.params.show_note import ShowNoteParams
 from bim.params.sync_note import SyncNoteParams
+from bim.settings import BimSettings
 from buvis.pybase.result import CommandResult
 
 
@@ -200,6 +201,7 @@ class TestQueryCommand:
             patch("bim.shared.query_presentation.present_query_result") as mock_present,
         ):
             mock_settings.return_value = MagicMock(
+                spec=BimSettings,
                 path_zettelkasten=str(tmp_path),
                 path_archive=str(archive_dir),
             )
@@ -255,7 +257,9 @@ class TestQueryCommand:
                 directory=str(tmp_path),
                 repo=repo,
                 evaluator=evaluator,
+                bim_settings=mock_settings.return_value,
             )
+            assert isinstance(mock_present.call_args.kwargs["bim_settings"], BimSettings)
 
     def test_query_with_inline(self, runner, tmp_path):
         archive_dir = tmp_path / "archive"
@@ -269,6 +273,7 @@ class TestQueryCommand:
             patch("bim.shared.query_presentation.present_query_result") as mock_present,
         ):
             mock_settings.return_value = MagicMock(
+                spec=BimSettings,
                 path_zettelkasten=str(tmp_path),
                 path_archive=str(archive_dir),
             )
@@ -322,4 +327,6 @@ class TestQueryCommand:
                 directory=str(tmp_path),
                 repo=repo,
                 evaluator=evaluator,
+                bim_settings=mock_settings.return_value,
             )
+            assert isinstance(mock_present.call_args.kwargs["bim_settings"], BimSettings)

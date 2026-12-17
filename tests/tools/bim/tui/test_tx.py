@@ -7,7 +7,7 @@ import pytest
 from bim.cli import cli
 from bim.settings import BimSettings
 from bim.shared import query_presentation
-from bim.tui.query import KanbanTuiApp, QueryTuiApp
+from bim.tui.query import KanbanCard, KanbanTuiApp, QueryTuiApp
 from bim.tui.tx import TxScreen
 from buvis.pybase.result import CommandResult
 from click.testing import CliRunner
@@ -164,7 +164,8 @@ class TestTxScreenVerbs:
         assert recorder.executed == VERBS
 
     @pytest.mark.anyio
-    async def test_dry_run_toggle_defaults_off_and_is_read_at_selection_time(self, mocker):
+    @pytest.mark.parametrize("index", range(4), ids=VERBS)
+    async def test_dry_run_toggle_defaults_off_and_is_read_at_selection_time_for_every_verb(self, mocker, index):
         recorder = _TxRecorder()
         mocker.patch("bim.dependencies.build_tx_command", new=recorder.build)
         settings = _settings("b")
@@ -175,14 +176,14 @@ class TestTxScreenVerbs:
             assert toggle.value is False
             toggle.value = True
             await pilot.pause()
-            await _run_verb(pilot, 1)
+            await _run_verb(pilot, index)
             toggle.value = False
             await pilot.pause()
-            await _run_verb(pilot, 3)
+            await _run_verb(pilot, index)
 
         assert recorder.calls == [
-            ("validate", settings, {"dry_run": True}),
-            ("maintain", settings, {"dry_run": False}),
+            (VERBS[index], settings, {"dry_run": True}),
+            (VERBS[index], settings, {"dry_run": False}),
         ]
 
 
@@ -224,6 +225,63 @@ class TestTxScreenRun:
         assert error_line.replace("sink-error-5", "").strip() != ""
 
     @pytest.mark.anyio
+    async def test_successful_result_renders_each_warning_after_the_output(self, mocker):
+        result = CommandResult(success=True, output="green-out-11", warnings=["green-warn-a", "green-warn-b"])
+        recorder = _TxRecorder(runs={"validate": result})
+        mocker.patch("bim.dependencies.build_tx_command", new=recorder.build)
+        app = _TxHost(_settings("a"))
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            await _run_verb(pilot, 1)
+            lines = _log_lines(app.screen)
+
+        order = [_first_index(lines, text) for text in ("green-out-11", "green-warn-a", "green-warn-b")]
+        assert order == sorted(order)
+        assert len(set(order)) == 3
+
+    @pytest.mark.anyio
+    async def test_second_successful_run_clears_the_first_runs_output(self, mocker):
+        recorder = _TxRecorder(
+            runs={
+                "status": CommandResult(success=True, output="first-ok-12"),
+                "maintain": CommandResult(success=True, output="second-ok-13"),
+            }
+        )
+        mocker.patch("bim.dependencies.build_tx_command", new=recorder.build)
+        app = _TxHost(_settings("a"))
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            await _run_verb(pilot, 0)
+            first_lines = _log_lines(app.screen)
+            await _run_verb(pilot, 3)
+            second_lines = _log_lines(app.screen)
+
+        assert any("first-ok-12" in line for line in first_lines)
+        assert any("second-ok-13" in line for line in second_lines)
+        assert not any("first-ok-12" in line for line in second_lines)
+
+    @pytest.mark.anyio
+    async def test_result_without_output_prints_no_literal_none(self, mocker):
+        recorder = _TxRecorder(
+            runs={
+                "status": CommandResult(success=True, output=None, warnings=["only-warn-14"]),
+                "ingest": CommandResult(success=False, output=None, error="no-output-err-15"),
+            }
+        )
+        mocker.patch("bim.dependencies.build_tx_command", new=recorder.build)
+        app = _TxHost(_settings("a"))
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            await _run_verb(pilot, 0)
+            success_lines = _log_lines(app.screen)
+            await _run_verb(pilot, 2)
+            failed_lines = _log_lines(app.screen)
+
+        assert any("only-warn-14" in line for line in success_lines)
+        assert any("no-output-err-15" in line for line in failed_lines)
+        assert not any("None" in line for line in success_lines + failed_lines)
+
+    @pytest.mark.anyio
     async def test_success_shows_no_error_marker_and_log_is_cleared_between_runs(self, mocker):
         recorder = _TxRecorder(
             runs={
@@ -259,7 +317,8 @@ class TestTxScreenRun:
 
         assert recorder.calls[0][0] == "maintain"
         assert recorder.executed == []
-        assert any("tiromex folder unset-6" in line for line in lines)
+        error_line = lines[_first_index(lines, "tiromex folder unset-6")]
+        assert error_line.replace("tiromex folder unset-6", "").strip() != ""
         assert not any("None" in line for line in lines)
 
     @pytest.mark.anyio
@@ -277,14 +336,22 @@ class TestTxScreenRun:
                 await pilot.pause(0.05)
             assert recorder.started.is_set()
             await _select(pilot, 1)
+            builds_after_rejected = list(recorder.calls)
             recorder.gate.set()
             await _settle(pilot)
             lines_after_first = _log_lines(app.screen)
             recorder.gate = None
             await _run_verb(pilot, 1)
 
+        settings_used = recorder.calls[0][1]
+        assert [call[0] for call in builds_after_rejected] == ["status"]
+        assert recorder.calls == [
+            ("status", settings_used, {"dry_run": False}),
+            ("validate", settings_used, {"dry_run": False}),
+        ]
         assert recorder.executed == ["status", "validate"]
         assert any("slow-status-8" in line for line in lines_after_first)
+        assert not any("validate-done" in line for line in lines_after_first)
 
     @pytest.mark.anyio
     async def test_execute_exception_is_logged_as_error_and_screen_stays_usable(self, mocker):
@@ -378,6 +445,24 @@ class TestTxBindingFooter:
     def test_kanban_app_has_no_t_binding(self):
         assert not any(_has_key(b, "t") for b in _bindings(KanbanTuiApp))
 
+    @pytest.mark.anyio
+    async def test_kanban_app_pressing_t_pushes_no_tx_screen(self, mocker):
+        recorder = _TxRecorder()
+        mocker.patch("bim.dependencies.build_tx_command", new=recorder.build)
+        app = KanbanTuiApp(rows=_sample_rows(), columns=_sample_columns(), group_by="type")
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            app.query(KanbanCard).first().focus()
+            await pilot.pause()
+            await pilot.press("t")
+            await pilot.pause()
+            stack_size = len(app.screen_stack)
+            on_tx = isinstance(app.screen, TxScreen)
+
+        assert stack_size == 1
+        assert not on_tx
+        assert recorder.calls == []
+
 
 def _spec(fmt: str, group_by: str | None = None) -> MagicMock:
     spec = MagicMock()
@@ -386,13 +471,13 @@ def _spec(fmt: str, group_by: str | None = None) -> MagicMock:
     return spec
 
 
-def _present(rows, spec, archive, **extra) -> None:
+def _present(rows, spec, archive, *, edit: bool = False, **extra) -> None:
     query_presentation.present_query_result(
         rows,
         _sample_columns(),
         spec,
         tui=True,
-        edit=False,
+        edit=edit,
         archive_directory=archive,
         directory="/tmp/zk",
         repo=MagicMock(),
@@ -424,21 +509,25 @@ class TestQueryPresentationForwardsBimSettings:
         assert fake_app.call_args.kwargs.get("bim_settings") is None
         assert fake_app.call_args.kwargs.get("archive_dir") is None
 
+    @pytest.mark.parametrize("edit", [False, True])
     @pytest.mark.parametrize("tag", ["g", "h"])
-    def test_present_query_result_forwards_bim_settings_to_table_tui(self, mocker, tmp_path, tag):
+    def test_present_query_result_forwards_bim_settings_to_table_tui(self, mocker, tmp_path, tag, edit):
         mocker.patch("bim.shared.query_presentation._start_cache_refresh", return_value=None)
+        fzf_edit = mocker.patch("bim.shared.query_presentation._fzf_edit")
         fake_app = mocker.patch("bim.tui.query.QueryTuiApp")
         fake_kanban = mocker.patch("bim.tui.query.KanbanTuiApp")
         settings = _settings(tag)
         rows = _sample_rows()
 
-        _present(rows, _spec("table"), str(tmp_path / "arch"), bim_settings=settings)
+        _present(rows, _spec("table"), str(tmp_path / "arch"), edit=edit, bim_settings=settings)
 
         args, kwargs = fake_app.call_args
         assert args == (rows, _sample_columns())
         assert kwargs["bim_settings"] is settings
         assert kwargs["archive_dir"] == (tmp_path / "arch").resolve()
+        fake_app.return_value.run.assert_called_once_with()
         fake_kanban.assert_not_called()
+        assert fzf_edit.call_count == int(edit)
 
     def test_present_query_result_without_bim_settings_keeps_old_call_working(self, mocker, tmp_path):
         mocker.patch("bim.shared.query_presentation._start_cache_refresh", return_value=None)
