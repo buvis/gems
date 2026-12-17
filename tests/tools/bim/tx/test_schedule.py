@@ -172,8 +172,8 @@ class TestCronRender:
     def test_render_cron_entry_exact_text(self) -> None:
         entry = _cron().split("\n")[1]
         assert entry == (
-            "15 5 * * * PATH=/usr/local/bin:/bin /usr/local/bin/bim tx ingest; "
-            "PATH=/usr/local/bin:/bin /usr/local/bin/bim tx maintain >> /var/log/bim-tx.log 2>&1"
+            "15 5 * * * { PATH=/usr/local/bin:/bin /usr/local/bin/bim tx ingest; "
+            "PATH=/usr/local/bin:/bin /usr/local/bin/bim tx maintain; } >> /var/log/bim-tx.log 2>&1"
         )
         assert "&&" not in entry
 
@@ -186,8 +186,8 @@ class TestCronRender:
             log_path="/home/u/.local/state/tx.log",
         ).split("\n")[1]
         assert entry == (
-            "7 23 * * * PATH=/opt/homebrew/bin:/usr/bin:/bin /opt/homebrew/bin/bim tx ingest; "
-            "PATH=/opt/homebrew/bin:/usr/bin:/bin /opt/homebrew/bin/bim tx maintain "
+            "7 23 * * * { PATH=/opt/homebrew/bin:/usr/bin:/bin /opt/homebrew/bin/bim tx ingest; "
+            "PATH=/opt/homebrew/bin:/usr/bin:/bin /opt/homebrew/bin/bim tx maintain; } "
             ">> /home/u/.local/state/tx.log 2>&1"
         )
 
@@ -197,7 +197,7 @@ class TestCronRender:
     )
     def test_render_cron_fields_are_minute_first_and_unpadded(self, hour: int, minute: int, prefix: str) -> None:
         entry = _cron(hour=hour, minute=minute).split("\n")[1]
-        assert entry.startswith(prefix + "PATH=")
+        assert entry.startswith(prefix + "{ PATH=")
 
     def test_render_cron_quotes_binary_path_and_log_with_spaces(self) -> None:
         entry = _cron(
@@ -206,15 +206,15 @@ class TestCronRender:
             log_path="/var/log/bim tx.log",
         ).split("\n")[1]
         assert entry == (
-            "15 5 * * * PATH='/opt/my tools:/usr/bin' '/opt/my tools/bim' tx ingest; "
-            "PATH='/opt/my tools:/usr/bin' '/opt/my tools/bim' tx maintain >> '/var/log/bim tx.log' 2>&1"
+            "15 5 * * * { PATH='/opt/my tools:/usr/bin' '/opt/my tools/bim' tx ingest; "
+            "PATH='/opt/my tools:/usr/bin' '/opt/my tools/bim' tx maintain; } >> '/var/log/bim tx.log' 2>&1"
         )
 
     def test_render_cron_quotes_shell_metacharacters_in_binary(self) -> None:
         entry = _cron(binary=ODD_BINARY).split("\n")[1]
         assert entry == (
-            f"15 5 * * * PATH=/usr/local/bin:/bin {ODD_BINARY_QUOTED} tx ingest; "
-            f"PATH=/usr/local/bin:/bin {ODD_BINARY_QUOTED} tx maintain >> /var/log/bim-tx.log 2>&1"
+            f"15 5 * * * {{ PATH=/usr/local/bin:/bin {ODD_BINARY_QUOTED} tx ingest; "
+            f"PATH=/usr/local/bin:/bin {ODD_BINARY_QUOTED} tx maintain; }} >> /var/log/bim-tx.log 2>&1"
         )
 
     @pytest.mark.parametrize("binary", METACHAR_BINARIES)
@@ -223,8 +223,8 @@ class TestCronRender:
         assert q != binary
         entry = _cron(binary=binary).split("\n")[1]
         assert entry == (
-            f"15 5 * * * PATH=/usr/local/bin:/bin {q} tx ingest; "
-            f"PATH=/usr/local/bin:/bin {q} tx maintain >> /var/log/bim-tx.log 2>&1"
+            f"15 5 * * * {{ PATH=/usr/local/bin:/bin {q} tx ingest; "
+            f"PATH=/usr/local/bin:/bin {q} tx maintain; }} >> /var/log/bim-tx.log 2>&1"
         )
 
     @pytest.mark.parametrize(
@@ -237,7 +237,8 @@ class TestCronRender:
         assert ql != log_path
         entry = _cron(path_env=path_env, log_path=log_path).split("\n")[1]
         assert entry == (
-            f"15 5 * * * PATH={qp} /usr/local/bin/bim tx ingest; PATH={qp} /usr/local/bin/bim tx maintain >> {ql} 2>&1"
+            f"15 5 * * * {{ PATH={qp} /usr/local/bin/bim tx ingest; "
+            f"PATH={qp} /usr/local/bin/bim tx maintain; }} >> {ql} 2>&1"
         )
 
     @pytest.mark.parametrize("field", ["binary", "path_env", "log_path"])

@@ -39,5 +39,5 @@ def render_cron_line(*, binary: str, hour: int, minute: int, path_env: str, log_
         if "%" in value:
             raise ValueError(f"cron cannot carry '%' in {value!r}")
     q, qp, ql = shlex.quote(binary), shlex.quote(path_env), shlex.quote(log_path)
-    entry = f"{minute} {hour} * * * PATH={qp} {q} tx ingest; PATH={qp} {q} tx maintain >> {ql} 2>&1"
+    entry = f"{minute} {hour} * * * {{ PATH={qp} {q} tx ingest; PATH={qp} {q} tx maintain; }} >> {ql} 2>&1"
     return f"{MANAGED_MARKER} begin\n{entry}\n{MANAGED_MARKER} end\n"

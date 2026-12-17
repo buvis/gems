@@ -42,6 +42,10 @@ class UnsupportedPlatformError(RuntimeError):
     """Raised on a platform with neither launchd nor cron support."""
 
 
+class _CorruptMarkersError(Exception):
+    """Raised when a crontab has one managed marker without its pair."""
+
+
 @dataclass(frozen=True, slots=True)
 class ScheduleResult:
     """What one install or uninstall did."""
@@ -172,20 +176,29 @@ def _launchd_loaded() -> bool:
 def _install_launchd(binary: str, hour: int, minute: int, path_env: str, now: dt.datetime) -> ScheduleResult:
     plist = _plist_path()
     rendered = render_plist(binary=binary, hour=hour, minute=minute, path_env=path_env, log_path=str(_mac_log()))
+    replacing_owned = False
     if plist.exists():
         current = plist.read_bytes()
-        if current != rendered.encode("utf-8") and not _owned(current):
-            return _refusal(str(plist), "overwrite")
+        if current != rendered.encode("utf-8"):
+            if not _owned(current):
+                return _refusal(str(plist), "overwrite")
+            replacing_owned = True
     _mac_log().parent.mkdir(parents=True, exist_ok=True)
-    _write_manifest("darwin", str(plist), rendered, binary, now)
     plist.parent.mkdir(parents=True, exist_ok=True)
+    if not replacing_owned:
+        _write_manifest("darwin", str(plist), rendered, binary, now)
     atomic_write_text(plist, rendered)
     if _launchd_loaded():
-        _run(["launchctl", "bootout", f"{_domain()}/{LABEL}"], check=False)
+        bootout_done = _run(["launchctl", "bootout", f"{_domain()}/{LABEL}"], check=False)
+        if bootout_done.returncode != 0:
+            message = f"wrote {plist} but launchctl bootout failed: {_failure_detail(bootout_done)}"
+            return ScheduleResult(False, message, str(plist))
     done = _run(["launchctl", "bootstrap", _domain(), str(plist)], check=False)
     if done.returncode != 0:
         message = f"wrote {plist} but launchctl bootstrap failed: {_failure_detail(done)}"
         return ScheduleResult(False, message, str(plist))
+    if replacing_owned:
+        _write_manifest("darwin", str(plist), rendered, binary, now)
     return ScheduleResult(True, f"installed {LABEL} daily at {hour:02d}:{minute:02d} ({plist})", str(plist))
 
 
@@ -219,7 +232,11 @@ def _uninstall_launchd() -> ScheduleResult:
         return ScheduleResult(True, f"no schedule at {plist}; nothing to remove", str(plist))
     if not _owned(plist.read_bytes()):
         return _refusal(str(plist), "remove")
-    _run(["launchctl", "bootout", f"{_domain()}/{LABEL}"], check=False)
+    if _launchd_loaded():
+        done = _run(["launchctl", "bootout", f"{_domain()}/{LABEL}"], check=False)
+        if done.returncode != 0:
+            message = f"launchctl bootout failed while {LABEL} was loaded: {_failure_detail(done)}"
+            return ScheduleResult(False, message, str(plist))
     plist.unlink()
     _manifest_path().unlink(missing_ok=True)
     return ScheduleResult(True, f"removed {LABEL} ({plist})", str(plist))
@@ -243,13 +260,21 @@ def _read_crontab() -> tuple[str, str | None]:
 
 
 def _split_block(crontab: str) -> tuple[str, str | None]:
-    """Return the crontab without its managed block, and the block (``None`` when absent)."""
+    """Return the crontab without its managed block, and the block (``None`` when absent).
+
+    Raises:
+        _CorruptMarkersError: If exactly one of the two markers is present.
+    """
     lines = crontab.splitlines(keepends=True)
     bare = [line.rstrip("\r\n") for line in lines]
-    if _BEGIN not in bare or _END not in bare[bare.index(_BEGIN) :]:
+    has_begin, has_end = _BEGIN in bare, _END in bare
+    if not has_begin and not has_end:
         return crontab, None
-    start = bare.index(_BEGIN)
-    end = bare.index(_END, start)
+    start = bare.index(_BEGIN) if has_begin else -1
+    end = bare.index(_END, start + 1) if has_end and _END in bare[start + 1 :] else -1
+    if not has_begin or not has_end or end < start:
+        msg = f"crontab has {_BEGIN!r} without its matching {_END!r} (or the reverse)"
+        raise _CorruptMarkersError(msg)
     block = "\n".join(bare[start : end + 1]) + "\n"
     return "".join(lines[:start] + lines[end + 1 :]), block
 
@@ -267,14 +292,24 @@ def _install_cron(binary: str, hour: int, minute: int, path_env: str, now: dt.da
     crontab, error = _read_crontab()
     if error is not None:
         return ScheduleResult(False, error, _CRON_ARTIFACT)
-    rest, block = _split_block(crontab)
-    if block is not None and block != rendered and not _owned(block.encode("utf-8")):
-        return _refusal(_CRON_ARTIFACT, "overwrite")
+    try:
+        rest, block = _split_block(crontab)
+    except _CorruptMarkersError as exc:
+        return ScheduleResult(False, f"refusing to install: {exc}", _CRON_ARTIFACT)
+    replacing_owned = False
+    if block is not None and block != rendered:
+        if not _owned(block.encode("utf-8")):
+            return _refusal(_CRON_ARTIFACT, "overwrite")
+        replacing_owned = True
     log.parent.mkdir(parents=True, exist_ok=True)
-    _write_manifest("linux", _CRON_ARTIFACT, rendered, binary, now)
+    if not replacing_owned:
+        _write_manifest("linux", _CRON_ARTIFACT, rendered, binary, now)
     if rest and not rest.endswith("\n"):
         rest += "\n"
-    return _apply_crontab(rest + rendered, f"installed crontab entry daily at {hour:02d}:{minute:02d}")
+    result = _apply_crontab(rest + rendered, f"installed crontab entry daily at {hour:02d}:{minute:02d}")
+    if replacing_owned and result.success:
+        _write_manifest("linux", _CRON_ARTIFACT, rendered, binary, now)
+    return result
 
 
 def _cron_time(block: str | None) -> str | None:
@@ -300,7 +335,10 @@ def _uninstall_cron() -> ScheduleResult:
     crontab, error = _read_crontab()
     if error is not None:
         return ScheduleResult(False, error, _CRON_ARTIFACT)
-    rest, block = _split_block(crontab)
+    try:
+        rest, block = _split_block(crontab)
+    except _CorruptMarkersError as exc:
+        return ScheduleResult(False, f"refusing to uninstall: {exc}", _CRON_ARTIFACT)
     if block is None:
         _manifest_path().unlink(missing_ok=True)
         return ScheduleResult(True, "no managed crontab block; nothing to remove", _CRON_ARTIFACT)

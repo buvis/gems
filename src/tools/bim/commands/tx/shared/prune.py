@@ -8,10 +8,12 @@
 from __future__ import annotations
 
 import datetime as dt
+import os
 import re
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
@@ -25,8 +27,6 @@ from .render import RenderedNote
 from .staging import ConcurrentChangeError, WriteSet, apply_and_commit, manifest_dir
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from bim.shared.git_commit import GitIdentity
 
     from .paths import TiromexPaths
@@ -137,7 +137,16 @@ def build_reference_index(top: Path, paths: TiromexPaths) -> ReferenceIndex:
     }
     referrers: dict[str, set[str]] = defaultdict(set)
     unreadable: set[str] = set()
-    for file in sorted(top.rglob("*.md")):
+
+    def _on_walk_error(exc: OSError) -> None:
+        culprit = exc.filename or str(top)
+        unreadable.add(culprit)
+
+    scanned: list[Path] = []
+    for dirpath, _dirnames, filenames in os.walk(top, onerror=_on_walk_error):
+        scanned.extend(Path(dirpath, name) for name in filenames if name.endswith(".md"))
+
+    for file in sorted(scanned):
         rel_path = file.relative_to(top)
         if ".git" in rel_path.parts or not file.is_file() or file.resolve() in skipped:
             continue
@@ -180,7 +189,8 @@ def _lists_target(text: str, target: str) -> bool:
     """Whether the members block links ``target``; without both markers, whether any link does (fail closed)."""
     _, opened, rest = text.partition(MEMBERS_OPEN)
     block, closed, _ = rest.partition(MEMBERS_CLOSE)
-    region = block if opened and closed else text
+    well_formed = bool(opened and closed) and text.count(MEMBERS_OPEN) == 1 and text.count(MEMBERS_CLOSE) == 1
+    region = block if well_formed else text
     return any(link_file(link.target) == target for link in parse_links(region))
 
 
@@ -209,10 +219,18 @@ def _index_without(graph: TxGraph, moc_path: str, target: str) -> bytes | None:
     return None if text is None else text.encode()
 
 
-def _recheck(top: Path, paths: TiromexPaths, target: str, candidates: list[PruneCandidate]) -> str | None:
+def _eligible(target: str, candidates: list[PruneCandidate]) -> str | None:
     """Return why the candidate no longer qualifies, or ``None`` when it still does."""
     if target not in {found.path for found in candidates}:
         return f"{target} is no longer a prune candidate"
+    return None
+
+
+def _recheck(top: Path, paths: TiromexPaths, target: str, candidates: list[PruneCandidate]) -> str | None:
+    """Return why the candidate no longer qualifies, or ``None`` when it still does."""
+    skip = _eligible(target, candidates)
+    if skip is not None:
+        return skip
     outside = external_inbound(top, paths, target)
     if outside:
         return f"{target} is referenced by {', '.join(outside)}"
@@ -249,7 +267,12 @@ def prune(
     target = candidate.path
     graph = TxGraph.build(paths)
     candidates = find_candidates(graph, window_days=window_days, now=now)
-    planned = _recheck(top, paths, target, candidates) or _plan(top, paths, graph, target)
+    skip = _recheck(top, paths, target, candidates)
+    if skip is None:
+        graph = TxGraph.build(paths)
+        candidates = find_candidates(graph, window_days=window_days, now=now)
+        skip = _eligible(target, candidates)
+    planned = skip or _plan(top, paths, graph, target)
     if isinstance(planned, str):
         return PruneOutcome(path=target, sha=None, skipped=planned)
     tx_id = uuid.uuid4().hex
