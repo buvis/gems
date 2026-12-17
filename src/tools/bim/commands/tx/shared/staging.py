@@ -273,6 +273,17 @@ def _unwind(write_set: WriteSet, manifest: Path) -> list[str]:
     return lines
 
 
+def _write_or_delete_targets(targets: list[Path], write_set: WriteSet) -> None:
+    """Write each target's planned bytes, or delete it when the plan holds ``None``."""
+    for target in targets:
+        data = write_set.writes[target]
+        if data is None:
+            target.unlink(missing_ok=True)
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        atomic_write_bytes(target, data)
+
+
 def apply_and_commit(
     write_set: WriteSet,
     *,
@@ -299,13 +310,7 @@ def apply_and_commit(
     head_before, expected = _begin(write_set, manifest, header)
     must_land = [target for target in targets if write_set.writes[target] != write_set.originals[target]]
     try:
-        for target in targets:
-            data = write_set.writes[target]
-            if data is None:
-                target.unlink(missing_ok=True)
-                continue
-            target.parent.mkdir(parents=True, exist_ok=True)
-            atomic_write_bytes(target, data)
+        _write_or_delete_targets(targets, write_set)
         changed = [str(target) for target in targets if _read(target) != write_set.writes[target]]
         if changed:
             raise ConcurrentChangeError(f"targets changed before the commit: {', '.join(changed)}")
