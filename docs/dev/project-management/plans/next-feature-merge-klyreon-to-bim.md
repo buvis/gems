@@ -14,7 +14,7 @@
     They are test_recovery_leaves_no_index_entry_holding_our_blob (4 cases, tests/tools/bim/tx/test_staging_hardening.py) and two in tests/tools/bim/test_git_commit.py (test_lost_branch_raises_when_the_transaction_began_on_a_commit, test_landed_commit_raises_for_a_commit_that_lacks_a_path).
     Run the full suite, merge the branch into this one, then move the PRD from prds/hold to prds/done (or to prds/backlog and rerun). It must be done before this branch ships.
 >>> - [ ] /autopilot:run-autopilot 00154-bim-tiromex-maintenance-v1.md
-    2026-12-13: running. The loop moved it to prds/wip and wrote its design doc (designs/00154-bim-tiromex-maintenance-v1-design.md); no tasks done yet. 00255 closed before it (store commit fc279122). Do not edit the tree or number a PRD until the batch drains.
+    2026-12-17: build gate done (14 of 14 tasks, full suite 13442 passed, mypy clean; build report in autopilot/reports/00154-bim-tiromex-maintenance-v1-build.md). The PRD is still in prds/wip. Next: the fresh review session (cycle 1), then the done gate. Do not edit the tree or number a PRD until the batch drains.
 - [ ] /autopilot:run-autopilot 00155-bim-tiromex-retirement-v1.md
 - [ ] Merge origin/master into the branch
     Do it after 00155 is in prds/done. At 9ba605e2 (2026-12-13) the branch was 10 commits behind origin/master (4332dad9).
@@ -58,3 +58,4 @@
     Prompt for the agent-plugins session (covers this step and the next): docs/dev/tmp/agent-plugins-prompt-00255.txt (scratch, may be purged; the details of both steps hold the same evidence). When that session reports done, tick both steps with the commits it names.
 - [ ] Fix the changelog field parse quirk in cards_from_prd.py (waiting for a session in buvis/agent-plugins)
     Seen on 00255: the card's `changelog` field held a task line, not the PRD's CHANGELOG text. The script is in the autopilot plugin; buvis/claude-autopilot is frozen, so the fix goes to buvis/agent-plugins/plugins/autopilot.
+- [ ] Decide the Linux cron log of bim tx schedule: it logs only maintain, not ingest (follow-up of 00154; fix { ingest; maintain; } >> log 2>&1 in shared/schedule/cron.py and the bim.rst log cell)
