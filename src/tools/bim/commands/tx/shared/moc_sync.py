@@ -64,8 +64,9 @@ def reconciled_text(snapshot: NoteSnapshot, drift: MocDrift, graph: TxGraph) -> 
     if span is None:
         return None
     links = [
-        WikiLink(path.removesuffix(".md"), str(graph.concepts[path].note.data.metadata["title"]))
+        WikiLink(path.removesuffix(".md"), str(title))
         for path in drift.desired
+        if (title := graph.concepts[path].note.data.metadata.get("title")) is not None
     ]
     rows = "".join(f"- {format_links([link])}\n" for link in links)
     return text[: span[0]] + "\n" + rows + text[span[1] :]

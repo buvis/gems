@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
-from bim.shared.git_commit import dirty_paths
+from bim.shared.git_commit import GitCommitError, dirty_paths
 
 from .graph import TxGraph
 from .journal import RUNS_DIR, MaintainJournal
@@ -15,7 +15,7 @@ from .moc_sync import MocDrift, plan_moc_sync, reconciled_text
 from .prune import build_reference_index, find_candidates, prune
 from .render import IdAllocator
 from .rules import plan_assent, plan_lifecycle, set_front_matter_field
-from .staging import ConcurrentChangeError, WriteSet, apply_and_commit, manifest_dir
+from .staging import ApplyError, RecoveryRequiredError, WriteSet, apply_and_commit, manifest_dir
 from .state import write_last_maintain
 from .validator import validate_tiromex
 
@@ -107,7 +107,9 @@ def _step(run: _Run, graph: TxGraph, transition: Transition, failed: set[str]) -
         subject = f"tx maintain: {transition.path} {transition.field} {transition.old} to {transition.new}"
         try:
             run.commit(snapshot.file, text.encode("utf-8"), snapshot.raw, subject)
-        except ConcurrentChangeError as exc:
+        except RecoveryRequiredError:
+            raise
+        except (ApplyError, GitCommitError) as exc:
             _skip(run, failed, transition, str(exc))
             return
     run.result.transitions.append(transition)
@@ -146,7 +148,13 @@ def _sync_mocs(run: _Run, graph: TxGraph) -> None:
             continue
         if not result.dry_run:
             subject = f"tx maintain: reconcile index {PurePosixPath(path).stem}"
-            run.commit(snapshot.file, text.encode("utf-8"), snapshot.raw, subject)
+            try:
+                run.commit(snapshot.file, text.encode("utf-8"), snapshot.raw, subject)
+            except RecoveryRequiredError:
+                raise
+            except (ApplyError, GitCommitError) as exc:
+                result.moc_skipped.append(f"{path}: {exc}")
+                continue
         result.moc_reconciled.append(path)
 
 
@@ -159,7 +167,13 @@ def _prune(run: _Run, graph: TxGraph, *, window_days: int, enabled: bool) -> Non
     if not enabled or result.dry_run:
         return
     for candidate in result.prune_candidates:
-        outcome = prune(run.top, run.paths, candidate, window_days=window_days, now=run.now, identity=run.identity)
+        try:
+            outcome = prune(run.top, run.paths, candidate, window_days=window_days, now=run.now, identity=run.identity)
+        except RecoveryRequiredError:
+            raise
+        except (ApplyError, GitCommitError) as exc:
+            result.prune_skipped.append(f"{candidate.path}: {exc}")
+            continue
         if outcome.sha is not None:
             result.pruned.append(outcome.path)
             result.commits.append(outcome.sha)
@@ -203,11 +217,13 @@ def run_maintain(
     run = _Run(paths=paths, top=top, identity=identity, now=now, result=result)
     failed: set[str] = set()
     graph = TxGraph.build(paths)
-    for planner in (plan_lifecycle, plan_assent):
-        graph = _converge(run, graph, planner, failed)
+    graph = _converge(run, graph, plan_lifecycle, failed)
+    graph = _converge(run, graph, plan_assent, failed)
     _sync_mocs(run, graph)
     graph = graph if dry_run else TxGraph.build(paths)
     _prune(run, graph, window_days=prune_window_days, enabled=pruning_enabled)
+    graph = graph if dry_run else TxGraph.build(paths)
+    graph = _converge(run, graph, plan_assent, failed)
     if dry_run:
         return result
     if result.commits:
