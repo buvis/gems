@@ -28,6 +28,10 @@ tx_new = "Create a tiromex note"
 tx_validate = "Validate the tiromex folder"
 tx_export_claims = "Export tiromex claims as JSON"
 tx_status = "Show the tiromex dashboard"
+tx_maintain = "Run the tiromex maintenance sweep"
+tx_schedule_install = "Install the daily tiromex schedule"
+tx_schedule_status = "Show the tiromex schedule state"
+tx_schedule_uninstall = "Remove the daily tiromex schedule"
 
 [tool.requirements]
 python = ">=3.11"

@@ -216,7 +216,32 @@ bim tx validate            # exit 1 with "<path>: [rule] message" lines; --json 
 bim tx export-claims       # claim index as JSON on stdout; --out FILE writes it outside the vault
 bim tx status              # counts, links, prune candidates, git, maintenance
 bim tx ingest [PATH] [--backend NAME] [--max-sources N] [--timeout SECONDS] [--dry-run]
+bim tx maintain [--dry-run] # lifecycle and assent transitions, index sync, prune report
+bim tx schedule install [--at HH:MM] | status | uninstall   # daily ingest, then maintain
 ```
+
+- `bim tx maintain` lints the folder (findings are warnings, not failures),
+  moves `lifecycle` (`fleeting` to `literature` to `evergreen`) and `assent`
+  (`tentative` to `accepted`) when the graph supports it, and rewrites each
+  index note's members block to match the concepts whose `parent` names it.
+  Each change is its own commit under the tx git identity. A run with commits
+  adds one `tx-run` journal note under `<tiromex>/runs/`. Each finished run
+  that is not a dry run records `last_maintain`. When another tx run holds the
+  lock, maintain prints `nothing done` and exits 0.
+- Pruning is off by default (`tx.pruning_enabled: false`): maintain then only
+  lists `candidate:` lines. A candidate is a `fleeting` concept note, not
+  `rejected`, without `delivered-as`, with no relations, no corroborating
+  source besides its own, and an `updated` (else `date`) value older than
+  `tx.prune_window_days` (default 365). A link from any Markdown file in the
+  vault work tree, other than the tiromex concept and index notes, protects
+  it from pruning.
+- `bim tx maintain --dry-run` writes nothing. It lists the transitions, the
+  index changes and the prune candidates. Use it first.
+- `bim tx schedule install` installs a recurring job on the host: a launchd
+  agent on macOS, a crontab block on Linux. Do not run it unless the user asks.
+  It refuses to overwrite a job it does not own or that was edited by hand, and
+  `uninstall` removes only what it installed. A `command` backend needs
+  `unattended: true`, else install fails before it changes anything.
 
 - `bim tx ingest` turns mirror files (`*.md` under the `mirrors` roots of this
   host) into concept notes through an LLM backend. It takes files sorted by
@@ -283,8 +308,9 @@ bim tx ingest [PATH] [--backend NAME] [--max-sources N] [--timeout SECONDS] [--d
   refine (the new claim qualifies the old one: `narrower-than`), or supersede
   (the new claim replaces the old one: `supersedes`, and the old note moves to
   `assent: rejected`).
-- Run `bim tx validate` after each change and fix every reported rule. The
-  `bim tx` commands warn on stderr when maintenance is overdue.
+- Run `bim tx validate` after each change and fix every reported rule.
+  `bim tx new`, `validate`, `export-claims` and `ingest` warn on stderr when
+  maintenance is overdue.
 
 ## Rules
 

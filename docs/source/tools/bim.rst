@@ -1316,8 +1316,10 @@ bim tx
 
 Tiromex: concept notes kept in one folder of the zettelkasten. Each note holds
 one idea, with structured claims, doubts and relations. The ``bim tx``
-commands create, check, export and summarize these notes, and ``bim tx
-ingest`` writes new ones from mirror files through an LLM. The note format is
+commands create, check, export and summarize these notes, ``bim tx
+ingest`` writes new ones from mirror files through an LLM, and ``bim tx
+maintain`` moves their lifecycle, syncs the index notes and reports (or
+prunes) stale notes. The note format is
 defined in ``docs/reference/bim/tiromex/zettel-format-specification.md``.
 
 The tiromex folder is ``<path_zettelkasten>/<tiromex_folder>/``, by default
@@ -1376,10 +1378,10 @@ Settings live in the bim config: ``tiromex_folder`` at the top level and the
        concept note is a prune candidate
    * - ``tx.git_identity_name``
      - ``bim-tx``
-     - Git name that ``bim tx ingest`` commits as
+     - Git name that ``bim tx ingest`` and ``bim tx maintain`` commit as
    * - ``tx.git_identity_email``
      - ``bim-tx@localhost``
-     - Git email that ``bim tx ingest`` commits as
+     - Git email that ``bim tx ingest`` and ``bim tx maintain`` commit as
 
 Env vars: ``BUVIS_BIM_TIROMEX_FOLDER``, and one ``BUVIS_BIM_TX__<KEY>`` per
 ``tx`` key, with a double underscore between ``TX`` and the key, for example
@@ -1387,13 +1389,14 @@ Env vars: ``BUVIS_BIM_TIROMEX_FOLDER``, and one ``BUVIS_BIM_TX__<KEY>`` per
 ``BUVIS_BIM_TX__PRUNING_ENABLED=true``. An unknown key under ``tx`` is an
 error.
 
-Maintenance warning: every ``bim tx`` command except ``status`` prints one
-warning on stderr when maintenance has never run, when the maintenance state
-is unreadable, or when the last run is older than
+Maintenance warning: ``bim tx new``, ``validate``, ``export-claims`` and
+``ingest`` print one warning on stderr when maintenance has never run, when
+the maintenance state is unreadable, or when the last run is older than
 ``tx.maintenance_window_days``. ``status`` shows the same fact in its own
 output. The state is the ``last_maintain`` value in
 ``$XDG_STATE_HOME/bim/tx/state.json`` (else
-``~/.local/state/bim/tx/state.json``). No ``bim tx`` command writes it.
+``~/.local/state/bim/tx/state.json``). Only ``bim tx maintain`` writes it (see
+`bim tx maintain`_).
 
 Machine output (``validate --json``, ``export-claims`` without ``--out``) goes
 to stdout with no console markers and no wrapping. Warnings and errors of
@@ -1519,7 +1522,8 @@ Options:
 - ``--dry-run`` - list what a run would do and write nothing. A dry run calls
   no backend and does not take the lock.
 
-``--max-sources`` and ``--timeout`` must be at least 1. The vault root must be
+``--max-sources`` must be from 1 to 100, and ``--timeout`` must be at least
+1. The vault root must be
 a git work tree, else the command exits 1.
 
 Selection: ingest scans every ``*.md`` file in the mirror roots of this host,
@@ -1725,8 +1729,10 @@ No options. The output lines, in order:
 4. ``assent: <value=count, ...>`` or ``assent: (none)``
 5. ``mean links/note: <x>``: relation links per concept note
 6. ``aporia notes: <n>  open disagreement doubts: <m>``
-7. ``prune candidates: <k> (deletion report-only)``, or
-   ``(deletion enabled)`` when ``tx.pruning_enabled`` is ``true``
+7. ``prune candidates: <k> before backlink check (deletion report-only)``,
+   or ``(deletion enabled)`` when ``tx.pruning_enabled`` is ``true``. The
+   count does not look for links from outside the tiromex graph, so
+   ``bim tx maintain`` can report fewer candidates.
 8. ``git: tracked`` or ``git: NOT a git work tree`` (the vault root)
 9. the maintenance line: ``maintenance: never run (stale)``,
    ``maintenance: last_maintain unparseable (stale)``,
@@ -1746,4 +1752,158 @@ the same selection as ``bim tx ingest``:
 Status writes nothing.
 
 Each note that cannot be parsed is skipped with one warning on stderr.
+
+bim tx maintain
+~~~~~~~~~~~~~~~
+
+Run the maintenance sweep on the tiromex folder.
+
+.. code-block:: bash
+
+    bim tx maintain --dry-run
+    bim tx maintain
+
+Options:
+
+- ``--dry-run`` - list what a run would change and write nothing: no note,
+  no commit, no journal and no ``last_maintain``.
+
+The vault root must be a git work tree, else the command exits 1. Maintain
+takes the vault lock, also for a dry run. When another ``bim tx`` run holds
+it, the command warns ``another bim tx run holds the lock: <path>``, prints
+``nothing done``, writes nothing and exits 0. A run that is not a dry run
+first finishes the transactions that an earlier run left behind. A dry run
+only warns ``<n> interrupted apply(ies) pending``.
+
+What a run does, in order:
+
+1. Lint: it checks the folder against the format rules. Each finding is a
+   warning on stderr. Findings do not fail the run.
+2. Lifecycle and assent transitions. A ``fleeting`` concept note that cites
+   its own source and has a relation (in or out) becomes ``literature``. A
+   ``literature`` note with 2 or more distinct corroborating sources (its own
+   included) becomes ``evergreen``. A ``tentative`` note with 2 or more
+   distinct corroborating sources other than its own, and no open
+   disagreement, becomes ``accepted``. The rules repeat, up to four rounds,
+   until no rule applies. Maintain changes only the one ``lifecycle:`` or
+   ``assent:`` front matter line. When that line is missing or not a plain
+   value, or another writer changed the note, it skips the note.
+3. MOC index sync: the members block of each index note (between
+   ``<!-- tx:members -->`` and ``<!-- /tx:members -->``) is rewritten to list
+   exactly the concept notes whose ``parent`` names that index. An index with
+   a missing or malformed members block, or with uncommitted changes, is
+   skipped.
+4. Prune sweep (see below).
+5. Journal: when the run made a commit, it commits one ``tx-run`` note with
+   ``run: maintain`` under ``<tiromex>/runs/``. It lists the lint findings,
+   transitions, index notes, pruned notes and skipped items.
+6. State: it writes ``last_maintain`` (see the maintenance warning above).
+
+Each change is its own git commit under the tx git identity
+(``tx.git_identity_name``, ``tx.git_identity_email``):
+``tx maintain: <path> <field> <old> to <new>`` for a transition,
+``tx maintain: reconcile index <name>`` for an index note (``<name>`` is its
+file name without ``.md``),
+``tx: prune <path>`` for a pruned note and
+``tx maintain: run journal <id>`` for the journal.
+
+Prune sweep: a prune candidate is a concept note that is ``fleeting``, is not
+``rejected``, has no ``delivered-as``, has no relation link in or out, has no
+corroborating source other than its own, and whose ``updated`` (else
+``date``) is older than ``tx.prune_window_days``. An outside backlink
+protects a note from pruning: maintain scans every ``*.md`` file in the git
+work tree except ``.git`` and the tiromex concept and index notes. A
+wikilink to the note (by id, vault path or zettelkasten path), or its bare
+14-digit id outside a ``tx-run`` note, removes it from the candidates. A
+file that cannot be read protects every candidate.
+
+Pruning is off by default (``tx.pruning_enabled: false``). Then ``bim tx
+maintain`` only reports the candidates. When it is ``true``, maintain checks
+each candidate again and deletes it in one commit with the edits that drop it
+from other notes: the ``target`` of each doubt that points at it and its line
+in each index members block. It skips a candidate that no longer qualifies,
+has a new outside link, or needs an edit to a note that has uncommitted
+changes or that it cannot rewrite without other changes.
+
+Output: ``lint: <n>``, then one line per item:
+``transition: <path> <field> <old> -> <new>``, ``moc: <path>``,
+``candidate: <path>: <reason>``, ``pruned: <path>`` and
+``skipped: <text>``. A dry run prints the same ``transition:``, ``moc:`` and
+``candidate:`` lines for what a real run would do, and no ``pruned:`` lines.
+The candidates are the notes that a run with pruning on would delete. The
+command exits 1 when a step fails: git, the state file, the recovery of an
+earlier run, or the file system.
+
+bim tx schedule
+~~~~~~~~~~~~~~~
+
+Install, show or remove a daily job that runs ``bim tx ingest; bim tx
+maintain``. The ``;`` lets maintain run after a failed ingest.
+
+.. code-block:: bash
+
+    bim tx schedule install
+    bim tx schedule install --at 05:30
+    bim tx schedule status
+    bim tx schedule uninstall
+
+``install [--at HH:MM]`` installs the job, daily at ``--at`` (default
+``03:00``, from ``00:00`` to ``23:59``). Running it again replaces the job it
+installed. The job uses the ``bim`` found on ``PATH`` (symlinks resolved)
+and the ``PATH`` of the install shell.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 15 40 45
+
+   * - Platform
+     - Job
+     - Log
+   * - macOS
+     - launchd agent ``~/Library/LaunchAgents/net.buvis.bim.tx.plist``,
+       loaded into ``gui/<uid>``
+     - ``~/Library/Logs/bim/tx.log`` (stdout and stderr of both commands)
+   * - Linux
+     - a crontab block between ``# bim-tx-managed begin`` and
+       ``# bim-tx-managed end``
+     - ``$XDG_STATE_HOME/bim/tx.log``, else ``~/.local/state/bim/tx.log``
+       (output of ``bim tx maintain``)
+
+Other platforms are refused with exit 1.
+
+Ownership: install records the job and a hash of its content in
+``$XDG_STATE_HOME/bim/tx/schedule.json`` (else
+``~/.local/state/bim/tx/schedule.json``). Install refuses to overwrite a job
+that it does not own or that was edited by hand. ``uninstall`` removes only
+the job it installed, unchanged. Anything else is refused and left in place.
+
+Backend check: the job runs ingest unattended. Before it touches anything,
+install builds the ``tx.backend`` entry for an unattended run. A generic
+(``command``) LLM backend needs ``llm.<name>.unattended: true``, else
+install fails with exit 1 (see `Shared LLM backends`_).
+
+``status`` prints ``schedule: <state>``, ``artifact:``,
+``present on disk:``, ``hash matches:``, ``loaded:``, ``scheduled time:``
+and ``last maintain:`` lines. It writes nothing.
+
+Tiromex in bim serve and the TUI
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``bim serve`` registers four actions, ``tx_status``, ``tx_validate``,
+``tx_ingest`` and ``tx_maintain``, on the generic
+``POST /api/actions/<name>`` route. They run the same commands as the CLI.
+The bundled ``tx`` query lists the ``tx-run`` journal notes, newest first,
+and offers the four actions in the web UI. ``tx_ingest`` and ``tx_maintain``
+ask for confirmation first.
+
+An action reads only these ``args``: ``dry_run`` (true or false),
+``backend`` (``claude`` or an ``llm:`` entry; ingest only) and
+``max_sources`` (1 to 100; ingest only). It ignores other keys and the note
+path. The tiromex folder, roots and settings come from the server's own
+config. A bad value returns a failed result.
+
+In ``bim query --tui``, press ``t`` to open the Tiromex screen. Pick
+``status``, ``validate``, ``ingest`` or ``maintain`` to run it, and use the
+``Dry run`` switch to run ingest or maintain as a dry run. The output,
+warnings and errors show in the log below. Press ``Escape`` to go back.
 
