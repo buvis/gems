@@ -619,7 +619,7 @@ class TestSweepJournalAndFailure:
         text = journals(paths)[0].read_text(encoding="utf-8")
         assert rel("alpha") in section(text, "## Lint")
         mocs = section(text, "## Mocs")
-        assert rel("epistemology") in mocs or "§ Epistemology" in mocs
+        assert rel("epistemology") in mocs
         skipped = section(text, "## Skipped")
         assert "uncommitted changes" in skipped
         assert rel("old-a") in skipped
