@@ -427,6 +427,100 @@ class TestQueryTuiAppTxBinding:
             assert app.query_one(DataTable).row_count == 2
 
 
+async def _open_tx(pilot) -> TxScreen:
+    pilot.app.query_one(DataTable).focus()
+    await pilot.press("t")
+    await pilot.pause()
+    screen = pilot.app.screen
+    assert isinstance(screen, TxScreen)
+    return screen
+
+
+async def _escape_during_blocked_run(pilot, recorder: _TxRecorder, index: int) -> TxScreen:
+    """Start a run that blocks inside execute(), close TxScreen, then let execute() finish."""
+    app = pilot.app
+    first_screen = await _open_tx(pilot)
+    await _select(pilot, index)
+    for _ in range(100):
+        if recorder.started.is_set():
+            break
+        await pilot.pause(0.05)
+    assert recorder.started.is_set()
+    await pilot.press("escape")
+    await pilot.pause()
+    assert len(app.screen_stack) == 1
+    assert not isinstance(app.screen, TxScreen)
+    assert app.query_one(DataTable).row_count == 2
+    recorder.gate.set()
+    await _settle(pilot)
+    await pilot.pause(0.3)
+    return first_screen
+
+
+def _keep_worker_alive_after_close(mocker, enabled: bool) -> None:
+    """Textual cancels a screen's workers when the screen is removed, which hides errors raised by a
+    late render. Disabling that lets the render land on the closed screen with a live worker."""
+    if enabled:
+        mocker.patch("textual.worker_manager.WorkerManager.cancel_node")
+
+
+def _assert_app_survived(app) -> None:
+    assert app._exception is None
+    assert app.return_code is None
+    assert len(app.screen_stack) == 1
+    assert not isinstance(app.screen, TxScreen)
+
+
+class TestTxScreenClosedDuringRun:
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("worker_survives_close", [False, True], ids=["textual-cancels", "worker-survives"])
+    async def test_escape_during_run_does_not_crash_when_the_result_arrives(self, mocker, worker_survives_close):
+        _keep_worker_alive_after_close(mocker, worker_survives_close)
+        recorder = _TxRecorder(runs={"status": CommandResult(success=True, output="late-ok-17")})
+        recorder.gate = threading.Event()
+        mocker.patch("bim.dependencies.build_tx_command", new=recorder.build)
+        settings = _settings("j")
+        app = QueryTuiApp(rows=_sample_rows(), columns=_sample_columns(), bim_settings=settings)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            first_screen = await _escape_during_blocked_run(pilot, recorder, 0)
+            _assert_app_survived(app)
+            recorder.gate = None
+            fresh_screen = await _open_tx(pilot)
+            await _run_verb(pilot, 1)
+            lines = _log_lines(fresh_screen)
+
+        assert fresh_screen is not first_screen
+        assert recorder.executed == ["status", "validate"]
+        assert recorder.calls[-1] == ("validate", settings, {"dry_run": False})
+        assert any("validate-done" in line for line in lines)
+        assert not any("late-ok-17" in line for line in lines)
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("worker_survives_close", [False, True], ids=["textual-cancels", "worker-survives"])
+    async def test_escape_during_run_does_not_crash_when_execute_raises(self, mocker, worker_survives_close):
+        _keep_worker_alive_after_close(mocker, worker_survives_close)
+        recorder = _TxRecorder(runs={"ingest": RuntimeError("late-boom-16")})
+        recorder.gate = threading.Event()
+        mocker.patch("bim.dependencies.build_tx_command", new=recorder.build)
+        settings = _settings("k")
+        app = QueryTuiApp(rows=_sample_rows(), columns=_sample_columns(), bim_settings=settings)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            first_screen = await _escape_during_blocked_run(pilot, recorder, 2)
+            _assert_app_survived(app)
+            recorder.gate = None
+            fresh_screen = await _open_tx(pilot)
+            await _run_verb(pilot, 3)
+            lines = _log_lines(fresh_screen)
+
+        assert fresh_screen is not first_screen
+        assert recorder.executed == ["ingest", "maintain"]
+        assert recorder.calls[-1] == ("maintain", settings, {"dry_run": False})
+        assert any("maintain-done" in line for line in lines)
+        assert not any("late-boom-16" in line for line in lines)
+
+
 def _bindings(app_class) -> list[Binding]:
     return [b if isinstance(b, Binding) else Binding(*b) for b in app_class.BINDINGS]
 
