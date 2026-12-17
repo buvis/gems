@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from buvis.pybase.result import notify_result
 from textual.app import App, ComposeResult
@@ -12,6 +12,9 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, DataTable, Footer, Header, Input, Label, Static
 
 from bim.dependencies import get_repo
+
+if TYPE_CHECKING:
+    from bim.settings import BimSettings
 
 
 class ConfirmScreen(ModalScreen[bool]):
@@ -53,6 +56,7 @@ class QueryTuiApp(App[None]):
         Binding("s", "show", "Show", show=True),
         Binding("d", "delete", "Delete", show=True),
         Binding("f", "format", "Format", show=True),
+        Binding("t", "tiromex", "Tiromex", show=True),
     ]
 
     def __init__(
@@ -60,12 +64,14 @@ class QueryTuiApp(App[None]):
         rows: list[dict[str, Any]],
         columns: list[str],
         archive_dir: Path | None = None,
+        bim_settings: BimSettings | None = None,
     ) -> None:
         super().__init__()
         self._rows = rows
         self._all_columns = columns
         self._display_columns = [c for c in columns if c != "file_path"]
         self._archive_dir = archive_dir
+        self._bim_settings = bim_settings
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -104,6 +110,14 @@ class QueryTuiApp(App[None]):
         inp = self.query_one(Input)
         inp.value = ""
         self.query_one(DataTable).focus()
+
+    def action_tiromex(self) -> None:
+        if self._bim_settings is None:
+            self.notify("bim settings are not available", severity="warning")
+            return
+        from bim.tui.tx import TxScreen
+
+        self.push_screen(TxScreen(self._bim_settings))
 
     def action_open_editor(self) -> None:
         table = self.query_one(DataTable)

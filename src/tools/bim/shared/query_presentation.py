@@ -29,6 +29,8 @@ from bim.dependencies import (
 if TYPE_CHECKING:
     from buvis.pybase.zettel.domain.interfaces.zettel_repository import ZettelRepository
 
+    from bim.settings import BimSettings
+
 
 def present_query_result(  # noqa: PLR0913  # presentation dispatcher aggregates query context
     rows: list[dict[str, Any]],
@@ -41,6 +43,7 @@ def present_query_result(  # noqa: PLR0913  # presentation dispatcher aggregates
     directory: str,
     repo: ZettelRepository,
     evaluator: Any,
+    bim_settings: BimSettings | None = None,
 ) -> None:
     output = spec.output
     refresh_proc = _start_cache_refresh(directory)
@@ -48,7 +51,7 @@ def present_query_result(  # noqa: PLR0913  # presentation dispatcher aggregates
 
     try:
         if tui:
-            _present_tui(rows, columns, output, archive_directory)
+            _present_tui(rows, columns, output, archive_directory, bim_settings)
         else:
             _present_format(rows, columns, output)
 
@@ -63,6 +66,7 @@ def _present_tui(
     columns: list[str],
     output: Any,
     archive_directory: str | None,
+    bim_settings: BimSettings | None = None,
 ) -> None:
     if output.format == "kanban":
         if not output.group_by:
@@ -70,7 +74,7 @@ def _present_tui(
             return
         _run_kanban_tui(rows, columns, output.group_by, archive_directory)
     else:
-        _run_tui(rows, columns, archive_directory)
+        _run_tui(rows, columns, archive_directory, bim_settings)
 
 
 def _present_format(rows: list[dict[str, Any]], columns: list[str], output: Any) -> None:
@@ -276,11 +280,16 @@ def _open_file(path: str) -> None:
     open_in_os(path)
 
 
-def _run_tui(rows: list[dict[str, Any]], columns: list[str], archive_directory: str | None = None) -> None:
+def _run_tui(
+    rows: list[dict[str, Any]],
+    columns: list[str],
+    archive_directory: str | None = None,
+    bim_settings: BimSettings | None = None,
+) -> None:
     from bim.tui.query import QueryTuiApp
 
     archive_dir = Path(archive_directory).expanduser().resolve() if archive_directory else None
-    app = QueryTuiApp(rows, columns, archive_dir=archive_dir)
+    app = QueryTuiApp(rows, columns, archive_dir=archive_dir, bim_settings=bim_settings)
     app.run()
 
 

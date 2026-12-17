@@ -196,6 +196,7 @@ class TestQueryCli:
                 directory="/tmp/zk",
                 repo=repo,
                 evaluator=evaluator,
+                bim_settings=mock_settings.return_value,
             )
 
     def test_query_inline_yaml_executes_command(self, runner: CliRunner) -> None:
@@ -261,6 +262,7 @@ class TestQueryCli:
                 directory="/tmp/zk",
                 repo=repo,
                 evaluator=evaluator,
+                bim_settings=mock_settings.return_value,
             )
 
     def test_query_without_args_reports_error(self, runner: CliRunner) -> None:

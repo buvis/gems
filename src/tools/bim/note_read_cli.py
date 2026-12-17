@@ -222,6 +222,7 @@ def query(
         directory=directory,
         repo=repo,
         evaluator=evaluator,
+        bim_settings=settings,
     )
     console.info(f"{len(rows)} rows, query took {elapsed:.2f}s")
 
