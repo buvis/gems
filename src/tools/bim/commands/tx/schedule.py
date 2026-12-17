@@ -72,7 +72,7 @@ class CommandTxScheduleInstall:
                 path_env=self.path_env,
                 now=self.now,
             )
-        except UnsupportedPlatformError as exc:
+        except (UnsupportedPlatformError, ValueError, OSError) as exc:
             return CommandResult(success=False, error=str(exc))
         return _to_command_result(res)
 

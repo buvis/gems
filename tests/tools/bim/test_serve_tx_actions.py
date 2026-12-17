@@ -273,6 +273,26 @@ class TestTxActionsRunTheCommands:
         assert response.json()["metadata"]["dry_run"] is True
         assert _vault_snapshot(vault) == before
 
+    def test_tx_maintain_real_run_with_a_lint_finding_returns_json_not_500(self, vault: Vault) -> None:
+        # A note whose id does not match its filename trips a lint Diagnostic. The
+        # CommandResult.metadata used to carry the raw dataclass, which FastAPI's
+        # JSONResponse cannot encode, turning a real (non-dry-run) maintain into a 500.
+        mismatched = vault.zettelkasten / "tiromex" / "mismatched.md"
+        mismatched.write_text(
+            '---\nid: "20260411150098"\ntitle: "Mismatched"\ndate: 2026-04-11T15:00:00+02:00\n'
+            "tags: []\nlifecycle: fleeting\nassent: tentative\n---\n\n# Mismatched\n",
+            encoding="utf-8",
+        )
+
+        with _serve(vault, bim_settings=_settings(vault)) as client:
+            response = _post(client, "maintain", {})
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["success"] is True
+        assert body["metadata"]["lint"]
+        assert all(isinstance(entry, dict) and "rule" in entry for entry in body["metadata"]["lint"])
+
     @pytest.mark.parametrize("with_mirror", [True, False], ids=["two-sources", "no-mirror"])
     def test_tx_ingest_dry_run_lists_the_selection_and_writes_nothing(self, vault: Vault, with_mirror: bool) -> None:
         settings = _settings(vault, mirrors={"git": str(vault.mirror)} if with_mirror else {})

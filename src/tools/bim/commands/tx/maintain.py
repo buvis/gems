@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from dataclasses import asdict
 from typing import TYPE_CHECKING
 
 from buvis.pybase.result import CommandResult
@@ -35,10 +36,10 @@ def _report(result: MaintainResult, recovered: list[str]) -> CommandResult:
     ]
     metadata: dict[str, object] = {
         "dry_run": result.dry_run,
-        "lint": list(result.lint),
-        "transitions": list(result.transitions),
+        "lint": [asdict(diagnostic) for diagnostic in result.lint],
+        "transitions": [asdict(transition) for transition in result.transitions],
         "moc_reconciled": list(result.moc_reconciled),
-        "prune_candidates": list(result.prune_candidates),
+        "prune_candidates": [asdict(candidate) for candidate in result.prune_candidates],
         "pruned": list(result.pruned),
         "commits": list(result.commits),
         "journal": result.journal,

@@ -3131,3 +3131,11 @@
 {"id":"3eb7af71","ended_at":1797493202,"elapsed_s":1420,"outcome":"ok","detail":null}
 {"id":"affb36b7","ended_at":1797493203,"elapsed_s":1421,"outcome":"error","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1797493238,"phase":"review","prd":"00154-bim-tiromex-maintenance-v1.md"}
+{"id":"9c62cc81","kind":"tess","task":"15","queued_at":1797493327,"prompt_bytes":79370}
+{"id":"622476b9","kind":"tess","task":"15a","queued_at":1797493367,"prompt_bytes":29561}
+{"id":"21d70408","kind":"tess","task":"15b","queued_at":1797493384,"prompt_bytes":28788}
+{"id":"e1953d15","kind":"tess","task":"15c","queued_at":1797493402,"prompt_bytes":36738}
+{"id":"58c5b26d","kind":"ivan","task":"15a","queued_at":1797494348,"prompt_bytes":20335}
+{"id":"a53de6a8","kind":"ivan","task":"15c","queued_at":1797494377,"prompt_bytes":21352}
+{"id":"e2c1e249","kind":"ivan","task":"15b","queued_at":1797494683,"prompt_bytes":20947}
+{"id":"4712ba38","kind":"pat","task":"15","queued_at":1797495066,"prompt_bytes":48506}

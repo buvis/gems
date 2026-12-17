@@ -173,7 +173,7 @@ class TestMaintainCommandReport:
         assert metadata["moc_reconciled"] == [rel("epistemology")]
         assert [attr(c, "path") for c in metadata["prune_candidates"]] == [rel("old-a")]
         assert metadata["pruned"] == [rel("old-a")]
-        assert metadata["lint"] in (diagnostics, len(diagnostics))
+        assert [attr(d, "path") for d in metadata["lint"]] == [d.path for d in diagnostics]
 
     def test_maintain_command_passes_sweep_warnings_through(
         self, paths: TiromexPaths, tx_vault: TxVault, tx_notes: TxNoteBuilder
