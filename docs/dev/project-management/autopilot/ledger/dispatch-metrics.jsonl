@@ -3155,3 +3155,5 @@
 {"id":"2d2c85f3","ended_at":1797497199,"elapsed_s":723,"outcome":"ok","detail":null}
 {"id":"2e8140ec","ended_at":1797497202,"elapsed_s":726,"outcome":"error","detail":"exit 1"}
 {"id":"674756e7","ended_at":1797497205,"elapsed_s":70,"outcome":"error","detail":"retry: exit 1"}
+{"kind":"handoff","site":"review","edge":"resume","at":1797497378,"phase":"review","prd":"00154-bim-tiromex-maintenance-v1.md"}
+{"kind":"handoff","site":"review","edge":"leave","at":1797497681,"phase":"build","prd":"00154-bim-tiromex-maintenance-v1.md"}
