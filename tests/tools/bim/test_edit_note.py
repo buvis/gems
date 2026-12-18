@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from unittest.mock import ANY, MagicMock, patch
 
@@ -126,27 +127,71 @@ class TestCommandEditNote:
         )
         assert result.error == "\n".join(result.warnings)
 
-    @pytest.mark.parametrize(
-        ("method", "exc"),
-        [
-            ("save", OSError("disk full")),
-            ("save", KeyboardInterrupt()),
-        ],
-        ids=["save-os-error", "save-keyboard-interrupt"],
-    )
-    def test_edit_date_range_handling_lets_other_save_errors_escape(
-        self, tmp_path: Path, minimal_zettel: str, method: str, exc: BaseException
-    ) -> None:
+    def test_edit_save_keyboard_interrupt_escapes(self, tmp_path: Path, minimal_zettel: str) -> None:
         note = tmp_path / "in-range.md"
         note.write_text(with_date(minimal_zettel, "2024-01-15T10:30:00+00:00"), encoding="utf-8")
         original = note.read_bytes()
 
         params = EditNoteParams(paths=[note], changes={"title": "Edge 6"})
-        with patch.object(MarkdownZettelRepository, method, side_effect=exc), pytest.raises(type(exc)) as raised:
+        exc = KeyboardInterrupt()
+        with (
+            patch.object(MarkdownZettelRepository, "save", side_effect=exc),
+            pytest.raises(KeyboardInterrupt) as raised,
+        ):
             CommandEditNote(params=params, repo=MarkdownZettelRepository()).execute()
 
         assert raised.value is exc
         assert note.read_bytes() == original
+
+    @pytest.fixture
+    def unwritable_note(self, tmp_path: Path, minimal_zettel: str, monkeypatch: pytest.MonkeyPatch) -> Path:
+        blocked = tmp_path / "blocked"
+        blocked.mkdir()
+        note = blocked / "b.md"
+        note.write_text(minimal_zettel, encoding="utf-8")
+        replace = os.replace
+
+        def deny_replace(source: Path, destination: Path) -> None:
+            if destination.parent == blocked:
+                raise PermissionError("write denied")
+            replace(source, destination)
+
+        monkeypatch.setattr("buvis.pybase.filesystem.atomic_write.os.replace", deny_replace)
+        return note
+
+    def test_batch_skips_unwritable_note_and_saves_the_rest(
+        self, tmp_path: Path, minimal_zettel: str, unwritable_note: Path
+    ) -> None:
+        first = tmp_path / "a.md"
+        last = tmp_path / "c.md"
+        first.write_text(minimal_zettel, encoding="utf-8")
+        last.write_text(minimal_zettel, encoding="utf-8")
+        original = unwritable_note.read_bytes()
+        repo = MarkdownZettelRepository()
+
+        params = EditNoteParams(paths=[first, unwritable_note, last], changes={"title": "Updated"})
+        result = CommandEditNote(params=params, repo=repo).execute()
+
+        assert result.success is True
+        assert result.metadata == {"updated_count": 2}
+        assert result.output == "Updated a.md\nUpdated c.md"
+        assert result.warnings == ["b.md: write denied"]
+        assert unwritable_note.read_bytes() == original
+        assert repo.find_by_location(str(first)).get_data().metadata["title"] == "Updated"
+        assert repo.find_by_location(str(last)).get_data().metadata["title"] == "Updated"
+
+    def test_batch_fails_when_no_note_can_be_saved(self, unwritable_note: Path) -> None:
+        original = unwritable_note.read_bytes()
+        params = EditNoteParams(paths=[unwritable_note], changes={"title": "Updated"})
+
+        result = CommandEditNote(params=params, repo=MarkdownZettelRepository()).execute()
+
+        assert result.success is False
+        assert result.error == "b.md: write denied"
+        assert result.warnings == ["b.md: write denied"]
+        assert not result.output
+        assert not (result.metadata or {}).get("updated_count")
+        assert unwritable_note.read_bytes() == original
 
     @pytest.mark.parametrize("message", ["broken front matter", "Failed to parse metadata: bad id"])
     def test_edit_load_value_error_is_skipped_with_a_warning(

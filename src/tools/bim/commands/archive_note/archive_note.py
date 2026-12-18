@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import os
+from hashlib import file_digest
 from pathlib import Path
-from typing import TYPE_CHECKING
+from tempfile import TemporaryDirectory, mkdtemp
+from typing import TYPE_CHECKING, NamedTuple
 
 from buvis.pybase.result import CommandResult
 from buvis.pybase.zettel.application.use_cases.delete_zettel_use_case import DeleteZettelUseCase
@@ -10,7 +13,13 @@ from buvis.pybase.zettel.application.use_cases.update_zettel_use_case import Upd
 from bim.params.archive_note import ArchiveNoteParams
 
 if TYPE_CHECKING:
+    from buvis.pybase.zettel.domain.entities.zettel.zettel import Zettel
     from buvis.pybase.zettel.domain.interfaces.zettel_repository import ZettelRepository
+
+
+class _PublishedCopy(NamedTuple):
+    identity: os.stat_result
+    digest: bytes
 
 
 class CommandArchiveNote:
@@ -29,8 +38,6 @@ class CommandArchiveNote:
     def execute(self) -> CommandResult:
         messages: list[str] = []
         warnings: list[str] = []
-        update_use_case = UpdateZettelUseCase(self.repo)
-        delete_use_case = DeleteZettelUseCase(self.repo)
         archive = not self.params.undo
         destination = self.path_archive if archive else self.path_zettelkasten
 
@@ -43,29 +50,12 @@ class CommandArchiveNote:
             except (OSError, ValueError) as exc:  # unreadable file or front matter, e.g. not UTF-8
                 warnings.append(f"{path.name}: {exc}")
                 continue
-            data = zettel.get_data()
-
-            changes: dict[str, object] = {"processed": archive}
-            if data.metadata.get("type") == "project":
-                changes["completed"] = archive
-
-            if archive:
-                destination.mkdir(parents=True, exist_ok=True)
-            dest = destination / path.name
-            source = data.file_path
-            data.file_path = str(dest)
-
-            try:
-                update_use_case.execute(zettel, changes)
-            except ValueError as exc:
-                warnings.append(f"{path.name}: {exc}")
-                continue
-            finally:
-                data.file_path = source
-            delete_use_case.execute(zettel)
-
-            action = "Archived" if archive else "Unarchived"
-            messages.append(f"{action} {path.name}")
+            moved, warning = self._move_note(zettel, destination / path.name, archive)
+            if warning is not None:
+                warnings.append(f"{path.name}: {warning}")
+            if moved:
+                action = "Archived" if archive else "Unarchived"
+                messages.append(f"{action} {path.name}")
 
         if not messages and warnings:
             return CommandResult(success=False, error="\n".join(warnings), warnings=warnings)
@@ -76,3 +66,97 @@ class CommandArchiveNote:
             warnings=warnings,
             metadata={"count": len(messages)},
         )
+
+    def _move_note(self, zettel: Zettel, dest: Path, archive: bool) -> tuple[bool, str | None]:
+        changes: dict[str, object] = {"processed": archive}
+        if zettel.get_data().metadata.get("type") == "project":
+            changes["completed"] = archive
+
+        moved = False
+        warning = None
+        try:
+            if archive:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+            with TemporaryDirectory(prefix=".bim-archive-", dir=dest.parent) as temp:
+                staged = Path(temp) / "note.tmp"
+                saved, warning = self._publish_copy(zettel, changes, staged, dest)
+                if saved is not None:
+                    try:
+                        DeleteZettelUseCase(self.repo).execute(zettel)
+                    except OSError as exc:
+                        warning = _rollback_copy(saved, dest, exc)
+                    else:
+                        moved = True
+        except OSError as exc:
+            warning = str(exc) if warning is None else f"{warning}. Staging cleanup failed: {exc}"
+        return moved, warning
+
+    def _publish_copy(
+        self, zettel: Zettel, changes: dict[str, object], staged: Path, dest: Path
+    ) -> tuple[_PublishedCopy | None, str | None]:
+        data = zettel.get_data()
+        source = data.file_path
+        try:
+            data.file_path = str(staged)
+            UpdateZettelUseCase(self.repo).execute(zettel, changes)
+        except (OSError, ValueError) as exc:
+            return None, str(exc)
+        finally:
+            data.file_path = source
+
+        # Publish the full note without replacing another move's copy.
+        try:
+            saved = _PublishedCopy(staged.stat(), _digest(staged))
+            os.link(staged, dest)
+        except FileExistsError:
+            return None, f"destination already exists: {dest}"
+        except OSError as exc:
+            return None, str(exc)
+        return saved, None
+
+
+def _rollback_copy(saved: _PublishedCopy, dest: Path, removal_error: OSError) -> str:
+    try:
+        try:
+            current = dest.lstat()
+        except FileNotFoundError:
+            return str(removal_error)
+        if os.path.samestat(current, saved.identity) and _remove_published_copy(saved, dest):
+            return f"{removal_error}. Rollback failed for {dest}: published copy changed"
+    except OSError as exc:
+        return f"{removal_error}. Rollback failed for {dest}: {exc}"
+    return str(removal_error)
+
+
+def _remove_published_copy(saved: _PublishedCopy, dest: Path) -> bool:
+    recovery_dir = Path(mkdtemp(prefix=".bim-rollback-", dir=dest.parent))
+    recovered = recovery_dir / "note.tmp"
+    try:
+        dest.rename(recovered)
+    except OSError as exc:
+        try:
+            recovery_dir.rmdir()
+        except FileNotFoundError:
+            pass
+        except OSError as cleanup_exc:
+            raise OSError(f"{exc}. Recovery folder cleanup failed: {cleanup_exc}") from exc
+        raise
+
+    # Check after moving the file to a private path. Another move could have
+    # replaced the destination between the first check and the rename.
+    try:
+        current = recovered.lstat()
+        same_copy = os.path.samestat(current, saved.identity)
+        changed = same_copy and _digest(recovered) != saved.digest
+        if not same_copy or changed:
+            os.link(recovered, dest, follow_symlinks=False)
+        recovered.unlink()
+    except OSError as exc:
+        raise OSError(f"{exc}. File retained at {recovered}") from exc
+    recovery_dir.rmdir()
+    return changed
+
+
+def _digest(path: Path) -> bytes:
+    with path.open("rb") as file:
+        return file_digest(file, "sha256").digest()

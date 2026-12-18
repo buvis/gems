@@ -39,7 +39,7 @@ class CommandEditNote:
                 continue
             try:
                 use_case.execute(zettel, self.params.changes, self.params.target)
-            except ValueError as exc:  # formatting or save failed, e.g. a date the zone cannot show
+            except (OSError, ValueError) as exc:
                 warnings.append(f"{path.name}: {exc}")
                 continue
             results.append(f"Updated {path.name}")

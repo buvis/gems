@@ -74,21 +74,64 @@ class TestCommandDeleteNote:
         assert not good.exists()
         assert note.read_bytes() == MALFORMED_BYTES
 
-    @pytest.mark.parametrize(
-        "exc", [OSError("delete denied"), ValueError("delete refused")], ids=["oserror", "valueerror"]
-    )
-    def test_delete_failure_escapes_instead_of_becoming_a_skip_warning(
-        self, tmp_path: Path, parser: str, exc: Exception
-    ) -> None:
+    def test_delete_value_error_escapes(self, tmp_path: Path, parser: str) -> None:
         note = tmp_path / "a.md"
         note.write_text("---\nid: 202401151030\ntitle: Good\n---\n\n# Good\n", encoding="utf-8")
         original = note.read_bytes()
 
+        exc = ValueError("delete refused")
         with (
             patch.object(MarkdownZettelRepository, "delete", side_effect=exc),
-            pytest.raises(type(exc)) as raised,
+            pytest.raises(ValueError) as raised,
         ):
             CommandDeleteNote(DeleteNoteParams(paths=[note], force=True), repo=MarkdownZettelRepository()).execute()
 
         assert raised.value is exc
         assert note.read_bytes() == original
+
+    @pytest.fixture
+    def unremovable_note(self, tmp_path: Path, minimal_zettel: str, monkeypatch: pytest.MonkeyPatch) -> Path:
+        blocked = tmp_path / "blocked"
+        blocked.mkdir()
+        note = blocked / "b.md"
+        note.write_text(minimal_zettel, encoding="utf-8")
+        unlink = Path.unlink
+
+        def deny_unlink(path: Path, missing_ok: bool = False) -> None:
+            if path.parent == blocked:
+                raise PermissionError("delete denied")
+            unlink(path, missing_ok=missing_ok)
+
+        monkeypatch.setattr(Path, "unlink", deny_unlink)
+        return note
+
+    def test_batch_skips_unremovable_note_and_deletes_the_rest(
+        self, tmp_path: Path, minimal_zettel: str, unremovable_note: Path
+    ) -> None:
+        first = tmp_path / "a.md"
+        last = tmp_path / "c.md"
+        first.write_text(minimal_zettel, encoding="utf-8")
+        last.write_text(minimal_zettel, encoding="utf-8")
+        original = unremovable_note.read_bytes()
+
+        params = DeleteNoteParams(paths=[first, unremovable_note, last], force=True)
+        result = CommandDeleteNote(params=params, repo=MarkdownZettelRepository()).execute()
+
+        assert result.success is True
+        assert result.metadata == {"deleted_count": 2}
+        assert result.warnings == ["b.md: delete denied"]
+        assert not first.exists()
+        assert not last.exists()
+        assert unremovable_note.read_bytes() == original
+
+    def test_batch_fails_when_no_note_can_be_deleted(self, unremovable_note: Path) -> None:
+        original = unremovable_note.read_bytes()
+        params = DeleteNoteParams(paths=[unremovable_note], force=True)
+
+        result = CommandDeleteNote(params=params, repo=MarkdownZettelRepository()).execute()
+
+        assert result.success is False
+        assert result.error == "b.md: delete denied"
+        assert result.warnings == ["b.md: delete denied"]
+        assert not (result.metadata or {}).get("deleted_count")
+        assert unremovable_note.read_bytes() == original

@@ -30,7 +30,11 @@ class CommandDeleteNote:
             except (OSError, ValueError) as exc:  # unreadable file or front matter, e.g. not UTF-8
                 warnings.append(f"{path.name}: {exc}")
                 continue
-            use_case.execute(zettel)
+            try:
+                use_case.execute(zettel)
+            except OSError as exc:
+                warnings.append(f"{path.name}: {exc}")
+                continue
             deleted_count += 1
 
         if deleted_count == 0 and warnings:

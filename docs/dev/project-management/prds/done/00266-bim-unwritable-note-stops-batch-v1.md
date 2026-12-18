@@ -16,7 +16,8 @@ PRD 00260 made the batch commands skip a note they cannot read. A note that read
 
 ### Must have
 - `bim edit`, `bim archive` and `bim delete` report an `OSError` from the save or remove step as the warning `f"{path.name}: {exc}"` and go on with the other notes. A batch where no note succeeds fails through the command's existing no-results path.
-- `bim archive` never leaves a note in both the zettelkasten and the archive after a failure: when the remove step fails, the archive copy it wrote is removed again, and the warning says so if that also fails.
+- When the source removal fails, `bim archive` or `bim archive --undo` removes the copy it wrote. If that rollback fails too, report both errors in one warning and continue the batch.
+- If a note already occupies the destination, warn and keep both existing files. This also applies when another move creates the destination while the current note is being saved.
 - Tests with a real repository pin each command; `CHANGELOG.md` `[Unreleased]` `### Fixed` gets an entry.
 
 ### Nice to have

@@ -475,6 +475,11 @@ bim archive
 
 Mark zettel(s) as processed and move to archive directory.
 
+Archive and undo skip a note if its destination already exists. If source
+removal fails, the command removes the copy it made. If rollback also fails,
+the warning gives the affected path. The destination filesystem must support
+hard links. The batch continues after a warning.
+
 .. code-block:: bash
 
     bim archive ~/bim/notes/done-note.md
