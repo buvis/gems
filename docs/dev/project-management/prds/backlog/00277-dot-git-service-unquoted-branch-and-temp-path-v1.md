@@ -7,6 +7,8 @@ model_tier_rationale: Two quoted values in one file with exact command text; eve
 
 Source: review of PRD 00160 (fast-track card 00160, lane Eve), `docs/dev/project-management/reviews/00160-dotfiles-root-runs-extra-commands-v1-review-1.md`. Both lines predate PRD 00160, which left string-built commands elsewhere in `dot` alone.
 
+Scope: repo
+
 ## Problem
 
 Two commands in `src/tools/dot/git/service.py` put a value into a shell string with no quoting:

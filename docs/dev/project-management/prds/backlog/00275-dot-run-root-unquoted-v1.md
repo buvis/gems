@@ -7,6 +7,8 @@ model_tier_rationale: One alias body and its tests; every check fails loudly.
 
 Source: review of PRD 00160 (fast-track card 00160, lanes Eve and Blake), `docs/dev/project-management/reviews/00160-dotfiles-root-runs-extra-commands-v1-review-1.md`. PRD 00160 fixed the same defect in `DotGitService`; its Risk section named `dot run` as out of scope.
 
+Scope: worktree bugfix/dot-root-shell-quoting
+
 ## Problem
 
 `CommandRun.__init__` in `src/tools/dot/commands/run/run.py` registers the `cfg` alias with the body `git --git-dir=${DOTFILES_ROOT}/.buvis/ --work-tree=${DOTFILES_ROOT}`. The shell adapter expands `${DOTFILES_ROOT}` into the text, with no quoting. The shell then splits the result.

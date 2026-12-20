@@ -7,6 +7,8 @@ model_tier_rationale: One opt-out flag on one adapter method and one caller; eve
 
 Source: review of PRD 00160 (fast-track card 00160, lanes Eve and Blake), `docs/dev/project-management/reviews/00160-dotfiles-root-runs-extra-commands-v1-review-1.md`. PRD 00160 quoted the dotfiles root in the `cfg` alias; its Risk section named this adapter behaviour as out of scope.
 
+Scope: repo
+
 ## Problem
 
 `ShellAdapter._expand_alias` (`src/lib/buvis/pybase/adapters/shell/shell.py`) passes every alias body through `os.path.expandvars`. A caller that quotes a value with `shlex.quote` before it builds the body does not get what it expects: the expansion runs on the quoted text, so a literal `$NAME` or `${NAME}` inside the quotes is replaced by the environment value.
