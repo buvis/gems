@@ -64,6 +64,7 @@
     2026-12-17: 3ac8c31d grouped both commands under the same log redirect and updated the scheduler tests. Track the remaining documentation work in the new step below (review 00154 cycle 2, R17).
 >>> - [ ] Resolve the held findings for PRD 00154
     After batch 202611291200 drains, resolve review cycle 2 rows R1 through R7 on a recovery branch. The triage PRDs 00258 through 00265 are in prds/hold. Verify the fixes, then return 00154 to prds/backlog for a fresh Autopilot run.
+    2026-12-20: Batch 202611291200 remains in build with no registered loop. Autopilot skips 00155 until 00154 is done and selects 00160 (dotfiles) next. Recovery waits for batch closeout. Resuming the batch here would start work outside this branch plan.
 - [ ] Update the Linux cron log description in the BIM guide and PRD 00154 design
     Update the log table in docs/source/tools/bim.rst and the cron example in designs/00154-bim-tiromex-maintenance-v1-design.md. Both ingest and maintain now write to the log.
 - [ ] Restore the optional Gemini review in Autopilot
