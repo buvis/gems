@@ -21,6 +21,7 @@
 - [ ] Merge origin/master into the branch
     Do it after 00155 is in prds/done. At 9ba605e2 (2026-12-13) the branch was 10 commits behind origin/master (4332dad9).
     Then search prds/backlog for PRDs that cite a PRD of this branch, and run the full suite.
+    Recheck `tests/tools/backup/test_progress.py::TestCliLiveProgress::test_cli_real_rich_status_restarts_after_all_labels_finish` in that run. It was the only failure in the 2026-12-20 recovery run (13470 passed, 17 skipped, 1 xfailed). The backup suite passed before the recovery merge (1053 passed), and the failed test passed when rerun alone after the merge. The recovery changed no backup or shared library code. The full run started before the final scheduler lock change, which was covered by the final focused run.
 - [ ] Push the branch
     At 9ba605e2 (2026-12-13) the branch was 48 commits ahead of origin/feature/merge-klyreon-to-bim.
 - [ ] Open the pull request
