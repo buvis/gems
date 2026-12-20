@@ -415,6 +415,94 @@ class TestPatchBackmatterValidation:
         assert "us::" not in note.read_text(encoding="utf-8")
 
 
+class TestPatchInputErrors:
+    HEAD = "---\ntitle: P\ntype: note\n---\n\n# P\n\nBody.\n\n---\n\n"
+    GUARD_ERROR = "patch needs a string 'field' and a 'value'"
+
+    def _note(self, tmp_path: Path, backmatter: str = "- us:: A\n") -> Path:
+        note = tmp_path / "zettels" / "note.md"
+        note.write_text(self.HEAD + backmatter, encoding="utf-8")
+        return note
+
+    def _patch(self, client: TestClient, note: Path, field: object, value: object, target: str):
+        client.app.state.buvis_token = "test-token"
+        return client.post(
+            "/api/actions/patch",
+            json={
+                "file_path": str(note),
+                "args": {"field": field, "value": value, "target": target},
+                "row": {},
+            },
+            headers={"X-Buvis-Token": "test-token"},
+        )
+
+    def _assert_rejected(self, response, note: Path, before: bytes) -> None:
+        assert response.status_code == 422
+        assert response.json()["success"] is False
+        assert note.read_bytes() == before
+
+    def test_rejects_non_string_field(self, client: TestClient, tmp_path: Path) -> None:
+        note = self._note(tmp_path)
+        before = note.read_bytes()
+
+        for field in (5, ["us"]):
+            response = self._patch(client, note, field, "B", "reference")
+            self._assert_rejected(response, note, before)
+            assert response.json()["error"] == self.GUARD_ERROR
+
+    def test_rejects_missing_value_key(self, client: TestClient, tmp_path: Path) -> None:
+        note = self._note(tmp_path)
+        before = note.read_bytes()
+        client.app.state.buvis_token = "test-token"
+
+        for args in ({"field": "us", "target": "reference"}, {"value": "B", "target": "reference"}):
+            response = client.post(
+                "/api/actions/patch",
+                json={"file_path": str(note), "args": args, "row": {}},
+                headers={"X-Buvis-Token": "test-token"},
+            )
+
+            self._assert_rejected(response, note, before)
+            assert response.json()["error"] == self.GUARD_ERROR
+
+    def test_rejects_bad_key_for_reference_and_reference_extend(self, client: TestClient, tmp_path: Path) -> None:
+        note = self._note(tmp_path)
+        before = note.read_bytes()
+
+        for target in ("reference", "reference_extend"):
+            for key in ("Us", "-us", "u s", ""):
+                self._assert_rejected(self._patch(client, note, key, "B", target), note, before)
+
+    def test_rejects_empty_and_multiline_list_items(self, client: TestClient, tmp_path: Path) -> None:
+        note = self._note(tmp_path)
+        before = note.read_bytes()
+
+        for value in (["B", ""], ["B", "  "], ["B", "C\nD"]):
+            self._assert_rejected(self._patch(client, note, "us", value, "reference_extend"), note, before)
+
+    def test_create_note_rejects_null_backmatter_value(self, client: TestClient, tmp_path: Path) -> None:
+        client.app.state.buvis_token = "test-token"
+        vault = tmp_path / "zettels"
+        anchor = vault / "anchor.md"
+        anchor.write_text("placeholder", encoding="utf-8")
+        before = sorted(p.name for p in vault.iterdir())
+
+        response = client.post(
+            "/api/actions/create_note",
+            json={
+                "file_path": str(anchor),
+                "args": {"type": "note", "title": "T", "backmatter": {"us": None}},
+                "row": {},
+            },
+            headers={"X-Buvis-Token": "test-token"},
+        )
+
+        assert response.status_code == 422
+        assert response.json()["success"] is False
+        assert sorted(p.name for p in vault.iterdir()) == before
+        assert anchor.read_text(encoding="utf-8") == "placeholder"
+
+
 OUT_OF_RANGE_MESSAGE = "date 9999-12-31T23:59:59+00:00 is outside the calendar range of time zone Europe/Prague"
 
 
