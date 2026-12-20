@@ -1,53 +1,50 @@
 # Backlog review - gems - 2026-12-10
 
-Verdict: NO-GO (0 Blocking open; two reshapes stay open: the 00197 optional split and the 00252 + 00254 merge. B4 and B5 closed first; B1, B2 and B9 closed by the PR 334 merge; B3 downgraded to Non-blocking; B6 and B7 fixed; B8 closed without an edit by user decision. See "Decisions applied". PRDs 00255-00257 came after this review and were not reviewed.)
+Verdict: GO (0 Blocking open, no reshape open; all 33 backlog PRDs READY. B4 and B5 closed first; B1, B2 and B9 closed by the PR 334 merge; B3 downgraded to Non-blocking; B6 and B7 fixed; B8 closed without an edit by user decision. The 00197 split made PRD 00259; 00252 was re-gated instead of merged; 00255-00257 were reviewed and the two 00256 Blocking findings fixed. See "Decisions applied" and "Reshape decisions 2026-12-10". The Questions stay open; none blocks a drain.)
 
 Mode: report-only. No PRD was edited, moved or renamed. Reviewed on `master` @ 9ed1ecaf (clean, in sync with origin). 46 backlog PRDs, 6069 lines, all read end to end. `prds/wip/` is empty on master.
 
-Minimal action list to reach GO:
-
-1. Merge `feature/bim-naive-timezone` into master (or hold 00165, 00222-00235, 00247, 00248 on master). This closes B1 and B2.
-2. Restore or re-point the `agoge-2026-11-23.md` citation in 14 PRDs (B3).
-3. Apply the three in-place text fixes: 00208 (B4), 00251 (B5), 00247 line citation (B9, moot after step 1).
-4. Decide the 00198 branch model (B6), name the 00236 files (B7), and restore the 00254 citations (B8).
+Minimal action list to reach GO: none left. The original list (merge PR 334, fix B3-B9) is closed; see "Decisions applied".
 
 ## Map
 
+Updated 2026-12-10 after the reshape decisions, on `master` @ e841edcd plus the uncommitted edits of this pass: 33 backlog PRDs, 4831 lines; `prds/wip/` is empty. The 16 HOLD rows of the first pass (00165, 00222-00235, 00247, 00248) left the backlog with the PR 334 merge; the old FIX verdicts closed in "Decisions applied".
+
 | # | PRD | template | lines | subsystems | depends on | verdict |
 |---|-----|----------|-------|------------|------------|---------|
-| 00160 | dotfiles-root-runs-extra-commands | minimal | 104 | dot git service | - | FIX |
-| 00163 | missing-input-stops-whole-batch | minimal | 103 | bim doc | - | FIX |
-| 00164 | terminal-escape-bytes-reach-terminal | minimal | 101 | pybase console | - | FIX |
-| 00165 | bim-naive-timezone | standard | 199 | zettel, bim, Rust core | - | HOLD |
-| 00167 | debug-flag-shows-no-tool-records | minimal | 115 | pybase config, console | soft: 00168 | FIX |
-| 00168 | log-record-path-hard-wrapped | minimal | 91 | pybase console handler | - | FIX |
-| 00197 | engram-port-click-cli | standard | 216 | engram | done/00196 (gate) | READY |
-| 00198 | engram-port-cutover | standard | 204 | engram, release | done/00197 (gate) | FIX |
+| 00160 | dotfiles-root-runs-extra-commands | minimal | 104 | dot git service | - | READY |
+| 00163 | missing-input-stops-whole-batch | minimal | 103 | bim doc | - | READY |
+| 00164 | terminal-escape-bytes-reach-terminal | minimal | 101 | pybase console | - | READY |
+| 00167 | debug-flag-shows-no-tool-records | minimal | 115 | pybase config, console | soft: 00168 | READY |
+| 00168 | log-record-path-hard-wrapped | minimal | 91 | pybase console handler | - | READY |
+| 00197 | engram-port-click-cli | standard | 176 | engram | done/00196 (gate) | READY |
+| 00198 | engram-port-cutover | standard | 204 | engram, release | done/00197 (gate) | READY |
 | 00199 | engram-port-benchmark | standard | 166 | engram | done/00198, done/00122, cutover marker (gate) | READY |
-| 00208 | changelog-omits-nohup-sighup-change | minimal | 77 | CHANGELOG | - | FIX |
-| 00209 | bim-docs-stale-exit-rule | minimal | 93 | docs | - | FIX |
-| 00210 | archive-deletes-already-archived-note | minimal | 91 | bim archive | - | FIX |
-| 00211 | jira-sync-failure-dumps-traceback | minimal | 101 | bim sync | - | FIX |
-| 00212 | interactive-import-failure-exits-zero | minimal | 87 | bim import | - | FIX |
-| 00213 | doc-rules-validate-mangled-error | minimal | 79 | bim doc rules | soft: 00216 | FIX |
-| 00214 | dot-skips-damaged-gitsecret-silently | minimal | 112 | dot | - | FIX |
-| 00215 | unstage-reads-argument-as-pattern | minimal | 96 | dot | - | FIX |
-| 00216 | square-brackets-crash-failure-message | minimal | 87 | pybase console | - | FIX |
+| 00208 | changelog-omits-nohup-sighup-change | minimal | 77 | CHANGELOG | - | READY |
+| 00209 | bim-docs-stale-exit-rule | minimal | 93 | docs | - | READY |
+| 00210 | archive-deletes-already-archived-note | minimal | 91 | bim archive | - | READY |
+| 00211 | jira-sync-failure-dumps-traceback | minimal | 101 | bim sync | - | READY |
+| 00212 | interactive-import-failure-exits-zero | minimal | 87 | bim import | - | READY |
+| 00213 | doc-rules-validate-mangled-error | minimal | 79 | bim doc rules | soft: 00216 | READY |
+| 00214 | dot-skips-damaged-gitsecret-silently | minimal | 112 | dot | - | READY |
+| 00215 | unstage-reads-argument-as-pattern | minimal | 96 | dot | - | READY |
+| 00216 | square-brackets-crash-failure-message | minimal | 87 | pybase console | - | READY |
 | 00217 | sysup-herdr-clone-audit | standard | 189 | sysup | - | READY |
 | 00218 | sysup-herdr-bridge | standard | 187 | sysup, herdr mod | - | READY |
 | 00219 | sysup-herdr-snapshots | standard | 199 | sysup | done/00218 (gate) | READY |
 | 00220 | sysup herdr (updates step) | standard | 211 | sysup | done/00219 (gate) | READY |
 | 00221 | sysup herdr (integration) | standard | 229 | sysup | done/00217-00219 (gate) | READY |
-| 00222-00235 | bim naive-timezone follow-ups (14 PRDs) | mixed | 70-178 | zettel, bim, Rust, CI | 00165 (gate: naive_timezone.py) | HOLD |
-| 00236 | test-order pollution | minimal | 70 | tests | - | FIX |
-| 00247 | bim-date-range-errors | standard | 134 | zettel, bim | 00165 (gate) | HOLD |
-| 00248 | bim-date-range-remaining-surfaces | standard | 257 | bim | 00247 (gate) | HOLD |
+| 00236 | test-order pollution (diagnosis only) | minimal | 80 | tests | - | READY |
 | 00249 | bim-skill-source-links | minimal | 138 | bim SKILL.md, docs | - | READY |
 | 00250 | bim-backmatter-flags | minimal | 213 | bim, zettel | 00249 | READY |
-| 00251 | env-alias-nested-overlay | minimal | 84 | pybase config | - | FIX |
-| 00252 | bim-tx-ingest-git-errors | minimal | 73 | bim tx | done/00153 (gate) | READY |
+| 00251 | env-alias-nested-overlay | minimal | 84 | pybase config | - | READY |
+| 00252 | bim-tx-ingest-git-errors | minimal | 73 | bim tx | gate: staging.py (re-gated 2026-12-10) | READY |
 | 00253 | tests-isolate-host-git-config | minimal | 71 | tests | gate: GIT_CONFIG_KEY_0 | READY |
-| 00254 | bim-tx-ingest-recovery-hardening | standard | 209 | bim tx | gate: staging.py | FIX |
+| 00254 | bim-tx-ingest-recovery-hardening | standard | 209 | bim tx | gate: staging.py | READY (inert on master; done on `feature/merge-klyreon-to-bim`) |
+| 00255 | bim-tx-recovery-refs-and-citations | standard | 263 | bim tx, docs | done/00254 and done/00252 (gate) | READY |
+| 00256 | bim-backmatter-operations | standard | 348 | zettel, bim, serve | done/00250 (gate) | READY |
+| 00257 | bim-create-sections-and-resources | standard | 323 | zettel templates, bim create | done/00256 (gate) | READY |
+| 00259 | engram-port-qa-checkpoint | standard | 131 | engram QA, PRD queue | done/00197 (gate) | READY |
 
 ## Findings
 
@@ -65,7 +62,7 @@ Minimal action list to reach GO:
 ### Non-blocking
 
 - [00160, 00163, 00164, 00167, 00168, 00208 to 00216] A (was B3, downgraded by the decision walk of 2026-12-10): the `Source:` line 7 or 8 cites `audit-results/agoge-2026-11-23.md`. That report was never committed and is gone; only `agoge-2026-10-26.md` exists. Each Source line already quotes its finding (number, severity, lane), and six done PRDs with the same citation drained fine. Each Source line now carries a note and the waiver token that `check_links.py` honours.
-- [00252] E/order: the gate waits for `done/00153`, and 00254 says 00153 moves to done only after 00254. So 00254 runs first and rewrites `landed_commit`; the 00252 text "replace `if not out or not paths: return out[0] if out else None`" is then stale and has no premise check. Fix: drop the `landed_commit` item from 00252 or add "skip if already two plain checks".
+- [00252] E/order: the gate waits for `done/00153`, and 00254 says 00153 moves to done only after 00254. So 00254 runs first and rewrites `landed_commit`; the 00252 text "replace `if not out or not paths: return out[0] if out else None`" is then stale and has no premise check. Fix: drop the `landed_commit` item from 00252 or add "skip if already two plain checks". Applied 2026-12-10: skip-if-done premise and new gate.
 - [00252, 00253] D: both are gated closed on master (`done/00153` absent; `GIT_CONFIG_KEY_0` not in `tests/tools/dot/conftest.py`; `src/tools/bim/commands/tx/` absent). Correct behavior: skipped on master, eligible on `feature/merge-klyreon-to-bim`.
 - [00163] hygiene: number shared with `discovery/00163-engram-port-plan.md`. Other shared numbers outside backlog: 00156, 00157, 00161, 00175, 00176 (intake or discovery vs done), and 00236-00240 across branches (hold stubs on `feature/merge-klyreon-to-bim` vs master 00236 and done/00237). The capsule already says "select by full filename".
 - [00165] A: two `(guess)` markers remain (l.32, l.66). Moot while HOLD.
@@ -88,11 +85,31 @@ Minimal action list to reach GO:
 - Where is the agoge report of 2026-11-23?
 - 00198: is the separate `feature/engram-cutover-script` branch intended, and who merges it?
 
+### 00255-00257 (reviewed 2026-12-10)
+
+Lenses A-H on each PRD, read end to end; lens E against the whole backlog. Grounding checked with `ground_prd.py`, `check_links.py` and `rg` on master, on `feature/merge-klyreon-to-bim` (worktree `feature-merge-klyreon-to-bim`) and on `feature/bim-source-links` @ 0a33cc19 (in-flight 00250).
+
+Blocking (both fixed in this pass):
+
+- [00256] D (l.21 `markdown/helpers.py:100-108`, l.23 `markdown_zettel_formatter/helpers.py:111-128`): ground_prd `missing`. PR 334 moved the code; the parser `existing` block is now at `helpers.py:160-168` (in `_merge_reference_items`, l.144-170) and `format_reference` at formatter `helpers.py:165-182`. `feature/bim-source-links` does not change either file -> fails as: wrong-TDD lock-in. Fixed: both citations re-pointed.
+- [00256] C/E (Module: tests, Phase 1 Exit Criteria, Phase 2 acceptance): 00256 replaces 00250's two-kind message and its SKILL sentence "... Run them as separate calls.", but the in-flight 00250 tests pin both: `COMBINE_ERROR` at `tests/tools/bim/test_edit_note_backmatter.py:14` (used by `test_edit_backmatter_with_set_fails` and `test_edit_backmatter_with_other_change_fails`) and `test_skill_teaches_backmatter_option` at `tests/tools/bim/test_cli.py:52-55`. "Every 00250 test still passes" then contradicts the new text -> fails as: rework thrash. Fixed: Module: tests now says to change exactly those assertions to the new text, guarded by an `rg` premise; the Phase 1 task, its Exit Criteria and the Phase 2 task say so, and their `rg ... exits 1` acceptance now covers the test files too.
+
+Non-blocking:
+
+- [00255] D: on master 55 ground rows are unresolved and `check_links.py` gives 6 rows (l.2 gate, l.10 deferred JSON and 00254 design, l.12 and l.14 00254 reviews). All of them exist only on `feature/merge-klyreon-to-bim`: against that worktree ground_prd gives 0 blocking rows, and the Block A/B anchors of `docs/source/tools/bim.rst` (l.1586-1636) are there. The gate keeps it inert on master. Same class as B8.
+- [00255] A (l.12): the reason "waits for PRD 00252, which rewrites the `if not out or not paths` line" is stale: 00254 task 2 already made that change (33d06195). The gate order is still correct: 00252 still changes `commit_paths` and the tx git error paths in the files that 00255 edits.
+- [00256] C: the 00250 branch shape differs from the 00256 text: helpers `_split_create_pairs` (`note_write_cli.py:169-185`) and `_parse_edit_changes` (l.396-412), the `links` variable (l.368), and `data.reference = {**data.reference, **backmatter}` in the create use case. The Phase 1 premise and the opus floor cover it; see Frontmatter tuning.
+- [00257] D: the citations `create_zettel_use_case.py:124-138` and `create_note.py:240-251` resolve on master but move when 00250 and 00256 land (`_metadata` is at l.250 on the 00250 branch, l.282 on `feature/merge-klyreon-to-bim`). Each line also names its symbol, so the work phase can find it.
+- [00257] C: `_parse_create_options` (l.187-199) should replace 00250's `_split_create_pairs`, not sit beside it. A blind reviewer can flag the duplicate.
+- [00257] A: the Dependency Graph names a "recipe test" module (l.275) that Structural Decomposition does not define.
+- Sizing: 00255 (263), 00256 (348) and 00257 (323) pass 200 lines. Each is one subsystem and one feature; the length is verbatim doc blocks and test lists. No split.
+- Lens E (whole backlog): 00250 -> 00256 -> 00257 run in series through their gates. 00254 -> 00252 -> 00255 run in series on `feature/merge-klyreon-to-bim`. 00259 sorts after 00198, so it can run after the unattended 00198 build; both stay before the attended cutover and every promoted PRD carries the post-cutover gate, so the order does not change the result. 00209 and 00212 edit other sections of `bim.rst` and `note_write_cli.py`; no overlap with 00256. No collision found.
+
 ## Reshapes
 
-- 00197: the QA-checkpoint work (promotion of held PRDs 00185-00194) is a second concern in a 216-line PRD. Optional split into its own small PRD after cutover.
+- 00197: the QA-checkpoint work (promotion of held PRDs 00185-00194) is a second concern in a 216-line PRD. Optional split into its own small PRD after cutover. Applied 2026-12-10: the checkpoint is PRD 00259 (see "Reshape decisions 2026-12-10").
 - 00236: split into diagnosis (report with fixed path) and fix (named files). See B7. Diagnosis half applied 2026-12-10; the fix PRD is a Gaps item.
-- 00252 + 00254: same files (`git_commit.py`, `pipeline.py`), same branch, effective order reversed by the gate. Merging 00252 into 00254 removes the stale-text risk.
+- 00252 + 00254: same files (`git_commit.py`, `pipeline.py`), same branch, effective order reversed by the gate. Merging 00252 into 00254 removes the stale-text risk. Closed 2026-12-10 by the fallback: 00252 was re-gated, not merged (see "Reshape decisions 2026-12-10").
 
 ## Gaps
 
@@ -110,7 +127,8 @@ If the Blocking items are closed and the two branches merge: 14 agoge fixes land
 | PRD | suggestion | why |
 |-----|------------|-----|
 | 00165 | add `eligibility: test -f docs/dev/project-management/prds/done/00165-bim-naive-timezone-v1.md` (or hold) | done on another branch; ungated on master |
-| 00252 | gate on `test -f src/tools/bim/commands/tx/shared/staging.py` plus a note that it runs after 00254 | current gate inverts the numeric order |
+| 00252 | gate on `test -f src/tools/bim/commands/tx/shared/staging.py` plus a note that it runs after 00254 | current gate inverts the numeric order (applied 2026-12-10) |
+| 00256, 00257 | add `catchup: force` | they build on in-flight 00250 code whose shape differs from their text |
 | 00236 | add `pause_on_ambiguity: true` or reshape | open-ended diagnosis |
 | 00249 | keep `lane: solo`; lane code decides escalation (it edits `src/tools/bim/SKILL.md`) | no change needed |
 
@@ -142,6 +160,16 @@ The user and the main session decided these; applied on `master` at 5ae85a4c (me
 - Merge note: `feature/bim-source-links` holds its own copy of this report (commit 7c57c218, a twin of 777918b0). A merge of that branch gives an add/add conflict on this file; keep master's version.
 - Checkers after the walk: `check_links.py` has 570 rows (585 before) and 12 scan errors (unclosed evidence fences in old autopilot reports, unchanged), exit 1. No row is left in the 14 PRDs, in 00236 or in this report. The 6 agoge rows left are in the done PRDs. 00198 keeps its 13 rows. `ground_prd.py` on the backlog reports 186 blocking rows before and after, none in 00198, 00236 or the 14 PRDs.
 
+### Reshape decisions 2026-12-10
+
+The main session decided these under the user's standing authorization for reversible PRD edits. Applied on `master` @ e841edcd.
+
+- 00197 split -> new PRD 00259: applied. `00259-engram-port-qa-checkpoint-v1.md` (standard template, 131 lines, gated on 00197 being in `prds/done/`, `default_model: opus`) holds the Phase 3 QA release checkpoint with its own feature, tree, module, dependencies, phases, acceptance, tests and risks; review finding M9 moved with it. 00197 keeps its number and the Click CLI work (176 lines, was 216); its Phase 2 has no task and keeps the full gate. Number check: the highest used number was 00258 (a hold stub on `feature/merge-klyreon-to-bim`); a re-scan after writing found 00259 only once.
+- 00252 + 00254 merge -> not merged; 00252 re-gated by the fallback. Why: 00254 alone has 209 lines, so a merge passes 200; 00254 is already done on `feature/merge-klyreon-to-bim` (1da07d95), so a merge would queue finished work again; and a `git mv` of master's 00254 would collide with that branch's backlog-to-done rename. Applied: the gate is now `test -f src/tools/bim/commands/tx/shared/staging.py` (open on that branch, closed on master); the Phase 0 task has `Acceptance:` and a skip-if-done premise for `landed_commit` (`rg -c "if not out or not paths" src/tools/bim/shared/git_commit.py` finds no line -> skip and report); the Module text says the same. Verified on that branch: 33d06195 (00254 task 2) already wrote the two plain checks (`git_commit.py:210-213`), `commit_paths` still reads `expected[path]` (l.250), so the `KeyError` fix stays; 00153 is in `prds/hold/`, so the old gate `done/00153` never opened and stalled 00252 and 00255. 00254 stays unchanged in master's backlog (inert, B8). Only lines 2, 45 and 63 of 00252 changed; `git merge-file` against the branch copy gives 0 conflicts.
+- 00255-00257 review: done; see "00255-00257 (reviewed 2026-12-10)". Both Blocking findings were in 00256 and are fixed. No Question: the evidence settled every finding.
+- Lens A on the touched PRDs (00197, 00252, 00256, 00259): template headings complete, repo-relative paths, no globs, every task line that has `Acceptance:` keeps it. 00252 l.66-67 never had the literal `Acceptance:` label (each names its test and its fail-first check); not changed, because the branch copy edits those lines.
+- Checkers after the edits: `check_links.py --json` has 571 rows, exit 1. No row in 00197. 00259 has 12: its gate on `done/00197` and 11 forward paths that moved from 00197 (`meta/engram-cutover-verification.md` and the 10 backlog destinations of the promotions); all resolve when the work runs. 00256 and 00257 have only their gate rows; 00255 has 6 and 00254 has 2, all branch-only (see above). `ground_prd.py --json` on the backlog: 184 blocking rows (186 before; the 2 in 00256 closed): 00251 6, 00252 37, 00254 86, 00255 55; none in 00197, 00256, 00257 or 00259. Against the `feature/merge-klyreon-to-bim` worktree, 00252, 00254 and 00255 give 0 blocking rows.
+
 ## Skipped and unverified
 
 - Steps 8-9 of the skill (apply, commit): not run by instruction.
@@ -152,3 +180,4 @@ The user and the main session decided these; applied on `master` at 5ae85a4c (me
 - Verified this session: engram commit e413696 exists locally; `DEFERRED_SCRIPTS` exists; `herdr-mods` is order 78; `StepResult` has `unknown` and `warned`; spike dir `herdr-update-bridge` holds the four cited files; 00249 line citations in `src/tools/bim/SKILL.md` match; `_env_set_fields` and `_env_nested_paths` exist.
 - Agoge premises were spot-checked by absence of fix symbols on master (`replace_control_chars`, `files_read`, `is already in the archive`, `reporter(escape(`: no hits). Each PRD was not replayed against the code.
 - 186 `unresolved` ground_prd rows were classed by root cause (unmerged branches; 00251 example env names), not checked one by one.
+- Reshape pass: the 00256 test-assertion fix is based on 00250 as it stands on `feature/bim-source-links` @ 0a33cc19; its `rg` premise covers a later change there. No test-merge of 00256 or 00197 was needed: neither branch changes them (`git diff --stat master...<branch>` is empty for both; control 00252 shows the klyreon edits).

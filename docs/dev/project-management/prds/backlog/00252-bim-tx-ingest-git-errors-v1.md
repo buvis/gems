@@ -1,5 +1,5 @@
 ---
-eligibility: test -f docs/dev/project-management/prds/done/00153-bim-tiromex-ingest-v1.md
+eligibility: test -f src/tools/bim/commands/tx/shared/staging.py
 design: skip
 default_model: sonnet
 model_tier_rationale: transcription only - exact messages and catch sites given, each change pinned by a named regression test
@@ -42,7 +42,7 @@ Skip a move whose git check fails, with the git message in the journal, like eve
 
 ### Module: git commit helpers
 - **Location**: `src/tools/bim/shared/git_commit.py`
-- **Responsibility**: in `commit_paths`, before `index_blobs`, add `missing = [path for path in paths if path not in expected]` and `if missing: raise GitCommitError(f"no expected index entry for {missing[0]}")`. In `landed_commit`, replace `if not out or not paths: return out[0] if out else None` with the two plain checks above.
+- **Responsibility**: in `commit_paths`, before `index_blobs`, add `missing = [path for path in paths if path not in expected]` and `if missing: raise GitCommitError(f"no expected index entry for {missing[0]}")`. In `landed_commit`, replace `if not out or not paths: return out[0] if out else None` with the two plain checks above. Skip this replacement when that line is gone: PRD 00254 (task 2) already wrote the two checks.
 - **Exports**: unchanged (`commit_paths`, `landed_commit`, `GitCommitError`).
 
 ### Module: tests
@@ -60,7 +60,7 @@ Skip a move whose git check fails, with the git message in the journal, like eve
 ## Tasks
 
 ### Phase 0: Foundation
-- [ ] Fix `commit_paths` and `landed_commit` in `src/tools/bim/shared/git_commit.py` - new test `test_commit_paths_names_a_path_missing_from_expected` in `tests/tools/bim/test_git_commit.py` fails on the old code (it sees `KeyError`) and passes; existing `landed_commit` tests in that file stay green.
+- [ ] Fix `commit_paths` and `landed_commit` in `src/tools/bim/shared/git_commit.py` - Acceptance: new test `test_commit_paths_names_a_path_missing_from_expected` in `tests/tools/bim/test_git_commit.py` fails on the old code (it sees `KeyError`) and passes; existing `landed_commit` tests in that file stay green. Premise for the second fix: `rg -c "if not out or not paths" src/tools/bim/shared/git_commit.py` prints 1. When it finds no line, PRD 00254 already made that change: skip the second fix, leave that function unchanged, and report the skip.
 
 ### Phase 1: Core
 - [ ] Skip a move on `GitCommitError` in `src/tools/bim/commands/tx/shared/pipeline.py` (depends on: Phase 0) - new test `test_git_failure_in_a_move_skips_only_that_move` in `tests/tools/bim/tx/test_ingest_git_errors.py` patches `bim.commands.tx.shared.ingest_steps.dirty_paths` to raise `GitCommitError("boom")`, runs an ingest with one move and one pending source, and asserts the journal holds `skipped move: <old> (git failed: boom)` and the source is committed. It fails on the old code.
