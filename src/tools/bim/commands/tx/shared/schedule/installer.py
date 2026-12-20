@@ -186,16 +186,20 @@ def _install_launchd(binary: str, hour: int, minute: int, path_env: str, now: dt
     previous = current if current != rendered.encode("utf-8") else None
     if previous is not None and not _owned(previous):
         return _refusal(str(plist), "overwrite")
+    loaded = _launchd_loaded()
+    if current is None and loaded:
+        message = f"refusing to install: {LABEL} is loaded but {plist} is missing, so bim tx cannot own it"
+        return ScheduleResult(False, message, str(plist))
+    if loaded:
+        bootout_done = _run(["launchctl", "bootout", f"{_domain()}/{LABEL}"], check=False)
+        if bootout_done.returncode != 0:
+            message = f"launchctl bootout failed, schedule unchanged: {_failure_detail(bootout_done)}"
+            return ScheduleResult(False, message, str(plist))
     _mac_log().parent.mkdir(parents=True, exist_ok=True)
     plist.parent.mkdir(parents=True, exist_ok=True)
     manifest = _manifest("darwin", str(plist), rendered, binary, now)
     _write_manifest(manifest, previous=previous)
     atomic_write_text(plist, rendered)
-    if _launchd_loaded():
-        bootout_done = _run(["launchctl", "bootout", f"{_domain()}/{LABEL}"], check=False)
-        if bootout_done.returncode != 0:
-            message = f"wrote {plist} but launchctl bootout failed: {_failure_detail(bootout_done)}"
-            return ScheduleResult(False, message, str(plist))
     done = _run(["launchctl", "bootstrap", _domain(), str(plist)], check=False)
     if done.returncode != 0:
         message = f"wrote {plist} but launchctl bootstrap failed: {_failure_detail(done)}"
@@ -231,6 +235,9 @@ def _status_launchd(last_maintain: str | None) -> ScheduleInfo:
 def _uninstall_launchd() -> ScheduleResult:
     plist = _plist_path()
     if not plist.exists():
+        if _launchd_loaded():
+            message = f"{LABEL} is loaded but {plist} is missing; run launchctl bootout {_domain()}/{LABEL} first"
+            return ScheduleResult(False, message, str(plist))
         _manifest_path().unlink(missing_ok=True)
         return ScheduleResult(True, f"no schedule at {plist}; nothing to remove", str(plist))
     if not _owned(plist.read_bytes()):
@@ -270,15 +277,26 @@ def _split_block(crontab: str) -> tuple[str, str | None]:
     """
     lines = crontab.splitlines(keepends=True)
     bare = [line.rstrip("\r\n") for line in lines]
-    markers = [(i, line) for i, line in enumerate(bare) if line in (_BEGIN, _END)]
+    markers = [(i, line) for i, line in enumerate(bare) if line.strip() in (_BEGIN, _END)]
     if not markers:
         return crontab, None
     if [line for _, line in markers] != [_BEGIN, _END]:
-        msg = f"invalid crontab markers: expected one {_BEGIN!r} followed by one {_END!r}"
+        msg = f"ambiguous crontab markers: expected one {_BEGIN!r} followed by one {_END!r}"
         raise _CorruptMarkersError(msg)
     (start, _), (end, _) = markers
+    if any(line != line.rstrip() for line in bare[start : end + 1]):
+        msg = f"ambiguous managed block: trailing whitespace between {_BEGIN!r} and {_END!r}"
+        raise _CorruptMarkersError(msg)
     block = "\n".join(bare[start : end + 1]) + "\n"
     return "".join(lines[:start] + lines[end + 1 :]), block
+
+
+def _crontab_changed(first_read: str) -> ScheduleResult | None:
+    """Return a refusal when the crontab differs from ``first_read``, else ``None``."""
+    again, error = _read_crontab()
+    if error is None and again == first_read:
+        return None
+    return ScheduleResult(False, error or "refusing to write: the crontab changed during the operation", _CRON_ARTIFACT)
 
 
 def _apply_crontab(text: str, message: str) -> ScheduleResult:
@@ -301,6 +319,9 @@ def _install_cron(binary: str, hour: int, minute: int, path_env: str, now: dt.da
     previous = block.encode("utf-8") if block is not None and block != rendered else None
     if previous is not None and not _owned(previous):
         return _refusal(_CRON_ARTIFACT, "overwrite")
+    changed = _crontab_changed(crontab)
+    if changed is not None:
+        return changed
     log.parent.mkdir(parents=True, exist_ok=True)
     manifest = _manifest("linux", _CRON_ARTIFACT, rendered, binary, now)
     _write_manifest(manifest, previous=previous)
@@ -347,6 +368,9 @@ def _uninstall_cron() -> ScheduleResult:
         return ScheduleResult(True, "no managed crontab block; nothing to remove", _CRON_ARTIFACT)
     if not _owned(block.encode("utf-8")):
         return _refusal(_CRON_ARTIFACT, "remove")
+    changed = _crontab_changed(crontab)
+    if changed is not None:
+        return changed
     result = _apply_crontab(rest, "removed the managed crontab block")
     if result.success:
         _manifest_path().unlink(missing_ok=True)
