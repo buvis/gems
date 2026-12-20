@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **backup**: preserve bracketed text in step labels and messages.
+- **backup**: show tags in `--list` and the `[replaces existing]` notice in `--plan`, including when names or paths contain brackets.
 - **bim**: `bim serve` installed from PyPI serves its web UI again; the wheel had left out the built frontend
 - **dot**: preserve existing host links when pulling their removal from tracking.
 - **bim**: report a date that falls outside years 1-9999 in the configured time zone as an error naming the date and zone, instead of crashing `bim query` (including its background refresh), `-Q`/`-q` note selection (which exits 1), the web UI's query and note views, `bim edit` with change flags, the edit and create TUI previews (which show the error in place of the preview), `bim show`, `bim archive`, `bim format`, `bim import` (batch and interactive), `bim sync` (which stops before it creates or updates a Jira issue), or the web UI's field edit and its `format`, `archive` and `import` actions (which answer HTTP 422)
