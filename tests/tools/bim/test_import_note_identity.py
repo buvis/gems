@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from bim.commands.import_note.import_note import CommandImportNote
 from bim.dependencies import get_formatter
 from bim.params.import_note import ImportNoteParams
+from bim.shared.import_helpers import interactive_import
 from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.markdown_zettel_repository import (
     MarkdownZettelRepository,
 )
+from pytest_mock import MockerFixture
 
 
 def _write_note(path: Path, text: str, title: str, date: str) -> Path:
@@ -150,3 +153,82 @@ class TestForcedImportIdentity:
         assert result.metadata == {"imported_count": 1}
         assert any(writer.name in warning or blocked.name in warning for warning in result.warnings)
         assert sorted(vault.iterdir()) == sorted([blocked, accepted])
+
+
+class TestReadableImportIdentity:
+    @pytest.mark.parametrize("alias_kind", ["case", "hardlink"])
+    @pytest.mark.parametrize("source_first", [False, True])
+    @pytest.mark.parametrize("date", ["2024-09-15T10:30:00+00:00", "2024-09-16T10:30:00+00:00"])
+    def test_preserves_readable_alias_and_continues_distinct_replacements(
+        self, tmp_path: Path, minimal_zettel: str, parser: str, alias_kind: str, source_first: bool, date: str
+    ) -> None:
+        vault = tmp_path / "ChosenVault"
+        vault.mkdir()
+        draft = _write_note(tmp_path / "draft.md", minimal_zettel, "Retain readable", date)
+        existing = _destination(draft, vault)
+        draft.rename(existing)
+        source = _alias(existing, vault, tmp_path, alias_kind)
+        before = existing.read_bytes()
+        source_identity = source.stat().st_ino
+        siblings, destinations = _readable_siblings(tmp_path, existing, vault, minimal_zettel)
+
+        result = _import([source, *siblings] if source_first else [*siblings, source], vault)
+
+        assert existing.read_bytes() == before
+        assert source.read_bytes() == before
+        assert source.stat().st_ino == source_identity
+        assert source.samefile(existing)
+        assert result.success is True
+        assert result.metadata == {"imported_count": 2}
+        assert result.warnings == [f"{source.name} is already at its import destination and is left unchanged"]
+        for sibling, destination, title in zip(
+            siblings, destinations, ["Accepted first", "Accepted second"], strict=True
+        ):
+            assert not sibling.exists()
+            content = destination.read_text(encoding="utf-8")
+            assert title in content
+            assert "Existing readable" not in content
+        assert sorted(vault.iterdir()) == sorted([existing, *destinations])
+
+    @pytest.mark.parametrize("alias_kind", ["direct", "symlink", "case", "hardlink"])
+    @pytest.mark.parametrize("date", ["2024-10-15T10:30:00+00:00", "2024-10-16T10:30:00+00:00"])
+    def test_interactive_import_preserves_readable_identity_before_any_confirmation(
+        self, tmp_path: Path, minimal_zettel: str, parser: str, mocker: MockerFixture, alias_kind: str, date: str
+    ) -> None:
+        vault = tmp_path / "ChosenVault"
+        vault.mkdir()
+        draft = _write_note(tmp_path / "draft.md", minimal_zettel, "Retain interactive", date)
+        existing = _destination(draft, vault)
+        draft.rename(existing)
+        source = existing
+        if alias_kind == "symlink":
+            source = tmp_path / "source.md"
+            source.symlink_to(existing)
+        elif alias_kind != "direct":
+            source = _alias(existing, vault, tmp_path, alias_kind)
+        before = existing.read_bytes()
+        identity = source.lstat().st_ino
+        settings = SimpleNamespace(
+            path_zettelkasten=str(vault),
+            path_projects=str(vault / "projects"),
+            path_daily=str(vault / "daily"),
+            path_articles=str(vault / "articles"),
+            ollama_model=None,
+            ollama_url=None,
+        )
+        console = mocker.patch("bim.shared.import_helpers.console")
+        console.confirm.return_value = True
+
+        interactive_import(source, vault, settings)
+
+        assert existing.read_bytes() == before
+        assert source.read_bytes() == before
+        assert source.lstat().st_ino == identity
+        assert source.samefile(existing)
+        assert sorted(vault.iterdir()) == [existing]
+        if alias_kind == "symlink":
+            assert source.is_symlink()
+        console.confirm.assert_not_called()
+        console.warning.assert_called_once_with(
+            f"{source.name} is already at its import destination and is left unchanged"
+        )

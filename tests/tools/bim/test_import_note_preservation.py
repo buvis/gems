@@ -171,7 +171,7 @@ class TestForcedImportPreservation:
         assert "Old sibling" not in replaced.read_text(encoding="utf-8")
         assert result.success is True
         assert result.metadata == {"imported_count": 1}
-        assert any(source.name in warning or existing.name in warning for warning in result.warnings)
+        assert result.warnings == [f"{source.name} is already at its import destination and is left unchanged"]
         assert sorted(vault.iterdir()) == sorted([existing, replaced])
 
     @pytest.mark.parametrize("detail", ["repository invariant failed", "unexpected lookup failure"])
@@ -228,6 +228,7 @@ class TestForcedImportPreservation:
 
         assert source.read_bytes() == before
         assert list(vault.iterdir()) == [source]
-        messages = [str(call.args[0]) for call in console.method_calls if call.args]
-        assert any(source.name in message for message in messages)
-        assert any(source.name in str(call.args[0]) for call in console.warning.call_args_list)
+        console.confirm.assert_not_called()
+        console.warning.assert_called_once_with(
+            f"{source.name} is already at its import destination and is left unchanged"
+        )
