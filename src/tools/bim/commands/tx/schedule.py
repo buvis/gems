@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from buvis.pybase.result import CommandResult
 
+from bim.commands.tx.shared.lock import LockBusyError
 from bim.commands.tx.shared.paths import read_last_maintain
 from bim.commands.tx.shared.schedule import installer
 from bim.commands.tx.shared.schedule.installer import ScheduleResult, UnsupportedPlatformError
@@ -72,7 +73,7 @@ class CommandTxScheduleInstall:
                 path_env=self.path_env,
                 now=self.now,
             )
-        except (UnsupportedPlatformError, ValueError, OSError) as exc:
+        except (UnsupportedPlatformError, LockBusyError, ValueError, OSError) as exc:
             return CommandResult(success=False, error=str(exc))
         return _to_command_result(res)
 
@@ -83,7 +84,7 @@ class CommandTxScheduleStatus:
     def execute(self) -> CommandResult:
         try:
             info = installer.status(last_maintain=read_last_maintain())
-        except UnsupportedPlatformError as exc:
+        except (UnsupportedPlatformError, ValueError, OSError) as exc:
             return CommandResult(success=False, error=str(exc))
         lines = [
             f"schedule: {info.message}",
@@ -112,6 +113,6 @@ class CommandTxScheduleUninstall:
     def execute(self) -> CommandResult:
         try:
             res = installer.uninstall()
-        except UnsupportedPlatformError as exc:
+        except (UnsupportedPlatformError, LockBusyError, OSError) as exc:
             return CommandResult(success=False, error=str(exc))
         return _to_command_result(res)

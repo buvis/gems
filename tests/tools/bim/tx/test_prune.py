@@ -496,6 +496,32 @@ def _run_prune(top: Path, paths: TiromexPaths, candidate: prune_module.PruneCand
 class TestReferenceScanSafety:
     """prune.py:131 — an incomplete or unsafe work-tree scan must not be treated as a clean one."""
 
+    def test_outside_markdown_symlink_blocks_prune_without_reading_its_target(
+        self, top: Path, paths: TiromexPaths, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        outside = tmp_path / "outside.md"
+        outside.write_text("Outside the worktree.\n", encoding="utf-8")
+        alias = top / "outside.md"
+        alias.symlink_to(outside)
+        read_text = Path.read_text
+
+        def guarded_read(path: Path, *args: Any, **kwargs: Any) -> str:
+            assert path not in (alias, outside), "backlink scan read a Markdown symlink outside the worktree"
+            return read_text(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "read_text", guarded_read)
+        index = prune_module.build_reference_index(top, paths)
+
+        assert index.external_inbound(A_REL) == ["outside.md"]
+
+    def test_alias_outside_tiromex_counts_as_an_external_backlink(
+        self, top: Path, paths: TiromexPaths, tx_notes: TxNoteBuilder
+    ) -> None:
+        source = tx_notes.write(tx_notes.concept(backmatter=["- supports:: [[notes/tiromex/a]]"]), "source")
+        (top / "alias.md").symlink_to(source)
+
+        assert prune_module.build_reference_index(top, paths).external_inbound(A_REL) == ["alias.md"]
+
     def test_prune_refuses_the_delete_when_a_work_tree_directory_cannot_be_scanned(
         self, tx_vault: TxVault, tx_notes: TxNoteBuilder, paths: TiromexPaths
     ) -> None:

@@ -130,8 +130,9 @@ class ReferenceIndex:
 
 def build_reference_index(top: Path, paths: TiromexPaths) -> ReferenceIndex:
     """Scan every ``*.md`` file under ``top`` except ``.git`` and the folder's concept and index notes."""
+    top = top.resolve()
     skipped = {
-        snapshot.file.resolve()
+        snapshot.file
         for snapshot in TxGraph.build(paths).all_notes.values()
         if snapshot.note.kind in (NoteKind.CONCEPT, NoteKind.INDEX)
     }
@@ -148,13 +149,16 @@ def build_reference_index(top: Path, paths: TiromexPaths) -> ReferenceIndex:
         scanned.extend(Path(dirpath, name) for name in filenames if name.endswith(".md"))
 
     for file in sorted(scanned):
-        rel_path = file.relative_to(top)
-        if ".git" in rel_path.parts or not file.is_file() or file.resolve() in skipped:
-            continue
-        rel = rel_path.as_posix()
+        rel = file.relative_to(top).as_posix()
         try:
-            text = file.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
+            target = file.resolve(strict=True)
+            if not target.is_relative_to(top) or ".git" in target.relative_to(top).parts:
+                unreadable.add(rel)
+                continue
+            if file in skipped or not target.is_file():
+                continue
+            text = target.read_text(encoding="utf-8")
+        except (OSError, RuntimeError, UnicodeDecodeError):
             unreadable.add(rel)
             continue
         for key in _reference_keys(text, rel):

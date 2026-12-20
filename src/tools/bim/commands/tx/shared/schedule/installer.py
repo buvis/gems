@@ -2,10 +2,11 @@
 
 macOS writes ``~/Library/LaunchAgents/net.buvis.bim.tx.plist`` and bootstraps it
 into ``gui/<uid>``; Linux keeps one marker-delimited block in the user's crontab.
-``tx_state_dir() / "schedule.json"`` records the artifact and the sha256 of its
-rendered content, written before the artifact so a crash in between leaves an
-owned, re-installable artifact. An artifact that is unowned or changed by hand
-is never overwritten or removed, unless it equals the fresh render.
+``tx_state_dir() / "schedule.json"`` records the artifact and its content hash.
+A replacement records both hashes before publishing and keeps the new hash
+after success, so either artifact remains owned if an install is interrupted.
+An artifact that is unowned or changed by hand is never overwritten or removed,
+unless it equals the fresh render.
 
 Every subprocess call (``launchctl``, ``crontab``) goes through :func:`_run`.
 The platform is read from ``sys.platform`` at call time; any platform other than
@@ -27,6 +28,7 @@ from typing import Any
 
 from buvis.pybase.filesystem import atomic_write_text
 
+from bim.commands.tx.shared.lock import acquire_lock
 from bim.commands.tx.shared.paths import tx_state_dir
 from bim.commands.tx.shared.schedule.cron import MANAGED_MARKER, render_cron_line
 from bim.commands.tx.shared.schedule.launchd import LABEL, render_plist
@@ -42,8 +44,8 @@ class UnsupportedPlatformError(RuntimeError):
     """Raised on a platform with neither launchd nor cron support."""
 
 
-class _CorruptMarkersError(Exception):
-    """Raised when a crontab has one managed marker without its pair."""
+class _CorruptMarkersError(ValueError):
+    """Raised when a crontab has malformed managed markers."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,11 +102,11 @@ def _load_manifest() -> dict[str, Any] | None:
 def _owned(current: bytes) -> bool:
     """Return whether the manifest records ``current`` as the installed artifact."""
     manifest = _load_manifest()
-    return manifest is not None and manifest.get("sha256") == _sha(current)
+    return manifest is not None and _sha(current) in (manifest.get("sha256"), manifest.get("previous_sha256"))
 
 
-def _write_manifest(platform: str, artifact: str, rendered: str, binary: str, now: dt.datetime) -> None:
-    payload = {
+def _manifest(platform: str, artifact: str, rendered: str, binary: str, now: dt.datetime) -> dict[str, int | str]:
+    return {
         "version": 1,
         "platform": platform,
         "artifact": artifact,
@@ -112,6 +114,10 @@ def _write_manifest(platform: str, artifact: str, rendered: str, binary: str, no
         "binary": binary,
         "installed_at": now.isoformat(),
     }
+
+
+def _write_manifest(manifest: dict[str, int | str], *, previous: bytes | None = None) -> None:
+    payload = {**manifest, "previous_sha256": _sha(previous)} if previous is not None else manifest
     path = _manifest_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     atomic_write_text(path, json.dumps(payload, indent=2) + "\n")
@@ -176,13 +182,14 @@ def _launchd_loaded() -> bool:
 def _install_launchd(binary: str, hour: int, minute: int, path_env: str, now: dt.datetime) -> ScheduleResult:
     plist = _plist_path()
     rendered = render_plist(binary=binary, hour=hour, minute=minute, path_env=path_env, log_path=str(_mac_log()))
-    if plist.exists():
-        current = plist.read_bytes()
-        if current != rendered.encode("utf-8") and not _owned(current):
-            return _refusal(str(plist), "overwrite")
+    current = plist.read_bytes() if plist.exists() else None
+    previous = current if current != rendered.encode("utf-8") else None
+    if previous is not None and not _owned(previous):
+        return _refusal(str(plist), "overwrite")
     _mac_log().parent.mkdir(parents=True, exist_ok=True)
     plist.parent.mkdir(parents=True, exist_ok=True)
-    _write_manifest("darwin", str(plist), rendered, binary, now)
+    manifest = _manifest("darwin", str(plist), rendered, binary, now)
+    _write_manifest(manifest, previous=previous)
     atomic_write_text(plist, rendered)
     if _launchd_loaded():
         bootout_done = _run(["launchctl", "bootout", f"{_domain()}/{LABEL}"], check=False)
@@ -193,6 +200,8 @@ def _install_launchd(binary: str, hour: int, minute: int, path_env: str, now: dt
     if done.returncode != 0:
         message = f"wrote {plist} but launchctl bootstrap failed: {_failure_detail(done)}"
         return ScheduleResult(False, message, str(plist))
+    if previous is not None:
+        _write_manifest(manifest)
     return ScheduleResult(True, f"installed {LABEL} daily at {hour:02d}:{minute:02d} ({plist})", str(plist))
 
 
@@ -257,18 +266,17 @@ def _split_block(crontab: str) -> tuple[str, str | None]:
     """Return the crontab without its managed block, and the block (``None`` when absent).
 
     Raises:
-        _CorruptMarkersError: If exactly one of the two markers is present.
+        _CorruptMarkersError: If the markers do not form one ordered pair.
     """
     lines = crontab.splitlines(keepends=True)
     bare = [line.rstrip("\r\n") for line in lines]
-    has_begin, has_end = _BEGIN in bare, _END in bare
-    if not has_begin and not has_end:
+    markers = [(i, line) for i, line in enumerate(bare) if line in (_BEGIN, _END)]
+    if not markers:
         return crontab, None
-    start = bare.index(_BEGIN) if has_begin else -1
-    end = bare.index(_END, start + 1) if has_end and _END in bare[start + 1 :] else -1
-    if not has_begin or not has_end or end < start:
-        msg = f"crontab has {_BEGIN!r} without its matching {_END!r} (or the reverse)"
+    if [line for _, line in markers] != [_BEGIN, _END]:
+        msg = f"invalid crontab markers: expected one {_BEGIN!r} followed by one {_END!r}"
         raise _CorruptMarkersError(msg)
+    (start, _), (end, _) = markers
     block = "\n".join(bare[start : end + 1]) + "\n"
     return "".join(lines[:start] + lines[end + 1 :]), block
 
@@ -290,19 +298,17 @@ def _install_cron(binary: str, hour: int, minute: int, path_env: str, now: dt.da
         rest, block = _split_block(crontab)
     except _CorruptMarkersError as exc:
         return ScheduleResult(False, f"refusing to install: {exc}", _CRON_ARTIFACT)
-    replacing_owned = False
-    if block is not None and block != rendered:
-        if not _owned(block.encode("utf-8")):
-            return _refusal(_CRON_ARTIFACT, "overwrite")
-        replacing_owned = True
+    previous = block.encode("utf-8") if block is not None and block != rendered else None
+    if previous is not None and not _owned(previous):
+        return _refusal(_CRON_ARTIFACT, "overwrite")
     log.parent.mkdir(parents=True, exist_ok=True)
-    if not replacing_owned:
-        _write_manifest("linux", _CRON_ARTIFACT, rendered, binary, now)
+    manifest = _manifest("linux", _CRON_ARTIFACT, rendered, binary, now)
+    _write_manifest(manifest, previous=previous)
     if rest and not rest.endswith("\n"):
         rest += "\n"
     result = _apply_crontab(rest + rendered, f"installed crontab entry daily at {hour:02d}:{minute:02d}")
-    if replacing_owned and result.success:
-        _write_manifest("linux", _CRON_ARTIFACT, rendered, binary, now)
+    if previous is not None and result.success:
+        _write_manifest(manifest)
     return result
 
 
@@ -315,7 +321,10 @@ def _cron_time(block: str | None) -> str | None:
 
 
 def _status_cron(last_maintain: str | None) -> ScheduleInfo:
-    _, block = _split_block(_read_crontab()[0])
+    crontab, error = _read_crontab()
+    if error is not None:
+        raise OSError(error)
+    _, block = _split_block(crontab)
     return _info(
         artifact=_CRON_ARTIFACT,
         current=block.encode("utf-8") if block is not None else None,
@@ -354,14 +363,16 @@ def install(
 
     Raises:
         UnsupportedPlatformError: On a platform other than macOS or Linux.
+        LockBusyError: While another BIM command is changing the schedule.
         OSError: When writing the manifest or the artifact fails.
     """
     platform = _platform()
     env = path_env if path_env is not None else os.environ.get("PATH", "")
     stamp = now if now is not None else dt.datetime.now().astimezone()
-    if platform == "darwin":
-        return _install_launchd(binary, hour, minute, env, stamp)
-    return _install_cron(binary, hour, minute, env, stamp)
+    with acquire_lock(tx_state_dir() / "schedule.lock"):
+        if platform == "darwin":
+            return _install_launchd(binary, hour, minute, env, stamp)
+        return _install_cron(binary, hour, minute, env, stamp)
 
 
 def status(*, last_maintain: str | None = None) -> ScheduleInfo:
@@ -369,6 +380,8 @@ def status(*, last_maintain: str | None = None) -> ScheduleInfo:
 
     Raises:
         UnsupportedPlatformError: On a platform other than macOS or Linux.
+        OSError: When the artifact or scheduler cannot be read.
+        ValueError: When the crontab has invalid managed markers.
     """
     if _platform() == "darwin":
         return _status_launchd(last_maintain)
@@ -380,7 +393,10 @@ def uninstall() -> ScheduleResult:
 
     Raises:
         UnsupportedPlatformError: On a platform other than macOS or Linux.
+        LockBusyError: While another BIM command is changing the schedule.
     """
-    if _platform() == "darwin":
-        return _uninstall_launchd()
-    return _uninstall_cron()
+    platform = _platform()
+    with acquire_lock(tx_state_dir() / "schedule.lock"):
+        if platform == "darwin":
+            return _uninstall_launchd()
+        return _uninstall_cron()

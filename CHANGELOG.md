@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **bim**: `bim tx schedule` reports unreadable or malformed crontabs and retains ownership after interrupted replacements; `bim tx maintain` skips edited concepts and protects pruning from unsafe Markdown symlinks.
 - **bim**: `bim tx ingest` recovery stops and keeps its manifest when the transaction commit is on another branch or only in a reflog, instead of rolling back
 - **bim**: `bim tx` reads a `source::` citation in single or double quotes as a citation
 - **bim**: `bim tx ingest` skips a source that grows past 1 MiB while the scan reads it, instead of sending it to the backend

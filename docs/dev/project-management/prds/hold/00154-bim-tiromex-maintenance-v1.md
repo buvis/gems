@@ -65,8 +65,7 @@ src/tools/bim/commands/tx/status.py
 src/tools/bim/dependencies.py
 src/tools/bim/manifest.toml
 src/tools/bim/tui/query.py
-tests/tools/bim/test_serve_actions.py
-tests/tools/bim/test_serve_security.py
+tests/tools/bim/test_serve_tx_actions.py
 ```
 
 ### Module: Maintenance
@@ -83,7 +82,7 @@ New symbols: `src/tools/bim/commands/tx/maintain.py`, `src/tools/bim/commands/tx
 New symbols: `src/tools/bim/commands/tx/schedule.py`, `src/tools/bim/commands/tx/shared/schedule/__init__.py`, `src/tools/bim/commands/tx/shared/schedule/launchd.py`, `src/tools/bim/commands/tx/shared/schedule/cron.py`, `src/tools/bim/commands/tx/shared/schedule/installer.py`, `tests/tools/bim/tx/test_schedule.py`
 ### Module: Interfaces
 - **Maps to capability**: Scheduled and shared execution
-- **Location**: `src/tools/bim/tui/tx.py`, `tests/tools/bim/tx/test_interfaces.py`, `src/tools/bim/tx_cli.py`, `src/tools/bim/dependencies.py`, `src/tools/bim/commands/serve/_actions.py`, `src/tools/bim/tui/query.py`, `src/tools/bim/manifest.toml`, `src/tools/bim/SKILL.md`, `docs/source/tools/bim.rst`, `tests/tools/bim/test_serve_actions.py`, `tests/tools/bim/test_serve_security.py`, `CHANGELOG.md`
+- **Location**: `src/tools/bim/tui/tx.py`, `tests/tools/bim/tx/test_interfaces.py`, `src/tools/bim/tx_cli.py`, `src/tools/bim/dependencies.py`, `src/tools/bim/commands/serve/_actions.py`, `src/tools/bim/tui/query.py`, `src/tools/bim/manifest.toml`, `src/tools/bim/SKILL.md`, `docs/source/tools/bim.rst`, `tests/tools/bim/test_serve_tx_actions.py`, `CHANGELOG.md`
 - **Responsibility**: Shared command composition, CLI/action/TUI adapters and operational documentation.
 - **Exports**: Shared command composition, CLI/action/TUI adapters and operational documentation.
 New symbols: `src/tools/bim/tui/tx.py`, `tests/tools/bim/tx/test_interfaces.py`
@@ -122,8 +121,8 @@ New symbols: `src/tools/bim/tui/tx.py`, `tests/tools/bim/tx/test_interfaces.py`
 **Goal**: Expose common operations everywhere.
 
 **Tasks**:
-- [ ] Wire shared command classes into CLI, serve action registry and TUI; document commands/settings/skill and update manifest/changelog (depends on: Phase 1). Acceptance: `uv run pytest tests/tools/bim/tx/test_interfaces.py tests/tools/bim/test_serve_actions.py tests/tools/bim/test_serve_security.py` checks all four required operations, equivalent results, dry-run propagation and auth/path safeguards.
-- [ ] Close all operational parity cases (depends on: interface wiring). Acceptance: `uv run pytest tests/tools/bim/tx/test_maintain.py tests/tools/bim/tx/test_schedule.py -k settings` individually overrides every tx threshold and git identity to assert matching behavior.
+- [ ] Wire shared command classes into CLI, serve action registry and TUI; document commands/settings/skill and update manifest/changelog (depends on: Phase 1). Acceptance: `uv run pytest tests/tools/bim/tx/test_interfaces.py tests/tools/bim/test_serve_tx_actions.py` checks all four required operations, equivalent results, dry-run propagation and auth/path safeguards.
+- [ ] Close all operational parity cases (depends on: interface wiring). Acceptance: `uv run pytest tests/tools/bim/tx/test_settings.py tests/tools/bim/tx/test_maintain_command.py::TestMaintainCommandPassThrough tests/tools/bim/tx/test_interfaces.py` checks individual overrides for each tx setting, command wiring, and the effects of maintenance thresholds and git identity.
 
 **Exit Criteria**: `uv run pytest`, `uv run mypy src/lib/ src/tools/` and `uv run sphinx-build -b html docs/source docs/build/html` pass once at closeout.
 

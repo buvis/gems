@@ -18,7 +18,7 @@ from bim.commands.tx.shared.paths import TiromexPaths, resolve_tiromex
 from bim.commands.tx.shared.staging import ApplyError, read_snapshots
 from bim.shared.git_commit import GitCommitError
 
-from tests.tools.bim.tx.fixtures.ingest import git_env, head, init_git_vault
+from tests.tools.bim.tx.fixtures.ingest import git, git_env, head, init_git_vault
 from tests.tools.bim.tx.test_sweep import (
     EVERGREEN,
     SRC_X,
@@ -382,6 +382,36 @@ class TestSweepApplyFailureRecovery:
         assert (_rel("alpha"), "lifecycle", "fleeting", "literature") not in moves(result)
         assert meta(paths, "alpha")["lifecycle"] == "fleeting"
         assert len(log_since(top, base)) >= 1
+
+
+class TestDirtyConcepts:
+    @pytest.mark.parametrize("staged", [False, True], ids=["unstaged", "staged"])
+    def test_sweep_preserves_pending_edits_to_a_concept_that_qualifies_for_a_transition(
+        self, paths: TiromexPaths, tx_vault: TxVault, tx_notes: TxNoteBuilder, staged: bool
+    ) -> None:
+        links = [("exemplifies", "anchor")]
+        concept = tx_notes.write(concept_text("20260411145301", sources=[SRC_X, SRC_Y], links=links), "alpha")
+        tx_notes.write(concept_text("20260411145302", sources=[SRC_X, SRC_Y], links=links), "echo")
+        tx_notes.write(concept_text("20260411145303"), "anchor")
+        top = init_git_vault(tx_vault.root)
+        updated = concept.read_bytes().replace(b"A claim.\n", b"My pending edit.\n", 1)
+        concept.write_bytes(updated)
+        if staged:
+            git(top, "add", "--", _rel("alpha"))
+        index_before = git(top, "ls-files", "-s", "--", _rel("alpha")).stdout
+        committed_before = git(top, "show", f"HEAD:{_rel('alpha')}").stdout
+
+        preview = sweep(paths, top, dry_run=True)
+        result = sweep(paths, top)
+
+        transition = (_rel("alpha"), "lifecycle", "fleeting", "literature")
+        assert transition not in moves(preview)
+        assert transition not in moves(result)
+        assert any(_rel("alpha") in warning and "uncommitted changes" in warning for warning in result.warnings)
+        assert (_rel("echo"), "lifecycle", "fleeting", "literature") in moves(result)
+        assert concept.read_bytes() == updated
+        assert git(top, "ls-files", "-s", "--", _rel("alpha")).stdout == index_before
+        assert git(top, "show", f"HEAD:{_rel('alpha')}").stdout == committed_before
 
 
 class TestSweepAssentSettlesAgainstPostPruneGraph:

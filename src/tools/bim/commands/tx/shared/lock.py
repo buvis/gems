@@ -1,8 +1,7 @@
-"""The per-vault ``bim tx`` run lock: a non-blocking flock on a file in the tx state dir."""
+"""Non-blocking locks for ``bim tx`` runs and schedule changes."""
 
 from __future__ import annotations
 
-import fcntl
 import os
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
@@ -18,7 +17,7 @@ if TYPE_CHECKING:
 
 
 class LockBusyError(RuntimeError):
-    """Another run holds the lock on this vault."""
+    """Another process holds the lock."""
 
 
 def lock_path(paths: TiromexPaths) -> Path:
@@ -29,7 +28,15 @@ def lock_path(paths: TiromexPaths) -> Path:
 @contextmanager
 def tx_lock(paths: TiromexPaths) -> Iterator[Path]:
     """Hold the vault lock for the block; release it on any exit. Raise LockBusyError when it is held."""
-    target = lock_path(paths)
+    with acquire_lock(lock_path(paths)) as target:
+        yield target
+
+
+@contextmanager
+def acquire_lock(target: Path) -> Iterator[Path]:
+    """Hold an exclusive lock for the block; raise LockBusyError if already held."""
+    import fcntl
+
     target.parent.mkdir(parents=True, exist_ok=True)
     # The file is never unlinked: a run that unlinked it would let the next two runs lock two inodes.
     fd = os.open(target, os.O_RDWR | os.O_CREAT, 0o600)
@@ -46,4 +53,4 @@ def tx_lock(paths: TiromexPaths) -> Iterator[Path]:
         os.close(fd)
 
 
-__all__ = ["LockBusyError", "lock_path", "tx_lock"]
+__all__ = ["LockBusyError", "acquire_lock", "lock_path", "tx_lock"]

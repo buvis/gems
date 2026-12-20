@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from bim.commands.tx.schedule import CommandTxScheduleInstall, CommandTxScheduleStatus, CommandTxScheduleUninstall
 from bim.commands.tx.shared.paths import tx_state_dir
 from bim.commands.tx.shared.schedule import installer
 from bim.commands.tx.shared.schedule.cron import MANAGED_MARKER, render_cron_line
@@ -590,6 +591,80 @@ class TestReinstallFailureLinux:
         assert MANAGED_MARKER not in linux.text()
 
 
+class TestReinstallOwnership:
+    def test_a_replacement_excludes_other_schedule_writers(
+        self, linux: FakeHost, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        assert installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW).success
+        write = installer.atomic_write_text
+
+        def attempt_overlap(path: Path, text: str) -> None:
+            if path == _manifest_path() and "previous_sha256" in json.loads(text):
+                with monkeypatch.context() as nested:
+                    nested.setattr(installer, "atomic_write_text", write)
+                    install = CommandTxScheduleInstall(at="05:00", binary=BIN, path_env="/bin").execute()
+                    uninstall = CommandTxScheduleUninstall().execute()
+                assert not install.success
+                assert install.error and "holds the lock" in install.error
+                assert not uninstall.success
+                assert uninstall.error and "holds the lock" in uninstall.error
+            write(path, text)
+
+        monkeypatch.setattr(installer, "atomic_write_text", attempt_overlap)
+
+        assert installer.install(binary=BIN, hour=4, minute=0, path_env="/bin", now=NOW2).success
+        assert installer.status().scheduled_time == "04:00"
+        assert installer.status().hash_matches
+        assert installer.uninstall().success
+
+    def test_plist_replacement_failure_leaves_the_old_job_owned(
+        self, darwin: FakeHost, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        assert installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW).success
+        before = _plist().read_bytes()
+        write = installer.atomic_write_text
+
+        def fail_plist(path: Path, text: str) -> None:
+            if path == _plist():
+                raise OSError("plist write failed")
+            write(path, text)
+
+        monkeypatch.setattr(installer, "atomic_write_text", fail_plist)
+        with pytest.raises(OSError, match="plist write failed"):
+            installer.install(binary=BIN, hour=4, minute=0, path_env="/bin", now=NOW2)
+
+        assert _plist().read_bytes() == before
+        assert installer.status().hash_matches
+        assert installer.uninstall().success
+
+    @pytest.mark.parametrize("platform", ["darwin", "linux"])
+    def test_published_replacement_remains_owned_when_manifest_cleanup_fails(
+        self, platform: str, host: FakeHost, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(sys, "platform", platform)
+        assert installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW).success
+        write = installer.atomic_write_text
+
+        def fail_after_publish(path: Path, text: str) -> None:
+            published = (
+                "0 4 * * *" in host.text() if platform == "linux" else b"<integer>4</integer>" in _plist().read_bytes()
+            )
+            if path == _manifest_path() and published:
+                raise OSError("manifest cleanup failed")
+            write(path, text)
+
+        monkeypatch.setattr(installer, "atomic_write_text", fail_after_publish)
+        with pytest.raises(OSError, match="manifest cleanup failed"):
+            installer.install(binary=BIN, hour=4, minute=0, path_env="/bin", now=NOW2)
+
+        assert installer.status().scheduled_time == "04:00"
+        assert installer.status().hash_matches
+        monkeypatch.setattr(installer, "atomic_write_text", write)
+        assert installer.install(binary=BIN, hour=5, minute=0, path_env="/bin", now=NOW2).success
+        assert installer.status().scheduled_time == "05:00"
+        assert installer.uninstall().success
+
+
 class TestUninstallBootoutFailureDarwin:
     """Regression for review finding: a failed unload must not be reported as a successful removal."""
 
@@ -617,6 +692,37 @@ class TestUninstallBootoutFailureDarwin:
 
 class TestCorruptMarkersLinux:
     """Regression for review finding: a hand-removed marker must be rejected, not read as 'no block'."""
+
+    def test_status_reports_an_unreadable_crontab(self, linux: FakeHost) -> None:
+        linux.read_failure = (2, "permissions denied")
+
+        result = CommandTxScheduleStatus().execute()
+
+        assert not result.success
+        assert result.error == "cannot read the crontab: permissions denied"
+
+    @pytest.mark.parametrize("markers", [("begin",), ("end", "begin"), ("begin", "end", "begin", "end")])
+    def test_all_commands_refuse_malformed_blocks(self, markers: tuple[str, ...], linux: FakeHost) -> None:
+        installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+        managed_job = linux.text().splitlines()[1]
+        linux.crontab = USER_CRONTAB + "".join(
+            f"{MANAGED_MARKER} {marker}\n" + (f"{managed_job}\n" if marker == "begin" else "") for marker in markers
+        )
+        before = linux.text()
+        manifest_before = _manifest_path().read_bytes()
+        linux.calls.clear()
+
+        status = CommandTxScheduleStatus().execute()
+        install = installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+        uninstall = installer.uninstall()
+
+        assert not status.success
+        assert status.error and "marker" in status.error
+        assert not install.success
+        assert not uninstall.success
+        assert linux.text() == before
+        assert linux.crontab_writes() == 0
+        assert _manifest_path().read_bytes() == manifest_before
 
     @pytest.mark.parametrize(
         "stray",

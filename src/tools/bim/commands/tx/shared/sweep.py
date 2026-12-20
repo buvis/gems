@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import unicodedata
 import uuid
 from dataclasses import dataclass, replace
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from bim.shared.git_commit import GitCommitError, dirty_paths
@@ -22,7 +23,6 @@ from .validator import validate_tiromex
 if TYPE_CHECKING:
     import datetime as dt
     from collections.abc import Callable
-    from pathlib import Path
 
     from bim.shared.git_commit import GitIdentity
 
@@ -124,7 +124,13 @@ def _converge(
         planned = [transition for transition in proposed if transition is not None]
         if not planned:
             break
+        files = {transition.path: graph.concepts[transition.path].file for transition in planned}
+        dirty = dirty_paths(run.top, list(files.values()))
         for transition in planned:
+            path = Path(unicodedata.normalize("NFC", str(files[transition.path].resolve())))
+            if path in dirty:
+                _skip(run, failed, transition, "uncommitted changes")
+                continue
             _step(run, graph, transition, failed)
         if not run.result.dry_run:
             graph = TxGraph.build(run.paths)
