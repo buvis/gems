@@ -2647,3 +2647,25 @@
 {"id":"b090cc6e","ended_at":1797794942,"elapsed_s":128,"outcome":"error","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1797794958,"phase":"done","prd":"00262-bim-project-indentation-and-section-file-errors-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1797795030,"phase":"done","prd":"00262-bim-project-indentation-and-section-file-errors-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797799905,"phase":"build","prd":"00272-bim-serve-patch-input-errors-v1.md"}
+{"id":"4b0b1fbc","kind":"fast-track:tess","task":"00272-bim-serve-patch-input-errors-v1-c1","queued_at":1797799972,"prompt_bytes":183}
+{"id":"4b0b1fbc","ended_at":1797799990,"elapsed_s":18,"outcome":"killed","detail":"Prompt renderer rejected relative required paths"}
+{"id":"8e8f9e6d","kind":"fast-track:tess","task":"00272-bim-serve-patch-input-errors-v1-c1","queued_at":1797799990,"prompt_bytes":197068}
+{"id":"8e8f9e6d","ended_at":1797800020,"elapsed_s":30,"outcome":"ok","detail":"Claude Sonnet medium through native Claude CLI, session 4a5af3e3-027d-4703-8ebc-6255fcc8c214"}
+{"id":"65f8a983","kind":"fast-track:ivan","task":"00272-bim-serve-patch-input-errors-v1-c1","queued_at":1797800039,"prompt_bytes":47212}
+{"id":"65f8a983","ended_at":1797800077,"elapsed_s":38,"outcome":"ok","detail":"Claude Sonnet medium through native Claude CLI, session e8d3e049-94e8-48c2-9be0-7666c7c0c9da"}
+{"id":"21a81a37","kind":"fast-track:blake","task":"00272-bim-serve-patch-input-errors-v1-c1","queued_at":1797800182,"prompt_bytes":13007}
+{"id":"3c4bd707","kind":"fast-track:bob","task":"00272-bim-serve-patch-input-errors-v1-c1","queued_at":1797800182,"prompt_bytes":9548}
+{"id":"8f61421b","kind":"fast-track:alice","task":"00272-bim-serve-patch-input-errors-v1-c1","queued_at":1797800182,"prompt_bytes":6254}
+{"id":"37eda263","kind":"fast-track:eve","task":"00272-bim-serve-patch-input-errors-v1-c1","queued_at":1797800182,"prompt_bytes":11767}
+{"id":"37d3a60c","kind":"fast-track:fanout","task":"00272-bim-serve-patch-input-errors-v1-c1","queued_at":1797800182,"prompt_bytes":6254}
+{"id":"d257556d","kind":"fast-track:carl","task":"00272-bim-serve-patch-input-errors-v1-c1","queued_at":1797800182,"prompt_bytes":6610}
+{"id":"37d3a60c","ended_at":1797800182,"elapsed_s":0,"outcome":"error","detail":"Workflow tool unavailable on this host; Alice fallback"}
+{"id":"3c4bd707","ended_at":1797800194,"elapsed_s":12,"outcome":"error","detail":"CLI refused nested dispatch (exit 3)"}
+{"id":"d257556d","ended_at":1797800194,"elapsed_s":12,"outcome":"error","detail":"CLI refused nested dispatch (exit 3)"}
+{"id":"76c3cee8","kind":"fast-track:bob","task":"00272-bim-serve-patch-input-errors-v1-c1","queued_at":1797800194,"prompt_bytes":9548}
+{"id":"8f61421b","ended_at":1797800224,"elapsed_s":42,"outcome":"ok","detail":"Native Claude CLI claude-sonnet-5-5 high, session 6883b698-ce22-48a6-b7ff-f34b776900e3"}
+{"id":"21a81a37","ended_at":1797800224,"elapsed_s":42,"outcome":"ok","detail":"Native Claude CLI claude-sonnet-5-5 high, session 856e58ab-051c-49b2-819b-79f5ec9da699"}
+{"id":"76c3cee8","ended_at":1797800272,"elapsed_s":78,"outcome":"ok","detail":"Native Codex agent /root/bob_review, explicit gpt-6.3-astra high, isolated context; nested CLI refused"}
+{"id":"37eda263","ended_at":1797800416,"elapsed_s":234,"outcome":"ok","detail":"Native Claude CLI claude-fable-5 xhigh, session fb08e806-824a-4d6e-a872-f01c1e45a23f"}
+{"kind":"handoff","site":"build","edge":"leave","at":1797800693,"phase":"done","prd":"00272-bim-serve-patch-input-errors-v1.md"}
