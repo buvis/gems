@@ -13,7 +13,7 @@
     Check out the branch fast-track/00255-bim-tx-recovery-refs-and-citations-v1-c1 and update six existing tests that now fail, because the off-HEAD search correctly stops where they expect None or a rollback.
     They are test_recovery_leaves_no_index_entry_holding_our_blob (4 cases, tests/tools/bim/tx/test_staging_hardening.py) and two in tests/tools/bim/test_git_commit.py (test_lost_branch_raises_when_the_transaction_began_on_a_commit, test_landed_commit_raises_for_a_commit_that_lacks_a_path).
     Run the full suite, merge the branch into this one, then move the PRD from prds/hold to prds/done (or to prds/backlog and rerun). It must be done before this branch ships.
-- [ ] /autopilot:run-autopilot 00154-bim-tiromex-maintenance-v1.md
+>>> - [ ] /autopilot:run-autopilot 00154-bim-tiromex-maintenance-v1.md
     2026-12-17: Autopilot moved the PRD to prds/hold at the cycle 2 cap with seven high findings (fe1128ee). The full suite recorded 13460 passed, 17 skipped and 1 xfailed at 6d084926. See reviews/00154-bim-tiromex-maintenance-v1-review-2.md and autopilot/deferred/202611291200-deferred.json.
     Resume this step after the recovery step below returns 00154 to prds/backlog. Start a fresh Autopilot run for 00154 explicitly.
 - [ ] /autopilot:run-autopilot 00155-bim-tiromex-retirement-v1.md
@@ -62,10 +62,11 @@
     Seen on 00255: the card's `changelog` field held a task line, not the PRD's CHANGELOG text. The script is in the autopilot plugin; buvis/claude-autopilot is frozen, so the fix goes to buvis/agent-plugins/plugins/autopilot.
 - [x] Decide the Linux cron log of bim tx schedule: it logs only maintain, not ingest (follow-up of 00154; fix { ingest; maintain; } >> log 2>&1 in shared/schedule/cron.py and the bim.rst log cell)
     2026-12-17: 3ac8c31d grouped both commands under the same log redirect and updated the scheduler tests. Track the remaining documentation work in the new step below (review 00154 cycle 2, R17).
->>> - [ ] Resolve the held findings for PRD 00154
+- [x] Resolve the held findings for PRD 00154
     Resolve review cycle 2 rows R1 through R7 on a recovery branch. The triage PRDs 00258 through 00265 are in prds/hold. Verify the fixes, then return 00154 to prds/backlog for a fresh Autopilot run.
     2026-12-20: Batch 202611291200 remains in build with no registered loop. Autopilot skips 00155 until 00154 is done and selects 00160 (dotfiles) next. Recovery waits for batch closeout. Resuming the batch here would start work outside this branch plan.
     2026-12-20: The user approved archiving batch 202611291200 as interrupted. The original state and its backup are in autopilot/reports/202611291200-state-interrupted.json and 202611291200-state-before-interruption.json. The report, deferred findings, PRDs and remaining branch steps are preserved. Recovery can start. PRD 00160 stays in the backlog.
+    2026-12-20: f27e8fde resolves R1 through R7. The focused run passed 398 tests, including the corrected 00154 acceptance checks, and mypy passed. 6605e48c returns 00154 to the backlog. The original review and triage records remain available for the fresh run.
 - [ ] Update the Linux cron log description in the BIM guide and PRD 00154 design
     Update the log table in docs/source/tools/bim.rst and the cron example in designs/00154-bim-tiromex-maintenance-v1-design.md. Both ingest and maintain now write to the log.
 - [ ] Restore the optional Gemini review in Autopilot
