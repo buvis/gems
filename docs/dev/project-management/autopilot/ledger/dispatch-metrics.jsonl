@@ -3159,3 +3159,39 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1797497681,"phase":"build","prd":"00154-bim-tiromex-maintenance-v1.md"}
 {"kind":"handoff","site":"build","edge":"resume","at":1797795732,"phase":"build","prd":"00154-bim-tiromex-maintenance-v1.md"}
 {"kind":"handoff","site":"build","edge":"leave","at":1797796354,"phase":"review","prd":"00154-bim-tiromex-maintenance-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1797796959,"phase":"review","prd":"00154-bim-tiromex-maintenance-v1.md"}
+{"id":"ac9f0983","kind":"bob","task":"review-00154r1","queued_at":1797797510,"prompt_bytes":25940}
+{"id":"72523a82","kind":"carl","task":"review-00154r1","queued_at":1797797510,"prompt_bytes":19043}
+{"id":"72523a82","ended_at":1797797569,"elapsed_s":59,"outcome":"error","detail":"exit 1: model gemini-3.8-flash not available (same rejection as prior cycles, retry skipped)"}
+{"id":"ac9f0983","ended_at":1797797688,"elapsed_s":178,"outcome":"ok","detail":null}
+{"id":"ac9f0983","ended_at":1797798392,"elapsed_s":882,"outcome":"ok","detail":null}
+{"id":"72523a82","ended_at":1797798392,"elapsed_s":882,"outcome":"error","detail":null}
+{"id":"0264f978","kind":"tess","task":"7","queued_at":1797798470,"prompt_bytes":24447}
+{"id":"3aacfb86","kind":"tess","task":"6","queued_at":1797798473,"prompt_bytes":41849}
+{"id":"bfd4bd25","kind":"ivan","task":"7","queued_at":1797798591,"prompt_bytes":28992}
+{"id":"e11a865c","kind":"ivan","task":"6","queued_at":1797798594,"prompt_bytes":29512}
+{"id":"c52b09ec","kind":"pat","task":"6","queued_at":1797798684,"prompt_bytes":21963}
+{"id":"b5ba7acb","kind":"pat","task":"7","queued_at":1797798803,"prompt_bytes":20099}
+{"id":"e47de327","kind":"tess","task":"8","queued_at":1797798851,"prompt_bytes":39115}
+{"id":"88326ed7","kind":"tess","task":"9","queued_at":1797798899,"prompt_bytes":19803}
+{"id":"c9b6582a","kind":"ivan","task":"8","queued_at":1797799023,"prompt_bytes":34420}
+{"id":"e7a8674f","kind":"ivan","task":"9","queued_at":1797799025,"prompt_bytes":25365}
+{"id":"ae2d1106","kind":"pat","task":"8","queued_at":1797799296,"prompt_bytes":10718}
+{"id":"2b0e3a17","kind":"pat","task":"9","queued_at":1797799298,"prompt_bytes":8708}
+{"id":"746c01c7","kind":"pat","task":"8","queued_at":1797799308,"prompt_bytes":8811}
+{"id":"fea9e8b6","kind":"pat","task":"9","queued_at":1797799310,"prompt_bytes":6735}
+{"id":"c52b09ec","ended_at":1797799844,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"0264f978","ended_at":1797799844,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"id":"3aacfb86","ended_at":1797799844,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"id":"bfd4bd25","ended_at":1797799844,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"id":"e11a865c","ended_at":1797799844,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"id":"b5ba7acb","ended_at":1797799844,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"id":"e47de327","ended_at":1797799844,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"id":"88326ed7","ended_at":1797799844,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"id":"c9b6582a","ended_at":1797799844,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"id":"e7a8674f","ended_at":1797799844,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"id":"ae2d1106","ended_at":1797799844,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"id":"2b0e3a17","ended_at":1797799844,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"id":"746c01c7","ended_at":1797799844,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"id":"fea9e8b6","ended_at":1797799844,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"kind":"handoff","site":"review","edge":"leave","at":1797799844,"phase":"review","prd":"00154-bim-tiromex-maintenance-v1.md"}

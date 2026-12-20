@@ -467,3 +467,29 @@ Orchestrator: the self-deslop pass removed an unreachable TypeError/KeyError han
 - Ivan: for the branch-ref stop the docs say "the text after `git symbolic-ref failed:`"; the contract says "after the colon", but the exact message has two colons before the git error.
 - Ivan: he left the older CHANGELOG line that also mentions staged notes and `voice.md` unchanged, because it states separate effects.
 - Orchestrator: CHANGELOG.md needed no edit in this task. Tasks 1 to 9 each added their line in their own `fix` commit, and all seven effects of the contract have a line (effect 1 has three lines, for three separate defects). Docs-only task, so no test author, no adversary, no red check and no per-task review ran.
+
+# Assumptions ledger: PRD 00154 (bim tiromex maintenance v1), review cycle 1 rework
+
+## 6: Harden the tx schedule installer (R6-R9)
+
+- Orchestrator: Pat found one unresolved closure (cron re-read ran before the manifest publish, not right before the crontab replace). Fixed by the orchestrator in 87c7018d with a regression test (`test_install_refuses_when_crontab_changes_during_manifest_publication`); Pat did not re-review it.
+- Orchestrator: `sonnet-run.sh` failed on the OAuth refresh ("can't save to the Keychain"); Pat ran through the native `autopilot:pat` agent with the same rendered prompt.
+
+## 7: Protect tx prune from late, committed and malformed backlinks (R2-R4)
+
+- Ivan: the HEAD and index scan lives in `prune.py` (`_outside_references`), not in `external_inbound`, because `test_prune_sweep.py` expects a work-tree-only rescan there.
+- Ivan: a failed git call (no repo, no HEAD) counts as no committed references and does not block the prune.
+- Ivan: `_BARE_ID` ignores an id directly after `[[` or before `]]`; blobs decode with `errors="replace"`.
+- Open LOW notes from Pat (not fixed, for the next review): git failure fails open; one `git show` per markdown file, twice, and the scan runs twice per prune; a third `TxGraph` is built only to find the skipped notes; the skip message is formatted twice.
+
+## 8: Verify delete targets and ignore dirty supporters (R1, R5)
+
+- Ivan: the delete guard re-reads the target and compares it with the plan-time bytes right before `unlink`; this is not a rename-aside, so a write in the instant between the re-read and the unlink can still be lost.
+- Ivan: a dirty concept is excluded only as a supporter (`TxGraph.dirty`, set by `_converge` each round); a dirty subject was already skipped. Untracked supporters are not covered.
+- Tess: a refused delete in a multi-delete set undoes the earlier unraced delete too.
+- Open LOW notes from Pat (not fixed, for the next review): rename-aside for the delete; `graph.dirty` is hidden state set by mutation inside `_converge`.
+
+## 9: Refuse tx schedule install under a selected config (R10)
+
+- Orchestrator: the PRD finding allowed "preserve or reject"; rejecting was chosen (the scheduled job cannot carry `--config` or `--config-dir`). When both options are given, the error names `--config` only.
+- Orchestrator: `CommandTxScheduleInstall.__init__` now has six keyword arguments, so `schedule.py` joined the `PLR0913` per-file ignores in `pyproject.toml`, as `status.py` and `maintain.py` did.
