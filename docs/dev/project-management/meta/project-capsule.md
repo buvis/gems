@@ -27,6 +27,9 @@ Generated: 2026-12-08 (catchup: feature/bim-naive-timezone, autopilot batch 2026
 
 ## Active Work
 
+### bugfix/dot-root-shell-quoting, batch 202612202043
+- [x] 00160-dotfiles-root-runs-extra-commands-v1.md (done 2026-12-20, 1 cycle, fast-track lane): dot quotes the dotfiles root in shell commands and skips git setup outside a repository (7f438062, tests 51205b16).
+
 ### feature/bim-naive-timezone, batch 202612062238 (PR #334 closure)
 - [x] 00247-bim-date-range-errors-v1.md (done 2026-12-08, 1 cycle, lane full, design run; suite 10370 passed, 17 skipped at f0efcd21): closes PR 334 closure-audit R3. `to_naive_timezone` raises a contextual ValueError (date + zone) instead of a raw OverflowError when a UTC instant leaves the zone's year 1-9999 range; query returns a failed `CommandResult`, serve read routes raise `HTTPException(422)`, failed saves keep note bytes. Source: `reviews/pr-334-review-2026-12-06.md`.
 - [x] 00248-bim-date-range-remaining-surfaces-v1.md (batch 202612080032, done 2026-12-10, 1 cycle, lane full, design run; suite 10565 passed, 17 skipped at 7cfffc00 after the merge of origin/master): closes the 2 deferred 00247 items. show/format/archive/import/sync, interactive import, `-Q`/`-q` selection, the query refresh and the edit/create TUI previews report an out-of-range date instead of a traceback. Guards catch only `ValueError`, only around the format/save/query call; archive fails before the delete and sync before a Jira create or update. Review: 10 findings, none blocking; 3 fixed (unknown `-Q` name traceback, two TUI cancel tests without an assertion), 7 discarded to the review ledger. No deferred items. Open question for the owner (review file, build open item 4): a failed `-Q`/`-q` selection prints a failure and exits 0, as the PRD specifies.

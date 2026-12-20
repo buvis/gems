@@ -2322,3 +2322,4 @@
 {"id":"c7a3245e","kind":"fast-track:victor","task":"00160-dotfiles-root-runs-extra-commands-v1-c1","queued_at":1797797627,"prompt_bytes":2251}
 {"id":"c7a3245e","ended_at":1797797649,"elapsed_s":22,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1797797886,"phase":"done","prd":"00160-dotfiles-root-runs-extra-commands-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1797798438,"phase":"done","prd":"00160-dotfiles-root-runs-extra-commands-v1.md"}
