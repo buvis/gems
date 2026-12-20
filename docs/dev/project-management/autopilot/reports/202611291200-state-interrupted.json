@@ -1,0 +1,118 @@
+{
+  "phase": "build",
+  "next_phase": "build",
+  "schema_version": 1,
+  "batch": {
+    "id": "202611291200",
+    "mode": "autopilot",
+    "completed_prds": [
+      {
+        "filename": "00152-bim-tiromex-mirrors-v1.md",
+        "cycles": 2,
+        "autonomous_decisions": 11,
+        "escalated_decisions": 0,
+        "tasks_completed": 11,
+        "tasks_total": 11,
+        "lane": "full",
+        "lane_reason": "design",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00252-bim-tx-ingest-git-errors-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 0,
+        "escalated_decisions": 0,
+        "tasks_completed": 1,
+        "tasks_total": 1,
+        "lane": "fast-track",
+        "lane_reason": "card_sized",
+        "lane_effective": "fast-track",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00253-tests-isolate-host-git-config-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 0,
+        "escalated_decisions": 0,
+        "tasks_completed": 2,
+        "tasks_total": 2,
+        "lane": "solo",
+        "lane_reason": "no_production_code",
+        "lane_effective": "solo",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00255-bim-tx-recovery-refs-and-citations-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 0,
+        "escalated_decisions": 0,
+        "tasks_completed": 0,
+        "tasks_total": 0,
+        "lane": "fast-track",
+        "lane_reason": "card_sized",
+        "lane_effective": "fast-track",
+        "lane_escalated": null
+      }
+    ],
+    "plugin_versions": {
+      "aegis@buvis-plugins": "0.4.1",
+      "warden@buvis-plugins": "0.14.2"
+    },
+    "parks_consecutive": 0,
+    "catchup_completed_at": "2026-12-13T12:00:00Z",
+    "catchup_head_sha": "fc2791224168db853e8bd2ba49e62142e91f5347",
+    "minted_stubs": [
+      "00236-triage-cap-2-reached-with-3-rework-introduced-h-v1.md",
+      "00237-triage-retry-journal-can-set-runner-stopped-com-v1.md",
+      "00238-triage-the-index-check-still-leaves-two-windows-v1.md",
+      "00239-triage-a-matching-transaction-commit-that-lacks-v1.md",
+      "00240-triage-landed-commit-treats-every-gitcommiterro-v1.md",
+      "00255-triage-bim-tx-recovery-three-gaps-left-open-by-v1.md",
+      "00256-triage-cycle-2-hit-the-rework-cap-with-two-unre-v1.md",
+      "00257-triage-cycle-1-r2-remains-open-an-empty-git-log-v1.md",
+      "00258-triage-the-head-reflog-fallback-treats-the-last-v1.md",
+      "00258-triage-cap-2-reached-with-7-unresolved-high-fin-v1.md",
+      "00259-triage-r1-rework-regression-split-block-now-rai-v1.md",
+      "00260-triage-r2-r14-is-fixed-for-linux-only-install-l-v1.md",
+      "00261-triage-r3-phase-2-acceptance-uv-run-pytest-test-v1.md",
+      "00262-triage-r4-prior-r9-remains-open-for-symlinks-th-v1.md",
+      "00263-triage-r5-prior-r12-remains-open-step-still-com-v1.md",
+      "00264-triage-r6-prior-r14-is-only-partly-fixed-launch-v1.md",
+      "00265-triage-r7-prior-r16-is-fixed-for-a-single-missi-v1.md"
+    ]
+  },
+  "prd": "00154-bim-tiromex-maintenance-v1.md",
+  "catchup_mode": "run",
+  "doubt_reviewer": "codex",
+  "consensus_engine": "legacy",
+  "session_model": "sonnet",
+  "rework_cap": 2,
+  "lane": "full",
+  "lane_reason": "design",
+  "lane_effective": "full",
+  "catchup_probe": {
+    "batch_id": "202611291200",
+    "gh": "ok",
+    "engram": "ok",
+    "checked_at": "2026-11-28T23:09:20Z"
+  },
+  "tasks_total": 0,
+  "tasks_completed": 0,
+  "applied_review_batches": [
+    "/Users/bob/git/src/worktrees/gems/feature-merge-klyreon-to-bim/docs/dev/project-management/reviews/00150-bim-tiromex-format-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/feature-merge-klyreon-to-bim/docs/dev/project-management/reviews/00150-bim-tiromex-format-v1-review-2.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/feature-merge-klyreon-to-bim/docs/dev/project-management/reviews/00151-bim-tiromex-backends-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/feature-merge-klyreon-to-bim/docs/dev/project-management/reviews/00151-bim-tiromex-backends-v1-review-2.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/feature-merge-klyreon-to-bim/docs/dev/project-management/reviews/00151-bim-tiromex-backends-v1-review-3.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/feature-merge-klyreon-to-bim/docs/dev/project-management/reviews/00152-bim-tiromex-mirrors-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/feature-merge-klyreon-to-bim/docs/dev/project-management/reviews/00152-bim-tiromex-mirrors-v1-review-2.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/feature-merge-klyreon-to-bim/docs/dev/project-management/reviews/00153-bim-tiromex-ingest-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/feature-merge-klyreon-to-bim/docs/dev/project-management/reviews/00254-bim-tx-ingest-recovery-hardening-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/feature-merge-klyreon-to-bim/docs/dev/project-management/reviews/00154-bim-tiromex-maintenance-v1-review-1.md::decision-gate"
+  ],
+  "cycle": 1,
+  "phases_completed": [],
+  "replan_count": 0,
+  "contract_card": "step: PRD 00154 stalled at the review cap (cycle 2 of 2) with 7 unresolved high findings; cap-check classified R2/R3/R4 as cycle-2 rework regressions. PRD moved to hold/, 7 cap-overflow deferrals migrated to the batch deferred JSON, 8 triage stubs minted (00258-00265).\ninvariants: a cap_regression stall captures no custody and leaves no critical-on-master marker | the batch keeps draining - never pause for a per-PRD stall | use statectl for field writes and phase-done for phase transitions.\nnext: build gate Phase 0 - select the next PRD (wip first, then backlog); batch 202611291200 stays open with 4 completed PRDs."
+}

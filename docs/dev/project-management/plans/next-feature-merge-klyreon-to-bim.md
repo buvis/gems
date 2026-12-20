@@ -15,7 +15,7 @@
     Run the full suite, merge the branch into this one, then move the PRD from prds/hold to prds/done (or to prds/backlog and rerun). It must be done before this branch ships.
 - [ ] /autopilot:run-autopilot 00154-bim-tiromex-maintenance-v1.md
     2026-12-17: Autopilot moved the PRD to prds/hold at the cycle 2 cap with seven high findings (fe1128ee). The full suite recorded 13460 passed, 17 skipped and 1 xfailed at 6d084926. See reviews/00154-bim-tiromex-maintenance-v1-review-2.md and autopilot/deferred/202611291200-deferred.json.
-    Resume this step after the recovery step below returns 00154 to prds/backlog. Wait for batch 202611291200 to drain before changing implementation or numbering a PRD.
+    Resume this step after the recovery step below returns 00154 to prds/backlog. Start a fresh Autopilot run for 00154 explicitly.
 - [ ] /autopilot:run-autopilot 00155-bim-tiromex-retirement-v1.md
     In prds/backlog. Its eligibility check requires 00154 in prds/done.
 - [ ] Merge origin/master into the branch
@@ -44,9 +44,9 @@
 - [x] Confirm the five extra existing-test sites changed for 00255 (test_run_safety.py x3, test_staging_safety.py, test_ingest_moves.py); the stop named six. Then resolve stall row 7d02f5c01b0d in autopilot/deferred/202611291200-deferred.json. (waiting for the user)
     Evidence: the user asked to update six tests; commits 0b6337f2 and 546475af also changed five more sites of the same kind. Each matches the PRD's intended behavior (Eve, review 00255).
     Decided 2026-12-13: the user keeps all five edits. The done gate already marked stall row 7d02f5c01b0d resolved (merge 536b84c8).
-- [ ] Save PRD draft docs/dev/tmp/quote-unsafe-strings-discovery.md (waiting for the autopilot batch to end: state.json is present, 00154 and 00155 follow)
+- [ ] Save PRD draft docs/dev/tmp/quote-unsafe-strings-discovery.md (waiting for 00154 and 00155 in prds/done)
     Discovery doc is written (elicit-requirements, review-discovery-doc skipped). It could not be numbered and committed on master: state.json is present, so a merge under a running loop is refused.
-    When to do it: after the batch drains (docs/dev/project-management/autopilot/state.json is gone; 00154 and 00155 are in prds/done). Any session on this branch can do it; it needs no memory of the session that wrote the draft.
+    When to do it: after 00154 and 00155 are in prds/done and no Autopilot batch is active in the worktree. Any session on this branch can do it; it needs no memory of the session that wrote the draft.
     How: 1) Check that docs/dev/tmp/quote-unsafe-strings-discovery.md still exists (a /purge-devtmp may have removed it; the step "clean docs/dev/tmp" runs after this one, so do this one first). 2) Run /create-prd on that file. Skip /review-discovery-doc. Have create-prd put the line `Scope: repo` below the title. Title: back matter values that start with a quote and hold more text parse as broken YAML. 3) Change this step to `Filed PRD <NNNNN> (scope: repo)` and tick it. It does not gate the pull request of this branch.
     Cause: quote_unsafe_strings (back_matter_preprocessor.py lines 36-41) treats a value that starts with `"` but does not end with one as already quoted. Probe: `"mirror:git/a.md", mirror:git/b.md` and `'a', "b"` give "Failed to parse reference". Safe today: bim tx blocks a move by the raw-bytes check.
 - [x] Add a reftable note to the damaged-ref repair in docs/source/tools/bim.rst
@@ -63,8 +63,9 @@
 - [x] Decide the Linux cron log of bim tx schedule: it logs only maintain, not ingest (follow-up of 00154; fix { ingest; maintain; } >> log 2>&1 in shared/schedule/cron.py and the bim.rst log cell)
     2026-12-17: 3ac8c31d grouped both commands under the same log redirect and updated the scheduler tests. Track the remaining documentation work in the new step below (review 00154 cycle 2, R17).
 >>> - [ ] Resolve the held findings for PRD 00154
-    After batch 202611291200 drains, resolve review cycle 2 rows R1 through R7 on a recovery branch. The triage PRDs 00258 through 00265 are in prds/hold. Verify the fixes, then return 00154 to prds/backlog for a fresh Autopilot run.
+    Resolve review cycle 2 rows R1 through R7 on a recovery branch. The triage PRDs 00258 through 00265 are in prds/hold. Verify the fixes, then return 00154 to prds/backlog for a fresh Autopilot run.
     2026-12-20: Batch 202611291200 remains in build with no registered loop. Autopilot skips 00155 until 00154 is done and selects 00160 (dotfiles) next. Recovery waits for batch closeout. Resuming the batch here would start work outside this branch plan.
+    2026-12-20: The user approved archiving batch 202611291200 as interrupted. The original state and its backup are in autopilot/reports/202611291200-state-interrupted.json and 202611291200-state-before-interruption.json. The report, deferred findings, PRDs and remaining branch steps are preserved. Recovery can start. PRD 00160 stays in the backlog.
 - [ ] Update the Linux cron log description in the BIM guide and PRD 00154 design
     Update the log table in docs/source/tools/bim.rst and the cron example in designs/00154-bim-tiromex-maintenance-v1-design.md. Both ingest and maintain now write to the log.
 - [ ] Restore the optional Gemini review in Autopilot
