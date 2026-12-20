@@ -2669,3 +2669,5 @@
 {"id":"76c3cee8","ended_at":1797800272,"elapsed_s":78,"outcome":"ok","detail":"Native Codex agent /root/bob_review, explicit gpt-6.3-astra high, isolated context; nested CLI refused"}
 {"id":"37eda263","ended_at":1797800416,"elapsed_s":234,"outcome":"ok","detail":"Native Claude CLI claude-fable-5 xhigh, session fb08e806-824a-4d6e-a872-f01c1e45a23f"}
 {"kind":"handoff","site":"build","edge":"leave","at":1797800693,"phase":"done","prd":"00272-bim-serve-patch-input-errors-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1797801090,"phase":"done","prd":"00272-bim-serve-patch-input-errors-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1797801140,"phase":"build","prd":"00272-bim-serve-patch-input-errors-v1.md"}

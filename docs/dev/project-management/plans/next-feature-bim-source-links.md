@@ -50,9 +50,9 @@ Scope: source links and backmatter only (owner, 2026-12-20). A step or PRD outsi
     Filed 2026-12-20 as PRD 00269 (`prds/backlog/00269-bim-archive-no-hardlink-and-source-edit-safe-v1.md`, `Scope: repo`, `design: run`, commit 88f0b9f7 on `origin/master`). The owner chose to let the design phase pin the filesystem matrix. It does not gate the PR. Its `Source:` line cites the 00266 review, which exists only on this branch until the PR merges.
 19. Save PRD draft docs/dev/tmp/discovery-body-summary-file-errors-name-file.md DONE 2026-12-20 (filed on `master` as 00268; step 28 runs it).
     Scope: worktree feature/bim-source-links. From the 00262 review (R3): `--body-file` and `--summary-file` decode and `~user` errors do not name the file. Follow-ups gate the PR (step 26): this PRD must be in `done/` before the PR opens. Number it on `master`, then run `/create-prd` on the draft; skip the discovery review.
->>> 23. Implement 272 (serve patch and create_note: bad input answers 422)
+23. Implement 272 (serve patch and create_note: bad input answers 422) DONE 2026-12-20.
     Gates the PR (step 26). The 00261 review follow-ups. Independent of the other open PRDs. Run by name: `/autopilot:run-autopilot 00272-bim-serve-patch-input-errors-v1.md`.
-24. Implement 273 (Rust parser error parity, `int` label, pinned falsy rule)
+>>> 24. Implement 273 (Rust parser error parity, `int` label, pinned falsy rule)
     Gates the PR (step 26). The 00265 review follow-ups. It rebuilds `_core` and edits Rust, so run it before 274 (step 31) and never together with it. Borderline for the scope: only its back matter error parity is backmatter work. Decided 2026-12-20 (agent, change it if you disagree): it stays whole on this branch. It is one `_core` rebuild, and a split needs a session on master to edit the PRD first. Run by name: `/autopilot:run-autopilot 00273-bim-rust-parser-error-parity-and-pins-v1.md`.
 26. Open the PR
     Wait until 256, 257, 260, 261, 262, 264, 265, 266, 272 and 273 are in `done/`, and steps 11 and 12 are done. PRDs 268, 270, 271 and 274 left the gate on 2026-12-20: they are outside the scope (steps 28 to 31).

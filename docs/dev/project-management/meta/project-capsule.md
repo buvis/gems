@@ -27,6 +27,13 @@ Generated: 2026-12-12 (catchup: feature/bim-source-links, autopilot batch 202612
 
 ## Active Work
 
+### feature/bim-source-links, batch 202612202151
+
+- [x] 00272-bim-serve-patch-input-errors-v1 (1 cycle, fast-track). Invalid patch fields, missing keys and invalid create backmatter now return HTTP 422. The [review](../reviews/00272-bim-serve-patch-input-errors-v1-review-1.md) records 11,442 passed, 16 skipped and 1 xfailed.
+- [ ] 00273-bim-rust-parser-error-parity-and-pins-v1 is the last PRD required before the pull request. Run it by filename in a fresh session.
+
+The fast-track run has no batch convergence row. The [report](../autopilot/reports/202612202151-report.md) uses the build resume time from the dispatch ledger because the renderer treated the local batch ID as UTC.
+
 ### feature/bim-source-links, batch 202612110007 (follow-ups, by explicit filename)
 - [x] 00256-bim-backmatter-operations-v1 (done 2026-12-12, 2 cycles, lane full, design skip, default_model opus): list values written one line per item in `format_reference` (`formatting/markdown_zettel_formatter/helpers.py:165`), `reference_extend`/`reference_delete` targets in `UpdateZettelUseCase`, `collect_pairs`/`build_backmatter_edits` in `edit_helpers`, `bim edit --backmatter-add/--backmatter-del`, one kind of change per call. Cycle 1 swept a HIGH (falsy `0`/`False` list items lost on save); cycle 2 tail-swept a medium (lone `0`/`False` scalar also preserved now, deviating from the PRD's "non-list value written exactly as today" for that one case, commit ab1c6590). Full gate green: 4759 passed, ruff/mypy clean. 1 item deferred (serve `patch` with `reference_extend` skips `check_backmatter`, pre-existing gap, owned by 00261). Branch pushed to origin 2026-12-11, no PR yet.
 - [x] 00257-bim-create-sections-and-resources-v1 (done 2026-12-13, 1 cycle, lane full, design skip): `bim create --section NAME=FILE`, `resources` key in the create JSON, documented `extends:` config-template recipe. Fitted into the shipped helper `_split_create_pairs` via `_parse_create_options` (`src/tools/bim/note_write_cli.py`). Review converged in cycle 1: 0 critical/high, 14 single-voice rows, 3 deferred (R1 project notes lose section indentation, R4 `--section` file errors: `RuntimeError` from `expanduser` and non-UTF-8 error lacks the file name, R13 docs say contact links cover the body only), all owned by backlog PRD 00262; 11 discarded.
