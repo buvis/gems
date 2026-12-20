@@ -19,10 +19,10 @@
 9. [x] DONE 2026-12-13 — decided the project-note indentation loss (found in the 00257 build): backlog PRD 00262
    A project note is saved with the leading spaces of every section line removed, so a nested list given through `--section` or `--body-file` is flattened. A `note` keeps its indentation. Likely source: `src/lib/buvis/pybase/zettel/domain/entities/project/fixers/fix_lists_bullets.py:33`. It was there before 00257. Evidence is in `docs/dev/project-management/meta/assumptions.md`, section "3:".
    The 00257 review reproduced the loss in a scratch vault. The Python fixer and the Rust fixer both remove the indentation. PRD 00262 also owns two more review rows: a `--section` file that cannot be read (R4) and the docs that say contact links cover the body only (R13).
->>> 10. Implement 262 (project indentation and `--section` file errors)
+10. Implement 262 (project indentation and `--section` file errors) DONE 2026-12-20.
     PRD is in `prds/backlog/`, on this branch only, not on master. 00257 is in `prds/done/` now, so its `eligibility:` line holds. Run it by name: `/autopilot:run-autopilot 00262-bim-project-indentation-and-section-file-errors-v1.md`
     The Rust task must rebuild the `_core` extension, or the round-trip test still fails. The PRD names the steps.
-11. Check for a second PRD with the same number on `origin/master` (262, 264, 265, 266; before the merge)
+>>> 11. Check for a second PRD with the same number on `origin/master` (262, 264, 265, 266; before the merge)
     These PRDs are on this branch only, so another branch can take a number (follow-up of the 00257 review, 2026-12-13; no ref had one then). Run `git fetch origin`, then `git ls-tree -r --name-only origin/master docs/dev/project-management/prds docs/dev/project-management/intake`, and look for `00262-`, `00264-`, `00265-` and `00266-`.
     If master has one: give the branch PRD the next free number first, then correct each file that names it (`rg -l <number> docs/dev/project-management`).
 12. Merge `origin/master` into the branch (before the PR)
