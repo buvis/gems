@@ -2637,3 +2637,5 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1797458135,"phase":"done","prd":"00265-bim-malformed-front-matter-note-rewritten-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1797491416,"phase":"done","prd":"00265-bim-malformed-front-matter-note-rewritten-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1797491464,"phase":"build","prd":"00265-bim-malformed-front-matter-note-rewritten-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797792153,"phase":"build","prd":"00262-bim-project-indentation-and-section-file-errors-v1.md"}
+{"kind":"handoff","site":"build","edge":"leave","at":1797794590,"phase":"review","prd":"00262-bim-project-indentation-and-section-file-errors-v1.md"}
