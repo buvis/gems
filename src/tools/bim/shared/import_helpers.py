@@ -6,6 +6,7 @@ from typing import Any
 from buvis.pybase.adapters import console
 from buvis.pybase.configuration import GlobalSettings
 from buvis.pybase.filesystem import atomic_write_text
+from rich.markup import escape
 
 
 def resolve_output_path(
@@ -19,7 +20,13 @@ def resolve_output_path(
     while path_output.is_file() and not overwrite_confirmed:
         console.failure(f"{path_output} already exists")
         console.nl()
-        console.print(path_output.read_text(encoding="utf-8"), mode="raw")
+        try:
+            content = path_output.read_text(encoding="utf-8")
+        except (OSError, ValueError) as exc:
+            console.failure(escape(f"{path_output.name}: {exc}"))
+            console.panic(escape(f"Can't import {path_note}"))
+            return path_output
+        console.print(content, mode="raw")
         console.nl()
         overwrite_file = console.confirm("Overwrite file?")
 
@@ -56,14 +63,16 @@ def interactive_import(path_note: Path, path_zettelkasten: Path, global_settings
 
     from bim.dependencies import get_formatter
 
-    original_content = path_note.read_text(encoding="utf-8")
-    note = _load_note_for_import(path_note)
-
-    if note.id is None:
-        console.failure(f"Note at {path_note} has no ID, skipping")
+    try:
+        original_content = path_note.read_text(encoding="utf-8")
+        note = _load_note_for_import(path_note)
+    except (OSError, ValueError) as exc:
+        console.failure(escape(f"{path_note.name}: {exc}"))
         return
 
-    path_output = path_zettelkasten / f"{note.id}.md"
+    path_output = _resolve_import_destination(path_note, path_zettelkasten, note)
+    if path_output is None:
+        return
     try:
         formatted_content = PrintZettelUseCase(get_formatter()).execute(note.get_data())
     except ValueError as exc:
@@ -89,6 +98,22 @@ def interactive_import(path_note: Path, path_zettelkasten: Path, global_settings
     if remove_file:
         path_note.unlink()
         console.success(f"{path_note} was removed")
+
+
+def _resolve_import_destination(path_note: Path, path_zettelkasten: Path, note: Any) -> Path | None:
+    if note.id is None:
+        console.failure(f"Note at {path_note} has no ID, skipping")
+        return None
+    path_output = path_zettelkasten / f"{note.id}.md"
+    try:
+        same_path = path_note.resolve() == path_output.resolve()
+    except (OSError, RuntimeError) as exc:
+        console.warning(escape(f"{path_note.name}: {exc}"))
+        return None
+    if same_path:
+        console.warning(escape(f"{path_note.name} is already at its import destination and is left unchanged"))
+        return None
+    return path_output
 
 
 def _load_note_for_import(path_note: Path) -> Any:

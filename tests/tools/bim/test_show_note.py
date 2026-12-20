@@ -15,6 +15,7 @@ from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.m
 from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 
 from tests.tools.bim.date_range_cases import DATE_RANGE_THREE_ZONES, with_date
+from tests.tools.bim.unreadable_note_helpers import fail_on_b
 
 _LATE = "9999-12-31T23:59:59+00:00"
 # One hour earlier is 9999-12-31T23:59:59+01:00 in Prague: the last representable second.
@@ -197,14 +198,24 @@ class TestShowNoteDateRange:
 
         assert raised.value is exc
 
-    def test_show_date_range_handling_lets_load_value_error_escape(self, tmp_path: Path, minimal_zettel: str) -> None:
-        note = _note(tmp_path, "in-range.md", minimal_zettel, "2024-01-15T10:30:00+00:00")
-        exc = ValueError("broken front matter")
+    # Unreadable loads now warn and skip; save failures still propagate.
+    @pytest.mark.parametrize("message", ["broken front matter", "Failed to parse metadata: bad id"])
+    def test_show_load_value_error_is_skipped_with_a_warning(
+        self, tmp_path: Path, minimal_zettel: str, message: str
+    ) -> None:
+        good = _note(tmp_path, "a.md", minimal_zettel, "2024-01-15T10:30:00+00:00", "Good Title")
+        note = _note(tmp_path, "b.md", minimal_zettel, "2024-01-15T10:30:00+00:00", "Skipped Title")
+        original = note.read_bytes()
 
-        with (
-            patch.object(MarkdownZettelRepository, "find_by_location", side_effect=exc),
-            pytest.raises(ValueError) as raised,
-        ):
-            _show([note])
+        with patch.object(MarkdownZettelRepository, "find_by_location", fail_on_b(ValueError(message))):
+            alone = _show([note])
+            mixed = _show([good, note])
 
-        assert raised.value is exc
+        assert alone.success is False
+        assert alone.error == f"b.md: {message}"
+        assert alone.warnings == [f"b.md: {message}"]
+        assert mixed.success is True
+        assert mixed.warnings == [f"b.md: {message}"]
+        assert "Good Title" in mixed.output
+        assert "Skipped Title" not in mixed.output
+        assert note.read_bytes() == original

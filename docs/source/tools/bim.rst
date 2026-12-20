@@ -83,6 +83,20 @@ Before you downgrade to a bim release without this setting, remove
 ``id_naive_timezone`` from ``buvis-bim.yaml`` (older releases reject unknown
 keys), or set it through the env var.
 
+Note safety
+-----------
+
+Both parsers reject malformed YAML front matter instead of treating it as
+missing metadata. Guarded note reads report unreadable notes without changing
+their bytes. Batch edit, archive, delete, show, format, sync and import skip
+unreadable notes with a warning and continue with other notes. Warnings name
+the file and the error. Format and sync retain their success-with-warning
+behavior.
+
+Edit, archive and delete also report save or remove ``OSError`` failures as
+per-note warnings and continue the batch. If no note succeeds, these commands
+fail. A batch that processes some notes can succeed with warnings.
+
 Agent skill
 -----------
 
@@ -382,6 +396,12 @@ Options:
 - ``--force`` — overwrite if target exists
 - ``--remove-original`` — delete source file after import
 
+Forced batch imports check all inputs before overwriting destinations. An
+unreadable input and any source note whose destination would overwrite it
+remain unchanged, regardless of input order, including with
+``--remove-original``. This protection applies to unreadable batch inputs;
+``--force`` still permits other destination overwrites.
+
 When importing interactively (no flags), if the note has no tags and
 ``ollama_model`` is configured globally (see :ref:`configuration`), bim
 suggests tags via ollama. Each suggested tag is presented for confirmation.
@@ -449,6 +469,28 @@ Mark zettel(s) as processed and move to archive directory.
 Options:
 
 - ``--undo`` — unarchive (move back to zettelkasten)
+
+Archive safety
+^^^^^^^^^^^^^^
+
+A note already in the archive is refused with ``{path} is already in the
+archive``. With ``--undo``, a note already in the zettelkasten is refused with
+``{path} is already in the zettelkasten``. The resolved source and destination
+are checked before the note is loaded. A refused note stays unchanged; other
+notes in the batch can still move. The web UI uses the same protection.
+
+An occupied destination is never overwritten, including one created during
+publication. Archive and undo require filesystem hard-link support to publish
+the saved note exclusively. If hard links are unsupported, publication fails
+with a warning and the source remains in place. There is no copy fallback.
+
+If source removal fails, bim attempts to remove its published destination.
+Rollback preserves a destination that was replaced or changed. If rollback
+also fails, bim reports both errors. A replacement source detected before the
+final removal check is preserved.
+
+Replacement after the final check, and edits through an open file handle,
+require further coordination. Archive and undo do not provide an atomic move.
 
 bim delete
 ~~~~~~~~~~

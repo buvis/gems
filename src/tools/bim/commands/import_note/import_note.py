@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from os.path import samestat
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -35,41 +36,21 @@ class CommandImportNote:
         warnings: list[str] = []
         imported_count = 0
 
-        for path in self.params.paths:
-            if not path.is_file():
-                warnings.append(f"{path} doesn't exist")
-                continue
-
+        unreadable_paths: set[Path] = set()
+        if self.params.force:
             reader = ReadZettelUseCase(self.repo)
-            note = reader.execute(str(path))
+            for path in self.params.paths:
+                if path.is_file():
+                    try:
+                        reader.execute(str(path))
+                    except (OSError, ValueError):
+                        unreadable_paths.add(path)
 
-            if note.type == "project":
-                note.data.metadata["resources"] = f"[project resources]({path.parent.resolve().as_uri()})"
-
-            if self.params.tags is not None:
-                note.tags = self.params.tags
-
-            if note.id is None:
-                warnings.append(f"Note at {path} has no ID, skipping")
-                continue
-
-            path_output = self.path_zettelkasten / f"{note.id}.md"
-            if path_output.is_file() and not self.params.force:
-                warnings.append(f"{path_output} already exists")
-                continue
-
-            try:
-                formatted = PrintZettelUseCase(self.formatter).execute(note.get_data())
-            except ValueError as exc:
-                warnings.append(f"{path.name}: {exc}")
-                continue
-            atomic_write_text(path_output, formatted)
-            messages.append(f"Imported {path.name} as {path_output.name}")
-            imported_count += 1
-
-            if self.params.remove_original:
-                path.unlink()
-                messages.append(f"Removed {path}")
+        for path in self.params.paths:
+            msgs, warns, count = self._import_path(path, unreadable_paths)
+            messages.extend(msgs)
+            warnings.extend(warns)
+            imported_count += count
 
         if not messages and warnings:
             return CommandResult(success=False, error="\n".join(warnings), warnings=warnings)
@@ -80,3 +61,62 @@ class CommandImportNote:
             warnings=warnings,
             metadata={"imported_count": imported_count},
         )
+
+    def _import_path(self, path: Path, unreadable_paths: set[Path]) -> tuple[list[str], list[str], int]:
+        if not path.is_file():
+            return [], [f"{path} doesn't exist"], 0
+
+        reader = ReadZettelUseCase(self.repo)
+        try:
+            note = reader.execute(str(path))
+        except (OSError, ValueError) as exc:
+            return [], [f"{path.name}: {exc}"], 0
+
+        if note.type == "project":
+            note.data.metadata["resources"] = f"[project resources]({path.parent.resolve().as_uri()})"
+
+        if self.params.tags is not None:
+            note.tags = self.params.tags
+
+        if note.id is None:
+            return [], [f"Note at {path} has no ID, skipping"], 0
+
+        path_output = self.path_zettelkasten / f"{note.id}.md"
+        warning = self._get_destination_warning(path, path_output, unreadable_paths)
+        if warning is not None:
+            return [], [warning], 0
+
+        try:
+            formatted = PrintZettelUseCase(self.formatter).execute(note.get_data())
+        except ValueError as exc:
+            return [], [f"{path.name}: {exc}"], 0
+        atomic_write_text(path_output, formatted)
+        messages = [f"Imported {path.name} as {path_output.name}"]
+
+        if self.params.remove_original:
+            path.unlink()
+            messages.append(f"Removed {path}")
+        return messages, [], 1
+
+    def _get_destination_warning(self, path: Path, path_output: Path, unreadable_paths: set[Path]) -> str | None:
+        try:
+            resolved_output = path_output.resolve()
+            resolved_source = path.resolve()
+            try:
+                output_stat = path_output.stat()
+            except FileNotFoundError:
+                output_stat = None
+            protected = output_stat is not None and any(
+                samestat(output_stat, skipped.stat()) for skipped in unreadable_paths
+            )
+        except (OSError, RuntimeError) as exc:
+            return f"{path.name}: {exc}"
+        if resolved_source == resolved_output:
+            return f"{path.name} is already at its import destination and is left unchanged"
+        if protected or (path_output.is_file() and not self.params.force):
+            return (
+                f"{path_output.name} was skipped as unreadable and is left unchanged; not overwritten by {path.name}"
+                if protected
+                else f"{path_output} already exists"
+            )
+        return None

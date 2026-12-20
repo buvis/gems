@@ -125,16 +125,16 @@ class TestCommandEditNote:
         )
         assert result.error == "\n".join(result.warnings)
 
+    # Load ValueError now warns and skips; the batch regression covers that contract.
     @pytest.mark.parametrize(
         ("method", "exc"),
         [
             ("save", OSError("disk full")),
             ("save", KeyboardInterrupt()),
-            ("find_by_location", ValueError("broken front matter")),
         ],
-        ids=["save-os-error", "save-keyboard-interrupt", "load-value-error"],
+        ids=["save-os-error", "save-keyboard-interrupt"],
     )
-    def test_edit_date_range_handling_lets_load_and_other_save_errors_escape(
+    def test_edit_date_range_handling_lets_other_save_errors_escape(
         self, tmp_path: Path, minimal_zettel: str, method: str, exc: BaseException
     ) -> None:
         note = tmp_path / "in-range.md"
@@ -142,6 +142,16 @@ class TestCommandEditNote:
         original = note.read_bytes()
 
         params = EditNoteParams(paths=[note], changes={"title": "Edge 6"})
+        # Save OSError is now a per-note failure; BaseException must still escape.
+        if isinstance(exc, OSError):
+            with patch.object(MarkdownZettelRepository, method, side_effect=exc):
+                result = CommandEditNote(params=params, repo=MarkdownZettelRepository()).execute()
+            assert result.success is False
+            assert result.error == f"{note.name}: {exc}"
+            assert result.warnings == [f"{note.name}: {exc}"]
+            assert note.read_bytes() == original
+            return
+
         with patch.object(MarkdownZettelRepository, method, side_effect=exc), pytest.raises(type(exc)) as raised:
             CommandEditNote(params=params, repo=MarkdownZettelRepository()).execute()
 

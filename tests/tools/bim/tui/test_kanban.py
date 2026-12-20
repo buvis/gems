@@ -122,7 +122,7 @@ class TestKanbanTuiAppNotifications:
             app._on_archive_confirmed(True)
             await pilot.pause()
 
-        notify_mock.assert_any_call("Archive failed", severity="error")
+        notify_mock.assert_any_call("Archive failed", severity="error", markup=False)
         assert any(row["file_path"] == "/tmp/a.md" for row in app._rows)
 
     @pytest.mark.anyio
@@ -148,8 +148,8 @@ class TestKanbanTuiAppNotifications:
             app._on_archive_confirmed(True)
             await pilot.pause()
 
-        notify_mock.assert_any_call("Archived a.md", severity="information")
-        notify_mock.assert_any_call("ghost.md doesn't exist", severity="warning")
+        notify_mock.assert_any_call("Archived a.md", severity="information", markup=False)
+        notify_mock.assert_any_call("ghost.md doesn't exist", severity="warning", markup=False)
         assert not any(row["file_path"] == "/tmp/a.md" for row in app._rows)
 
     @pytest.mark.anyio
@@ -166,7 +166,7 @@ class TestKanbanTuiAppNotifications:
             app._on_delete_confirmed(True)
             await pilot.pause()
 
-        notify_mock.assert_any_call("Deletion failed", severity="error")
+        notify_mock.assert_any_call("Deletion failed", severity="error", markup=False)
         assert any(row["file_path"] == "/tmp/a.md" for row in app._rows)
 
     @pytest.mark.anyio
@@ -187,7 +187,7 @@ class TestKanbanTuiAppNotifications:
             app._on_delete_confirmed(True)
             await pilot.pause()
 
-        notify_mock.assert_any_call("ghost.md doesn't exist", severity="warning")
+        notify_mock.assert_any_call("ghost.md doesn't exist", severity="warning", markup=False)
         notify_mock.assert_any_call("Deleted a.md")
         assert not any(row["file_path"] == "/tmp/a.md" for row in app._rows)
 
@@ -208,7 +208,7 @@ class TestKanbanTuiAppNotifications:
             app.action_format()
             await pilot.pause()
 
-        notify_mock.assert_any_call("Formatting failed", severity="error")
+        notify_mock.assert_any_call("Formatting failed", severity="error", markup=False)
 
     @pytest.mark.anyio
     async def test_format_success_with_warning_notifies_warning_severity_and_formatted_toast(self, mocker):
@@ -231,5 +231,5 @@ class TestKanbanTuiAppNotifications:
             app.action_format()
             await pilot.pause()
 
-        notify_mock.assert_any_call("stray.md doesn't exist", severity="warning")
+        notify_mock.assert_any_call("stray.md doesn't exist", severity="warning", markup=False)
         notify_mock.assert_any_call("Formatted a.md")

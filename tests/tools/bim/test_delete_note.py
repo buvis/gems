@@ -6,6 +6,9 @@ from unittest.mock import MagicMock
 import pytest
 from bim.commands.delete_note.delete_note import CommandDeleteNote
 from bim.params.delete_note import DeleteNoteParams
+from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.markdown_zettel_repository import (
+    MarkdownZettelRepository,
+)
 
 
 @pytest.fixture
@@ -31,6 +34,18 @@ def _make_repo_for_delete(zettel_file: Path) -> MagicMock:
 
 
 class TestCommandDeleteNote:
+    def test_deletes_two_notes_and_reports_the_full_count(self, tmp_path: Path, minimal_zettel: str) -> None:
+        notes = [tmp_path / "a.md", tmp_path / "b.md"]
+        for note in notes:
+            note.write_text(minimal_zettel, encoding="utf-8")
+
+        result = CommandDeleteNote(params=DeleteNoteParams(paths=notes), repo=MarkdownZettelRepository()).execute()
+
+        assert result.success is True
+        assert result.metadata["deleted_count"] == 2
+        assert result.warnings == []
+        assert all(not note.exists() for note in notes)
+
     def test_deletes_file(self, zettel_file: Path) -> None:
         repo = _make_repo_for_delete(zettel_file)
         cmd = CommandDeleteNote(params=DeleteNoteParams(paths=[zettel_file]), repo=repo)

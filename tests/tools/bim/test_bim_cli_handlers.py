@@ -146,8 +146,6 @@ class TestFormatHandlerOutputBranches:
             patch("bim.commands.format_note.format_note.CommandFormatNote") as mock_cmd,
             patch("bim.dependencies.get_repo") as mock_get_repo,
             patch("bim.dependencies.get_formatter") as mock_get_formatter,
-            patch("bim.note_read_cli.console.failure") as mock_failure,
-            patch("bim.note_read_cli.console.warning") as mock_warning,
         ):
             mock_get_repo.return_value = MagicMock()
             mock_get_formatter.return_value = MagicMock()
@@ -161,8 +159,7 @@ class TestFormatHandlerOutputBranches:
             result = runner.invoke(cli, ["format", str(note)], catch_exceptions=False)
 
             assert result.exit_code == 1
-            mock_failure.assert_called_once_with("Parse error")
-            mock_warning.assert_called_once_with("warn1")
+            assert result.output == " ⚠ warn1\n ✘ Parse error\n"
 
     def test_format_no_paths_no_query(self, runner: CliRunner) -> None:
         with patch("bim.shared.query_paths.console") as mock_console:
@@ -182,8 +179,6 @@ class TestSyncHandlerBranches:
             patch("bim.commands.sync_note.sync_note.CommandSyncNote") as mock_cmd,
             patch("bim.dependencies.get_repo") as mock_get_repo,
             patch("bim.dependencies.get_formatter") as mock_get_formatter,
-            patch("bim.note_read_cli.console.success") as mock_success,
-            patch("bim.note_read_cli.console.warning") as mock_warning,
         ):
             mock_settings.return_value = MagicMock(adapters={"jira": {}})
             mock_get_repo.return_value = MagicMock()
@@ -194,8 +189,7 @@ class TestSyncHandlerBranches:
             result = runner.invoke(cli, ["sync", str(note), "-t", "jira"], catch_exceptions=False)
 
             assert result.exit_code == 0
-            mock_success.assert_called_once_with("Synced 1")
-            mock_warning.assert_called_once_with("w1")
+            assert result.output == " ⚠ w1\n ✔ Synced 1\n"
 
     def test_sync_failure(self, runner: CliRunner, tmp_path: Path) -> None:
         note = tmp_path / "note.md"
@@ -206,7 +200,6 @@ class TestSyncHandlerBranches:
             patch("bim.commands.sync_note.sync_note.CommandSyncNote") as mock_cmd,
             patch("bim.dependencies.get_repo") as mock_get_repo,
             patch("bim.dependencies.get_formatter") as mock_get_formatter,
-            patch("bim.note_read_cli.console.failure") as mock_failure,
         ):
             mock_settings.return_value = MagicMock(adapters={"jira": {}})
             mock_get_repo.return_value = MagicMock()
@@ -217,7 +210,7 @@ class TestSyncHandlerBranches:
             result = runner.invoke(cli, ["sync", str(note), "-t", "jira"], catch_exceptions=False)
 
             assert result.exit_code == 1
-            mock_failure.assert_called_once_with("Sync error")
+            assert result.output == " ✘ Sync error\n"
 
     def test_sync_not_supported(self, runner: CliRunner, tmp_path: Path) -> None:
         note = tmp_path / "note.md"
@@ -295,8 +288,6 @@ class TestImportHandlerBranches:
             patch("bim.commands.import_note.import_note.CommandImportNote") as mock_cmd,
             patch("bim.dependencies.get_repo") as mock_get_repo,
             patch("bim.dependencies.get_formatter") as mock_get_formatter,
-            patch("bim.note_write_cli.console.warning") as mock_warning,
-            patch("bim.note_write_cli.console.failure") as mock_failure,
         ):
             mock_settings.return_value = MagicMock(
                 path_zettelkasten=str(tmp_path),
@@ -316,8 +307,7 @@ class TestImportHandlerBranches:
             )
 
             assert result.exit_code == 1
-            mock_failure.assert_called_once_with("Import failed")
-            mock_warning.assert_called_once_with("w1")
+            assert result.output == " ⚠ w1\n ✘ Import failed\n"
 
 
 class TestArchiveHandlerBranches:
@@ -329,7 +319,6 @@ class TestArchiveHandlerBranches:
             patch("bim.note_write_cli.get_settings") as mock_settings,
             patch("bim.commands.archive_note.archive_note.CommandArchiveNote") as mock_cmd,
             patch("bim.dependencies.get_repo") as mock_get_repo,
-            patch("bim.note_write_cli.console.success") as mock_success,
         ):
             mock_settings.return_value = MagicMock(
                 path_zettelkasten=str(tmp_path),
@@ -342,7 +331,7 @@ class TestArchiveHandlerBranches:
             result = runner.invoke(cli, ["archive", str(note)], catch_exceptions=False)
 
             assert result.exit_code == 0
-            mock_success.assert_called_once_with("Archived 1")
+            assert result.output == " ✔ Archived 1\n"
 
     def test_archive_failure(self, runner: CliRunner, tmp_path: Path) -> None:
         note = tmp_path / "note.md"
@@ -352,7 +341,6 @@ class TestArchiveHandlerBranches:
             patch("bim.note_write_cli.get_settings") as mock_settings,
             patch("bim.commands.archive_note.archive_note.CommandArchiveNote") as mock_cmd,
             patch("bim.dependencies.get_repo") as mock_get_repo,
-            patch("bim.note_write_cli.console.failure") as mock_failure,
         ):
             mock_settings.return_value = MagicMock(
                 path_zettelkasten=str(tmp_path),
@@ -365,7 +353,7 @@ class TestArchiveHandlerBranches:
             result = runner.invoke(cli, ["archive", str(note)], catch_exceptions=False)
 
             assert result.exit_code == 1
-            mock_failure.assert_called_once_with("Archive error")
+            assert result.output == " ✘ Archive error\n"
 
 
 class TestQueryHandlerBranches:
@@ -479,8 +467,6 @@ class TestDeleteHandlerBranches:
         with (
             patch("bim.commands.delete_note.delete_note.CommandDeleteNote") as mock_cmd,
             patch("bim.dependencies.get_repo") as mock_get_repo,
-            patch("bim.note_write_cli.console.warning") as mock_warning,
-            patch("bim.note_write_cli.console.success") as mock_success,
         ):
             mock_get_repo.return_value = MagicMock()
             instance = mock_cmd.return_value
@@ -489,8 +475,7 @@ class TestDeleteHandlerBranches:
             result = runner.invoke(cli, ["delete", str(note), "--force"], catch_exceptions=False)
 
             assert result.exit_code == 0
-            mock_success.assert_called_once_with("Deleted 3 zettel(s)")
-            mock_warning.assert_called_once_with("w1")
+            assert result.output == " ⚠ w1\n ✔ Deleted 3 zettel(s)\n"
 
     def test_delete_failure(self, runner: CliRunner, tmp_path: Path) -> None:
         note = tmp_path / "note.md"
@@ -499,7 +484,6 @@ class TestDeleteHandlerBranches:
         with (
             patch("bim.commands.delete_note.delete_note.CommandDeleteNote") as mock_cmd,
             patch("bim.dependencies.get_repo") as mock_get_repo,
-            patch("bim.note_write_cli.console.failure") as mock_failure,
         ):
             mock_get_repo.return_value = MagicMock()
             instance = mock_cmd.return_value
@@ -508,7 +492,7 @@ class TestDeleteHandlerBranches:
             result = runner.invoke(cli, ["delete", str(note), "--force"], catch_exceptions=False)
 
             assert result.exit_code == 1
-            mock_failure.assert_called_once_with("Delete error")
+            assert result.output == " ✘ Delete error\n"
 
     def test_delete_batch_confirm_denied(self, runner: CliRunner, tmp_path: Path) -> None:
         note = tmp_path / "note.md"
@@ -559,7 +543,6 @@ class TestShowHandlerBranches:
             patch("bim.commands.show_note.show_note.CommandShowNote") as mock_cmd,
             patch("bim.dependencies.get_repo") as mock_get_repo,
             patch("bim.dependencies.get_formatter") as mock_get_formatter,
-            patch("bim.note_read_cli.console.failure") as mock_failure,
         ):
             mock_get_repo.return_value = MagicMock()
             mock_get_formatter.return_value = MagicMock()
@@ -569,7 +552,7 @@ class TestShowHandlerBranches:
             result = runner.invoke(cli, ["show", str(note)], catch_exceptions=False)
 
             assert result.exit_code == 1
-            mock_failure.assert_called_once_with("Show error")
+            assert result.output == " ✘ Show error\n"
 
 
 class TestResolvePathsBranches:

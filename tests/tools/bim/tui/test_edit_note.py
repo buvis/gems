@@ -164,7 +164,7 @@ class TestEditNoteApp:
             await pilot.click("#save-btn")
             await pilot.pause()
 
-        notify_mock.assert_any_call("No changes provided", severity="error")
+        notify_mock.assert_any_call("No changes provided", severity="error", markup=False)
 
     @pytest.mark.anyio
     async def test_save_success_notifies_information_severity(self, mocker):
@@ -188,7 +188,7 @@ class TestEditNoteApp:
             await pilot.click("#save-btn")
             await pilot.pause()
 
-        notify_mock.assert_any_call("Updated test.md", severity="information")
+        notify_mock.assert_any_call("Updated test.md", severity="information", markup=False)
 
     @pytest.mark.anyio
     async def test_save_warning_notifies_warning_severity(self, mocker):
@@ -214,7 +214,7 @@ class TestEditNoteApp:
             await pilot.click("#save-btn")
             await pilot.pause()
 
-        notify_mock.assert_any_call("stale.md doesn't exist", severity="warning")
+        notify_mock.assert_any_call("stale.md doesn't exist", severity="warning", markup=False)
 
 
 class TestEditScreen:
@@ -256,7 +256,7 @@ class TestEditScreen:
             await pilot.click("#save-btn")
             await pilot.pause()
 
-        notify_mock.assert_any_call("No changes provided", severity="error")
+        notify_mock.assert_any_call("No changes provided", severity="error", markup=False)
         assert app.result == {"file_path": "/tmp/test.md"}
 
     @pytest.mark.anyio
@@ -281,7 +281,7 @@ class TestEditScreen:
             await pilot.click("#save-btn")
             await pilot.pause()
 
-        notify_mock.assert_any_call("Updated test.md", severity="information")
+        notify_mock.assert_any_call("Updated test.md", severity="information", markup=False)
         assert app.result == {"file_path": "/tmp/test.md"}
 
     @pytest.mark.anyio
@@ -308,7 +308,7 @@ class TestEditScreen:
             await pilot.click("#save-btn")
             await pilot.pause()
 
-        notify_mock.assert_any_call("stale.md doesn't exist", severity="warning")
+        notify_mock.assert_any_call("stale.md doesn't exist", severity="warning", markup=False)
         assert all(call.kwargs.get("severity") != "information" for call in notify_mock.call_args_list)
         assert app.result == {"file_path": "/tmp/test.md"}
 

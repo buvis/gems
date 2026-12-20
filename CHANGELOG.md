@@ -23,12 +23,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **bim**: archive and undo require filesystem hard-link support; unsupported filesystems report an error and keep the source note.
 - **sysup**: a pipx or uv tool that fails to move to a new python is skipped with a warning for 7 days, then retried, instead of failing every run
 - **bim**: note ids are the UTC digits of the note `date`, so they no longer depend on the time zone (this reverses the local-time ids of 0.20.0), and a note without a frontmatter `date` reads its file-name digits as UTC; notes created in the same UTC second get seconds `60` to `99`, and `bim create` never waits for a free id
 - **sysup**: the bundled `brew` entry upgrades formulae and casks in separate steps, and only the cask step runs on the terminal for its sudo prompt; formula output now goes to the run log
 
 ### Fixed
 
+- **bim**: forced imports preserve unreadable inputs reached through hard links or case aliases, and skip destinations whose file identity cannot be checked.
+- **bim**: archive and undo batches report destination symlink loops and continue with other notes on Python 3.11 and 3.12.
+- **bim**: imports preserve sources already at their destination; forced imports preserve unreadable batch inputs and report destination symlink loops while continuing with other notes.
+- **bim**: `bim archive` on a note that is already in the archive, and `bim archive --undo` on a note that is already in the zettelkasten, now fails with an error and leaves the note in place. Before, both reported success and deleted the note. The web UI's archive action is covered too.
+- **bim**: preserve archive sources on destination collisions, publication failures and source replacement detected before removal; preserve changed destinations during rollback, and continue edit, archive and delete batches after file errors.
+- **bim**: preserve unreadable notes and report their read errors and TUI notifications without interpreting markup.
+- **bim**: reject malformed note front matter with a metadata error instead of silently treating it as missing.
 - **backup**: preserve bracketed text in step labels and messages.
 - **backup**: show tags in `--list` and the `[replaces existing]` notice in `--plan`, including when names or paths contain brackets.
 - **bim**: `bim serve` installed from PyPI serves its web UI again; the wheel had left out the built frontend

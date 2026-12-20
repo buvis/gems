@@ -39,7 +39,11 @@ class CommandFormatNote:
                 if not path.is_file():
                     warnings.append(f"{path} doesn't exist")
                     continue
-                zettel = reader.execute(str(path))
+                try:
+                    zettel = reader.execute(str(path))
+                except (OSError, ValueError) as exc:
+                    warnings.append(f"{path.name}: {exc}")
+                    continue
                 try:
                     formatted_content = printer.execute(zettel.get_data())
                 except ValueError as exc:
@@ -53,12 +57,20 @@ class CommandFormatNote:
                 warnings=warnings,
             )
 
+        return self._format_single(reader, printer, path_output)
+
+    def _format_single(
+        self, reader: ReadZettelUseCase, printer: PrintZettelUseCase, path_output: Path | None
+    ) -> CommandResult:
         path = self.params.paths[0]
         if not path.is_file():
             return CommandResult(success=False, error=f"{path} doesn't exist")
 
-        original_content = path.read_text(encoding="utf-8")
-        zettel = reader.execute(str(path))
+        try:
+            original_content = path.read_text(encoding="utf-8")
+            zettel = reader.execute(str(path))
+        except (OSError, ValueError) as exc:
+            return CommandResult(success=False, error=f"{path.name}: {exc}")
         try:
             formatted_content = printer.execute(zettel.get_data())
         except ValueError as exc:

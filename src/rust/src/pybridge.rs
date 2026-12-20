@@ -120,8 +120,11 @@ fn zettel_data_to_pydict(py: Python<'_>, data: &ZettelData) -> PyResult<Py<PyAny
 #[pyfunction]
 pub fn parse_file(py: Python<'_>, path: &str) -> PyResult<Py<PyAny>> {
     let file_path = Path::new(path);
-    let mut data = parser::parse_file_with_fallback(file_path, naive_timezone())
-        .map_err(pyo3::exceptions::PyIOError::new_err)?;
+    let mut data =
+        parser::parse_file_with_fallback(file_path, naive_timezone()).map_err(|e| match e {
+            parser::ParseError::Read(msg) => pyo3::exceptions::PyIOError::new_err(msg),
+            parser::ParseError::FrontMatter(msg) => pyo3::exceptions::PyValueError::new_err(msg),
+        })?;
 
     apply_pipeline(&mut data);
     zettel_data_to_pydict(py, &data)
