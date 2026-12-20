@@ -90,6 +90,12 @@ class TestDotGitServiceConstruction:
         assert "/home/user/dotfiles" in alias_cmd
         assert "${DOTFILES_ROOT}" not in alias_cmd
 
+    def test_alias_quotes_a_root_with_a_space(self, shell: MagicMock) -> None:
+        DotGitService(shell=shell, dotfiles_root="/home/u s/dots")
+
+        alias_cmd = shell.alias.call_args[0][1]
+        assert alias_cmd == "git --git-dir='/home/u s/dots/.buvis/' --work-tree='/home/u s/dots'"
+
     def test_alias_ignores_dotfiles_root_env_var(self, shell: MagicMock, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("DOTFILES_ROOT", "/should/not/be/used")
 
