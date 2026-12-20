@@ -314,16 +314,15 @@ of ``path_zettelkasten``. Extra keys appear when relevant: ``dry_run`` and
 ``content`` (the rendered note) on a dry run, ``trashed_source`` after an
 inbox file was moved, ``daily_log`` (status and entry of the daily-note log
 line), ``linked_contacts`` (the wikilinks added to the section texts and the
-body), ``archive`` (the
-article's archive path), ``resources`` (the project's resources folder path,
-after a real create), ``warnings`` (a list) when a template hook could not
-do all of its work (for example the ``path_projects`` root is missing), and
-``errors`` (a list) when the note was written but a follow-up step such as
-that move or the daily log failed. On failure the output is
-``{"error": "<message>"}`` and the exit code is 1. An error starting with
-``note saved at`` means the file exists: do not retry the create. The keys and their types
-are stable: later versions only add keys, so consumers must ignore unknown
-ones.
+body), ``archive`` (the article's archive path), ``resources`` (the
+project's resources folder path, after a real create), ``warnings`` (a list)
+when a template hook could not do all of its work (for example the
+``path_projects`` root is missing), and ``errors`` (a list) when the note was
+written but a follow-up step such as that move or the daily log failed. On
+failure the output is ``{"error": "<message>"}`` and the exit code is 1. An
+error starting with ``note saved at`` means the file exists: do not retry the
+create. The keys and their types are stable: later versions only add keys, so
+consumers must ignore unknown ones.
 
 ``id`` equals the UTC digits of the note's ``date``, so it does not depend on
 the machine's time zone. A second create in the same UTC second gets seconds

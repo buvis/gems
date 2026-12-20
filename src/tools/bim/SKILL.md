@@ -117,11 +117,10 @@ JSON has `errors`, the note exists but a follow-up step (moving the source to
   each person from `notes/contact/` in the section texts and the body:
   title, multi-word aliases and `Last, First`, case- and
   diacritic-insensitive, never inside code, links or URLs, never one-word
-  names or names two contacts share. The JSON
-  reports `daily_log` and `linked_contacts`; mention both to the user. Pass
-  `--no-link-contacts` for an exact copy that must stay verbatim and
-  `--no-daily-log` when the note should not appear in the daily log. When a
-  sender's full name is known but was not linked, write it in full in the body.
+  names or names two contacts share. The JSON reports `daily_log` and
+  `linked_contacts`; mention both to the user. Pass `--no-link-contacts` for
+  an exact copy that must stay verbatim and `--no-daily-log` when the note
+  should not appear in the daily log. When a sender's full name is known but was not linked, write it in full in the body.
 
 Articles (published prose to read and keep: a post, an announcement, a
 newsletter) are a pair: `-t article` archives the original (`--body-file` or
