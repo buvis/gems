@@ -122,7 +122,7 @@ def import_note(
     is_flag=True,
     flag_value=False,
     default=True,
-    help="Keep the body verbatim: do not wikilink known contacts",
+    help="Keep the body and section texts verbatim: do not wikilink known contacts",
 )
 @click.option("-l", "--list", "list_templates", is_flag=True, default=False, help="List available templates")
 @click.pass_context
@@ -199,11 +199,17 @@ def _parse_create_options(
     """Parse the repeated key=value options and read each --section file."""
     from bim.shared.edit_helpers import collect_pairs, split_pairs
 
-    sections = {
-        name: Path(file).expanduser().read_text(encoding="utf-8")
-        for name, file in split_pairs(section, "--section").items()
-    }
+    sections = {name: _read_section_file(file) for name, file in split_pairs(section, "--section").items()}
     return split_pairs(answer, "--answer"), collect_pairs(backmatter, "--backmatter"), sections
+
+
+def _read_section_file(file: str) -> str:
+    """Read one --section file as UTF-8; a bad home or encoding names the file."""
+    try:
+        return Path(file).expanduser().read_text(encoding="utf-8")
+    except (RuntimeError, UnicodeError) as exc:
+        msg = f"cannot read --section file {file}: {exc}"
+        raise ValueError(msg) from exc
 
 
 def _dispatch_create(

@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **bim**: a project note keeps the indentation of nested list items and code blocks; saving it no longer moves every line to the left margin
+- **bim**: `bim create --section` reports a file under an unknown home or in a wrong encoding as one error that names the file, instead of a traceback
 - **bim**: `edit`, `archive` and `delete` warn when a note cannot be saved or removed and continue the batch. Archive and undo preserve existing destination notes and roll back a new copy if source removal fails. The destination filesystem must support hard links.
 - **bim**: the serve `patch` action rejects an empty, multi-line or badly keyed backmatter value, as `bim edit` does, instead of writing it into the note
 - **bim**: `bim edit`, `bim archive`, `bim delete` and `bim show` skip a note they cannot read (for example one that is not UTF-8) with a warning and go on with the other notes, instead of stopping with a traceback after the earlier notes were already changed
