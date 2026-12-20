@@ -115,6 +115,14 @@ def git_service(shell: MagicMock) -> DotGitService:
     return svc
 
 
+@pytest.fixture
+def root_is_a_repository(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The fake dotfiles root holds a ``.buvis`` directory, so the constructor runs its self-heals."""
+    real_is_dir = Path.is_dir
+    monkeypatch.setattr(Path, "is_dir", lambda self: self == ROOT / ".buvis" or real_is_dir(self))
+
+
+@pytest.mark.usefixtures("root_is_a_repository")
 class TestFilterDriverSelfHeal:
     def test_writes_the_three_values_verbatim_when_clean_is_unset(self) -> None:
         _, shell = _service(_responder(reads={CLEAN_KEY: UNSET}))
@@ -170,6 +178,7 @@ class TestFilterDriverSelfHeal:
         assert _filter_config_calls(shell, "unset") == []
 
 
+@pytest.mark.usefixtures("root_is_a_repository")
 class TestFilterDriverSelfHealRollback:
     def test_stops_before_smudge_and_required_when_the_clean_write_fails(self) -> None:
         _, shell = _service(

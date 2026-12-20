@@ -34,6 +34,14 @@ def gitsecret_is_set_up(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(Path, "is_dir", lambda self: str(self) == "/home/user/dotfiles/.gitsecret" or real_is_dir(self))
 
 
+@pytest.fixture
+def fake_roots_are_repositories(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The fake dotfiles roots hold a ``.buvis`` directory, so the constructor runs its setup calls."""
+    real_is_dir = Path.is_dir
+    repositories = {"/home/user/dotfiles/.buvis", "/home/u s/dots/.buvis"}
+    monkeypatch.setattr(Path, "is_dir", lambda self: str(self) in repositories or real_is_dir(self))
+
+
 class TestRepoWithoutGitSecret:
     """git-secret installed, but this repo never set it up: its steps are skipped."""
 
@@ -112,6 +120,7 @@ class TestDotGitServiceConstruction:
 
         assert dict(os.environ) == before
 
+    @pytest.mark.usefixtures("fake_roots_are_repositories")
     def test_checks_fetch_refspec_first(self, shell: MagicMock) -> None:
         shell.exe.return_value = ("", "+refs/heads/*:refs/remotes/origin/*")
 
@@ -120,6 +129,7 @@ class TestDotGitServiceConstruction:
         first_cmd = shell.exe.call_args_list[0][0][0]
         assert "cfg config remote.origin.fetch" in first_cmd
 
+    @pytest.mark.usefixtures("fake_roots_are_repositories")
     def test_does_not_reset_fetch_refspec_when_already_configured(self, shell: MagicMock) -> None:
         shell.exe.return_value = ("", "+refs/heads/*:refs/remotes/origin/*")
 
@@ -127,6 +137,7 @@ class TestDotGitServiceConstruction:
 
         assert sum("remote.origin.fetch" in c[0][0] for c in shell.exe.call_args_list) == 1
 
+    @pytest.mark.usefixtures("fake_roots_are_repositories")
     def test_resets_fetch_refspec_when_check_errors(self, shell: MagicMock) -> None:
         shell.exe.return_value = ("fatal: not found", "")
 
@@ -134,6 +145,7 @@ class TestDotGitServiceConstruction:
 
         assert sum("remote.origin.fetch" in c[0][0] for c in shell.exe.call_args_list) == 2
 
+    @pytest.mark.usefixtures("fake_roots_are_repositories")
     def test_resets_fetch_refspec_when_check_returns_empty(self, shell: MagicMock) -> None:
         shell.exe.return_value = ("", "")
 
@@ -142,6 +154,7 @@ class TestDotGitServiceConstruction:
         assert sum("remote.origin.fetch" in c[0][0] for c in shell.exe.call_args_list) == 2
 
 
+@pytest.mark.usefixtures("fake_roots_are_repositories")
 class TestDotGitServiceHooksPathSelfHeal:
     def test_sets_hooks_path_to_dotfiles_hooks_dir_when_unset(self, shell: MagicMock) -> None:
         shell.exe.return_value = ("", "")

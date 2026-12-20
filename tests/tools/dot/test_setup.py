@@ -83,6 +83,14 @@ class TestCommandSetupCommands:
 
     def test_self_heal_runs_after_clone_and_before_checkout(self, tmp_path: Path, materialize: MagicMock) -> None:
         shell = scripted_shell()
+        scripted = shell.exe.side_effect
+
+        def exe_making_the_repository(command: str, cwd: Path | None = None) -> tuple[str, str]:
+            if command.startswith("git clone"):
+                (tmp_path / ".buvis").mkdir()
+            return scripted(command, cwd)
+
+        shell.exe.side_effect = exe_making_the_repository
 
         CommandSetup(shell, str(tmp_path), URL).execute()
 
