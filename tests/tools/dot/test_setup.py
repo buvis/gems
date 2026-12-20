@@ -14,14 +14,17 @@ MATERIALIZE_PATH = "dot.commands.setup.setup.CommandMaterialize"
 
 
 def scripted_shell(responses: dict[str, tuple[str, str]] | None = None) -> MagicMock:
-    """Build a shell whose exe() answers by command prefix, defaulting to success."""
+    """Build a shell whose exe() answers by command prefix, defaulting to success.
+
+    A successful ``git clone`` creates its target directory, as the real clone does.
+    """
     table = {"cfg rev-parse --abbrev-ref HEAD": ("", "master\n"), **(responses or {})}
 
     def exe(command: str, _cwd: Path | None = None) -> tuple[str, str]:
-        for prefix, reply in table.items():
-            if command.startswith(prefix):
-                return reply
-        return ("", "")
+        reply = next((r for prefix, r in table.items() if command.startswith(prefix)), ("", ""))
+        if command.startswith("git clone") and not reply[0]:
+            Path(shlex.split(command)[-1]).mkdir(parents=True)
+        return reply
 
     shell = MagicMock()
     shell.exe.side_effect = exe
@@ -83,14 +86,6 @@ class TestCommandSetupCommands:
 
     def test_self_heal_runs_after_clone_and_before_checkout(self, tmp_path: Path, materialize: MagicMock) -> None:
         shell = scripted_shell()
-        scripted = shell.exe.side_effect
-
-        def exe_making_the_repository(command: str, cwd: Path | None = None) -> tuple[str, str]:
-            if command.startswith("git clone"):
-                (tmp_path / ".buvis").mkdir()
-            return scripted(command, cwd)
-
-        shell.exe.side_effect = exe_making_the_repository
 
         CommandSetup(shell, str(tmp_path), URL).execute()
 
