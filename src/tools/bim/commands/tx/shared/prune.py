@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import os
 import re
+import subprocess
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass
@@ -43,8 +44,8 @@ __all__ = [
     "strip_target",
 ]
 
-_LINK = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]*)?\]\]")
-_BARE_ID = re.compile(r"(?<!\d)\d{14}(?!\d)")
+_LINK = re.compile(r"\[\[([^\[\]|\n]+)(?:\|[^\]]*)?\]\]")
+_BARE_ID = re.compile(r"(?<!\[\[)(?<!\d)\d{14}(?!\d)(?!\]\])")
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,6 +129,27 @@ class ReferenceIndex:
         return sorted(found)
 
 
+def _git(top: Path, *args: str) -> bytes | None:
+    """Return the stdout of a git command run in ``top``, or ``None`` when it fails."""
+    try:
+        done = subprocess.run(["git", "-C", str(top), *args], capture_output=True, check=False)
+    except OSError:
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+def _committed_texts(top: Path) -> list[tuple[str, str]]:
+    """Return the ``(path, text)`` of every ``*.md`` blob in HEAD and in the index."""
+    found: list[tuple[str, str]] = []
+    for spec, listing in (("HEAD:", ("ls-tree", "-r", "-z", "--name-only", "HEAD")), (":", ("ls-files", "-z"))):
+        names = _git(top, *listing)
+        for rel in (names or b"").decode().split("\0"):
+            blob = _git(top, "show", f"{spec}{rel}") if rel.endswith(".md") else None
+            if blob is not None:
+                found.append((rel, blob.decode(errors="replace")))
+    return found
+
+
 def build_reference_index(top: Path, paths: TiromexPaths) -> ReferenceIndex:
     """Scan every ``*.md`` file under ``top`` except ``.git`` and the folder's concept and index notes."""
     top = top.resolve()
@@ -170,6 +192,22 @@ def build_reference_index(top: Path, paths: TiromexPaths) -> ReferenceIndex:
 def external_inbound(top: Path, paths: TiromexPaths, target: str) -> list[str]:
     """Rescan the work-tree and return the sorted files outside the graph that reference ``target``."""
     return build_reference_index(top, paths).external_inbound(target)
+
+
+def _outside_references(top: Path, paths: TiromexPaths, target: str) -> list[str]:
+    """Return sorted files referencing ``target`` in the work-tree, HEAD or the index (graph notes excluded)."""
+    top = top.resolve()
+    found = set(external_inbound(top, paths, target))
+    skipped = {
+        snapshot.file.relative_to(top).as_posix()
+        for snapshot in TxGraph.build(paths).all_notes.values()
+        if snapshot.note.kind in (NoteKind.CONCEPT, NoteKind.INDEX)
+    }
+    keys = _target_keys(paths, target)
+    for rel, text in _committed_texts(top):
+        if rel not in skipped and keys & _reference_keys(text, rel):
+            found.add(rel)
+    return sorted(found)
 
 
 def _targets(doubt: object, target: str) -> bool:
@@ -236,10 +274,8 @@ def _recheck(top: Path, paths: TiromexPaths, target: str, candidates: list[Prune
     skip = _eligible(target, candidates)
     if skip is not None:
         return skip
-    outside = external_inbound(top, paths, target)
-    if outside:
-        return f"{target} is referenced by {', '.join(outside)}"
-    return None
+    outside = _outside_references(top, paths, target)
+    return f"{target} is referenced by {', '.join(outside)}" if outside else None
 
 
 def _plan(top: Path, paths: TiromexPaths, graph: TxGraph, target: str) -> WriteSet | str:
@@ -277,6 +313,9 @@ def prune(
         graph = TxGraph.build(paths)
         candidates = find_candidates(graph, window_days=window_days, now=now)
         skip = _eligible(target, candidates)
+    if skip is None:
+        outside = _outside_references(top, paths, target)
+        skip = f"{target} is referenced by {', '.join(outside)}" if outside else None
     planned = skip or _plan(top, paths, graph, target)
     if isinstance(planned, str):
         return PruneOutcome(path=target, sha=None, skipped=planned)
