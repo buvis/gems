@@ -4,7 +4,7 @@ model_tier_rationale: docs-only change, one exact sentence appended to one CHANG
 ---
 # `bim serve` under `nohup` no longer stops on SIGHUP, and the changelog does not say so
 
-Source: agoge run 2026-11-23, finding 17 of 21 (LOW, confirmed, lane wendy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md`.
+Source: agoge run 2026-11-23, finding 17 of 21 (LOW, confirmed, lane wendy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md` (link-ok: the report was not kept; it was never committed).
 
 ## Problem
 
@@ -14,7 +14,7 @@ If unchanged, someone who stopped a nohup'd server with SIGHUP finds it still ru
 
 ## Solution
 
-Extend the existing `bim serve` SIGHUP entry in `CHANGELOG.md`, under `## [Unreleased]`, `### Fixed`. Do not add a new entry. Do not change code.
+Extend the existing `bim serve` SIGHUP entry in `CHANGELOG.md`, under `## [0.21.0]`, `### Fixed`. Do not add a new entry. Do not change code.
 
 The entry's current text:
 
@@ -37,7 +37,7 @@ The entry's new text:
 ## Requirements
 
 ### Must have
-- The `bim serve` SIGHUP entry in `CHANGELOG.md` `[Unreleased]` ends with the new sentence.
+- The `bim serve` SIGHUP entry in `CHANGELOG.md` `[0.21.0]` ends with the new sentence.
 - The entry stays one line. No second `bim serve` SIGHUP entry is added.
 - The CHANGELOG edit is the change itself. No other CHANGELOG line.
 

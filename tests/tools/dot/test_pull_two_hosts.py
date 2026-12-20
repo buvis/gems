@@ -10,15 +10,80 @@ These tests create a realistic two-host scenario:
 from __future__ import annotations
 
 from pathlib import Path
+from unittest.mock import MagicMock
 
 from buvis.pybase.adapters.shell.shell import ShellAdapter
+from buvis.pybase.result import CommandResult
 from dot.commands.pull.pull import CommandPull
-from dot.hostlinks.rescue import Resolution
+from dot.hostlinks.manifest import HostLink
+from dot.hostlinks.rescue import RescuePlan, Resolution
 
 from tests.tools.dot.conftest import _disable_git_secret, _git, _run
 
 
 class TestTwoHostLocalizeAndPull:
+    def test_failed_pull_restores_existing_relative_link(self, tmp_path: Path) -> None:
+        target = tmp_path / "settings"
+        target.symlink_to("local-settings")
+        git_service = MagicMock()
+        git_service.pull.return_value = CommandResult(success=False, error="pull failed")
+        plan = RescuePlan(links=[HostLink("settings", "local-settings")])
+
+        result = CommandPull(ShellAdapter(suppress_logging=True), str(tmp_path), git_service=git_service).execute(plan)
+
+        assert not result.success
+        assert result.error == "pull failed"
+        assert target.is_symlink()
+        assert target.readlink() == Path("local-settings")
+
+    def test_pull_does_not_replace_link_that_appears_during_pull(self, tmp_path: Path) -> None:
+        target = tmp_path / "settings"
+        target.symlink_to("original")
+        git_service = MagicMock()
+
+        def pull(**_kwargs: object) -> CommandResult:
+            target.symlink_to("other")
+            return CommandResult(success=True)
+
+        git_service.pull.side_effect = pull
+        plan = RescuePlan(links=[HostLink("settings", "original")])
+        result = CommandPull(ShellAdapter(suppress_logging=True), str(tmp_path), git_service=git_service).execute(plan)
+
+        assert not result.success
+        assert "could not restore link" in result.error
+        assert target.readlink() == Path("other")
+        # Python 3.11 glob skips a dangling symlink as its last component, so list the directories.
+        backups = [directory / "link" for directory in tmp_path.glob(".dot-link-*")]
+        assert len(backups) == 1
+        assert backups[0].is_symlink()
+        assert backups[0].readlink() == Path("original")
+
+    def test_pull_preserves_existing_host_link_and_its_contents(self, two_host_setup: tuple[Path, Path, Path]) -> None:
+        _origin, host_a, host_b = two_host_setup
+        from dot.commands.localize.localize import CommandLocalize
+
+        source = host_b / ".local/.zshrc"
+        source.parent.mkdir()
+        source.write_text("machine-specific settings")
+        target = host_b / ".zshrc"
+        target.unlink()
+        target.symlink_to(source)
+
+        assert CommandLocalize(ShellAdapter(suppress_logging=True), str(host_a), ".zshrc").execute().success
+        git_a = _git(host_a / ".buvis", host_a)
+        _run([*git_a, "commit", "-m", "Localize .zshrc"])
+        _run([*git_a, "push"])
+
+        shell_b = ShellAdapter(suppress_logging=True)
+        _disable_git_secret(shell_b)
+        result = CommandPull(shell_b, str(host_b)).execute()
+
+        assert result.success, result.error
+        assert target.is_symlink()
+        assert target.readlink() == source
+        assert source.read_text() == "machine-specific settings"
+        assert not any("reset to HEAD" in warning for warning in result.warnings)
+
     def test_two_host_localize_then_pull_rescues(self, two_host_setup: tuple[Path, Path, Path]) -> None:
         """A localizes tracked file, pushes; B has tracked copy, pulls -> B's bytes rescued.
 

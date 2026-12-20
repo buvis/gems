@@ -45,7 +45,9 @@ def _join(*parts: str) -> str:
     return "; ".join(part for part in parts if part)
 
 
-def _entry_result(name: str, failures: list[StepResult], error_count: int, skip_note: str) -> StepResult:
+def _entry_result(
+    name: str, failures: list[StepResult], error_count: int, skip_note: str, ran: bool = False
+) -> StepResult:
     """One final result for a run entry; a failure or warning outranks a skip,
     and the skip note rides along in its message."""
     if failures:
@@ -55,7 +57,8 @@ def _entry_result(name: str, failures: list[StepResult], error_count: int, skip_
         message = _join(f"{name}: {error_count} error line(s), see log", skip_note)
         return StepResult(name, success=True, message=message, status="warned", command=name)
     if skip_note:
-        return StepResult(name, success=True, message=skip_note, status="skipped", command=name)
+        message = _join(f"{name}: other steps ran" if ran else "", skip_note)
+        return StepResult(name, success=True, message=message, status="skipped", command=name)
     return StepResult(name, success=True, command=name)
 
 
@@ -359,7 +362,7 @@ class Runner:
                 console.failure(line)
             if len(errors) > _MAX_PRINTED_ERRORS:
                 console.failure(f"+{len(errors) - _MAX_PRINTED_ERRORS} more, see log")
-        yield _entry_result(name, failures, error_count, skip_note)
+        yield _entry_result(name, failures, error_count, skip_note, ran=len(blocked) < len(steps))
 
     def _run_argv(self: Runner, name: str, step: RunStep, command: SysupCommand) -> _ArgvOutcome:
         binary = step.argv[0]

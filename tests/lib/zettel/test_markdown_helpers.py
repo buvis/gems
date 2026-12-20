@@ -87,6 +87,21 @@ class TestExtractReference:
         assert remaining.rstrip() == remaining
         assert "link" not in remaining
 
+    def test_non_list_reference_raises(self):
+        content = "## Content\n\nBody.\n\n---\nsource: https://example.com"
+        with pytest.raises(ValueError, match="Failed to parse reference: expected a list, got dict"):
+            extract_reference(content)
+
+    def test_non_mapping_item_raises(self):
+        content = "## Content\n\nBody.\n\n---\n- plain text item"
+        with pytest.raises(ValueError, match="Failed to parse reference: expected a mapping, got str"):
+            extract_reference(content)
+
+    def test_non_string_key_raises(self):
+        content = "## Content\n\nBody.\n\n---\n- 1: x"
+        with pytest.raises(ValueError, match="Failed to parse reference: expected a string key, got int"):
+            extract_reference(content)
+
 
 class TestNormalizeDictKeys:
     def test_converts_keys(self):

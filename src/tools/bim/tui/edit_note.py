@@ -121,7 +121,10 @@ class EditNoteApp(App[None]):
         data = copy.deepcopy(self._zettel_data)
         changes = _gather_changes(self.query_one, self._original)
         data.metadata.update(changes)
-        preview.update(PrintZettelUseCase(get_formatter()).execute(data))
+        try:
+            preview.update(PrintZettelUseCase(get_formatter()).execute(data))
+        except ValueError as exc:
+            preview.update(str(exc))
 
     @on(Button.Pressed, "#save-btn")
     def _save(self) -> None:
@@ -184,7 +187,10 @@ class EditScreen(ModalScreen[dict[str, Any] | None]):
         data = copy.deepcopy(self._zettel_data)
         changes = _gather_changes(self.query_one, self._original)
         data.metadata.update(changes)
-        preview.update(PrintZettelUseCase(get_formatter()).execute(data))
+        try:
+            preview.update(PrintZettelUseCase(get_formatter()).execute(data))
+        except ValueError as exc:
+            preview.update(str(exc))
 
     @on(Button.Pressed, "#save-btn")
     def _save(self) -> None:

@@ -5,7 +5,7 @@ model_tier_rationale: Two log points with exact record text, logger names and la
 ---
 # `--debug` prints library noise or nothing; the tools themselves log nothing
 
-Source: agoge run 2026-11-23, finding 18 of 21 (LOW, verified, lane wendy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md`.
+Source: agoge run 2026-11-23, finding 18 of 21 (LOW, verified, lane wendy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md` (link-ok: the report was not kept; it was never committed).
 
 ## Problem
 

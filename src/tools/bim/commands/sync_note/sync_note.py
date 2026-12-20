@@ -93,6 +93,11 @@ class CommandSyncNote:
         if current_us == ignore_flag:
             return [], ["Project is set to ignore Jira"], 0
 
+        try:
+            PrintZettelUseCase(self.formatter).execute(project.get_data())  # pre-flight; result discarded
+        except ValueError as exc:  # a date the configured zone cannot show: stop before Jira
+            return [], [f"{path.name}: {exc}"], 0
+
         if current_us:
             warning, message, count = self._update_existing_issue(current_us, project, target)
             messages = [message] if message else []

@@ -1,3 +1,146 @@
+# Assumptions ledger: PRD 00248 bim-date-range-remaining-surfaces
+
+## Open items for the PRD review (recorded 2026-12-10, build session)
+
+Each needs a disposition in the review: fix, backlog PRD (follow-ups gate ship), or reject.
+
+**Closed 2026-12-10 (review cycle 1).** Each item has a disposition in `docs/dev/project-management/reviews/00248-bim-date-range-remaining-surfaces-v1-review-1.md`, section "Build open items". Items 1 and 8 (the cancel tests) are fixed. The others are rejected or accepted with a reason. No backlog PRD was made. One question stays with the owner: the exit status 0 of a failed `-Q`/`-q` selection (item 4).
+
+- Out of scope, real bug: `resolve_query_paths` does not catch `FileNotFoundError` from `resolve_query_file` (`src/tools/bim/shared/query_paths.py:50`), so `bim show -Q missing-query` prints a traceback (design Review log).
+- Observation: an imported note dated `9999-12-31T22:59:59+00:00` gets the file name `99991231225959.md`, the UTC wall clock, not Prague local time (task 5 Tess). Likely intended under the UTC-ids branch; confirm.
+- Design decision to confirm: every guard catches any `ValueError` from the format/query call, not only the date-range one (C0); an unrelated query `ValueError` shows its own text.
+- Design question: `-Q`/`-q` range error exits 0 after `console.failure`, while an invalid query uses `panic` (design Review log).
+- Design note: `console.failure`/`console.warning` interpret Rich markup; `f"{path.name}: {exc}"` could carry `[` (PRD 00216 territory).
+- Test cleanups (Pat LOW, tasks 1, 2, 7): `_LATE`/`_NEAR`/`_PRAGUE_RANGE_MESSAGE`/`_note` repeated across test files; `_write_dated_note` in test_format_note and test_import_note; the dense `[ValueError(...), probe][-count:]` at test_format_note.py:328; `_execute_failing_for`/`_preview_text` in both TUI test files.
+- Code duplication (Pat LOW, task 7): the preview guard sits in both `EditNoteApp._update_preview` and `EditScreen._update_preview` (the classes were already full duplicates; the design pins a guard per method).
+- Pre-existing, out of scope: `test_cancel_exits` in tests/tools/bim/tui/test_edit_note.py and test_create_note.py has no assertion; Pyright flags `console.info` at `src/tools/bim/shared/query_presentation.py:180`.
+
+## 1: Guard CommandShowNote and CommandArchiveNote against the date-range ValueError
+
+- Tess: show output includes the note title, so a title string identifies which note was shown.
+- Tess: single-failure warnings follow path order.
+- Tess: an `OSError` or `KeyboardInterrupt` from save happens before the source is deleted, so the source bytes stay.
+- Tess: the formatter method is `format`, as in the existing show tests.
+- Tess (strengthen): `DATE_RANGE` stays unchanged (four other test files use it); the Tokyo case lives in a new `DATE_RANGE_THREE_ZONES`.
+- Tess (strengthen): the Tokyo near-miss value 9999-12-31T14:00Z (23:00 in Tokyo) is her choice.
+- Tess (strengthen): the undo test creates `tmp_path/zettelkasten` before the run; undo does not create it.
+- Tess (strengthen): the delete-escape test does not assert an empty archive folder, because save already wrote the archive copy before delete raises; the contract is silent on that copy.
+- Ivan: none.
+
+## 2: Guard CommandFormatNote and CommandImportNote against the date-range ValueError
+
+- Tess: import messages for one path come "Imported ..." first, then "Removed ...", joined with a newline (current behavior).
+- Tess: the imported note's output file name is not pinned; tests read it from the zettelkasten directory.
+- Tess: a failed single-path format result specifies only `success` and `error`.
+- Tess: the multi-path good file is compared with the single-path `output` of an identical copy.
+- Tess (strengthen): the `UnicodeEncodeError` write case covers only multi-path format; single-path `path_output` already maps it to a failed result.
+- Tess (strengthen): a loader `ValueError` in a multi-path run leaves on the first note.
+- Tess (strengthen): APFS `st_mtime_ns` resolution is fine enough to show an in-place rewrite.
+- Ivan: none.
+- Orchestrator: moved the single-path `path_output` write into module helper `_write_output` so `execute` stays within ruff PLR0911 (6 returns).
+
+## 3: Add the date-range Jira pre-flight to CommandSyncNote
+
+- Tess: a real project note keeps `us` in the back-matter reference list (`- us:: <link>`), not front matter (checked with a real load; the dispatch had it wrong).
+- Tess: the multi-path test takes the missing-path warning and the success message from a baseline run instead of hard-coding them.
+- Tess: the ignored-project warning is exactly `Project is set to ignore Jira`, with no path prefix.
+- Tess: no test asserts how the adapter is constructed; the zone switch and the path name in the warning cover plumbing.
+- Tess (strengthen): `get_naive_timezone()` returns a `ZoneInfo`; tests compare `.key`.
+- Tess (strengthen): the pre-flight never calls `atomic_write_text`, so patching it in the module tests only the real note write.
+- Tess (strengthen): `atomic_write_text` leaves no temp file, so an exact directory listing is safe.
+- Ivan: none. The create path now formats the note twice (pre-flight and write), as the design asks.
+
+## 4: Prove the serve format, archive and import actions answer 422 for an out-of-range note
+
+- Ivan: the `minimal_zettel` note id never yields the file name `inbox-note.md`, so import's 422 is the date error, not "already exists" (the message assertion guards this).
+- Ivan: "error contains the expected text" is a substring check, as the brief said.
+- Orchestrator: replaced an `exists() or empty` hedge with `glob("*") == []` after the tautology detector flagged it.
+
+## 5: Guard interactive_import and _suggest_tags against the date-range ValueError
+
+- Tess: near-miss and other-zone imports assert success with `assert_any_call`, because a True remove answer adds a second `success` ("... was removed").
+- Tess: added the load-`ValueError` propagation test (C0, load stays outside the guard) and `OSError`/`KeyboardInterrupt`/`KeyError`/`AttributeError`/`ZeroDivisionError` propagation cases.
+- Tess: on the second-format error path, console output before the guard (side-by-side, tag prompts) is legitimate; "only one `console.failure`" applies after the last tag prompt.
+- Tess: the test derives the expected id and formatted text with the real `ReadZettelUseCase(get_repo())` and `PrintZettelUseCase(get_formatter())`.
+- Tess (observation, not asserted): the near-miss import `9999-12-31T22:59:59+00:00` writes `99991231225959.md`, the UTC wall clock, not Prague local time. Recorded for the PRD review.
+- Ivan: none.
+
+## 6: Guard resolve_query_paths and _finish_refresh against the date-range ValueError
+
+- Tess: the `get_repo` check computes the expected `extensions` from `parse_query_string(QUERY)` at run time.
+- Tess: C0 "the try body is exactly the query call" means the refresh error is caught inside the status block, so the test asserts the status context manager exits with `(None, None, None)`.
+- Tess: an empty refresh summary is whitespace-only stdout (`b"  \n"`).
+- Tess (strengthen): any `ValueError` raised by the query call is caught by design (C0), so an unrelated query `ValueError` is reported with its own text rather than propagating; a `ValueError` from `get_repo` or a `UnicodeDecodeError` from stdout decoding is outside the guard and propagates.
+- Ivan: none.
+- Orchestrator: applied Pat's LOW (redundant `stale = False` branch) as a follow-up refactor commit.
+- Noted, out of scope: Pyright flags `console.info` at `query_presentation.py:180` (pre-existing, not touched by this PRD).
+
+## 7: Guard the edit and create TUI previews against the date-range ValueError
+
+- Tess: Textual 8.2.8 `Static` has `.content` but no `.renderable`; tests read preview text with `str(static.render())`.
+- Tess: `run_test` re-raises the app's exception on exit, which the propagate tests rely on.
+- Tess: the existing edit tests patch `bim.tui.edit_note.get_repo`, not `_load_zettel` as the dispatch said; the new tests patch neither.
+- Tess: in the create test, `build_data` is stubbed to echo the typed title, and the real `Zettel`/`ZettelFactory.create` path runs.
+- Tess (strengthen): the edit and screen propagate tests use the same four error types as the create test; form checks also cover the processed/publish checkboxes and ancestor-aware `is_disabled`; save-click tests patch `bim.dependencies.get_repo`.
+- Orchestrator: Devon's eighth exploit (a deferred exit timer) was not tested; nothing realistic adds one.
+- Ivan: none.
+- Pat LOW, deferred to the PRD review: the preview guard is duplicated in `EditNoteApp` and `EditScreen` (the two classes were already full duplicates; the design pins a guard per method), and `_execute_failing_for`/`_preview_text` are duplicated across the two TUI test files.
+- Noted, out of scope: the pre-existing `test_cancel_exits` tests in both TUI test files have no assertion (tautology detector).
+
+## 8: Document the date-range error surfaces in bim.rst and finalize the CHANGELOG entry
+
+- Orchestrator (docs-only, written in-session): the "Dates and ids" paragraph names show, format, archive, import and sync (note unchanged; sync stops before Jira), `-Q`/`-q` and the query refresh, the TUI previews, and the web UI actions (HTTP 422). The existing `**bim**:` CHANGELOG line gained the web UI actions; no second line.
+- Exit gate: full suite PASS 10553 FAIL 0 SKIP 17 EXIT 0 at 582e54f0 (`autopilot verify`, isolated env runner); mypy clean on 599 files; pre-commit clean over 4624b935..HEAD.
+
+# Assumptions ledger: PRD 00247 bim-date-range-errors
+
+## 1: Report zone conversion overflow as a contextual ValueError in to_naive_timezone
+
+- Tess: near-miss instants just inside the range give the same result as stdlib `astimezone(ZoneInfo(zone))` (follows from "successful return value unchanged").
+- Tess: in the CalendarDate guard, `calendar_date` is built after setting each zone, so the input is local midnight in that zone.
+- Tess: the `{zone IANA name}` in the message equals the name passed to `set_naive_timezone`.
+- Tess (strengthen): a chained `OverflowError` that the module itself raised has a non-None `__traceback__`.
+- Tess (strengthen): `prague_day` is made before `set_naive_timezone("UTC")` and relies on the conftest autouse reset to Europe/Prague.
+- Ivan: none.
+
+## 2: Map the date-range ValueError to a failed CommandResult in bim query and HTTP 422 in serve reads
+
+- Tess: the serve query regression also covers the ad-hoc route (`/api/queries/_adhoc`), because `exec_adhoc` must also answer 422.
+- Tess: created `tests/tools/bim/date_range_cases.py` (shared cases) and moved the query test to `tests/tools/bim/test_query_date_range.py` to keep `test_query.py` under 800 lines.
+- Tess: near misses are Prague 9999-12-31T22:00Z and Chicago 0001-01-01T12:00Z; each boundary instant is in range in the other zone.
+- Tess: the real-use-case source uses `QuerySpec(source=QuerySource(directory=None))` so the route fills the vault default, with `get_evaluator` patched to `python_eval`.
+- Tess (strengthen): `CommandResult.warnings` exists and is falsy on a failed result; use-case rows may come back in any order, so rows are compared by title.
+- Ivan: none.
+
+## 3: Keep note bytes on an out-of-range save and report the error from CommandEditNote
+
+- Tess: `output` lists each updated note by `path.name`; only membership is asserted.
+- Tess: a one-path failure leaves `warnings` exactly `[f"{path.name}: {msg}"]`.
+- Tess (strengthen): the join test compares warnings with `sorted()` (order unpinned) but requires `error == "\n".join(warnings)` exactly.
+- Tess (strengthen): a failed result keeps default `output` and `metadata` (asserted falsy, no truthy `updated_count`).
+- Tess (strengthen): propagation tests patch `MarkdownZettelRepository` methods with `patch.object`.
+- Ivan: none.
+
+## 4: Document the configured-zone date-range error in bim.rst and CHANGELOG
+
+- Ivan: zone names written as RST literals, like the other literals in the section.
+- Orchestrator: the CHANGELOG entry landed with task 1's fix commit (9f0719cd) so every `fix` commit carried it; task 4 only added the docs paragraph.
+
+# Assumptions ledger (00246-bim-primary-note-data-variable-in-zone-v1)
+
+## 1: Zone the primary note `data` expression variable
+
+Tess:
+- `note.get_data()` returns the same object on every call; the identity asserts depend on it.
+- `_deadline_note(..., title=..., id=...)` lets the extra arguments override the title and id.
+- The `expr: data` column returns the evaluated variable object without further conversion.
+- "Lookup match expression" means the primary note's `data` used inside `lookups[].match`.
+- The "one day earlier" negatives are `instant - 1 day`; their zone day differs from the instant's in both zones.
+
+Ivan:
+- The one-line comprehension in `_zoned_variables` fits the ruff line length (ruff format wrapped it; pre-commit passed).
+- Docs lines 667-669 needed no edit because they already describe lookup notes consistently.
+
 # Assumptions ledger: PRD 00237 (bim empty-path test gaps)
 
 ## 3: Add test_empty_path_in_yaml_stops_bim_before_the_command_runs

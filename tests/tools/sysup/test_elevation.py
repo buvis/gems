@@ -171,6 +171,7 @@ class TestMixedPlan:
         assert _spawned(spawn) == ["brew update", "brew upgrade --formula", "brew cleanup", "mise upgrade"]
         brew, mise = results
         assert brew.status == "skipped"
+        assert "other steps ran" in brew.message
         assert _CASKS in brew.message
         assert mise.status == "ok"
 

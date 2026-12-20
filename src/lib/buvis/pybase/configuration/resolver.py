@@ -347,6 +347,11 @@ class ConfigResolver:
                 overlaid = _overlay_env_leaves(value, base[key], paths)
                 if overlaid is not None:
                     merged[key] = overlaid
+                else:
+                    # Names only: the variable values may hold secrets.
+                    logger.warning(
+                        "environment sets keys of %r that the settings model lacks; YAML values for it ignored", key
+                    )
         if cli_overrides:
             for key, value in cli_overrides.items():
                 if value is not None:
@@ -357,8 +362,10 @@ class ConfigResolver:
         # under the data, which brings back a lowercased twin of a YAML key
         # (`eur` beside `EUR`). `base` already holds every source, so validate
         # through the plain model initializer, which reads no source.
+        # BaseModel.__init__ validates by alias, so key the data by alias.
+        by_alias = {name: field.alias or name for name, field in settings_class.model_fields.items()}
         final = settings_class.__new__(settings_class)
-        BaseModel.__init__(final, **(base | merged))
+        BaseModel.__init__(final, **{by_alias.get(k, k): v for k, v in (base | merged).items()})
         return final
 
     def _track_sources(

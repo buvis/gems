@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from buvis.pybase.zettel.domain.templates import Hook, Question
 from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
+from buvis.pybase.zettel.naive_timezone import to_naive_timezone
 
 
 class ProjectTemplate:
@@ -25,7 +26,7 @@ class ProjectTemplate:
         ]
 
     def build_data(self, answers: dict[str, Any]) -> ZettelData:
-        now = datetime.now().astimezone().replace(microsecond=0)
+        now = to_naive_timezone(datetime.now(timezone.utc)).replace(microsecond=0)
         title = answers.get("title", "")
         data = ZettelData()
         data.metadata["type"] = "project"

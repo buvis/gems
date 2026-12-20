@@ -9,7 +9,7 @@ use crate::migration;
 use crate::parser;
 use crate::scanner;
 use crate::scanner::MetaFilterValue;
-use crate::types::{YamlValue, ZettelData};
+use crate::types::{naive_timezone, YamlValue, ZettelData};
 
 /// Convert YamlValue to a Python object.
 fn yaml_value_to_py(py: Python<'_>, val: &YamlValue) -> PyResult<Py<PyAny>> {
@@ -34,24 +34,43 @@ fn yaml_value_to_py(py: Python<'_>, val: &YamlValue) -> PyResult<Py<PyAny>> {
             Ok(dict.into_any().unbind())
         }
         YamlValue::DateTime(dt) => {
-            let utc_dt = dt.with_timezone(&chrono::Utc);
-            let datetime_mod = py.import("datetime")?;
-            let tz_class = datetime_mod.getattr("timezone")?;
-            let utc_tz: Bound<'_, PyTzInfo> = tz_class.getattr("utc")?.cast_into()?;
-            let py_dt = PyDateTime::new(
-                py,
-                utc_dt.year(),
-                utc_dt.month() as u8,
-                utc_dt.day() as u8,
-                utc_dt.hour() as u8,
-                utc_dt.minute() as u8,
-                utc_dt.second() as u8,
-                0,
-                Some(&utc_tz),
-            )?;
+            let (y, mo, d, h, mi, s, us, tz) = utc_fields(py, dt)?;
+            let py_dt = PyDateTime::new(py, y, mo, d, h, mi, s, us, Some(&tz))?;
             Ok(py_dt.into_any().unbind())
         }
+        YamlValue::CalendarDate(dt) => {
+            let py_dt = py
+                .import("buvis.pybase.zettel.naive_timezone")?
+                .getattr("CalendarDate")?
+                .call1(utc_fields(py, dt)?)?;
+            Ok(py_dt.unbind())
+        }
     }
+}
+
+type UtcFields<'py> = (i32, u8, u8, u8, u8, u8, u32, Bound<'py, PyTzInfo>);
+
+/// UTC wall-clock fields (microsecond 0) of `dt` plus Python's `timezone.utc`.
+fn utc_fields<'py>(
+    py: Python<'py>,
+    dt: &chrono::DateTime<chrono::FixedOffset>,
+) -> PyResult<UtcFields<'py>> {
+    let u = dt.with_timezone(&chrono::Utc);
+    let tz = py
+        .import("datetime")?
+        .getattr("timezone")?
+        .getattr("utc")?
+        .cast_into()?;
+    Ok((
+        u.year(),
+        u.month() as u8,
+        u.day() as u8,
+        u.hour() as u8,
+        u.minute() as u8,
+        u.second() as u8,
+        0,
+        tz,
+    ))
 }
 
 /// Convert IndexMap<String, YamlValue> to Python dict (preserves insertion order).
@@ -101,7 +120,7 @@ fn zettel_data_to_pydict(py: Python<'_>, data: &ZettelData) -> PyResult<Py<PyAny
 #[pyfunction]
 pub fn parse_file(py: Python<'_>, path: &str) -> PyResult<Py<PyAny>> {
     let file_path = Path::new(path);
-    let mut data = parser::parse_file_with_fallback(file_path)
+    let mut data = parser::parse_file_with_fallback(file_path, naive_timezone())
         .map_err(pyo3::exceptions::PyIOError::new_err)?;
 
     apply_pipeline(&mut data);
@@ -251,6 +270,13 @@ pub fn refresh_cache(
     let exts = extensions.unwrap_or_else(|| vec!["md".to_string()]);
     scanner::refresh_cache(directory, &exts, cache_path)
         .map_err(pyo3::exceptions::PyRuntimeError::new_err)
+}
+
+/// Set the IANA zone used to read naive (offset-less) dates.
+/// Raises ValueError for an unknown zone name.
+#[pyfunction]
+pub fn set_naive_timezone(name: &str) -> PyResult<()> {
+    crate::types::set_naive_timezone(name).map_err(pyo3::exceptions::PyValueError::new_err)
 }
 
 /// Apply the full zettel processing pipeline.

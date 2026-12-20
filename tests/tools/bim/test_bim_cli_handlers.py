@@ -583,6 +583,14 @@ class TestResolvePathsBranches:
             assert result.exit_code == 1
             mock_console.failure.assert_called_once_with("Provide paths or -Q/-q, not both")
 
+    def test_unknown_query_name_reports_the_searched_paths_instead_of_raising(self, runner: CliRunner) -> None:
+        with patch("bim.shared.query_paths.console") as mock_console:
+            result = runner.invoke(cli, ["show", "-Q", "no-such-query-00248"])
+
+        assert result.exception is None
+        (message,) = mock_console.panic.call_args.args
+        assert message.startswith("Query 'no-such-query-00248' not found. Searched:")
+
 
 class TestEditFailureExit:
     def test_failed_result_exits_one(self, runner: CliRunner, tmp_path: Path) -> None:

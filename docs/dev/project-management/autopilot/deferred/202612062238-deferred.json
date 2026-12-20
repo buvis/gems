@@ -1,0 +1,25 @@
+{
+  "batch_id": "202612062238",
+  "items": [
+    {
+      "type": "deferred_decision",
+      "cycle": 1,
+      "severity": "\ud83d\udfe1",
+      "issue": "The residual leaks are recorded only in the design doc, not in a backlog PRD. Outside this fix, a boundary date still raises a traceback or HTTP 500 in the edit TUI preview, in show/format/archive/import and their serve /actions/* routes, and in the -Q/-q path selection and query TUI refresh. Create that PRD before the branch ships",
+      "file": "docs/dev/project-management/designs/00247-bim-date-range-errors-v1-design.md",
+      "action": "deferred",
+      "reason": "deferred by review-close; owned by backlog PRD 00248-bim-date-range-remaining-surfaces-v1.md (master)",
+      "prd": "00247-bim-date-range-errors-v1.md"
+    },
+    {
+      "type": "deferred_decision",
+      "cycle": 1,
+      "severity": "\u26aa",
+      "issue": "Other to_naive_timezone callers outside the spec scope now raise ValueError instead of OverflowError and remain unmapped: create_note.py:111 and create_note.py:134",
+      "file": "src/tools/bim/commands/create_note/create_note.py",
+      "action": "deferred",
+      "reason": "deferred by review-close; PRD 00248 scope notes CommandCreateNote.execute already turns every exception into a failed CommandResult; the CreateNoteApp preview is in 00248",
+      "prd": "00247-bim-date-range-errors-v1.md"
+    }
+  ]
+}

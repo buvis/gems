@@ -8,7 +8,15 @@ from bim.cli import cli
 from bim.commands.edit_note.edit_note import CommandEditNote
 from bim.params.edit_note import EditNoteParams
 from buvis.pybase.result import CommandResult
+from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.markdown_zettel_repository import (
+    MarkdownZettelRepository,
+)
+from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 from click.testing import CliRunner
+
+from tests.tools.bim.date_range_cases import with_date
+
+_PRAGUE_RANGE_MESSAGE = "date 9999-12-31T23:59:59+00:00 is outside the calendar range of time zone Europe/Prague"
 
 
 @pytest.fixture
@@ -59,6 +67,120 @@ class TestCommandEditNote:
 
         assert result.success is False
         assert f"{missing} doesn't exist" in result.warnings
+
+    @pytest.mark.parametrize(
+        ("date", "zone", "message"),
+        [
+            ("9999-12-31T23:59:59+00:00", "Europe/Prague", _PRAGUE_RANGE_MESSAGE),
+            ("9999-12-31 23:59:59Z", "Europe/Prague", _PRAGUE_RANGE_MESSAGE),
+            (
+                "0001-01-01T00:00:00+00:00",
+                "America/New_York",
+                "date 0001-01-01T00:00:00+00:00 is outside the calendar range of time zone America/New_York",
+            ),
+            (
+                "9999-12-31T23:30:00+00:00",
+                "Asia/Tokyo",
+                "date 9999-12-31T23:30:00+00:00 is outside the calendar range of time zone Asia/Tokyo",
+            ),
+        ],
+        ids=["prague-edge", "prague-z-suffix", "new-york-year-1", "tokyo-half-hour"],
+    )
+    def test_edit_date_range_returns_failed_result_and_keeps_note(
+        self, tmp_path: Path, minimal_zettel: str, date: str, zone: str, message: str
+    ) -> None:
+        note = tmp_path / "202401151030 Edge note.md"
+        note.write_text(with_date(minimal_zettel, date), encoding="utf-8")
+        original = note.read_bytes()
+        set_naive_timezone(zone)
+
+        params = EditNoteParams(paths=[note], changes={"title": "Edge 2"})
+        result = CommandEditNote(params=params, repo=MarkdownZettelRepository()).execute()
+
+        assert result.success is False
+        assert result.error == f"{note.name}: {message}"
+        assert result.warnings == [f"{note.name}: {message}"]
+        assert not result.output
+        assert not (result.metadata or {}).get("updated_count")
+        assert note.read_bytes() == original
+
+    def test_edit_date_range_error_joins_every_failure(self, tmp_path: Path, minimal_zettel: str) -> None:
+        missing = tmp_path / "missing.md"
+        prague = tmp_path / "prague-edge.md"
+        prague.write_text(with_date(minimal_zettel, "9999-12-31T23:59:59+00:00"), encoding="utf-8")
+        late = tmp_path / "half-hour-late.md"
+        late.write_text(with_date(minimal_zettel, "9999-12-31T23:30:00+00:00"), encoding="utf-8")
+        late_message = "date 9999-12-31T23:30:00+00:00 is outside the calendar range of time zone Europe/Prague"
+
+        params = EditNoteParams(paths=[missing, prague, late], changes={"title": "Edge 5"})
+        result = CommandEditNote(params=params, repo=MarkdownZettelRepository()).execute()
+
+        assert result.success is False
+        assert sorted(result.warnings) == sorted(
+            [
+                f"{missing} doesn't exist",
+                f"{prague.name}: {_PRAGUE_RANGE_MESSAGE}",
+                f"{late.name}: {late_message}",
+            ]
+        )
+        assert result.error == "\n".join(result.warnings)
+
+    @pytest.mark.parametrize(
+        ("method", "exc"),
+        [
+            ("save", OSError("disk full")),
+            ("save", KeyboardInterrupt()),
+            ("find_by_location", ValueError("broken front matter")),
+        ],
+        ids=["save-os-error", "save-keyboard-interrupt", "load-value-error"],
+    )
+    def test_edit_date_range_handling_lets_load_and_other_save_errors_escape(
+        self, tmp_path: Path, minimal_zettel: str, method: str, exc: BaseException
+    ) -> None:
+        note = tmp_path / "in-range.md"
+        note.write_text(with_date(minimal_zettel, "2024-01-15T10:30:00+00:00"), encoding="utf-8")
+        original = note.read_bytes()
+
+        params = EditNoteParams(paths=[note], changes={"title": "Edge 6"})
+        with patch.object(MarkdownZettelRepository, method, side_effect=exc), pytest.raises(type(exc)) as raised:
+            CommandEditNote(params=params, repo=MarkdownZettelRepository()).execute()
+
+        assert raised.value is exc
+        assert note.read_bytes() == original
+
+    def test_edit_date_range_skips_failing_path_and_saves_the_rest(self, tmp_path: Path, minimal_zettel: str) -> None:
+        late = tmp_path / "out-of-range.md"
+        late.write_text(with_date(minimal_zettel, "9999-12-31T23:59:59+00:00"), encoding="utf-8")
+        late_original = late.read_bytes()
+        # One hour earlier is 9999-12-31T23:59:59+01:00 in Prague: the last representable second.
+        edge = tmp_path / "in-range.md"
+        edge.write_text(with_date(minimal_zettel, "9999-12-31T22:59:59+00:00"), encoding="utf-8")
+        repo = MarkdownZettelRepository()
+
+        params = EditNoteParams(paths=[late, edge], changes={"title": "Edge 3"})
+        result = CommandEditNote(params=params, repo=repo).execute()
+
+        assert result.success is True
+        assert result.metadata == {"updated_count": 1}
+        assert result.warnings == [f"{late.name}: {_PRAGUE_RANGE_MESSAGE}"]
+        assert edge.name in result.output
+        assert late.name not in result.output
+        assert late.read_bytes() == late_original
+        assert repo.find_by_location(str(edge)).get_data().metadata["title"] == "Edge 3"
+
+    @pytest.mark.parametrize("zone", ["UTC", "Atlantic/Azores"])
+    def test_edit_date_range_follows_configured_zone(self, tmp_path: Path, minimal_zettel: str, zone: str) -> None:
+        note = tmp_path / "utc-note.md"
+        note.write_text(with_date(minimal_zettel, "9999-12-31T23:59:59+00:00"), encoding="utf-8")
+        set_naive_timezone(zone)
+        repo = MarkdownZettelRepository()
+
+        params = EditNoteParams(paths=[note], changes={"title": "Edge 4"})
+        result = CommandEditNote(params=params, repo=repo).execute()
+
+        assert result.success is True
+        assert result.metadata == {"updated_count": 1}
+        assert repo.find_by_location(str(note)).get_data().metadata["title"] == "Edge 4"
 
 
 class TestEditCliCommand:

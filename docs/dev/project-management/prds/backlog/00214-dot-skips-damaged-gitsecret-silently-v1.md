@@ -5,7 +5,7 @@ model_tier_rationale: One small check with exact message text; every check fails
 ---
 # `dot` skips git-secret in silence when `.gitsecret` is a file or a dangling link
 
-Source: agoge run 2026-11-23, finding 9 of 21 (LOW, mocked, lane trudy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md`.
+Source: agoge run 2026-11-23, finding 9 of 21 (LOW, mocked, lane trudy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md` (link-ok: the report was not kept; it was never committed).
 
 ## Problem
 

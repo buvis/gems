@@ -1,4 +1,4 @@
-"""The custom hatch build hook: editable installs must not touch committed frontend output."""
+"""The custom hatch build hook: which wheels build which frontends."""
 
 from __future__ import annotations
 
@@ -39,17 +39,13 @@ def _hook(root: Path, target_name: str = "wheel") -> object:
     return RustBuildHook(str(root), {}, None, None, str(root), target_name)
 
 
-class TestEditableInstallsLeaveCommittedFrontendAlone:
-    """Every ``uv sync`` builds an editable wheel; rebuilding postup's committed
-    ``build/`` there dirties the tree whenever the npm toolchain drifts."""
+class TestFrontendBuilds:
+    """Both frontend builds are gitignored, so every wheel, editable or not,
+    builds both; nothing tracked can go stale."""
 
-    @pytest.mark.parametrize(
-        ("version", "expected"),
-        [("editable", [BIM_FRONTEND]), ("standard", [BIM_FRONTEND, POSTUP_FRONTEND])],
-    )
-    def test_editable_builds_skip_frontends_served_from_a_committed_build(
-        self, mocker, monkeypatch, tmp_path: Path, version: str, expected: list[Path]
-    ) -> None:
+    @pytest.mark.parametrize("version", ["editable", "standard"])
+    def test_every_wheel_builds_both_frontends(self, mocker, monkeypatch, tmp_path: Path, version: str) -> None:
+        expected = [BIM_FRONTEND, POSTUP_FRONTEND]
         monkeypatch.delenv("BUVIS_SKIP_FRONTEND", raising=False)
         mocker.patch.object(_mod.shutil, "which", return_value="/bin/npm")
         mocker.patch.object(RustBuildHook, "_build_rust")

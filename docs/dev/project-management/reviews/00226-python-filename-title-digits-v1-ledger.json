@@ -1,0 +1,10 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The fail-first replay shows 2 of the 6 `test_title_keeps_digits_after_the_start` cases (`20240115143022-my-note`, `2024011514302-note`) pass against the old pattern. These are controls the PRD requires: its table marks them as unchanged, and Phase 0 expects only the first four cases to fail. The other 4 cases fail against the old pattern, so the fix is pinned.",
+    "file": "tests/lib/zettel/infrastructure/test_zettel_file_parser.py",
+    "reason": "single-voice; the two passing cases are the PRD's no-change controls, and the replay shows the other 4 cases fail at base e9c97e72, so the fix is pinned"
+  }
+]

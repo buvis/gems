@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from buvis.pybase.adapters import console
 from buvis.pybase.zettel.application.use_cases.query_zettels_use_case import QueryZettelsUseCase
+from buvis.pybase.zettel.naive_timezone import get_naive_timezone
 from rich.text import Text
 
 from bim.commands.shared.os_open import open_in_os
@@ -204,7 +205,12 @@ def _start_cache_refresh(directory: str) -> subprocess.Popen[bytes] | None:
         return None
 
     cache_path = get_cache_path()
-    script = f"from buvis.pybase.zettel._core import refresh_cache;print(refresh_cache({directory!r}, {cache_path!r}))"
+    zone = get_naive_timezone().key
+    script = (
+        "from buvis.pybase.zettel._core import refresh_cache, set_naive_timezone;"
+        f"set_naive_timezone({zone!r});"
+        f"print(refresh_cache({directory!r}, {cache_path!r}))"
+    )
     return subprocess.Popen(
         [sys.executable, "-c", script],
         stdout=subprocess.PIPE,
@@ -222,18 +228,26 @@ def _finish_refresh(
     if proc is None:
         return
 
+    failure: str | None = None
+    stale = False
     with console.status("Checking for updates..."):
         stdout, _ = proc.communicate()
         summary = stdout.decode().strip()
 
-        if not summary:
-            stale = False
-        else:
-            new_rows = use_case.execute(spec)
-            if original_rows is None:
-                stale = bool(new_rows)
+        if summary:
+            try:
+                new_rows = use_case.execute(spec)
+            except ValueError as exc:
+                failure = str(exc)
             else:
-                stale = not _results_match(original_rows, new_rows)
+                if original_rows is None:
+                    stale = bool(new_rows)
+                else:
+                    stale = not _results_match(original_rows, new_rows)
+
+    if failure is not None:
+        console.failure(failure)
+        return
 
     if stale:
         console.warning("Updates found — re-run for latest results")

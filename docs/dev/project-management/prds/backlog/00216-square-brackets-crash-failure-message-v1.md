@@ -5,7 +5,7 @@ model_tier_rationale: One escape call in one branch with exact tests; every chec
 ---
 # A file name with square brackets crashes the failure message or prints the wrong name
 
-Source: agoge run 2026-11-23, finding 6 of 21 (MEDIUM, verified, lane heidi), `docs/dev/project-management/audit-results/agoge-2026-11-23.md`.
+Source: agoge run 2026-11-23, finding 6 of 21 (MEDIUM, verified, lane heidi), `docs/dev/project-management/audit-results/agoge-2026-11-23.md` (link-ok: the report was not kept; it was never committed).
 
 ## Problem
 

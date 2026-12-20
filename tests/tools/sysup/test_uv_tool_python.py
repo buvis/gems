@@ -490,3 +490,18 @@ class TestUvToolPython:
         assert (step.success, step.status) == (True, "ok")
         assert list(target) in self._installs(mock_run)
         assert "alpha|3.14" not in path.read_text()
+
+    def test_failed_move_is_deferred_even_when_rollback_also_fails(self, mocker, tmp_path) -> None:
+        root = tmp_path / "tools"
+        self._receipt(root, "alpha", python="3.13")
+        target = ("/bin/uv", "tool", "upgrade", "--python", "3.14", "alpha")
+        rollback = ("/bin/uv", "tool", "upgrade", "--python", "3.13", "alpha")
+        self._fake_run(mocker, root, outcomes={target: [(1, "no wheel")], rollback: [(1, "reinstall denied")]})
+        step = next(iter(UvToolPython().run()))
+        assert step.success is False
+
+        mocker.stopall()
+        mock_run = self._fake_run(mocker, root)
+        step = next(iter(UvToolPython().run()))
+        assert (step.success, step.status) == (True, "warned")
+        assert list(target) not in self._installs(mock_run)

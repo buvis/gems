@@ -1,0 +1,42 @@
+[
+  {
+    "cycle": 1,
+    "finding": "Release gate coverage — Check the reviewed revision’s results for `uv run pytest tests/lib/zettel/parity -rs` with zero skips, `cargo test --manifest-path src/rust/Cargo.toml`, the BIM `date-widget.test.mjs` Node test, and `npm run build` in the BIM frontend.",
+    "file": null,
+    "command": ".venv/bin/python -m pytest tests/lib/zettel/parity -rs",
+    "source": "bob",
+    "result": {
+      "exit": 0
+    }
+  },
+  {
+    "cycle": 1,
+    "finding": "Release gate coverage — Check the reviewed revision’s results for `uv run pytest tests/lib/zettel/parity -rs` with zero skips, `cargo test --manifest-path src/rust/Cargo.toml`, the BIM `date-widget.test.mjs` Node test, and `npm run build` in the BIM frontend.",
+    "file": null,
+    "command": "cargo test --manifest-path src/rust/Cargo.toml",
+    "source": "bob",
+    "result": {
+      "exit": 0
+    }
+  },
+  {
+    "cycle": 1,
+    "finding": "Release gate coverage — Check the reviewed revision’s results for `uv run pytest tests/lib/zettel/parity -rs` with zero skips, `cargo test --manifest-path src/rust/Cargo.toml`, the BIM `date-widget.test.mjs` Node test, and `npm run build` in the BIM frontend.",
+    "file": null,
+    "command": "node --test src/tools/bim/commands/serve/frontend/src/lib/components/widgets/date-widget.test.mjs",
+    "source": "bob",
+    "result": {
+      "exit": 0
+    }
+  },
+  {
+    "cycle": 1,
+    "finding": "Release gate coverage — Check the reviewed revision’s results for `uv run pytest tests/lib/zettel/parity -rs` with zero skips, `cargo test --manifest-path src/rust/Cargo.toml`, the BIM `date-widget.test.mjs` Node test, and `npm run build` in the BIM frontend.",
+    "file": null,
+    "command": "npm --prefix src/tools/bim/commands/serve/frontend run build",
+    "source": "bob",
+    "result": {
+      "exit": 0
+    }
+  }
+]

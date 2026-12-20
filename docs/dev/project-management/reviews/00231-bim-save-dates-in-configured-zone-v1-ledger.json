@@ -1,0 +1,26 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "`_datetime_text` calls `to_naive_timezone(value)` twice. `local` is already computed on line 63, so line 66 can read `result = local.replace(microsecond=0)`. This keeps behavior and avoids a second zone conversion. The PRD gave the line text verbatim, so this is a simplification and not a defect.",
+    "file": "src/lib/buvis/pybase/zettel/infrastructure/formatting/markdown_zettel_formatter/helpers.py",
+    "reason": "owned by ordered PRD 00232-zettel-date-only-origin-v1: its formatter task deletes `local` and the midnight block and says to write `to_naive_timezone(value)` on any later line that reads `local`, so after 00232 each path calls it once; PRD 00231 dictates line 66 word for word, and a fix here would be undone by 00232"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The new docs sentence says bim always saves a datetime \"in this zone, with the zone's offset\". That is not true for a date whose zone offset has seconds (LMT, for example Prague before 1891). The code still saves those in UTC, and the tests require it. The old sentence (\"with an explicit offset\") stayed true for those dates",
+    "file": "docs/source/tools/bim.rst",
+    "reason": "single-voice (Bob only); verified true but narrow: only LMT dates (Prague before 1891) are saved in UTC (helpers.py:69-70), and the sentence is the PRD's verbatim text"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "low",
+    "issue": "The same host-zone rendering still exists in the note templates. `project.py` and `meeting_minutes.py` take `datetime.now().astimezone()` and write `now:%Y-%m-%d` into the title or task text. The saved `date` now follows `id_naive_timezone`, so on a host in another zone the text date can differ from the saved date",
+    "file": "src/lib/buvis/pybase/zettel/domain/templates/meeting_minutes.py",
+    "reason": "verified true and out of 00231's scope (front-matter save only); owned by follow-up backlog PRD 00242-bim-template-dates-in-configured-zone-v1, which gates the branch ship"
+  }
+]

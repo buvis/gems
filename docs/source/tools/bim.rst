@@ -33,11 +33,55 @@ Configuration
    * - ``path_articles``
      - ``~/Documents/reference/40-archives/articles/``
      - Archive of article originals (``<YYYY>/<YYYYMM>00/<title>.md``)
+   * - ``id_naive_timezone``
+     - ``Europe/Prague``
+     - IANA zone for offset-free note dates (see "Dates and ids")
 
 Env vars: ``BUVIS_BIM_PATH_ZETTELKASTEN``, ``BUVIS_BIM_PATH_ARCHIVE``,
-``BUVIS_BIM_PATH_PROJECTS``, ``BUVIS_BIM_PATH_DAILY``, ``BUVIS_BIM_PATH_ARTICLES``.
+``BUVIS_BIM_PATH_PROJECTS``, ``BUVIS_BIM_PATH_DAILY``, ``BUVIS_BIM_PATH_ARTICLES``,
+``BUVIS_BIM_ID_NAIVE_TIMEZONE``.
 An empty value for a path setting is a configuration error; unset the variable
 to use the config file or the default.
+
+Dates and ids
+~~~~~~~~~~~~~
+
+A front-matter date without an offset (``2026-11-17 08:37:39``) is read in
+``id_naive_timezone``. A date-only value (``2026-12-01``) means local midnight
+in that zone. A note without an ``id`` gets the UTC digits of that instant as
+its default id, so ``2026-11-17 08:37:39`` in Prague gives ``20261117073739``.
+A note whose date is not a date gets no default id.
+
+bim reads a value as a date only when it is zero-padded and has one of these
+forms: ``YYYY-MM-DD``, ``YYYY-MM-DDT``, ``YYYY-MM-DD HH:MM:SS``, or a date and
+time joined by ``T`` or a space with a ``Z`` or ``+HH:MM`` offset
+(``2026-11-17T08:37:39+01:00``). Other text stays text, quoted or not. bim
+never reads back-matter values (``seen::``) as dates and saves them as written.
+
+When bim saves a note, it writes a datetime in this zone, with the zone's offset, on any machine. A
+value written as a date only (2026-12-01) is saved as a date only; every other
+date keeps an explicit offset, also at midnight. ``bim query`` output and
+``bim serve`` responses show dates in this zone. An unknown zone name stops
+bim at startup with an error that names it.
+
+A stored instant can fall outside years 1-9999 once bim shows it in the
+configured zone. For example, ``9999-12-31T23:59:59Z`` in ``Europe/Prague``
+would be year 10000, and ``0001-01-01T00:00:00Z`` in ``America/Chicago`` would
+be year 0. bim then reports an error that names the date and the zone:
+``bim query`` fails, the web UI's query and note views get HTTP 422, and a save
+(``bim edit``) leaves the note unchanged. ``bim show``, ``bim format``,
+``bim archive``, ``bim import`` and ``bim sync`` also report the error and
+leave the note unchanged. ``bim sync`` stops before it creates or updates a
+Jira issue, and with several notes the other notes still go through.
+``-Q``/``-q`` note selection
+and the ``bim query`` refresh check report it too. The TUI edit and create
+previews show the error in place of the preview, and the web UI's
+``format``, ``archive`` and ``import`` actions get HTTP 422. To fix it,
+correct the value or choose a zone (``id_naive_timezone``) that can show it.
+
+Before you downgrade to a bim release without this setting, remove
+``id_naive_timezone`` from ``buvis-bim.yaml`` (older releases reject unknown
+keys), or set it through the env var.
 
 Agent skill
 -----------
@@ -154,7 +198,8 @@ answers a template question; a missing required answer fails with
    * - ``meeting-minutes``
      - ``location`` (``webex``, ``teams``, ``phone``, ``face to face``;
        required), ``organizer`` (optional)
-     - ``<id>.md``; title ``YYYY-MM-DD | <Subject> meeting minutes`` (a
+     - ``<id>.md``; title ``YYYY-MM-DD | <Subject> meeting minutes`` (today's date in
+       ``id_naive_timezone``; a
        trailing "meeting minutes" in ``--title`` is not doubled); ``start``,
        ``end``, ``attendees``, ``summary``; sections Agenda, Log (the body lands
        here) and Post-processing with the GTD lists.
@@ -198,6 +243,8 @@ entry under ``## Log`` in ``<path_daily>/<YYYY-MM-DD>.md``. bim never creates
 the daily note and never touches one without a ``## Log`` section; the JSON
 ``daily_log`` object reports ``added`` or a ``skipped: ...`` status with the
 entry. ``--no-daily-log`` turns it off.
+The daily-note date and the log time are the note's ``date`` in
+``id_naive_timezone``, on any machine.
 
 Known people are linked on first mention: the body's first occurrence of
 each contact's ``title``, each multi-word ``aliases`` entry or the
@@ -223,6 +270,8 @@ is ``article:: [<title>](file://...)`` plus ``web:: [<title>](<url>)``. The
 archive is written first with an exclusive open and removed again when the
 note cannot be written, so a half-done article leaves no orphan. ``archive``
 in the JSON holds the archive path, and its ``content`` on a dry run.
+The ``<YYYY>`` and ``<YYYYMM>00`` folders follow the current date in
+``id_naive_timezone``, on any machine.
 
 Scripting contract (v1)
 ^^^^^^^^^^^^^^^^^^^^^^^

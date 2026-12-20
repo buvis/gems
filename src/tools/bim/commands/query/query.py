@@ -39,6 +39,8 @@ class CommandQuery:
                 success=False,
                 error=f"{exc} (set path_zettelkasten or the query's source.directory)",
             )
+        except ValueError as exc:  # query spec, expression, and date-range errors
+            return CommandResult(success=False, error=str(exc))
         columns = list(rows[0].keys()) if rows else []
 
         return CommandResult(

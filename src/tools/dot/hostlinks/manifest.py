@@ -13,6 +13,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from buvis.pybase.filesystem import atomic_write_text
 
 MANIFEST_PATH = ".config/buvis/host-links"
+SEED_MANIFEST_PATH = ".config/buvis/host-link-seeds"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -94,20 +95,23 @@ def parse_manifest(text: str) -> tuple[list[HostLink], list[str]]:
     return links, errors
 
 
-def read_manifest(root: Path) -> tuple[list[HostLink], list[str]]:
-    """Read and parse the manifest at ``root / MANIFEST_PATH``.
+def read_manifest(root: Path, path: str = MANIFEST_PATH) -> tuple[list[HostLink], list[str]]:
+    """Read and parse the manifest at ``root / path``.
 
     A missing manifest yields no links and no errors; an unreadable or
     undecodable one yields a single ``host-links: ...`` error.
     """
-    path = root / MANIFEST_PATH
+    manifest_path = root / path
     try:
-        text = path.read_text(encoding="utf-8")
+        text = manifest_path.read_text(encoding="utf-8")
     except FileNotFoundError:
         return [], []
     except (OSError, UnicodeDecodeError) as exc:
-        return [], [f"host-links: {exc}"]
-    return parse_manifest(text)
+        return [], [f"{Path(path).name}: {exc}"]
+    links, errors = parse_manifest(text)
+    if path != MANIFEST_PATH:
+        errors = [error.replace("host-links:", f"{Path(path).name}:", 1) for error in errors]
+    return links, errors
 
 
 def append_entry(root: Path, link: HostLink) -> None:

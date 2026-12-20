@@ -2,9 +2,9 @@
 
 Compiles src/rust/ into buvis.pybase.zettel._core using maturin and places
 the shared library where hatchling will pick it up for the wheel.
-Builds the SvelteKit frontends for bim serve and postup serve, except that an
-editable install (every ``uv sync``) leaves postup's committed build/ alone and
-``BUVIS_SKIP_FRONTEND=1`` skips every frontend build.
+Builds the SvelteKit frontends for bim serve and postup serve.
+``BUVIS_SKIP_FRONTEND=1`` skips every frontend build. The builds are gitignored
+and reach the wheel through pyproject's ``artifacts``.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ class RustBuildHook(BuildHookInterface):
             return
 
         self._build_rust()
-        self._build_frontend(editable=version == "editable")
+        self._build_frontend()
         build_data["infer_tag"] = True
         build_data["pure_python"] = False
 
@@ -75,10 +75,8 @@ class RustBuildHook(BuildHookInterface):
 
     # Each tool that ships a SvelteKit frontend, as
     # (frontend_dir_relpath, static_dir_relpath_or_None):
-    #   * bim builds on demand and copies build/ -> a sibling static/ that the
-    #     wheel packages (its build/ is gitignored).
-    #   * postup COMMITS its build/ and serves it in place (PRD 00065/00067), so
-    #     it has no static/ copy — a release rebuild just refreshes build/.
+    #   * bim copies build/ -> a sibling static/ that it serves.
+    #   * postup serves build/ in place, so it has no static/ copy.
     _FRONTENDS = (
         (
             ("src", "tools", "bim", "commands", "serve", "frontend"),
@@ -90,7 +88,7 @@ class RustBuildHook(BuildHookInterface):
         ),
     )
 
-    def _build_frontend(self, *, editable: bool = False) -> None:
+    def _build_frontend(self) -> None:
         if os.environ.get("BUVIS_SKIP_FRONTEND"):
             return
 
@@ -100,12 +98,6 @@ class RustBuildHook(BuildHookInterface):
 
         root = Path(self.root)
         for frontend_parts, static_parts in self._FRONTENDS:
-            # A frontend served from its committed build/ (postup) is never
-            # rebuilt for an editable install: every `uv sync` would refresh
-            # tracked files and dirty the tree whenever the npm toolchain drifts.
-            # Release wheels still rebuild it.
-            if editable and static_parts is None:
-                continue
             frontend_dir = root.joinpath(*frontend_parts)
             static_dir = root.joinpath(*static_parts) if static_parts else None
             self._build_one_frontend(npm, frontend_dir, static_dir)
@@ -118,8 +110,7 @@ class RustBuildHook(BuildHookInterface):
         subprocess.run([npm, "run", "build"], check=True, cwd=str(frontend_dir))
 
         build_dir = frontend_dir / "build"
-        # ``static_dir is None`` means the build is served in place (postup); a
-        # sibling copy is only made for tools that gitignore their build/ (bim).
+        # ``static_dir is None`` means the build is served in place (postup).
         if static_dir is not None and build_dir.is_dir():
             if static_dir.exists():
                 shutil.rmtree(static_dir)

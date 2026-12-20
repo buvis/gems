@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -75,6 +77,24 @@ class TestSave:
 
         # Verify the file remains unchanged (no partial write, no corruption)
         assert file_path.read_text(encoding="utf-8") == original_content
+
+    def test_out_of_range_date_save_preserves_note(self, repository, tmp_path) -> None:
+        file_path = tmp_path / "zettel.md"
+        original = b"---\ntitle: Original\n---\n\nBody stays.\n"
+        file_path.write_bytes(original)
+
+        zettel_data = ZettelData(
+            metadata={"date": datetime(9999, 12, 31, 23, 59, 59, tzinfo=timezone.utc)},
+            file_path=str(file_path),
+        )
+        zettel = MagicMock(spec=Zettel)
+        zettel.get_data.return_value = zettel_data
+        message = "date 9999-12-31T23:59:59+00:00 is outside the calendar range of time zone Europe/Prague"
+
+        with pytest.raises(ValueError, match=re.escape(message)):
+            repository.save(zettel)
+
+        assert file_path.read_bytes() == original
 
 
 class TestDelete:

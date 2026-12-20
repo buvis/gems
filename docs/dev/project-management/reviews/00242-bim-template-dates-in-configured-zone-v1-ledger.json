@@ -1,0 +1,10 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The new `utc_host` fixture adds a seventh copy of the TZ-swap and `time.tzset` pattern, which the test suite already repeats in 6 files (for example `tests/lib/zettel/entities/zettel/fixers/test_set_default_date.py`). The fixture is correct, but nothing shares the code.",
+    "file": "tests/lib/zettel/templates/conftest.py:28",
+    "reason": "single-voice (Bob, Claude fallback); true as stated (rg -l 'time.tzset()' tests gives 7 files), but the PRD gives the conftest text word for word and a shared fixture would edit 6 test files outside this PRD"
+  }
+]

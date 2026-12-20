@@ -7,7 +7,7 @@ import pytest
 from buvis.pybase.result import CommandResult
 from buvis.pybase.zettel.domain.templates import Question
 from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
-from textual.widgets import Button, Input, Select
+from textual.widgets import Button, Input, Select, Static
 
 
 def _make_template(name: str = "note", questions: list[Question] | None = None):
@@ -84,6 +84,7 @@ class TestCreateNoteApp:
             await pilot.pause()
             await pilot.click("#cancel-btn")
             await pilot.pause()
+        assert app.return_code == 0
 
     @pytest.mark.anyio
     async def test_gather_answers_collects_form_values(self, mocker):
@@ -206,3 +207,101 @@ class TestCreateNoteApp:
             assert params.title == "My Title"
             assert params.tags is None
             assert params.extra_answers == {"priority": "high"}
+
+
+DATE_RANGE_MESSAGES = pytest.mark.parametrize(
+    "message",
+    [
+        "date 9999-12-31T23:59:59+00:00 is outside the calendar range of time zone Europe/Prague",
+        "date 0001-01-01T00:00:00+00:00 is outside the calendar range of time zone America/Chicago",
+    ],
+    ids=["prague-upper", "chicago-lower"],
+)
+
+
+def _preview_text(app) -> str:
+    return str(app.query_one("#preview", Static).render())
+
+
+def _execute_failing_for(bad_title: str, error: Exception):
+    def execute(data):
+        if data.metadata.get("title") == bad_title:
+            raise error
+        return f"formatted {data.metadata.get('title')}"
+
+    return execute
+
+
+def _assert_other_controls_enabled(app) -> None:
+    for selector in ("#template-select", "#title-input", "#tags-input", "#cancel-btn"):
+        widget = app.query_one(selector)
+        assert widget.disabled is False, selector
+        assert widget.is_disabled is False, selector
+
+
+class TestCreateNoteAppDateRange:
+    @DATE_RANGE_MESSAGES
+    @pytest.mark.anyio
+    async def test_date_range_error_shows_message_and_disables_create(self, mocker, message):
+        template = _make_template()
+        template.build_data.side_effect = lambda answers: ZettelData(
+            metadata={"title": answers["title"], "type": "note", "tags": []},
+        )
+        mocker.patch("bim.tui.create_note.get_templates", return_value={"note": template})
+        mocker.patch("bim.tui.create_note.get_formatter").return_value = MagicMock()
+        use_case = mocker.patch("bim.tui.create_note.PrintZettelUseCase").return_value
+        use_case.execute.side_effect = _execute_failing_for("Far Future", ValueError(message))
+
+        from bim.tui.create_note import CreateNoteApp
+
+        app = CreateNoteApp(path_zettelkasten=Path("/tmp/zk"), preselected_type="note")
+        async with app.run_test(size=(80, 40)) as pilot:
+            await pilot.pause()
+            title_input = app.query_one("#title-input", Input)
+            create_btn = app.query_one("#create-btn", Button)
+
+            notify = mocker.spy(app, "notify")
+
+            title_input.value = "Near Future"
+            await pilot.pause()
+            assert "formatted Near Future" in _preview_text(app)
+            assert create_btn.disabled is False
+
+            title_input.value = "Far Future"
+            await pilot.pause()
+            assert _preview_text(app) == message
+            assert create_btn.disabled is True
+            _assert_other_controls_enabled(app)
+            assert app.is_running is True
+
+            title_input.value = "Near Future Again"
+            await pilot.pause()
+            assert "formatted Near Future Again" in _preview_text(app)
+            assert message not in _preview_text(app)
+            assert create_btn.disabled is False
+            _assert_other_controls_enabled(app)
+            assert notify.call_count == 0
+
+    @pytest.mark.parametrize("error_type", [RuntimeError, TypeError, KeyError, AttributeError])
+    @pytest.mark.anyio
+    async def test_date_range_guard_lets_non_value_errors_propagate(self, mocker, error_type):
+        template = _make_template()
+        template.build_data.side_effect = lambda answers: ZettelData(
+            metadata={"title": answers["title"], "type": "note", "tags": []},
+        )
+        mocker.patch("bim.tui.create_note.get_templates", return_value={"note": template})
+        mocker.patch("bim.tui.create_note.get_formatter").return_value = MagicMock()
+        use_case = mocker.patch("bim.tui.create_note.PrintZettelUseCase").return_value
+        use_case.execute.side_effect = _execute_failing_for("Broken", error_type("formatter exploded"))
+
+        from bim.tui.create_note import CreateNoteApp
+
+        app = CreateNoteApp(path_zettelkasten=Path("/tmp/zk"), preselected_type="note")
+        with pytest.raises(error_type, match="formatter exploded"):
+            async with app.run_test(size=(80, 40)) as pilot:
+                await pilot.pause()
+                preview = app.query_one("#preview", Static)
+                app.query_one("#title-input", Input).value = "Broken"
+                await pilot.pause()
+
+        assert "formatter exploded" not in str(preview.render())

@@ -33,7 +33,11 @@ class CommandEditNote:
                 warnings.append(f"{path} doesn't exist")
                 continue
             zettel = self.repo.find_by_location(str(path))
-            use_case.execute(zettel, self.params.changes, self.params.target)
+            try:
+                use_case.execute(zettel, self.params.changes, self.params.target)
+            except ValueError as exc:  # formatting or save failed, e.g. a date the zone cannot show
+                warnings.append(f"{path.name}: {exc}")
+                continue
             results.append(f"Updated {path.name}")
 
         if not results:

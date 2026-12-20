@@ -58,7 +58,11 @@ class CommandImportNote:
                 warnings.append(f"{path_output} already exists")
                 continue
 
-            formatted = PrintZettelUseCase(self.formatter).execute(note.get_data())
+            try:
+                formatted = PrintZettelUseCase(self.formatter).execute(note.get_data())
+            except ValueError as exc:
+                warnings.append(f"{path.name}: {exc}")
+                continue
             atomic_write_text(path_output, formatted)
             messages.append(f"Imported {path.name} as {path_output.name}")
             imported_count += 1

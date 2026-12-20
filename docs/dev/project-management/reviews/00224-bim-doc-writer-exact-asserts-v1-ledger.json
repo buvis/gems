@@ -1,0 +1,26 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "A stale hedge comment remains at tests/tools/bim/doc/test_zettel_writer.py:638-639: \"None values serialise as ``null``/``~``\". The assertions in the same test (lines 660, 665, 670) now pin `null` only. The comment now contradicts the code, but it is comment-only.",
+    "file": "tests/tools/bim/doc/test_zettel_writer.py",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The fail-first replay shows that 13 touched tests pass against the pre-change code. This is by design: the PRD changes tests only and pins the writer's current output, with no production change. Each new assertion is an exact line match on the measured literal, so it binds to that output (`zettel_writer.py:222-227` confirms `\"…\"` followed by `\"\\n\".join(...) + \"\\n\"`).",
+    "file": "tests/tools/bim/doc/test_zettel_writer.py",
+    "reason": "single-voice; test-only PRD pins existing writer output, so passing at base is by design"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The touched function `test_variant_serialisation_v1_invariants` is 87 lines (mechanical facts), above the 50-line limit. This is pre-existing: the diff swaps lines 1:1 and adds none. The task contract says \"make these edits and nothing else\", so it forbids a restructure.",
+    "file": "tests/tools/bim/doc/test_zettel_writer.py",
+    "reason": "single-voice"
+  }
+]

@@ -1,0 +1,26 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The new constructor also changes back matter: `- day: !!timestamp 2026-11-17` used to load as a `date` and now loads as the string `2026-11-17`. The PRD Solution names this back-matter result and says Rust matches it, but no Python or parity test pins a tagged back-matter value.",
+    "file": "src/lib/buvis/pybase/zettel/infrastructure/persistence/file_parsers/parsers/markdown/helpers.py",
+    "reason": "single-voice (Bob); verified as a coverage gap, not a defect: docs/dev/tmp/check_00241_back_matter.py shows Python ZettelFileParser.reference equals Rust parse_file reference for the five PRD texts tagged in back matter; the PRD must-haves pin front matter only"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The fail-first replay says 23 of the 64 `test_explicit_timestamp_tag_follows_the_date_text_rule` cases pass on the old code. These are the texts where PyYAML's timestamp constructor already gave the result of the shared rule, which agrees with the PRD's figure of 41 differing texts. They guard against regression and do not pin the fix.",
+    "file": "tests/lib/zettel/infrastructure/test_markdown_parser.py",
+    "reason": "single-voice (Bob, plus mech-check); by design: the PRD reuses the whole DATE_TEXT_CASES table so tagged and untagged agree for every text; 41 cases fail at base (the PRD's measured count), and the parity test fails 3 of 5 at base (docs/dev/tmp/check_00241_parity_failfirst.py)"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The new CHANGELOG line uses the scope `**bim**`, but fix commit 8a74d360 is `fix(zettel)` and the entry above it uses `**zettel**`. The global changelog rule says the prefix must match the commit scope.",
+    "file": "CHANGELOG.md",
+    "reason": "single-voice (Bob); the PRD gives this CHANGELOG line word for word, and bim is the tool where users see the change"
+  }
+]

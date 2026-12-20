@@ -5,7 +5,7 @@ model_tier_rationale: A return value and one exit call with exact names; every c
 ---
 # `bim import <missing file>` prints a failure line and exits 0
 
-Source: agoge run 2026-11-23, finding 14 of 21 (LOW, verified, lane wendy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md`.
+Source: agoge run 2026-11-23, finding 14 of 21 (LOW, verified, lane wendy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md` (link-ok: the report was not kept; it was never committed).
 
 ## Problem
 

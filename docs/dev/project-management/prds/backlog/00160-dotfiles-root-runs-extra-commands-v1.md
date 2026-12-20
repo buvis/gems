@@ -5,7 +5,7 @@ model_tier_rationale: Two quoted values and one guard with exact command text; e
 ---
 # A `DOTFILES_ROOT` with shell characters runs extra commands
 
-Source: agoge run 2026-11-23, finding 4 of 21 (MEDIUM, verified, lane trudy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md`.
+Source: agoge run 2026-11-23, finding 4 of 21 (MEDIUM, verified, lane trudy), `docs/dev/project-management/audit-results/agoge-2026-11-23.md` (link-ok: the report was not kept; it was never committed).
 
 ## Problem
 
