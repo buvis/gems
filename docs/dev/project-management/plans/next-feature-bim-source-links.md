@@ -22,10 +22,10 @@
 10. Implement 262 (project indentation and `--section` file errors) DONE 2026-12-20.
     PRD is in `prds/backlog/`, on this branch only, not on master. 00257 is in `prds/done/` now, so its `eligibility:` line holds. Run it by name: `/autopilot:run-autopilot 00262-bim-project-indentation-and-section-file-errors-v1.md`
     The Rust task must rebuild the `_core` extension, or the round-trip test still fails. The PRD names the steps.
->>> 11. Check for a second PRD with the same number on `origin/master` (262, 264, 265, 266; before the merge)
+11. Check for a second PRD with the same number on `origin/master` (262, 264, 265, 266; before the merge) DONE 2026-12-20.
     These PRDs are on this branch only, so another branch can take a number (follow-up of the 00257 review, 2026-12-13; no ref had one then). Run `git fetch origin`, then `git ls-tree -r --name-only origin/master docs/dev/project-management/prds docs/dev/project-management/intake`, and look for `00262-`, `00264-`, `00265-` and `00266-`.
     If master has one: give the branch PRD the next free number first, then correct each file that names it (`rg -l <number> docs/dev/project-management`).
-12. Merge `origin/master` into the branch (before the PR)
+>>> 12. Merge `origin/master` into the branch (before the PR)
     Measured 2026-12-13, after the 00257 review: the branch is 7 commits behind `origin/master` and 84 ahead (the commit of this plan included). Master commit 6a4ec3f1 changes `prds/backlog/00256-bim-backmatter-operations-v1.md`, which this branch moved to `done/`. Resolve that rename/modify conflict by hand and keep the file in `done/`. The other 6 commits are dependency and CI updates (`uv.lock`, `Cargo.lock`, `Cargo.toml`, `pyproject.toml`, the bim frontend lock, two workflow files); run mypy after the merge.
 13. Save PRD draft docs/dev/tmp/discovery-unreadable-note-guard-gaps.md (waiting for the autopilot run on this branch to end; `/create-prd` refuses while `autopilot/state.json` exists)
     Scope: worktree feature/bim-source-links. `bim doc migrate-layout` stops on `UnicodeDecodeError`; `Path.is_file()` raises `PermissionError` outside every guard. Follow-ups gate the PR (step 15). Number it on `master` (shared number series), then run `/create-prd` on it.
