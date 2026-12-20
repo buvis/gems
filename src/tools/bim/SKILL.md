@@ -114,9 +114,10 @@ JSON has `errors`, the note exists but a follow-up step (moving the source to
 - Every create logs the note under `## Log` in today's daily note
   (`path_daily`, default `~/bim/notes/calendar/daily/`; never created, a
   missing note is reported as `skipped`) and wikilinks the first mention of
-  each person from `notes/contact/` in the body: title, multi-word aliases
-  and `Last, First`, case- and diacritic-insensitive, never inside code,
-  links or URLs, never one-word names or names two contacts share. The JSON
+  each person from `notes/contact/` in the section texts and the body:
+  title, multi-word aliases and `Last, First`, case- and
+  diacritic-insensitive, never inside code, links or URLs, never one-word
+  names or names two contacts share. The JSON
   reports `daily_log` and `linked_contacts`; mention both to the user. Pass
   `--no-link-contacts` for an exact copy that must stay verbatim and
   `--no-daily-log` when the note should not appear in the daily log. When a

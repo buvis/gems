@@ -158,8 +158,8 @@ Options:
   hooks, no move
 - ``--json`` — print one JSON object and nothing else
 - ``--no-daily-log`` — do not add the note to today's daily note
-- ``--no-link-contacts`` — keep the body verbatim; do not wikilink known
-  contacts
+- ``--no-link-contacts`` — keep the body and section texts verbatim; do not
+  wikilink known contacts
 - ``-l, --list`` — list available templates
 
 Any scripting flag (``--body-file``, ``--section``, ``--source``, ``--summary-file``,
@@ -271,14 +271,15 @@ entry. ``--no-daily-log`` turns it off.
 The daily-note date and the log time are the note's ``date`` in
 ``id_naive_timezone``, on any machine.
 
-Known people are linked on first mention: the body's first occurrence of
-each contact's ``title``, each multi-word ``aliases`` entry or the
-``Last, First`` form (case- and diacritic-insensitive) becomes
+Known people are linked on first mention: the first occurrence, in the
+section texts (in the order given) and then in the body, of each contact's
+``title``, each multi-word ``aliases`` entry or the ``Last, First`` form
+(case- and diacritic-insensitive) becomes
 ``[[notes/contact/<slug>|text as written]]``. Code, existing links and URLs
 are never touched; single-word names and names shared by two contacts are
 never linked; a contact note's own body is left alone. The links land in
-``linked_contacts``. ``--no-link-contacts`` keeps the body verbatim, which is
-what an exact copy needs.
+``linked_contacts``. ``--no-link-contacts`` keeps the body and the section
+texts verbatim, which is what an exact copy needs.
 
 ``bim create -t article`` keeps the original outside the vault and writes a
 ``note`` holding only the core facts:
@@ -312,7 +313,8 @@ With ``--json`` a successful create prints one object::
 of ``path_zettelkasten``. Extra keys appear when relevant: ``dry_run`` and
 ``content`` (the rendered note) on a dry run, ``trashed_source`` after an
 inbox file was moved, ``daily_log`` (status and entry of the daily-note log
-line), ``linked_contacts`` (the wikilinks added to the body), ``archive`` (the
+line), ``linked_contacts`` (the wikilinks added to the section texts and the
+body), ``archive`` (the
 article's archive path), ``resources`` (the project's resources folder path,
 after a real create), ``warnings`` (a list) when a template hook could not
 do all of its work (for example the ``path_projects`` root is missing), and
