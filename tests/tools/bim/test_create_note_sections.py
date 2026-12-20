@@ -113,6 +113,17 @@ class TestSectionPlacement:
         assert content.index("Extra detail.") > solution
         assert "Describe what was done" not in content
 
+    def test_project_section_keeps_indentation_through_save_and_reload(self, scratch_vault: ScratchVault) -> None:
+        plan = "- [ ] Step one\n  - [ ] Nested step\n\n```python\ndef f():\n    return 1\n```"
+        block = f"## Plan\n\n{plan}\n\n## Solution"
+
+        result = project_command(scratch_vault, sections={"Plan": plan}).execute()
+
+        assert block in saved_text(result)
+        repo = scratch_vault[1]
+        repo.save(repo.find_by_location(result.metadata["path"]))
+        assert block in Path(result.metadata["path"]).read_text()
+
     def test_dry_run_shows_section_text_without_resources(self, scratch_vault: ScratchVault, tmp_path: Path) -> None:
         projects = tmp_path / "projects"
         projects.mkdir()
@@ -337,6 +348,29 @@ class TestSectionOption:
         assert str(missing) in json.loads(result.output)["error"]
         mock_cmd.assert_not_called()
         assert not (tmp_path / "zk").exists()
+
+    @pytest.mark.parametrize("as_json", [True, False])
+    @pytest.mark.parametrize("file", ["~nosuchuserxyz/plan.md", "latin1.md"])
+    def test_unreadable_section_file_fails_with_one_error_naming_the_file(
+        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, file: str, as_json: bool
+    ) -> None:
+        (tmp_path / "latin1.md").write_bytes(b"caf\xe9 au lait")
+        monkeypatch.chdir(tmp_path)
+        message = f"cannot read --section file {file}: "
+        args = ["-t", "project", "--title", "P", "--section", f"Plan={file}"]
+        if as_json:
+            args.append("--json")
+
+        with patched_create(tmp_path) as (mock_cmd, _):
+            result = runner.invoke(create_note, args, catch_exceptions=False)
+
+        assert result.exit_code == 1
+        if as_json:
+            assert json.loads(result.output)["error"].startswith(message)
+        else:
+            assert message in " ".join(result.output.split())
+        assert "Traceback" not in result.output
+        mock_cmd.assert_not_called()
 
     @pytest.mark.parametrize("as_json", [True, False])
     def test_section_value_without_equals_fails_before_create(
