@@ -51,15 +51,19 @@ class CommandTxScheduleInstall:
         binary: str | None = None,
         path_env: str | None = None,
         backend_error: str | None = None,
+        config_error: str | None = None,
         now: dt.datetime | None = None,
     ) -> None:
         self.at = at
         self.binary = binary
         self.path_env = path_env
         self.backend_error = backend_error
+        self.config_error = config_error
         self.now = now
 
     def execute(self) -> CommandResult:
+        if self.config_error is not None:
+            return CommandResult(success=False, error=self.config_error)
         if self.backend_error is not None:
             return CommandResult(success=False, error=self.backend_error)
         match = _AT.fullmatch(self.at)

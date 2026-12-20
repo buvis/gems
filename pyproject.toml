@@ -222,6 +222,7 @@ combine-as-imports = true
 # tx ingest selection and status take one keyword per run limit (PRD 00153 design contract).
 "src/tools/bim/commands/tx/shared/sources.py" = ["PLR0913"]
 "src/tools/bim/commands/tx/status.py" = ["PLR0913"]
+"src/tools/bim/commands/tx/schedule.py" = ["PLR0913"]
 "src/tools/bim/commands/tx/shared/staging.py" = ["PLR0913"]
 "src/tools/bim/commands/tx/shared/render.py" = ["PLR0913"]
 "src/tools/bim/commands/tx/shared/conflicts.py" = ["PLR0913"]

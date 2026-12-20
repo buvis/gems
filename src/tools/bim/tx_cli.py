@@ -233,7 +233,15 @@ def tx_schedule_install(ctx: click.Context, at: str) -> None:
         get_tx_backend(get_settings(ctx, BimSettings))
     except LLMConfigError as exc:
         backend_error = str(exc)
-    _report_schedule(ctx, CommandTxScheduleInstall(at=at, backend_error=backend_error).execute())
+    config_error = None
+    root_obj = ctx.find_root().obj or {}
+    if root_obj.get("config_path"):
+        config_error = f"--config {root_obj['config_path']} cannot be reproduced by the scheduled job"
+    elif root_obj.get("config_dir"):
+        config_error = f"--config-dir {root_obj['config_dir']} cannot be reproduced by the scheduled job"
+    _report_schedule(
+        ctx, CommandTxScheduleInstall(at=at, backend_error=backend_error, config_error=config_error).execute()
+    )
 
 
 @tx_schedule.command("status", help="Show whether the schedule is installed, unmodified and loaded")
