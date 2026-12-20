@@ -319,12 +319,14 @@ def _install_cron(binary: str, hour: int, minute: int, path_env: str, now: dt.da
     previous = block.encode("utf-8") if block is not None and block != rendered else None
     if previous is not None and not _owned(previous):
         return _refusal(_CRON_ARTIFACT, "overwrite")
-    changed = _crontab_changed(crontab)
-    if changed is not None:
-        return changed
     log.parent.mkdir(parents=True, exist_ok=True)
     manifest = _manifest("linux", _CRON_ARTIFACT, rendered, binary, now)
     _write_manifest(manifest, previous=previous)
+    changed = _crontab_changed(crontab)  # right before the replacement, after the manifest publish
+    if changed is not None:
+        if previous is None:
+            _manifest_path().unlink(missing_ok=True)
+        return changed
     if rest and not rest.endswith("\n"):
         rest += "\n"
     result = _apply_crontab(rest + rendered, f"installed crontab entry daily at {hour:02d}:{minute:02d}")

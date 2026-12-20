@@ -180,6 +180,25 @@ class TestConcurrentEditLinux:
         assert linux.crontab_writes() == 0
         assert MANAGED_MARKER not in linux.text()
 
+    def test_install_refuses_when_crontab_changes_during_manifest_publication(
+        self, linux: FakeHost, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        linux.crontab = USER_CRONTAB
+        real_write = installer._write_manifest
+
+        def write_then_edit(manifest: Any, **kwargs: Any) -> None:
+            real_write(manifest, **kwargs)
+            linux.crontab = (linux.crontab or "") + CONCURRENT_LINE
+
+        monkeypatch.setattr(installer, "_write_manifest", write_then_edit)
+
+        res = installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW)
+
+        assert res.success is False
+        assert linux.crontab == USER_CRONTAB + CONCURRENT_LINE
+        assert linux.crontab_writes() == 0
+        assert not installer._manifest_path().exists()
+
     def test_uninstall_refuses_when_crontab_changed_since_first_read(
         self, linux: FakeHost, monkeypatch: pytest.MonkeyPatch
     ) -> None:
