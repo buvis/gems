@@ -278,6 +278,8 @@ def _write_or_delete_targets(targets: list[Path], write_set: WriteSet) -> None:
     for target in targets:
         data = write_set.writes[target]
         if data is None:
+            if _read(target) != write_set.originals[target]:
+                raise ConcurrentChangeError(f"target changed before the delete: {target}")
             target.unlink(missing_ok=True)
             continue
         target.parent.mkdir(parents=True, exist_ok=True)

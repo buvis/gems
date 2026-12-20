@@ -29,6 +29,7 @@ class TxGraph:
     indexes: dict[str, NoteSnapshot]
     all_notes: dict[str, NoteSnapshot]
     unparsed: list[str]
+    dirty: frozenset[str] = frozenset()  # vault-relative paths with uncommitted changes; never evidence
 
     @classmethod
     def build(cls, paths: TiromexPaths) -> TxGraph:
@@ -59,11 +60,12 @@ class TxGraph:
         return set(sources(self.concepts[path].note.data))
 
     def supporters(self, path: str) -> list[str]:
-        """Return the concepts with a ``supports`` link to ``path``."""
+        """Return the clean concepts with a ``supports`` link to ``path``."""
         return [
             source
             for source, snapshot in self.concepts.items()
-            if any(rel == "supports" and link_file(link.target) == path for rel, link in relations(snapshot.note.data))
+            if source not in self.dirty
+            and any(rel == "supports" and link_file(link.target) == path for rel, link in relations(snapshot.note.data))
         ]
 
     def corroborating_sources(self, path: str, *, include_own: bool) -> set[str]:

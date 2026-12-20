@@ -120,15 +120,17 @@ def _converge(
 ) -> TxGraph:
     """Plan and apply rounds of ``planner`` until it plans nothing; return the current graph."""
     for _ in range(MAX_ROUNDS):
+        all_files = {path: snapshot.file for path, snapshot in graph.concepts.items()}
+        dirty = dirty_paths(run.top, list(all_files.values()))
+        graph.dirty = frozenset(
+            path for path, file in all_files.items() if Path(unicodedata.normalize("NFC", str(file.resolve()))) in dirty
+        )
         proposed = [planner(graph.concepts[path].note, graph) for path in sorted(graph.concepts) if path not in failed]
         planned = [transition for transition in proposed if transition is not None]
         if not planned:
             break
-        files = {transition.path: graph.concepts[transition.path].file for transition in planned}
-        dirty = dirty_paths(run.top, list(files.values()))
         for transition in planned:
-            path = Path(unicodedata.normalize("NFC", str(files[transition.path].resolve())))
-            if path in dirty:
+            if transition.path in graph.dirty:
                 _skip(run, failed, transition, "uncommitted changes")
                 continue
             _step(run, graph, transition, failed)
