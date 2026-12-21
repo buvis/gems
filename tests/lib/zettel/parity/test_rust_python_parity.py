@@ -529,6 +529,26 @@ class TestStringDateWithoutIdParity:
         assert not any(line.startswith("id:") for line in lines)
 
 
+def _assert_loads_with_empty_front_matter(tmp_path: Path, content: str) -> None:
+    """Both parsers load the note as if it had no front matter block, body intact."""
+    from buvis.pybase.zettel.infrastructure.persistence.file_parsers.parsers.markdown.markdown import (
+        MarkdownZettelFileParser,
+    )
+
+    note, control = tmp_path / "note.md", tmp_path / "control.md"
+    note.write_text(content, encoding="utf-8")
+    control.write_text("# X\n\nBody.\n", encoding="utf-8")
+
+    assert MarkdownZettelFileParser.parse(content).metadata == {}
+    py_data = ZettelFileParser.from_file(note)
+    rust_raw = parse_file(str(note))
+    # The block adds no key beyond the defaults a note without front matter gets.
+    assert sorted(py_data.metadata) == sorted(ZettelFileParser.from_file(control).metadata), py_data.metadata
+    assert sorted(rust_raw["metadata"]) == sorted(parse_file(str(control))["metadata"]), rust_raw["metadata"]
+    assert [body for _, body in py_data.sections] == ["\nBody.\n"]
+    assert [body for _, body in rust_raw["sections"]] == ["\nBody.\n"]
+
+
 class TestMalformedFrontMatterParity:
     """Front matter that does not parse fails the same way in both parsers."""
 
@@ -594,15 +614,50 @@ class TestMalformedFrontMatterParity:
         ],
     )
     def test_accepts_empty_front_matter_block_in_both_parsers(self, tmp_path: Path, content: str):
+        _assert_loads_with_empty_front_matter(tmp_path, content)
+
+    @pytest.mark.parametrize("value", ["0", "false"])
+    def test_zero_front_matter_loads_on_both_parsers(self, tmp_path: Path, value: str):
+        _assert_loads_with_empty_front_matter(tmp_path, f"---\n{value}\n---\n\n# X\n\nBody.\n")
+
+    def test_true_front_matter_raises_on_both_parsers(self, tmp_path: Path):
         note = tmp_path / "note.md"
-        note.write_text(content, encoding="utf-8")
+        note.write_text("---\ntrue\n---\n\n# X\n\nBody.\n", encoding="utf-8")
 
-        py_data = ZettelFileParser.from_file(note)
-        rust_raw = parse_file(str(note))
+        with pytest.raises(ValueError) as py_exc:
+            ZettelFileParser.from_file(note)
+        with pytest.raises(ValueError) as rust_exc:
+            parse_file(str(note))
 
-        # An empty block is not an error and must not eat the note body.
-        assert [body for _, body in py_data.sections] == ["\nBody.\n"]
-        assert [body for _, body in rust_raw["sections"]] == ["\nBody.\n"]
+        assert str(py_exc.value).startswith("Failed to parse metadata: expected a mapping, got "), str(py_exc.value)
+        assert str(rust_exc.value) == str(py_exc.value)
+
+    def test_broken_back_matter_raises_on_both_parsers(self, tmp_path: Path):
+        head = "---\ntitle: x\n---\n\n## Body\n\nText.\n\n---\n"
+        py_messages, rust_messages = [], []
+        for name, back in {"a.md": "- source: {x\n", "b.md": "- link: ok\n- source: {y\n"}.items():
+            note = tmp_path / name
+            note.write_text(head + back, encoding="utf-8")
+            before = note.read_bytes()
+
+            with pytest.raises(ValueError) as py_exc:
+                ZettelFileParser.from_file(note)
+            with pytest.raises(ValueError) as rust_exc:
+                parse_file(str(note))
+
+            assert str(py_exc.value).startswith("Failed to parse reference: "), str(py_exc.value)
+            assert str(rust_exc.value).startswith("Failed to parse reference: "), str(rust_exc.value)
+            assert note.read_bytes() == before
+            py_messages.append(str(py_exc.value))
+            rust_messages.append(str(rust_exc.value))
+        assert py_messages[0] != py_messages[1], py_messages
+        assert rust_messages[0] != rust_messages[1], rust_messages
+
+        # Well-formed back matter of the same shape still loads on both paths.
+        good = tmp_path / "good.md"
+        good.write_text(head + "- link: ok\n- source: x\n", encoding="utf-8")
+        assert ZettelFileParser.from_file(good).reference == {"link": "ok", "source": "x"}
+        assert parse_file(str(good))["reference"] == {"link": "ok", "source": "x"}
 
     def test_accepts_valid_front_matter_and_reads_title_in_both_parsers(self, tmp_path: Path):
         note = tmp_path / "b.md"

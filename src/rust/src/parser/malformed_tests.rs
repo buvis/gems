@@ -171,3 +171,42 @@ fn parse_file_reports_a_missing_file_as_a_read_error() {
     assert!(msg.contains(name), "message must name the path: {msg:?}");
     assert_eq!(err.to_string(), *msg);
 }
+
+#[test]
+fn falsy_values_give_an_empty_map() {
+    for (value, prose) in [
+        ("0", "Zero prose."),
+        ("0.0", "Float zero prose."),
+        ("false", "False prose."),
+        ("\"\"", "Empty string prose."),
+        ("[]", "Empty list prose."),
+    ] {
+        let content = format!("---\n{value}\n---\n\n{prose}\n");
+        let (meta, rest) = front_matter::extract_metadata(&content, DEFAULT_NAIVE_TZ)
+            .unwrap_or_else(|e| panic!("{value:?} must stay Ok, got {e:?}"));
+        let meta = meta.unwrap_or_else(|| panic!("{value:?} must yield a map"));
+        assert!(meta.is_empty(), "{value:?} gave {meta:?}");
+        assert_eq!(rest.trim(), prose, "{value:?}");
+    }
+    // Near misses: values that look empty but are not stay errors.
+    for value in ["\"0\"", "[0]", "0.5", "\" \""] {
+        let content = format!("---\n{value}\n---\n\nBody.\n");
+        assert_front_matter_error(&content, NOT_A_MAPPING);
+    }
+}
+
+#[test]
+fn non_mapping_kinds_are_named() {
+    for (value, kind) in [
+        ("5", "int"),
+        ("1.5", "float"),
+        ("true", "bool"),
+        ("\"text\"", "str"),
+        ("[1]", "list"),
+        ("!x 1", "tagged"),
+    ] {
+        let content = format!("---\n{value}\n---\n\nBody.\n");
+        let msg = assert_front_matter_error(&content, NOT_A_MAPPING);
+        assert_eq!(msg, format!("{NOT_A_MAPPING}{kind}"), "{value:?}");
+    }
+}
