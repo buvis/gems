@@ -27,7 +27,7 @@ def _instance(source: Path, out: Path, **fields: object) -> dict[str, object]:
     return {"use": "tar-archive", "with": {"source": str(source), "out": str(out)}, **fields}
 
 
-@pytest.mark.parametrize("name", ["notes", "photos"])
+@pytest.mark.parametrize("name", ["notes", "photos[old]"])
 @pytest.mark.parametrize("existing", [False, True])
 def test_cli_plan_formats_run_and_skip_rows_and_preserves_existing_outputs(
     tmp_path: Path,
@@ -51,11 +51,11 @@ def test_cli_plan_formats_run_and_skip_rows_and_preserves_existing_outputs(
     )
     suffix = "  [replaces existing]" if existing else ""
 
-    with patch("backup.cli.console.info", autospec=True) as info:
-        result = CliRunner().invoke(cli, ["--config-dir", str(tmp_path), "--config", str(config), "--plan"])
+    args = ["--config-dir", str(tmp_path), "--config", str(config), "--plan"]
+    result = CliRunner(env={"COLUMNS": "4096"}).invoke(cli, args)
 
     assert result.exit_code == 0, result.output
-    assert [call.args[0] for call in info.call_args_list] == [
+    assert result.output.splitlines() == [
         f"{name}  run  {source} -> {out}{suffix}",
         f"{name}-missing  skip  {missing} -> {missing_out}  (source not found: {missing}){suffix}",
     ]
@@ -177,11 +177,10 @@ def test_cli_plan_uses_source_and_out_overrides_for_the_selected_instance(
     expected_out = alternate_out if override in {"out", "both"} else out
     suffix = "  [replaces existing]" if expected_out == alternate_out else ""
 
-    with patch("backup.cli.console.info", autospec=True) as info:
-        result = CliRunner().invoke(cli, args)
+    result = CliRunner(env={"COLUMNS": "4096"}).invoke(cli, args)
 
     assert result.exit_code == 0, result.output
-    assert [call.args[0] for call in info.call_args_list] == [
+    assert result.output.splitlines() == [
         f"selected  run  {expected_source} -> {expected_out}{suffix}",
     ]
     assert alternate_out.read_bytes() == b"preserve override destination"
@@ -258,11 +257,11 @@ def test_cli_plan_surfaces_both_colliding_outputs_and_preserves_archive(
         instances[name] = _instance(source, out)
     config = _config(tmp_path, instances)
 
-    with patch("backup.cli.console.info", autospec=True) as info:
-        result = CliRunner().invoke(cli, ["--config-dir", str(tmp_path), "--config", str(config), "--plan"])
+    args = ["--config-dir", str(tmp_path), "--config", str(config), "--plan"]
+    result = CliRunner(env={"COLUMNS": "4096"}).invoke(cli, args)
 
     assert result.exit_code == 1, result.output
-    assert [call.args[0] for call in info.call_args_list] == [
+    assert result.output.splitlines() == [
         f"{name}  fail  {tmp_path / name} -> {out}"
         f"  (output '{out}' is also the output of '{other}')  [replaces existing]"
         for name, other in (names, names[::-1])
