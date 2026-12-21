@@ -156,10 +156,10 @@ fn parse_terminal(text: &str) -> Result<serde_yml::Value, serde_yml::Error> {
     from_single_document(first).or_else(|err| from_single_document(second).map_err(|_| err))
 }
 
-/// Parse one YAML document; a stream of more than one (a `...` or `---` line inside the block)
-/// is an error, because serde_yml would silently keep only the first.
-/// Documents are counted only when a line can start a document marker; a stream that does not
-/// parse is an error too, because a malformed later document would be dropped the same way.
+/// Parse one YAML document; a stream of more than one is an error, because serde_yml would
+/// silently keep only the first. A block can start with a '---' line only on its first line
+/// (the block regex ends at the first "\n---"), and a '...' line can appear anywhere; the marker
+/// check covers both.
 fn from_single_document(src: &str) -> Result<serde_yml::Value, serde_yml::Error> {
     let may_have_markers = src
         .lines()
@@ -219,8 +219,8 @@ fn yaml_to_map(val: serde_yml::Value, tz: Tz) -> Result<IndexMap<String, YamlVal
         Value::Number(n) if n.as_f64() == 0.0 => return Ok(IndexMap::new()),
         Value::String(_) => "str",
         Value::Sequence(_) => "list",
-        Value::Number(n) if n.is_f64() => "float",
-        Value::Number(_) => "int",
+        Value::Number(n) if n.is_i64() || n.is_u64() => "int",
+        Value::Number(_) => "float",
         Value::Bool(_) => "bool",
         Value::Tagged(_) => "tagged",
     };

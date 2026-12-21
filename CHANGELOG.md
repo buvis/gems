@@ -41,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: the serve `patch` action rejects an empty, multi-line or badly keyed backmatter value, as `bim edit` does, instead of writing it into the note
 - **bim**: `bim edit`, `bim archive`, `bim delete` and `bim show` skip a note they cannot read (for example one that is not UTF-8) with a warning and go on with the other notes, instead of stopping with a traceback after the earlier notes were already changed
 - **bim**: `bim format`, `bim import` (scripted and interactive), `bim sync` and the edit and query TUIs report a note they cannot read instead of stopping with a traceback; the batch commands skip it with a warning and go on with the other notes, and the unreadable file is left unchanged
-- **bim**: a note whose front matter does not parse (invalid YAML, a block that is not a mapping, or prose between two `---` lines) was rewritten by `bim edit`, `archive`, `delete`, `format`, `import` and `sync` and lost its title, heading and text; it is now skipped with a warning (`<file>: <error>`) and left unchanged, the web UI's note view answers HTTP 422, and the Rust and Python parsers fail the same way
+- **bim**: a note whose front matter does not parse (invalid YAML, a block that is not a mapping, or prose between two `---` lines) was rewritten by `bim format`, `bim edit`, `archive`, `import` and `sync` and lost its title, heading and text, and `bim delete` removed it; it is now skipped with a warning (`<file>: <error>`) and left unchanged, the web UI's note view answers HTTP 422, and the Rust and Python parsers fail the same way on inputs that both YAML engines reject
 - **bim**: saving a backmatter field that holds `0` or `False`, alone or in a repeated list, no longer turns that value into an empty slot
 - **backup**: preserve bracketed text in step labels and messages.
 - **backup**: show tags in `--list` and the `[replaces existing]` notice in `--plan`, including when names or paths contain brackets.
@@ -83,6 +83,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: keep the explicit offset of a saved date at midnight; only values written as a date stay date-only, also on a day that skips midnight for a clock change
 - **bim**: rebuild the note metadata cache when a release ships new timezone data, so cached ids of offset-free dates follow the new rules
 - **zettel**: a note whose back matter has a key that is not text (for example a number) is reported as a parse error instead of stopping the scan
+- **bim**: a note with unparseable back matter now fails to load on the Rust path as it does on the Python path
 - **bim**: a note date written with an explicit !!timestamp tag follows the same date-text rule as untagged text, and an invalid one no longer stops the note from loading
 - **bim**: saving a note whose backmatter repeats a key (two `- us::` lines) no longer rewrites it as `- us:: ['A', 'B']`; each value keeps its own line
 

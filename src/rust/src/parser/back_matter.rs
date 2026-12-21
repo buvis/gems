@@ -10,19 +10,20 @@ static REFERENCE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)\n---\n
 static DATAVIEW_KEY_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\S+)::").unwrap());
 
 /// Extract back matter (reference section) from content.
-/// Returns (parsed reference dict, content with back matter removed).
-pub fn extract_reference(content: &str) -> (Option<IndexMap<String, YamlValue>>, String) {
+/// Returns (parsed reference dict, content with back matter removed), or an error message when
+/// the back matter does not parse.
+pub fn extract_reference(
+    content: &str,
+) -> Result<(Option<IndexMap<String, YamlValue>>, String), String> {
     let Some(caps) = REFERENCE_RE.captures(content) else {
-        return (None, content.to_string());
+        return Ok((None, content.to_string()));
     };
 
     let raw = caps.get(1).unwrap().as_str().trim();
     let preprocessed = quote_unsafe_strings(&fix_dataview_keys(raw));
 
-    let yaml_val: serde_yml::Value = match serde_yml::from_str(&preprocessed) {
-        Ok(v) => v,
-        Err(_) => return (None, content.to_string()),
-    };
+    let yaml_val: serde_yml::Value = serde_yml::from_str(&preprocessed)
+        .map_err(|err| format!("Failed to parse reference: {err}"))?;
 
     // Back matter is parsed as list of single-key dicts, then merged
     let reference = merge_reference_list(yaml_val);
@@ -30,7 +31,7 @@ pub fn extract_reference(content: &str) -> (Option<IndexMap<String, YamlValue>>,
     // Remove back matter from content
     let without = remove_back_matter(content);
 
-    (Some(reference), without)
+    Ok((Some(reference), without))
 }
 
 /// Fix Obsidian dataview keys: `key::` -> `key:`
@@ -135,7 +136,7 @@ Body text.
 - middle: center
 - beta: second letter
 ";
-        let (reference, _) = extract_reference(content);
+        let (reference, _) = extract_reference(content).unwrap();
         let reference = reference.expect("should parse reference");
         let keys: Vec<&str> = reference.keys().map(|k| k.as_str()).collect();
         assert_eq!(keys, vec!["zebra", "alpha", "middle", "beta"]);
@@ -161,7 +162,7 @@ Body.
 - key-p: p
 - key-b: b
 ";
-        let (reference, _) = extract_reference(content);
+        let (reference, _) = extract_reference(content).unwrap();
         let reference = reference.expect("should parse reference");
         let keys: Vec<&str> = reference.keys().map(|k| k.as_str()).collect();
         assert_eq!(

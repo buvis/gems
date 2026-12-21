@@ -20,12 +20,16 @@ pub enum ParseError {
     Read(String),
     /// "Failed to parse metadata: <yaml error>"
     FrontMatter(String),
+    /// "Failed to parse reference: <yaml error>"
+    BackMatter(String),
 }
 
 impl std::fmt::Display for ParseError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ParseError::Read(msg) | ParseError::FrontMatter(msg) => f.write_str(msg),
+            ParseError::Read(msg) | ParseError::FrontMatter(msg) | ParseError::BackMatter(msg) => {
+                f.write_str(msg)
+            }
         }
     }
 }
@@ -41,7 +45,8 @@ pub fn parse_content(content: &str, tz: Tz) -> Result<ZettelData, ParseError> {
         .map(key_normalizer::normalize_keys)
         .unwrap_or_default();
 
-    let (reference, remaining) = back_matter::extract_reference(&remaining);
+    let (reference, remaining) =
+        back_matter::extract_reference(&remaining).map_err(ParseError::BackMatter)?;
     data.reference = reference
         .map(key_normalizer::normalize_keys)
         .unwrap_or_default();
