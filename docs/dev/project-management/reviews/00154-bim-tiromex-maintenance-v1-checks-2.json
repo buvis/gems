@@ -1,0 +1,10 @@
+[
+  {
+    "cycle": 2,
+    "finding": "The rework ledger explicitly leaves untracked supporters uncovered. Add and run `uv run pytest tests/tools/bim/tx/test_sweep_dirty_support.py -k untracked` with an untracked supporter providing the decisive source. Assert that neither lifecycle nor assent changes.",
+    "file": "tests/tools/bim/tx/test_sweep_dirty_support.py",
+    "command": "uv run pytest tests/tools/bim/tx/test_sweep_dirty_support.py -k untracked",
+    "source": "bob",
+    "result": {"exit": 5}
+  }
+]
