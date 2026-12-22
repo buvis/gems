@@ -44,7 +44,8 @@ __all__ = [
     "strip_target",
 ]
 
-_LINK = re.compile(r"\[\[([^\[\]|\n]+)(?:\|[^\]]*)?\]\]")
+_LINK = re.compile(r"\[\[([^\[\]|\n]+)(?:\|[^\[\]\n]*)?\]\]")
+_GIT_UNREADABLE = ".git (unreadable)"
 _BARE_ID = re.compile(r"(?<!\[\[)(?<!\d)\d{14}(?!\d)(?!\]\])")
 
 
@@ -139,13 +140,26 @@ def _git(top: Path, *args: str) -> bytes | None:
 
 
 def _committed_texts(top: Path) -> list[tuple[str, str]]:
-    """Return the ``(path, text)`` of every ``*.md`` blob in HEAD and in the index."""
+    """Return the ``(path, text)`` of every ``*.md`` blob in HEAD and in the index.
+
+    A git read that fails (other than HEAD being unborn) adds a ``_GIT_UNREADABLE`` entry, so the caller fails closed.
+    """
     found: list[tuple[str, str]] = []
-    for spec, listing in (("HEAD:", ("ls-tree", "-r", "-z", "--name-only", "HEAD")), (":", ("ls-files", "-z"))):
+    specs: list[tuple[str, tuple[str, ...]]] = [(":", ("ls-files", "-z"))]
+    if _git(top, "rev-parse", "--verify", "-q", "HEAD") is not None:
+        specs.insert(0, ("HEAD:", ("ls-tree", "-r", "-z", "--name-only", "HEAD")))
+    for spec, listing in specs:
         names = _git(top, *listing)
-        for rel in (names or b"").decode().split("\0"):
-            blob = _git(top, "show", f"{spec}{rel}") if rel.endswith(".md") else None
-            if blob is not None:
+        if names is None:
+            found.append((_GIT_UNREADABLE, ""))
+            continue
+        for rel in names.decode(errors="surrogateescape").split("\0"):
+            if not rel.endswith(".md"):
+                continue
+            blob = _git(top, "show", f"{spec}{rel}")
+            if blob is None:
+                found.append((_GIT_UNREADABLE, ""))
+            else:
                 found.append((rel, blob.decode(errors="replace")))
     return found
 
@@ -197,16 +211,19 @@ def external_inbound(top: Path, paths: TiromexPaths, target: str) -> list[str]:
 def _outside_references(top: Path, paths: TiromexPaths, target: str) -> list[str]:
     """Return sorted files referencing ``target`` in the work-tree, HEAD or the index (graph notes excluded)."""
     top = top.resolve()
-    found = set(external_inbound(top, paths, target))
-    skipped = {
-        snapshot.file.relative_to(top).as_posix()
-        for snapshot in TxGraph.build(paths).all_notes.values()
-        if snapshot.note.kind in (NoteKind.CONCEPT, NoteKind.INDEX)
-    }
+    found: set[str] = set()
     keys = _target_keys(paths, target)
     for rel, text in _committed_texts(top):
-        if rel not in skipped and keys & _reference_keys(text, rel):
+        if rel == _GIT_UNREADABLE:
             found.add(rel)
+            continue
+        try:
+            kind = parse_note(text, rel).kind
+        except ValueError:
+            kind = None
+        if kind not in (NoteKind.CONCEPT, NoteKind.INDEX) and keys & _reference_keys(text, rel):
+            found.add(rel)
+    found |= set(external_inbound(top, paths, target))
     return sorted(found)
 
 
@@ -316,6 +333,10 @@ def prune(
     if skip is None:
         outside = _outside_references(top, paths, target)
         skip = f"{target} is referenced by {', '.join(outside)}" if outside else None
+    if skip is None:
+        graph = TxGraph.build(paths)
+        candidates = find_candidates(graph, window_days=window_days, now=now)
+        skip = _eligible(target, candidates)
     planned = skip or _plan(top, paths, graph, target)
     if isinstance(planned, str):
         return PruneOutcome(path=target, sha=None, skipped=planned)
