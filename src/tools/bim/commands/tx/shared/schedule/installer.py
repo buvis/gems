@@ -222,9 +222,11 @@ def _install_launchd(binary: str, hour: int, minute: int, path_env: str, now: dt
         atomic_write_text(plist, rendered)
     except OSError:
         if loaded:  # the old job was unloaded: put back its manifest and load it again
-            if manifest_written:
-                _restore_manifest(old_manifest)
-            _run(["launchctl", "bootstrap", _domain(), str(plist)], check=False)
+            try:
+                if manifest_written:
+                    _restore_manifest(old_manifest)
+            finally:
+                _run(["launchctl", "bootstrap", _domain(), str(plist)], check=False)
         raise
     done = _run(["launchctl", "bootstrap", _domain(), str(plist)], check=False)
     if done.returncode != 0:
