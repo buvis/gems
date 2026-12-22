@@ -210,3 +210,86 @@ fn non_mapping_kinds_are_named() {
         assert_eq!(msg, format!("{NOT_A_MAPPING}{kind}"), "{value:?}");
     }
 }
+
+const REFERENCE_PREFIX: &str = "Failed to parse reference: ";
+
+fn note_with_tail(tail: &str) -> String {
+    format!("---\ntitle: Note\n---\n\n## Body\n\nText.\n\n---\n{tail}")
+}
+
+fn assert_back_matter_error(tail: &str) -> String {
+    match parse_content(&note_with_tail(tail), DEFAULT_NAIVE_TZ) {
+        Err(err) => {
+            let ParseError::BackMatter(msg) = &err else {
+                panic!("{tail:?} must be a BackMatter error, got {err:?}");
+            };
+            assert!(msg.starts_with(REFERENCE_PREFIX), "{tail:?} gave {msg:?}");
+            assert_eq!(err.to_string(), *msg);
+            msg.clone()
+        }
+        Ok(data) => panic!("{tail:?} must be an error, got {:?}", data.reference),
+    }
+}
+
+#[test]
+fn parse_content_surfaces_malformed_back_matter() {
+    for tail in ["- source: {x\n", "- link: ok\n- source: {y\n"] {
+        let msg = assert_back_matter_error(tail);
+        assert!(msg.len() > REFERENCE_PREFIX.len(), "error must carry the YAML reason");
+    }
+}
+
+#[test]
+fn rejects_back_matter_with_more_than_one_document() {
+    for tail in [
+        "- source: x\n\n---\n\nTail prose.\n",
+        "Middle prose.\n\n---\n- source: x\n",
+        "- source: x\n...\n- link: y\n",
+    ] {
+        assert_back_matter_error(tail);
+    }
+}
+
+#[test]
+fn rejects_back_matter_that_is_not_a_list_of_mappings() {
+    for (tail, reason) in [
+        ("Some prose after a rule\n", "expected a list, got str"),
+        ("key: value\n", "expected a list, got dict"),
+        ("- a\n- b\n", "expected a mapping, got str"),
+        ("- link: ok\n- just a loose item\n", "expected a mapping, got str"),
+        ("- link: ok\n-\n", "expected a mapping, got NoneType"),
+    ] {
+        let msg = assert_back_matter_error(tail);
+        assert_eq!(msg, format!("{REFERENCE_PREFIX}{reason}"), "{tail:?}");
+    }
+}
+
+#[test]
+fn empty_back_matter_values_keep_an_empty_reference() {
+    for tail in ["", "null\n", "0\n", "0.0\n", "false\n", "\"\"\n", "[]\n", "{}\n"] {
+        let data = parse_content(&note_with_tail(tail), DEFAULT_NAIVE_TZ)
+            .unwrap_or_else(|e| panic!("{tail:?} must stay Ok, got {e:?}"));
+        assert!(data.reference.is_empty(), "{tail:?} gave {:?}", data.reference);
+    }
+}
+
+#[test]
+fn parse_file_reads_crlf_and_lone_cr_as_line_ends() {
+    for newline in ["\r\n", "\r"] {
+        let parse = |tail: &str| {
+            let path = temp_note_path("newline");
+            std::fs::write(&path, note_with_tail(tail).replace('\n', newline)).unwrap();
+            let result = parse_file(&path, DEFAULT_NAIVE_TZ);
+            std::fs::remove_file(&path).unwrap();
+            result
+        };
+        let data = parse("- source: x\n").expect("valid note must parse");
+        assert_eq!(title_of(&data.metadata), Some("Note"), "{newline:?}");
+        let source = data.reference.get("source").and_then(YamlValue::as_str);
+        assert_eq!(source, Some("x"), "{newline:?}");
+        match parse("- source: {x\n") {
+            Err(ParseError::BackMatter(msg)) => assert!(msg.starts_with(REFERENCE_PREFIX)),
+            other => panic!("{newline:?} must give a BackMatter error, got {other:?}"),
+        }
+    }
+}

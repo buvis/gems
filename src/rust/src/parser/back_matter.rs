@@ -3,6 +3,7 @@ use indexmap::IndexMap;
 use regex::Regex;
 use std::sync::LazyLock;
 
+use super::front_matter::{from_single_document, is_empty_value, kind_name};
 use crate::types::YamlValue;
 
 static REFERENCE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)\n---\n(.*)$").unwrap());
@@ -11,7 +12,7 @@ static DATAVIEW_KEY_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\S+)::
 
 /// Extract back matter (reference section) from content.
 /// Returns (parsed reference dict, content with back matter removed), or an error message when
-/// the back matter does not parse.
+/// the back matter does not parse or is not a list of mappings.
 pub fn extract_reference(
     content: &str,
 ) -> Result<(Option<IndexMap<String, YamlValue>>, String), String> {
@@ -22,11 +23,11 @@ pub fn extract_reference(
     let raw = caps.get(1).unwrap().as_str().trim();
     let preprocessed = quote_unsafe_strings(&fix_dataview_keys(raw));
 
-    let yaml_val: serde_yml::Value = serde_yml::from_str(&preprocessed)
-        .map_err(|err| format!("Failed to parse reference: {err}"))?;
-
     // Back matter is parsed as list of single-key dicts, then merged
-    let reference = merge_reference_list(yaml_val);
+    let reference = from_single_document(&preprocessed)
+        .map_err(|err| err.to_string())
+        .and_then(merge_reference_list)
+        .map_err(|err| format!("Failed to parse reference: {err}"))?;
 
     // Remove back matter from content
     let without = remove_back_matter(content);
@@ -78,38 +79,40 @@ fn quote_unsafe_strings(text: &str) -> String {
 }
 
 /// Merge YAML list-of-dicts into a single dict.
-/// Duplicate keys become lists.
-fn merge_reference_list(val: serde_yml::Value) -> IndexMap<String, YamlValue> {
+/// Duplicate keys become lists. An empty value gives an empty dict; any other shape is an error.
+fn merge_reference_list(val: serde_yml::Value) -> Result<IndexMap<String, YamlValue>, String> {
     let mut map: IndexMap<String, YamlValue> = IndexMap::new();
 
     let items = match val {
         serde_yml::Value::Sequence(seq) => seq,
-        _ => return map,
+        val if is_empty_value(&val) => return Ok(map),
+        val => return Err(format!("expected a list, got {}", kind_name(&val))),
     };
 
     for item in items {
-        if let serde_yml::Value::Mapping(mapping) = item {
-            for (k, v) in mapping {
-                let key = k.trim_end_matches(':').to_string();
-                let value = YamlValue::from(v);
+        let serde_yml::Value::Mapping(mapping) = item else {
+            return Err(format!("expected a mapping, got {}", kind_name(&item)));
+        };
+        for (k, v) in mapping {
+            let key = k.trim_end_matches(':').to_string();
+            let value = YamlValue::from(v);
 
-                if let Some(existing) = map.get_mut(&key) {
-                    // Convert to list on collision
-                    match existing {
-                        YamlValue::List(list) => list.push(value),
-                        _ => {
-                            let prev = std::mem::replace(existing, YamlValue::Null);
-                            *existing = YamlValue::List(vec![prev, value]);
-                        }
+            if let Some(existing) = map.get_mut(&key) {
+                // Convert to list on collision
+                match existing {
+                    YamlValue::List(list) => list.push(value),
+                    _ => {
+                        let prev = std::mem::replace(existing, YamlValue::Null);
+                        *existing = YamlValue::List(vec![prev, value]);
                     }
-                } else {
-                    map.insert(key, value);
                 }
+            } else {
+                map.insert(key, value);
             }
         }
     }
 
-    map
+    Ok(map)
 }
 
 /// Remove back matter from content (everything after last standalone `---`).

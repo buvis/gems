@@ -549,6 +549,20 @@ def _assert_loads_with_empty_front_matter(tmp_path: Path, content: str) -> None:
     assert [body for _, body in rust_raw["sections"]] == ["\nBody.\n"]
 
 
+BACK_MATTER_HEAD = "---\ntitle: Note\n---\n\n## Body\n\nText.\n\n---\n"
+BACK_MATTER_PREFIX = "Failed to parse reference: "
+
+
+def _parse_errors(note: Path, content: str) -> tuple[str, str]:
+    """Write the note; both parsers refuse it with ValueError. Return the Python and the Rust message."""
+    note.write_bytes(content.encode())
+    with pytest.raises(ValueError) as py_exc:
+        ZettelFileParser.from_file(note)
+    with pytest.raises(ValueError) as rust_exc:
+        parse_file(str(note))
+    return str(py_exc.value), str(rust_exc.value)
+
+
 class TestMalformedFrontMatterParity:
     """Front matter that does not parse fails the same way in both parsers."""
 
@@ -560,19 +574,13 @@ class TestMalformedFrontMatterParity:
         py_messages, rust_messages = [], []
         for name, content in fixtures.items():
             note = tmp_path / name
-            note.write_text(content, encoding="utf-8")
-            before = note.read_bytes()
+            py_message, rust_message = _parse_errors(note, content)
 
-            with pytest.raises(ValueError) as py_exc:
-                ZettelFileParser.from_file(note)
-            with pytest.raises(ValueError) as rust_exc:
-                parse_file(str(note))
-
-            assert str(py_exc.value).startswith("Failed to parse metadata: "), str(py_exc.value)
-            assert str(rust_exc.value).startswith("Failed to parse metadata: "), str(rust_exc.value)
-            assert note.read_bytes() == before
-            py_messages.append(str(py_exc.value))
-            rust_messages.append(str(rust_exc.value))
+            assert py_message.startswith("Failed to parse metadata: "), py_message
+            assert rust_message.startswith("Failed to parse metadata: "), rust_message
+            assert note.read_bytes() == content.encode()
+            py_messages.append(py_message)
+            rust_messages.append(rust_message)
 
         # Distinct inputs give distinct messages, so a hardcoded message cannot pass.
         assert py_messages[0] != py_messages[1], py_messages
@@ -594,17 +602,12 @@ class TestMalformedFrontMatterParity:
         ],
     )
     def test_rejects_non_mapping_front_matter_in_both_parsers(self, tmp_path: Path, content: str):
-        note = tmp_path / "note.md"
-        note.write_text(content, encoding="utf-8")
         prefix = "Failed to parse metadata: expected a mapping, got "
 
-        with pytest.raises(ValueError) as py_exc:
-            ZettelFileParser.from_file(note)
-        with pytest.raises(ValueError) as rust_exc:
-            parse_file(str(note))
+        py_message, rust_message = _parse_errors(tmp_path / "note.md", content)
 
-        assert str(py_exc.value).startswith(prefix), str(py_exc.value)
-        assert str(rust_exc.value).startswith(prefix), str(rust_exc.value)
+        assert py_message.startswith(prefix), py_message
+        assert rust_message.startswith(prefix), rust_message
 
     @pytest.mark.parametrize(
         "content",
@@ -621,43 +624,55 @@ class TestMalformedFrontMatterParity:
         _assert_loads_with_empty_front_matter(tmp_path, f"---\n{value}\n---\n\n# X\n\nBody.\n")
 
     def test_true_front_matter_raises_on_both_parsers(self, tmp_path: Path):
-        note = tmp_path / "note.md"
-        note.write_text("---\ntrue\n---\n\n# X\n\nBody.\n", encoding="utf-8")
+        py_message, rust_message = _parse_errors(tmp_path / "note.md", "---\ntrue\n---\n\n# X\n\nBody.\n")
 
-        with pytest.raises(ValueError) as py_exc:
-            ZettelFileParser.from_file(note)
-        with pytest.raises(ValueError) as rust_exc:
-            parse_file(str(note))
-
-        assert str(py_exc.value).startswith("Failed to parse metadata: expected a mapping, got "), str(py_exc.value)
-        assert str(rust_exc.value) == str(py_exc.value)
+        assert py_message.startswith("Failed to parse metadata: expected a mapping, got "), py_message
+        assert rust_message == py_message
 
     def test_broken_back_matter_raises_on_both_parsers(self, tmp_path: Path):
-        head = "---\ntitle: x\n---\n\n## Body\n\nText.\n\n---\n"
-        py_messages, rust_messages = [], []
-        for name, back in {"a.md": "- source: {x\n", "b.md": "- link: ok\n- source: {y\n"}.items():
-            note = tmp_path / name
-            note.write_text(head + back, encoding="utf-8")
-            before = note.read_bytes()
+        backs = ("- source: {x\n", "- link: ok\n- source: {y\n")
+        first, second = (_parse_errors(tmp_path / "note.md", BACK_MATTER_HEAD + back) for back in backs)
+        for message in first + second:
+            assert message.startswith(BACK_MATTER_PREFIX), message
+        assert first[0] != second[0], first
+        assert first[1] != second[1], first
 
-            with pytest.raises(ValueError) as py_exc:
-                ZettelFileParser.from_file(note)
-            with pytest.raises(ValueError) as rust_exc:
-                parse_file(str(note))
+    @pytest.mark.parametrize(
+        ("tail", "newline"),
+        [
+            pytest.param("- source: x\n\n---\n\nTail prose.\n", "\n", id="rule-after-list"),
+            pytest.param("Middle prose.\n\n---\n- source: x\n", "\n", id="rule-before-list"),
+            pytest.param("- source: x\n...\n- link: y\n", "\n", id="document-end-line"),
+            pytest.param("- source: {x\n", "\r\n", id="crlf"),
+            pytest.param("- source: {x\n", "\r", id="lone-cr"),
+        ],
+    )
+    def test_broken_back_matter_stream_or_newline_raises_on_both_parsers(self, tmp_path: Path, tail: str, newline: str):
+        for message in _parse_errors(tmp_path / "note.md", (BACK_MATTER_HEAD + tail).replace("\n", newline)):
+            assert message.startswith(BACK_MATTER_PREFIX), message
 
-            assert str(py_exc.value).startswith("Failed to parse reference: "), str(py_exc.value)
-            assert str(rust_exc.value).startswith("Failed to parse reference: "), str(rust_exc.value)
-            assert note.read_bytes() == before
-            py_messages.append(str(py_exc.value))
-            rust_messages.append(str(rust_exc.value))
-        assert py_messages[0] != py_messages[1], py_messages
-        assert rust_messages[0] != rust_messages[1], rust_messages
+    @pytest.mark.parametrize(
+        ("tail", "reason"),
+        [
+            ("Some prose after a rule\n", "expected a list, got str"),
+            ("key: value\n", "expected a list, got dict"),
+            ("- a\n- b\n", "expected a mapping, got str"),
+            ("- link: ok\n- just a loose item\n", "expected a mapping, got str"),
+            ("- link: ok\n-\n", "expected a mapping, got NoneType"),
+        ],
+    )
+    def test_broken_back_matter_shape_gives_the_same_message(self, tmp_path: Path, tail: str, reason: str):
+        assert _parse_errors(tmp_path / "note.md", BACK_MATTER_HEAD + tail) == (BACK_MATTER_PREFIX + reason,) * 2
 
-        # Well-formed back matter of the same shape still loads on both paths.
-        good = tmp_path / "good.md"
-        good.write_text(head + "- link: ok\n- source: x\n", encoding="utf-8")
-        assert ZettelFileParser.from_file(good).reference == {"link": "ok", "source": "x"}
-        assert parse_file(str(good))["reference"] == {"link": "ok", "source": "x"}
+    @pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"])
+    def test_note_without_broken_back_matter_loads_with_any_newline(self, tmp_path: Path, newline: str):
+        note = tmp_path / "windows.md"  # not the title, which the filename would supply otherwise
+        note.write_bytes((BACK_MATTER_HEAD + "- link: ok\n- source: x\n").replace("\n", newline).encode())
+
+        py_data, rust_raw = ZettelFileParser.from_file(note), parse_file(str(note))
+
+        assert py_data.metadata["title"] == rust_raw["metadata"]["title"] == "Note"
+        assert py_data.reference == rust_raw["reference"] == {"link": "ok", "source": "x"}
 
     def test_accepts_valid_front_matter_and_reads_title_in_both_parsers(self, tmp_path: Path):
         note = tmp_path / "b.md"

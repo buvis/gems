@@ -157,10 +157,10 @@ fn parse_terminal(text: &str) -> Result<serde_yml::Value, serde_yml::Error> {
 }
 
 /// Parse one YAML document; a stream of more than one is an error, because serde_yml would
-/// silently keep only the first. A block can start with a '---' line only on its first line
-/// (the block regex ends at the first "\n---"), and a '...' line can appear anywhere; the marker
-/// check covers both.
-fn from_single_document(src: &str) -> Result<serde_yml::Value, serde_yml::Error> {
+/// silently keep only the first. A front matter block can hold a '---' line only on its first line
+/// (the block regex ends at the first "\n---"), back matter can hold one on any line, and a '...'
+/// line can appear anywhere in both; the marker check covers all of them.
+pub(super) fn from_single_document(src: &str) -> Result<serde_yml::Value, serde_yml::Error> {
     let may_have_markers = src
         .lines()
         .any(|line| line.starts_with("...") || line.starts_with("---"));
@@ -168,7 +168,7 @@ fn from_single_document(src: &str) -> Result<serde_yml::Value, serde_yml::Error>
         let docs = noyalib::load_all(src).map_err(|e| serde_yml::Error::Parse(e.to_string()))?;
         if docs.len() > 1 {
             return Err(serde_yml::Error::Parse(
-                "front matter holds more than one YAML document".to_string(),
+                "the block holds more than one YAML document".to_string(),
             ));
         }
     }
@@ -200,31 +200,51 @@ fn normalize_tags(text: &str) -> String {
         .to_string()
 }
 
-/// Convert a serde_yml::Value into our IndexMap<String, YamlValue>.
-/// A value that is empty in Python's sense (`yaml.load(...) or {}`) gives an empty map;
-/// any other non-mapping is an error.
-fn yaml_to_map(val: serde_yml::Value, tz: Tz) -> Result<IndexMap<String, YamlValue>, String> {
+/// True for a value that is empty in Python's sense (`yaml.load(...) or ...`).
+pub(super) fn is_empty_value(val: &serde_yml::Value) -> bool {
     use serde_yml::Value;
 
-    let kind = match val {
-        Value::Mapping(mapping) => {
-            return Ok(mapping
-                .into_iter()
-                .map(|(k, v)| (k, YamlValue::from_front_matter(v, tz)))
-                .collect());
-        }
-        Value::Null | Value::Bool(false) => return Ok(IndexMap::new()),
-        Value::String(s) if s.is_empty() => return Ok(IndexMap::new()),
-        Value::Sequence(seq) if seq.is_empty() => return Ok(IndexMap::new()),
-        Value::Number(n) if n.as_f64() == 0.0 => return Ok(IndexMap::new()),
+    match val {
+        Value::Null => true,
+        Value::Bool(b) => !b,
+        Value::String(s) => s.is_empty(),
+        Value::Sequence(seq) => seq.is_empty(),
+        Value::Mapping(mapping) => mapping.is_empty(),
+        Value::Number(n) => n.as_f64() == 0.0,
+        Value::Tagged(_) => false,
+    }
+}
+
+/// Python's type name for a value, as its parser reports a wrong shape.
+pub(super) fn kind_name(val: &serde_yml::Value) -> &'static str {
+    use serde_yml::Value;
+
+    match val {
+        Value::Null => "NoneType",
+        Value::Bool(_) => "bool",
         Value::String(_) => "str",
         Value::Sequence(_) => "list",
-        Value::Number(n) if n.is_i64() || n.is_u64() => "int",
+        Value::Mapping(_) => "dict",
+        Value::Number(n) if n.is_i64() => "int",
         Value::Number(_) => "float",
-        Value::Bool(_) => "bool",
         Value::Tagged(_) => "tagged",
-    };
-    Err(format!("Failed to parse metadata: expected a mapping, got {kind}"))
+    }
+}
+
+/// Convert a serde_yml::Value into our IndexMap<String, YamlValue>.
+/// An empty value gives an empty map; any other non-mapping is an error.
+fn yaml_to_map(val: serde_yml::Value, tz: Tz) -> Result<IndexMap<String, YamlValue>, String> {
+    match val {
+        serde_yml::Value::Mapping(mapping) => Ok(mapping
+            .into_iter()
+            .map(|(k, v)| (k, YamlValue::from_front_matter(v, tz)))
+            .collect()),
+        val if is_empty_value(&val) => Ok(IndexMap::new()),
+        val => Err(format!(
+            "Failed to parse metadata: expected a mapping, got {}",
+            kind_name(&val)
+        )),
+    }
 }
 
 #[cfg(test)]

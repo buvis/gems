@@ -60,6 +60,8 @@ pub fn parse_content(content: &str, tz: Tz) -> Result<ZettelData, ParseError> {
 pub fn parse_file(path: &Path, tz: Tz) -> Result<ZettelData, ParseError> {
     let content = std::fs::read_to_string(path)
         .map_err(|e| ParseError::Read(format!("Failed to read {}: {}", path.display(), e)))?;
+    // Python opens the file in text mode, which reads "\r\n" and a lone "\r" as "\n".
+    let content = content.replace("\r\n", "\n").replace('\r', "\n");
 
     let mut data = parse_content(&content, tz)?;
     data.file_path = Some(path.to_string_lossy().to_string());
