@@ -404,8 +404,6 @@ class TestCreateHandlerBranches:
             patch("bim.dependencies.get_repo") as mock_get_repo,
             patch("bim.dependencies.get_templates") as mock_get_templates,
             patch("bim.dependencies.get_hook_runner") as mock_get_hook_runner,
-            patch("bim.note_write_cli.console.warning") as mock_warning,
-            patch("bim.note_write_cli.console.failure") as mock_failure,
         ):
             mock_settings.return_value = MagicMock(
                 path_zettelkasten=str(tmp_path),
@@ -426,8 +424,7 @@ class TestCreateHandlerBranches:
             )
 
             assert result.exit_code == 1
-            mock_failure.assert_called_once_with("Template error")
-            mock_warning.assert_called_once_with("w1")
+            assert result.output.splitlines() == [" ⚠ w1", " ✘ Template error"]
 
     def test_create_file_not_found(self, runner: CliRunner, tmp_path: Path) -> None:
         with (

@@ -327,14 +327,11 @@ class TestCreateScriptingContract:
 
     def test_create_failure_exits_1(self, runner, tmp_path):
         result = CommandResult(success=False, error="Missing required answer: location")
-        with (
-            _scripted_create(tmp_path, result),
-            patch("bim.note_write_cli.console.failure") as mock_failure,
-        ):
+        with _scripted_create(tmp_path, result):
             outcome = runner.invoke(cli, ["create", "-t", "meeting-minutes", "--title", "X"])
 
         assert outcome.exit_code == 1
-        mock_failure.assert_called_once_with("Missing required answer: location")
+        assert outcome.output.splitlines() == [" ✘ Missing required answer: location"]
 
     def test_body_file_and_source_fail_before_any_read(self, runner, tmp_path):
         with _scripted_create(tmp_path, CommandResult(success=True)) as mock_cmd:
@@ -480,13 +477,10 @@ class TestCreateInteractiveDispatchValidation:
             success=False,
             error="template 'note' has no question 'web'; use --backmatter web=... for a backmatter link",
         )
-        with (
-            _scripted_create(tmp_path, result),
-            patch("bim.note_write_cli.console.failure") as mock_failure,
-        ):
+        with _scripted_create(tmp_path, result):
             outcome = runner.invoke(cli, ["create", "-t", "note", "-a", "web=https://x", "--title", "T"])
 
         assert outcome.exit_code == 1
-        mock_failure.assert_called_once_with(
-            "template 'note' has no question 'web'; use --backmatter web=... for a backmatter link"
+        assert " ".join(outcome.output.split()) == (
+            "✘ template 'note' has no question 'web'; use --backmatter web=... for a backmatter link"
         )
