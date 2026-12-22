@@ -10,10 +10,11 @@ from typing import TYPE_CHECKING
 
 from bim.shared.git_commit import GitCommitError, dirty_paths
 
+from .format import parse_note
 from .graph import TxGraph
 from .journal import RUNS_DIR, MaintainJournal
 from .moc_sync import MocDrift, plan_moc_sync, reconciled_text
-from .prune import build_reference_index, find_candidates, prune
+from .prune import _git as git_read, build_reference_index, find_candidates, prune
 from .render import IdAllocator
 from .rules import plan_assent, plan_lifecycle, set_front_matter_field
 from .staging import ApplyError, RecoveryRequiredError, WriteSet, apply_and_commit, manifest_dir
@@ -115,6 +116,23 @@ def _step(run: _Run, graph: TxGraph, transition: Transition, failed: set[str]) -
     run.result.transitions.append(transition)
 
 
+def _prior_doubts(top: Path, graph: TxGraph) -> dict[str, list[object]]:
+    """The doubts that each dirty concept holds in the index and in HEAD; an unreadable version adds none."""
+    found: dict[str, list[object]] = {}
+    for path in graph.dirty:
+        rel = graph.concepts[path].file.resolve().relative_to(top.resolve()).as_posix()
+        for spec in (f":{rel}", f"HEAD:{rel}"):
+            blob = git_read(top, "show", spec)
+            if blob is None:
+                continue
+            try:
+                data = parse_note(blob.decode(errors="replace"), path).data
+            except ValueError:
+                continue
+            found.setdefault(path, []).extend(data.metadata.get("doubts") or [])
+    return found
+
+
 def _converge(
     run: _Run, graph: TxGraph, planner: Callable[[TxNote, TxGraph], Transition | None], failed: set[str]
 ) -> TxGraph:
@@ -125,6 +143,7 @@ def _converge(
         graph.dirty = frozenset(
             path for path, file in all_files.items() if Path(unicodedata.normalize("NFC", str(file.resolve()))) in dirty
         )
+        graph.prior_doubts = _prior_doubts(run.top, graph)
         proposed = [planner(graph.concepts[path].note, graph) for path in sorted(graph.concepts) if path not in failed]
         planned = [transition for transition in proposed if transition is not None]
         if not planned:
@@ -170,7 +189,7 @@ def _prune(run: _Run, graph: TxGraph, *, window_days: int, enabled: bool) -> Non
     """Report the candidates nothing outside the graph links; prune each when enabled and not a dry run."""
     result = run.result
     index = build_reference_index(run.top, run.paths, committed=True)
-    found = find_candidates(graph, window_days=window_days, now=run.now)
+    found = find_candidates(replace(graph, dirty=frozenset()), window_days=window_days, now=run.now)
     result.prune_candidates = [candidate for candidate in found if not index.external_inbound(candidate.path)]
     if not enabled or result.dry_run:
         return

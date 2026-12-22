@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from .format import NoteKind, link_file, relations, sources
@@ -30,6 +30,7 @@ class TxGraph:
     all_notes: dict[str, NoteSnapshot]
     unparsed: list[str]
     dirty: frozenset[str] = frozenset()  # vault-relative paths with uncommitted changes; never evidence
+    prior_doubts: dict[str, list[object]] = field(default_factory=dict)  # doubts of dirty concepts in HEAD, index
 
     @classmethod
     def build(cls, paths: TiromexPaths) -> TxGraph:
@@ -43,10 +44,11 @@ class TxGraph:
         )
 
     def inbound(self, path: str) -> list[InboundLink]:
-        """Return the relation links of any note whose target resolves to ``path``."""
+        """Return the relation links of any clean note whose target resolves to ``path``."""
         return [
             InboundLink(source=source, rel=rel)
             for source, snapshot in self.all_notes.items()
+            if source not in self.dirty
             for rel, link in relations(snapshot.note.data)
             if link_file(link.target) == path
         ]
@@ -76,8 +78,10 @@ class TxGraph:
 
     def open_disagreements(self, path: str) -> bool:
         """Return whether the concept holds a disagreement doubt or any concept's disagreement doubt targets it."""
-        for source, snapshot in self.concepts.items():
-            for doubt in snapshot.note.data.metadata.get("doubts") or []:
+        held = [(source, snapshot.note.data.metadata.get("doubts") or []) for source, snapshot in self.concepts.items()]
+        held += list(self.prior_doubts.items())
+        for source, doubts in held:
+            for doubt in doubts:
                 if not isinstance(doubt, dict) or doubt.get("mode") != "disagreement":
                     continue
                 target = doubt.get("target")
