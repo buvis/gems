@@ -109,9 +109,12 @@ class CommandImportNote:
             protected = output_stat is not None and any(
                 samestat(output_stat, skipped.stat()) for skipped in unreadable_paths
             )
+            same_file = resolved_source == resolved_output or (
+                output_stat is not None and samestat(output_stat, path.stat())
+            )
         except (OSError, RuntimeError) as exc:
             return f"{path.name}: {exc}"
-        if resolved_source == resolved_output:
+        if same_file:
             return f"{path.name} is already at its import destination and is left unchanged"
         if protected or (path_output.is_file() and not self.params.force):
             return (

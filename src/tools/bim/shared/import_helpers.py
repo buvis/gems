@@ -107,6 +107,11 @@ def _resolve_import_destination(path_note: Path, path_zettelkasten: Path, note: 
     path_output = path_zettelkasten / f"{note.id}.md"
     try:
         same_path = path_note.resolve() == path_output.resolve()
+        if not same_path:
+            try:
+                same_path = path_note.samefile(path_output)
+            except FileNotFoundError:
+                pass
     except (OSError, RuntimeError) as exc:
         console.warning(escape(f"{path_note.name}: {exc}"))
         return None
