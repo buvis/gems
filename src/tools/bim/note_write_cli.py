@@ -378,7 +378,9 @@ def _render_create_result(ctx: click.Context, result: Any, *, as_json: bool) -> 
         else:
             console.success(r.output or "Created")
 
-    console.report_result(result, on_success=report_success, failure_msg="Create failed", exit_on_failure=True)
+    console.report_result(
+        result, on_success=report_success, failure_msg="Create failed", literal=True, exit_on_failure=True
+    )
 
 
 @click.command("edit", help="Edit zettel metadata")

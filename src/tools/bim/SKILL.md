@@ -283,7 +283,9 @@ Body in Markdown.
   to narrow with `/` (`lang/rust`), `tags: []` when there are none. Reuse
   existing tags when the user approves looking them up. They are a flow list before `type`, in the order written, as
   above; some older notes use a block list.
-- Backmatter is everything after the last `---`: Dataview fields written as
+- Use one `---` rule in the final section to start backmatter. Keep body
+  rules in earlier sections with blank lines around each heading.
+  Write one list of Dataview fields in the form
   `- key:: value`, where the value is text, a URL, a Markdown link or a
   wikilink. bim omits the rule when the backmatter is empty. Common keys:
   `parent`, `project`, `ticket`, `sr`, `us`, `psd`, `web`, `teams`, `article`,

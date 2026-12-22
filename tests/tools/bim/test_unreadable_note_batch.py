@@ -110,6 +110,13 @@ class TestUnreadableNoteInBatch:
         assert result.warnings[0].startswith("b.md: Failed to parse reference: ")
         _assert_rest_handled("edit", batch, result)
 
+    def test_edit_keeps_indented_sources_without_a_document_marker(self, batch: _Batch) -> None:
+        text = _NOTE.format(title="Sources") + "\n---\n  - source: x\n  - source: y\n"
+        batch.b.write_text(text, encoding="utf-8")
+
+        assert batch.run("edit", [batch.b]).success
+        assert "- source:: x\n- source:: y\n" in batch.b.read_text(encoding="utf-8")
+
     @pytest.mark.parametrize("indent", ["", "  "])
     def test_edit_keeps_repeated_sources_in_one_marked_document(self, batch: _Batch, indent: str) -> None:
         text = _NOTE.format(title="Sources") + (
@@ -125,7 +132,16 @@ class TestUnreadableNoteInBatch:
         assert "- web:: https://example.com" in updated
 
     @pytest.mark.parametrize("footer", ["", "\n---\n# links\n- source: original\n"])
-    @pytest.mark.parametrize("middle", ["---\nkeep: this\n---\nBody", "---\n\n- [ ] task", "---\n\nMore prose"])
+    @pytest.mark.parametrize(
+        "middle",
+        [
+            "---\nkeep: this\n---\nBody",
+            "---\n\n- [ ] task",
+            "---\n\n- [ ] Read https://example.com",
+            "---\n\n- https://example.com",
+            "---\n\nMore prose",
+        ],
+    )
     def test_edit_keeps_body_rules_before_a_later_section(self, batch: _Batch, footer: str, middle: str) -> None:
         body = middle + "\n\n# Details\n\nKeep this section"
         batch.b.write_text(_NOTE.format(title="Sections") + "\n" + body + "\n" + footer, encoding="utf-8")
@@ -138,6 +154,18 @@ class TestUnreadableNoteInBatch:
         assert "- web:: https://example.com" in updated
         if footer:
             assert "- source:: original" in updated
+
+    @pytest.mark.parametrize("tail", ["#tag\n#another", "# Details", "- 10:30 standup", "- https://example.com/a"])
+    def test_edit_refuses_to_erase_text_after_a_final_rule(self, batch: _Batch, tail: str) -> None:
+        original = (_NOTE.format(title="Body") + "\n---\n" + tail + "\n").encode()
+        batch.b.write_bytes(original)
+
+        result = batch.run("edit", [batch.b])
+
+        assert not result.success
+        assert batch.b.read_bytes() == original
+        assert len(result.warnings) == 1
+        assert result.warnings[0].startswith("b.md: Failed to parse reference: ")
 
     @pytest.mark.parametrize("middle", ["---", "---\n\nMore prose"])
     @pytest.mark.parametrize("ending", ["\n", "\n\n", ""])
@@ -155,6 +183,7 @@ class TestUnreadableNoteInBatch:
         "text",
         [
             "# Body\n\nText\n---\n- source: x\n---\n\n# more\n\n- source: y\n",
+            "# Body\n\nText\n---\n- source : x\n\n# more\n\n---\n- source: y\n",
             "# Body\n\nText\n---\n# links\n\n  - source: {x\n\n# more\n\n- source: y\n",
             "#hashtag\nIntro\n---\nkeep: this\n---\nBody\n\n# Details\n\nText\n",
         ],
@@ -163,7 +192,10 @@ class TestUnreadableNoteInBatch:
         original = ("---\ntitle: X\n---\n" + text).encode()
         batch.b.write_bytes(original)
 
-        assert not batch.run("edit", [batch.b]).success
+        result = batch.run("edit", [batch.b])
+        assert not result.success
+        assert len(result.warnings) == 1
+        assert result.warnings[0].startswith("b.md: Failed to parse reference: ")
         assert batch.b.read_bytes() == original
 
     def test_edit_skips_unreadable_note_and_updates_the_rest(self, batch: _Batch) -> None:

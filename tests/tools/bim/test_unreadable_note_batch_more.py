@@ -100,6 +100,30 @@ def _assert_b_skipped(result: CommandResult, batch: _Batch) -> None:
     assert len([w for w in result.warnings if w.startswith("b.md: ")]) == 1
 
 
+class TestUnreadableFormattedBackmatter:
+    @pytest.mark.parametrize("operation", ["format", "import", "sync"])
+    def test_refuses_to_write_or_remove_the_original(
+        self, batch: _Batch, parser: str, operation: str, jira: MagicMock
+    ) -> None:
+        # The quoted value loads, but the formatter would write it as an unclosed mapping.
+        original = (_NOTE.format(id=202401151035, title="Quoted", type="project") + '\n---\n- source: "{x"\n').encode()
+        batch.b.write_bytes(original)
+        if operation == "format":
+            result = batch.format([batch.a, batch.b]).execute()
+            assert result.metadata == {"formatted_count": 1}
+        elif operation == "import":
+            result = batch.import_([batch.b], remove_original=True).execute()
+            assert not result.success
+            assert not list(batch.zk.glob("*.md"))
+        else:
+            result = batch.sync([batch.b]).execute()
+            assert not jira.mock_calls
+
+        assert batch.b.read_bytes() == original
+        assert len(result.warnings) == 1
+        assert result.warnings[0].startswith("b.md: Failed to parse reference: ")
+
+
 class TestFormatSkipsUnreadableNote:
     def test_format_skips_unreadable_note_and_formats_the_rest(self, batch: _Batch, parser: str) -> None:
         batch.note(batch.a, 202401151030, "good")

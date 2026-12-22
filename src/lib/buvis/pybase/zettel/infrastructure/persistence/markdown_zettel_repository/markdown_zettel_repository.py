@@ -17,7 +17,7 @@ def _default_cache_path() -> str:
 
 
 try:
-    from buvis.pybase.zettel._core import load_all, load_filtered, parse_file, validate_reference
+    from buvis.pybase.zettel._core import load_all, load_filtered, parse_file
 
     _HAS_RUST = True
 except ImportError:
@@ -63,17 +63,6 @@ class MarkdownZettelRepository(ZettelRepository):
         if not data.file_path:
             raise ValueError("Cannot save zettel without file_path")
         formatted = MarkdownZettelFormatter.format(data)
-        # Check the exact text the active reader will see after removing the front matter.
-        body = formatted.partition("\n---")[2].replace("\r\n", "\n").replace("\r", "\n")
-        if "\n---\n" in body:
-            if _HAS_RUST:
-                validate_reference(body)
-            else:
-                from buvis.pybase.zettel.infrastructure.persistence.file_parsers.parsers.markdown import (
-                    extract_reference,
-                )
-
-                extract_reference(body)
         atomic_write_text(Path(data.file_path), formatted)
 
     def delete(self, zettel: Zettel) -> None:

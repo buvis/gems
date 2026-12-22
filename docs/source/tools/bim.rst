@@ -112,9 +112,16 @@ This also applies to an empty final section. Once a field list such as
 ``- source:: link`` starts after a rule, headings count as YAML comments.
 Keep all source links in one YAML list. Repeat a field on separate lines
 to give it several values. BIM skips notes with a backmatter parse error,
-multiple YAML documents, or prose in place of the list.
-If a new note or an edit would produce unreadable backmatter, BIM stops
-before writing the note. An import leaves the source in the inbox.
+multiple YAML documents, or prose in place of the list. A list of bare
+URLs or times and a block of only comments also cause an error. Use
+``- web:: https://example.com`` for a source link. As before, empty
+YAML values such as ``null``, ``0``, ``false`` and ``[]`` give no fields.
+
+BIM checks the formatted backmatter before saving. If the reader would
+reject it, BIM stops before writing the note or removing the source.
+This can happen when a quoted value needs its quotes to remain valid YAML.
+The same check applies to a create preview and to ``bim show``, which
+prints formatted Markdown. Use spaces and align all top-level list items.
 
 The batch commands (``edit``, ``archive``, ``delete``, ``show``, ``format``, ``import``, ``sync``) warn
 ``<file>: <error>`` and go on with the other notes, and the file stays

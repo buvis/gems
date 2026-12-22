@@ -9,7 +9,7 @@ use crate::types::YamlValue;
 const REFERENCE_SEPARATOR: &str = "\n---\n";
 static FIRST_HEADING_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^#{1,6} .+").unwrap());
 static REFERENCE_LIST_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\n---\n(?:---\n)?(?:[ \t]*(?:#.*)?\n)*[ \t]*- +[^\s:]+:").unwrap()
+    Regex::new(r"\n---\n(?:---\n)?(?:[ \t]*(?:#.*)?\n)*[ \t]*- +[^\s:]+[ \t]*:(?:[: \t\n]|$)").unwrap()
 });
 static SECTION_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\n\n#{1,6} [^\n]+(?:\n\n|\n?\z)").unwrap());
@@ -41,8 +41,13 @@ pub fn extract_reference(
         }
     }
 
-    let raw = &content[start + REFERENCE_SEPARATOR.len()..];
-    let preprocessed = quote_unsafe_strings(&fix_dataview_keys(raw.trim()));
+    let raw = content[start + REFERENCE_SEPARATOR.len()..].trim_end();
+    if !raw.is_empty()
+        && raw.lines().all(|line| line.trim().is_empty() || line.trim_start().starts_with('#'))
+    {
+        return Err("Failed to parse reference: only comments after the rule".to_string());
+    }
+    let preprocessed = quote_unsafe_strings(&fix_dataview_keys(raw));
 
     // Back matter is parsed as list of single-key dicts, then merged
     let reference = from_single_document(&preprocessed)
@@ -71,15 +76,12 @@ fn fix_dataview_keys(text: &str) -> String {
 fn quote_unsafe_strings(text: &str) -> String {
     text.lines()
         .map(|line| {
-            if !line.contains(':') {
-                return line.to_string();
-            }
-
             let (key, value) = if let Some((k, v)) = line.split_once(": ") {
                 (k, v.to_string())
+            } else if line.ends_with(':') {
+                (line.trim_end_matches(':'), String::new())
             } else {
-                let k = line.split(':').next().unwrap();
-                (k, String::new())
+                return line.to_string();
             };
 
             let needs_quoting = (value.contains(':') || value.contains('[') || value.contains(']'))

@@ -36,6 +36,17 @@ def vault_timezone() -> Iterator[None]:
 
 
 class TestFormat:
+    def test_stale_core_cannot_skip_backmatter_validation(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from buvis.pybase.zettel.infrastructure.formatting.markdown_zettel_formatter import markdown_zettel_formatter
+
+        monkeypatch.setattr(markdown_zettel_formatter, "_HAS_RUST", True, raising=False)
+        monkeypatch.setattr(markdown_zettel_formatter, "_core", object(), raising=False)
+
+        ordinary = ZettelData(sections=[("# Body", "text --- text")])
+        assert "text --- text" in MarkdownZettelFormatter.format(ordinary)
+        with pytest.raises(ValueError, match="Rebuild"):
+            MarkdownZettelFormatter.format(ZettelData(reference={"source": "link"}))
+
     def test_round_trip_preserves_nested_yaml_aliases(self) -> None:
         original = """---
 title: Aliases

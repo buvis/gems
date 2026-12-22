@@ -152,12 +152,15 @@ class TestBackmatterWrite:
 
 class TestBackmatterValidation:
     @pytest.mark.usefixtures("parser")
-    def test_unreadable_final_rule_keeps_source_without_creating_a_note(self, scratch_vault: ScratchVault) -> None:
+    @pytest.mark.parametrize("dry_run", [True, False])
+    def test_unreadable_final_rule_keeps_source_without_creating_a_note(
+        self, scratch_vault: ScratchVault, dry_run: bool
+    ) -> None:
         notes, repo, formatter = scratch_vault
         source = notes.parent / "inbox" / "Topic.md"
         original = b"Intro\n\n---\n\nMore prose\n"
         source.write_bytes(original)
-        params = CreateNoteParams(zettel_type="note", source=source)
+        params = CreateNoteParams(zettel_type="note", source=source, dry_run=dry_run)
 
         result = CommandCreateNote(params, notes, repo, {"note": BuiltinNoteTemplate()}, None, formatter).execute()
 
@@ -373,6 +376,15 @@ def assert_cli_failure(result: Result, message: str, as_json: bool) -> None:
 
 
 class TestCreateCli:
+    def test_create_reports_literal_backmatter_errors(self, tmp_path: Path, runner: CliRunner) -> None:
+        error = "Failed to parse reference: [/b]"
+        with patched_create(tmp_path) as (command, _):
+            command.return_value.execute.return_value = CommandResult(success=False, error=error)
+            result = runner.invoke(create_note, ["-t", "note", "--title", "Test"])
+
+        assert result.exit_code == 1
+        assert error in result.output
+
     @pytest.mark.parametrize("prefix", [["-t", "note", "--title", "T"], []], ids=["scripted", "no-type-no-title"])
     @pytest.mark.parametrize("as_json", [True, False], ids=["json", "console"])
     @pytest.mark.parametrize(

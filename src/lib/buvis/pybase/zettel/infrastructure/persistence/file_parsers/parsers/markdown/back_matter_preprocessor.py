@@ -27,20 +27,13 @@ class ZettelParserMarkdownBackMatterPreprocessor:
         yaml_lines = []
 
         for line in lines:
-            if ":" in line:
-                try:
-                    key, value = line.split(": ", 1)
-                except ValueError:
-                    key = line.split(":", 1)[0]
-                    value = ""
-                if (
-                    (":" in value or "[" in value or "]" in value)
-                    and not value.startswith('"')
-                    and not value.endswith('"')
-                ):
-                    value = f'"{value}"'
-                yaml_lines.append(f"{key}: {value}")
-            else:
-                yaml_lines.append(line)
+            key, separator, value = line.partition(": ")
+            if not separator:
+                # Leave URLs and times intact so the YAML reader can reject non-field bullets.
+                yaml_lines.append(f"{line.rstrip(':')}: " if line.endswith(":") else line)
+                continue
+            if (":" in value or "[" in value or "]" in value) and not value.startswith('"') and not value.endswith('"'):
+                value = f'"{value}"'
+            yaml_lines.append(f"{key}: {value}")
 
         return "\n".join(yaml_lines)

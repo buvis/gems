@@ -34,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **bim**: show backmatter errors with brackets as plain text during create and interactive import
+- **bim**: format, import, sync and create previews now check that BIM can read the backmatter they produce before any write or source removal
+- **bim**: keep indented source lists and refuse to erase bare URL bullets, times or comment-only text after a final rule
 - **bim**: keep horizontal rules in earlier sections and empty final headings when importing or editing notes
 - **bim**: stop before saving a note with unreadable backmatter so an edit keeps the original and a failed import leaves no duplicate
 - **bim**: the serve patch action rejects a non-string `field` or a missing `value`, and the create action rejects a `null` backmatter value, with HTTP 422 instead of 500
@@ -85,7 +88,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: keep the explicit offset of a saved date at midnight; only values written as a date stay date-only, also on a day that skips midnight for a clock change
 - **bim**: rebuild the note metadata cache when a release ships new timezone data, so cached ids of offset-free dates follow the new rules
 - **zettel**: a note whose back matter has a key that is not text (for example a number) is reported as a parse error instead of stopping the scan
-- **bim**: a note whose back matter (the text after the `---` rule in the final section) is not valid YAML, holds multiple YAML documents or is not a list of fields is skipped with a warning and left unchanged, instead of losing that text on the next write; plain prose after a `---` rule counts as such back matter
+- **bim**: skip a note if its backmatter fails to parse, contains several YAML documents or has prose in place of a list of fields
 - **bim**: a note with Windows line endings loads its front matter and back matter instead of ignoring both
 - **bim**: a note date written with an explicit !!timestamp tag follows the same date-text rule as untagged text, and an invalid one no longer stops the note from loading
 - **bim**: saving a note whose backmatter repeats a key (two `- us::` lines) no longer rewrites it as `- us:: ['A', 'B']`; each value keeps its own line

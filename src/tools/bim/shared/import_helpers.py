@@ -78,7 +78,7 @@ def interactive_import(path_note: Path, path_zettelkasten: Path, global_settings
     try:
         formatted_content = PrintZettelUseCase(get_formatter()).execute(note.get_data())
     except ValueError as exc:
-        console.failure(str(exc))
+        console.failure(escape(str(exc)))
         return
     _, _, markdown_content = formatted_content.partition("\n---\n")
 
@@ -162,5 +162,5 @@ def _suggest_tags(note: Any, markdown_content: str, ollama_model: str, ollama_ur
     try:
         return PrintZettelUseCase(get_formatter()).execute(note.get_data())
     except ValueError as exc:
-        console.failure(str(exc))
+        console.failure(escape(str(exc)))
         return None

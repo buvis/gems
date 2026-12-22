@@ -61,7 +61,7 @@ _ZettelSafeLoader.add_constructor("tag:yaml.org,2002:timestamp", _construct_time
 
 METADATA_SECTION_REGEX = r"---\n(.*?)\n---"
 REFERENCE_SEPARATOR = "\n---\n"
-REFERENCE_LIST_RE = re.compile(r"\n---\n(?:---\n)?(?:[ \t]*(?:#.*)?\n)*[ \t]*- +[^\s:]+:")
+REFERENCE_LIST_RE = re.compile(r"\n---\n(?:---\n)?(?:[ \t]*(?:#.*)?\n)*[ \t]*- +[^\s:]+[ \t]*:(?:[: \t\n]|$)")
 SECTION_RE = re.compile(r"\n\n#{1,6} [^\n]+(?:\n\n|\n?\Z)")
 HEADING_REGEX = r"(#{1,6} .+?)\n"
 # The shared date-text rule (PRD 00229); Rust `DATE_TEXT_RE` holds the same body. Use with fullmatch only.
@@ -187,7 +187,12 @@ def extract_reference(content: str) -> tuple[dict[str, Any] | None, str]:
         if start == -1:
             return None, content
 
-    raw_reference_content = content[start + len(REFERENCE_SEPARATOR) :].strip()
+    raw_reference_content = content[start + len(REFERENCE_SEPARATOR) :].rstrip()
+    if raw_reference_content and all(
+        not line.strip() or line.lstrip().startswith("#") for line in raw_reference_content.splitlines()
+    ):
+        msg = "Failed to parse reference: only comments after the rule"
+        raise ValueError(msg)
     preprocessed_reference_content = BMPreprocessor.preprocess(raw_reference_content)
 
     try:
