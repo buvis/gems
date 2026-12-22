@@ -36,23 +36,7 @@ class CommandImportNote:
         warnings: list[str] = []
         imported_count = 0
 
-        unreadable_paths: set[Path] = set()
-        in_place_paths: set[Path] = set()
-        if self.params.force:
-            reader = ReadZettelUseCase(self.repo)
-            for path in self.params.paths:
-                if path.is_file():
-                    try:
-                        note = reader.execute(str(path))
-                    except (OSError, ValueError):
-                        unreadable_paths.add(path)
-                        continue
-                    try:
-                        if note.id is not None and path.samefile(self.path_zettelkasten / f"{note.id}.md"):
-                            in_place_paths.add(path)
-                    except OSError:
-                        pass  # _get_destination_warning reports it for this path
-
+        unreadable_paths, in_place_paths = self._scan_protected_inputs()
         for path in self.params.paths:
             msgs, warns, count = self._import_path(path, unreadable_paths, in_place_paths)
             messages.extend(msgs)
@@ -68,6 +52,32 @@ class CommandImportNote:
             warnings=warnings,
             metadata={"imported_count": imported_count},
         )
+
+    def _scan_protected_inputs(self) -> tuple[set[Path], set[Path]]:
+        """Find inputs a forced batch must not overwrite, before anything is written.
+
+        Returns:
+            Unreadable inputs, and inputs that already sit at their own destination.
+        """
+        unreadable_paths: set[Path] = set()
+        in_place_paths: set[Path] = set()
+        if not self.params.force:
+            return unreadable_paths, in_place_paths
+        reader = ReadZettelUseCase(self.repo)
+        for path in self.params.paths:
+            if not path.is_file():
+                continue
+            try:
+                note = reader.execute(str(path))
+            except (OSError, ValueError):
+                unreadable_paths.add(path)
+                continue
+            try:
+                if note.id is not None and path.samefile(self.path_zettelkasten / f"{note.id}.md"):
+                    in_place_paths.add(path)
+            except OSError:
+                pass  # _get_destination_warning reports it for this path
+        return unreadable_paths, in_place_paths
 
     def _import_path(
         self, path: Path, unreadable_paths: set[Path], in_place_paths: set[Path]
