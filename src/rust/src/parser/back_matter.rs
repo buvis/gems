@@ -6,7 +6,13 @@ use std::sync::LazyLock;
 use super::front_matter::{from_single_document, is_empty_value, kind_name};
 use crate::types::YamlValue;
 
-static REFERENCE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)\n---\n(.*)$").unwrap());
+const REFERENCE_SEPARATOR: &str = "\n---\n";
+static FIRST_HEADING_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^#{1,6} .+").unwrap());
+static REFERENCE_LIST_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\n---\n(?:---\n)?(?:[ \t]*(?:#.*)?\n)*[ \t]*- +[^\s:]+:").unwrap()
+});
+static SECTION_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\n\n#{1,6} [^\n]+(?:\n\n|\n?\z)").unwrap());
 
 static DATAVIEW_KEY_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\S+)::").unwrap());
 
@@ -16,12 +22,27 @@ static DATAVIEW_KEY_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\S+)::
 pub fn extract_reference(
     content: &str,
 ) -> Result<(Option<IndexMap<String, YamlValue>>, String), String> {
-    let Some(caps) = REFERENCE_RE.captures(content) else {
+    let Some(first) = content.find(REFERENCE_SEPARATOR) else {
         return Ok((None, content.to_string()));
     };
 
-    let raw = caps.get(1).unwrap().as_str().trim();
-    let preprocessed = quote_unsafe_strings(&fix_dataview_keys(raw));
+    // A blank-separated heading starts a new section until a reference list begins.
+    // After that point a heading-like line is a YAML comment.
+    let mut start = first;
+    if FIRST_HEADING_RE.is_match(content[..first].trim_start()) {
+        let tail = &content[first..];
+        let end = REFERENCE_LIST_RE.find(tail).map_or(tail.len(), |m| m.start());
+        if let Some(heading) = SECTION_RE.find_iter(&tail[..end]).last() {
+            let section = first + heading.start();
+            let Some(offset) = content[section..].find(REFERENCE_SEPARATOR) else {
+                return Ok((None, content.to_string()));
+            };
+            start = section + offset;
+        }
+    }
+
+    let raw = &content[start + REFERENCE_SEPARATOR.len()..];
+    let preprocessed = quote_unsafe_strings(&fix_dataview_keys(raw.trim()));
 
     // Back matter is parsed as list of single-key dicts, then merged
     let reference = from_single_document(&preprocessed)
@@ -29,10 +50,7 @@ pub fn extract_reference(
         .and_then(merge_reference_list)
         .map_err(|err| format!("Failed to parse reference: {err}"))?;
 
-    // Remove back matter from content
-    let without = remove_back_matter(content);
-
-    Ok((Some(reference), without))
+    Ok((Some(reference), content[..start].trim_end().to_string()))
 }
 
 /// Fix Obsidian dataview keys: `key::` -> `key:`
@@ -113,13 +131,6 @@ fn merge_reference_list(val: serde_yml::Value) -> Result<IndexMap<String, YamlVa
     }
 
     Ok(map)
-}
-
-/// Remove back matter from content (everything after last standalone `---`).
-fn remove_back_matter(content: &str) -> String {
-    // Match `^---$` at line start and remove everything after
-    let re = Regex::new(r"(?m)(^---$)[\s\S]*").unwrap();
-    re.replace(content, "").trim_end().to_string()
 }
 
 #[cfg(test)]

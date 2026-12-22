@@ -60,7 +60,9 @@ def _construct_timestamp_text(loader: yaml.SafeLoader, node: yaml.ScalarNode) ->
 _ZettelSafeLoader.add_constructor("tag:yaml.org,2002:timestamp", _construct_timestamp_text)
 
 METADATA_SECTION_REGEX = r"---\n(.*?)\n---"
-REFERENCE_SECTION_REGEX = r"\n---\n(.*)$"
+REFERENCE_SEPARATOR = "\n---\n"
+REFERENCE_LIST_RE = re.compile(r"\n---\n(?:---\n)?(?:[ \t]*(?:#.*)?\n)*[ \t]*- +[^\s:]+:")
+SECTION_RE = re.compile(r"\n\n#{1,6} [^\n]+(?:\n\n|\n?\Z)")
 HEADING_REGEX = r"(#{1,6} .+?)\n"
 # The shared date-text rule (PRD 00229); Rust `DATE_TEXT_RE` holds the same body. Use with fullmatch only.
 DATE_TEXT_REGEX = re.compile(
@@ -171,12 +173,21 @@ def _merge_reference_items(reference_raw: object) -> dict[str, Any]:
 
 
 def extract_reference(content: str) -> tuple[dict[str, Any] | None, str]:
-    match = re.search(REFERENCE_SECTION_REGEX, content, re.DOTALL)
-
-    if not match:
+    start = content.find(REFERENCE_SEPARATOR)
+    if start == -1:
         return None, content
 
-    raw_reference_content = match.group(1).strip()
+    # Ignore rules in earlier sections. A heading inside a reference list is a YAML comment.
+    if re.match(r"#{1,6} .+", content[:start].lstrip()):
+        fields = REFERENCE_LIST_RE.search(content, start)
+        end = fields.start() if fields else len(content)
+        for heading in SECTION_RE.finditer(content, start, end):
+            start = heading.start()
+        start = content.find(REFERENCE_SEPARATOR, start)
+        if start == -1:
+            return None, content
+
+    raw_reference_content = content[start + len(REFERENCE_SEPARATOR) :].strip()
     preprocessed_reference_content = BMPreprocessor.preprocess(raw_reference_content)
 
     try:
@@ -192,15 +203,7 @@ def extract_reference(content: str) -> tuple[dict[str, Any] | None, str]:
         msg = f"Failed to parse reference: {e}"
         raise ValueError(msg) from e
 
-    content_without_reference = re.sub(
-        r"(^---$)[\s\S]*",
-        "",
-        content,
-        flags=re.MULTILINE,
-    )
-    content_without_reference = content_without_reference.rstrip()
-
-    return reference, content_without_reference
+    return reference, content[:start].rstrip()
 
 
 def normalize_dict_keys(data: dict[str, Any]) -> dict[str, Any]:

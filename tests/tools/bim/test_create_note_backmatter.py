@@ -7,10 +7,12 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+from bim.commands.create_note.create_note import CommandCreateNote
 from bim.note_write_cli import create_note
 from bim.params.create_note import CreateNoteParams
 from buvis.pybase.result import CommandResult
 from buvis.pybase.zettel.domain.templates import Question
+from buvis.pybase.zettel.domain.templates.note import NoteTemplate as BuiltinNoteTemplate
 from click.testing import CliRunner, Result
 
 from tests.tools.bim.create_note_helpers import NoteTemplate, ScratchVault, create_command
@@ -149,6 +151,22 @@ class TestBackmatterWrite:
 
 
 class TestBackmatterValidation:
+    @pytest.mark.usefixtures("parser")
+    def test_unreadable_final_rule_keeps_source_without_creating_a_note(self, scratch_vault: ScratchVault) -> None:
+        notes, repo, formatter = scratch_vault
+        source = notes.parent / "inbox" / "Topic.md"
+        original = b"Intro\n\n---\n\nMore prose\n"
+        source.write_bytes(original)
+        params = CreateNoteParams(zettel_type="note", source=source)
+
+        result = CommandCreateNote(params, notes, repo, {"note": BuiltinNoteTemplate()}, None, formatter).execute()
+
+        assert not result.success
+        assert source.read_bytes() == original
+        assert written_notes(scratch_vault) == [source]
+        assert result.error is not None
+        assert result.error.startswith("Failed to parse reference: ")
+
     @pytest.mark.parametrize(
         "key",
         ["Web Link", "Web", "web ", "-web", "", "web/x", "a:b", "a::b", "web.x", "wéb", "web\n", "web\t", "a=b"],

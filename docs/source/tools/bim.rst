@@ -103,8 +103,20 @@ Commands
 A note that cannot load is skipped, never rewritten. This covers a file that is
 not UTF-8, front matter that is not valid YAML, a front matter block that is
 not a mapping (also two ``---`` lines with prose between them and no front
-matter), and a date outside years 1-9999. The batch commands (``edit``,
-``archive``, ``delete``, ``show``, ``format``, ``import``, ``sync``) warn
+matter), and a date outside years 1-9999.
+
+BIM reads a standalone ``---`` in the final section as the start of
+backmatter. In a note that starts with a heading after the front matter,
+a rule before a later heading with blank lines around it stays in the body.
+This also applies to an empty final section. Once a field list such as
+``- source:: link`` starts after a rule, headings count as YAML comments.
+Keep all source links in one YAML list. Repeat a field on separate lines
+to give it several values. BIM skips notes with a backmatter parse error,
+multiple YAML documents, or prose in place of the list.
+If a new note or an edit would produce unreadable backmatter, BIM stops
+before writing the note. An import leaves the source in the inbox.
+
+The batch commands (``edit``, ``archive``, ``delete``, ``show``, ``format``, ``import``, ``sync``) warn
 ``<file>: <error>`` and go on with the other notes, and the file stays
 unchanged. Per-file commands show the YAML error. Bulk reads such as ``query``
 list only the skipped paths. To remove such a note, fix or delete it outside bim.

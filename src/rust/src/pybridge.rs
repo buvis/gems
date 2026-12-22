@@ -115,6 +115,14 @@ fn zettel_data_to_pydict(py: Python<'_>, data: &ZettelData) -> PyResult<Py<PyAny
     Ok(dict.into_any().unbind())
 }
 
+/// Check the formatted body and references before replacing a note.
+#[pyfunction]
+pub fn validate_reference(body: &str) -> PyResult<()> {
+    parser::back_matter::extract_reference(body)
+        .map(|_| ())
+        .map_err(pyo3::exceptions::PyValueError::new_err)
+}
+
 /// Parse a single file with full fallback (filesystem date).
 /// Returns a dict with metadata, reference, sections, file_path.
 #[pyfunction]

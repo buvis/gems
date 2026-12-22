@@ -93,6 +93,79 @@ def _assert_skipped_b(result: CommandResult, batch: _Batch) -> None:
 
 @pytest.mark.usefixtures("parser")
 class TestUnreadableNoteInBatch:
+    @pytest.mark.parametrize("line_break", ["\n", "\r\n"])
+    @pytest.mark.parametrize("back", ["- source: {x", "- source: x\n---\n- source: y"])
+    def test_edit_preserves_broken_back_matter_and_updates_other_notes(
+        self, batch: _Batch, line_break: str, back: str
+    ) -> None:
+        text = _NOTE.format(title="Broken") + f"\n---\n{back}\n"
+        original = text.replace("\n", line_break).encode()
+        batch.b.write_bytes(original)
+
+        result = batch.run("edit", [batch.a, batch.b, batch.c])
+
+        assert result.success
+        assert batch.b.read_bytes() == original
+        assert len(result.warnings) == 1
+        assert result.warnings[0].startswith("b.md: Failed to parse reference: ")
+        _assert_rest_handled("edit", batch, result)
+
+    @pytest.mark.parametrize("indent", ["", "  "])
+    def test_edit_keeps_repeated_sources_in_one_marked_document(self, batch: _Batch, indent: str) -> None:
+        text = _NOTE.format(title="Sources") + (
+            f"\n---\n---\n\n{indent}# links\n\n{indent}- source: x\n\n# more\n\n{indent}- source: y\n...\n"
+        )
+        batch.b.write_text(text, encoding="utf-8")
+
+        result = batch.run("edit", [batch.b])
+
+        assert result.success
+        updated = batch.b.read_text(encoding="utf-8")
+        assert "- source:: x\n- source:: y\n" in updated
+        assert "- web:: https://example.com" in updated
+
+    @pytest.mark.parametrize("footer", ["", "\n---\n# links\n- source: original\n"])
+    @pytest.mark.parametrize("middle", ["---\nkeep: this\n---\nBody", "---\n\n- [ ] task", "---\n\nMore prose"])
+    def test_edit_keeps_body_rules_before_a_later_section(self, batch: _Batch, footer: str, middle: str) -> None:
+        body = middle + "\n\n# Details\n\nKeep this section"
+        batch.b.write_text(_NOTE.format(title="Sections") + "\n" + body + "\n" + footer, encoding="utf-8")
+
+        result = batch.run("edit", [batch.b])
+
+        assert result.success
+        updated = batch.b.read_text(encoding="utf-8")
+        assert body in updated
+        assert "- web:: https://example.com" in updated
+        if footer:
+            assert "- source:: original" in updated
+
+    @pytest.mark.parametrize("middle", ["---", "---\n\nMore prose"])
+    @pytest.mark.parametrize("ending", ["\n", "\n\n", ""])
+    def test_repeated_edits_keep_an_empty_section_after_a_rule(self, batch: _Batch, middle: str, ending: str) -> None:
+        body = middle + "\n\n# Details"
+        batch.b.write_text(_NOTE.format(title="Sections") + "\n" + body + ending, encoding="utf-8")
+
+        for _ in range(2):
+            assert batch.run("edit", [batch.b]).success
+            updated = batch.b.read_text(encoding="utf-8")
+            assert body in updated
+            assert updated.count("- web:: https://example.com") == 1
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "# Body\n\nText\n---\n- source: x\n---\n\n# more\n\n- source: y\n",
+            "# Body\n\nText\n---\n# links\n\n  - source: {x\n\n# more\n\n- source: y\n",
+            "#hashtag\nIntro\n---\nkeep: this\n---\nBody\n\n# Details\n\nText\n",
+        ],
+    )
+    def test_edit_refuses_ambiguous_rules_without_dropping_text(self, batch: _Batch, text: str) -> None:
+        original = ("---\ntitle: X\n---\n" + text).encode()
+        batch.b.write_bytes(original)
+
+        assert not batch.run("edit", [batch.b]).success
+        assert batch.b.read_bytes() == original
+
     def test_edit_skips_unreadable_note_and_updates_the_rest(self, batch: _Batch) -> None:
         result = batch.run("edit", [batch.a, batch.b, batch.c])
 

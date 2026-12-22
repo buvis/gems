@@ -65,6 +65,19 @@ def output_text(result: Result) -> str:
 
 
 class TestEditBackmatter:
+    @pytest.mark.usefixtures("parser")
+    @pytest.mark.parametrize("value", ["{x", "*todo*"])
+    def test_unreadable_reference_leaves_the_original_note(
+        self, runner: CliRunner, linked_note: Path, value: str
+    ) -> None:
+        before = linked_note.read_bytes()
+
+        result = edit(runner, linked_note, "--backmatter", f"web={value}")
+
+        assert linked_note.read_bytes() == before
+        assert result.exit_code == 1
+        assert "Failed to parse reference:" in output_text(result)
+
     @pytest.mark.parametrize(
         ("items", "expected"),
         [
