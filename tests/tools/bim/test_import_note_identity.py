@@ -28,9 +28,9 @@ def _destination(source: Path, vault: Path) -> Path:
     return vault / f"{note.id}.md"
 
 
-def _import(paths: list[Path], vault: Path):
+def _import(paths: list[Path], vault: Path, *, remove_original: bool = True):
     return CommandImportNote(
-        params=ImportNoteParams(paths=paths, force=True, remove_original=True),
+        params=ImportNoteParams(paths=paths, force=True, remove_original=remove_original),
         path_zettelkasten=vault,
         repo=MarkdownZettelRepository(),
         formatter=get_formatter(),
@@ -50,6 +50,16 @@ def _alias(blocked: Path, vault: Path, tmp_path: Path, alias_kind: str) -> Path:
         alias.hardlink_to(blocked)
     assert alias.samefile(blocked)
     return alias
+
+
+def _self_source(existing: Path, vault: Path, tmp_path: Path, alias_kind: str) -> Path:
+    if alias_kind == "direct":
+        return existing
+    if alias_kind == "symlink":
+        source = tmp_path / "source.md"
+        source.symlink_to(existing)
+        return source
+    return _alias(existing, vault, tmp_path, alias_kind)
 
 
 def _readable_siblings(tmp_path: Path, blocked: Path, vault: Path, minimal_zettel: str):
@@ -185,6 +195,57 @@ class TestReadableImportIdentity:
             siblings, destinations, ["Accepted first", "Accepted second"], strict=True
         ):
             assert not sibling.exists()
+            content = destination.read_text(encoding="utf-8")
+            assert title in content
+            assert "Existing readable" not in content
+        assert sorted(vault.iterdir()) == sorted([existing, *destinations])
+
+    @pytest.mark.parametrize("alias_kind", ["direct", "symlink", "case", "hardlink"])
+    @pytest.mark.parametrize("writer_first", [False, True])
+    @pytest.mark.parametrize("remove_original", [False, True])
+    def test_refuses_to_overwrite_self_destination_input_with_same_id_input_in_either_order(
+        self,
+        tmp_path: Path,
+        minimal_zettel: str,
+        parser: str,
+        alias_kind: str,
+        writer_first: bool,
+        remove_original: bool,
+    ) -> None:
+        vault = tmp_path / "ChosenVault"
+        vault.mkdir()
+        date = "2024-11-15T10:30:00+00:00" if writer_first else "2024-11-18T08:45:00+00:00"
+        draft = _write_note(tmp_path / "draft.md", minimal_zettel, "Retain self", date)
+        writer = _write_note(tmp_path / "inbox" / "writer.md", minimal_zettel, "Refused writer", date)
+        existing = _destination(draft, vault)
+        assert _destination(writer, vault) == existing
+        draft.rename(existing)
+        source = _self_source(existing, vault, tmp_path, alias_kind)
+        before, writer_before = existing.read_bytes(), writer.read_bytes()
+        identity = source.lstat().st_ino
+        siblings, destinations = _readable_siblings(tmp_path, existing, vault, minimal_zettel)
+        first, second = (writer, source) if writer_first else (source, writer)
+
+        result = _import([first, siblings[0], second, siblings[1]], vault, remove_original=remove_original)
+
+        assert existing.read_bytes() == before
+        assert source.read_bytes() == before
+        assert source.lstat().st_ino == identity
+        assert source.samefile(existing)
+        assert source.is_symlink() == (alias_kind == "symlink")
+        assert writer.read_bytes() == writer_before
+        assert result.success is True
+        assert result.metadata == {"imported_count": 2}
+        assert sorted(result.warnings) == sorted(
+            [
+                f"{source.name} is already at its import destination and is left unchanged",
+                f"{existing.name} is an input of this import and is left unchanged; not overwritten by {writer.name}",
+            ]
+        )
+        for sibling, destination, title in zip(
+            siblings, destinations, ["Accepted first", "Accepted second"], strict=True
+        ):
+            assert sibling.exists() is not remove_original
             content = destination.read_text(encoding="utf-8")
             assert title in content
             assert "Existing readable" not in content
