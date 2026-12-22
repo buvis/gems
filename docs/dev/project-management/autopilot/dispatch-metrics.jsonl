@@ -2342,3 +2342,4 @@
 {"id":"34ceb4f0","ended_at":1797800652,"elapsed_s":46,"outcome":"ok","detail":"substitute general-purpose after codex sandbox denied every read"}
 {"id":"339e8239","ended_at":1797801174,"elapsed_s":672,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1797801237,"phase":"done","prd":"00275-dot-run-root-unquoted-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797974096,"phase":"build","prd":"00275-dot-run-root-unquoted-v1.md"}

@@ -27,6 +27,9 @@ Generated: 2026-12-08 (catchup: feature/bim-naive-timezone, autopilot batch 2026
 
 ## Active Work
 
+### bugfix/dot-root-shell-quoting, batch 202612201530
+- [x] 00275-dot-run-root-unquoted-v1.md (done 2026-12-22, 1 cycle, fast-track lane): quotes the dotfiles root in the `dot run` alias so a path with spaces or shell metacharacters passes through unexpanded; follow-up 00276 covers the shell adapter's `CommandRun` path (now in backlog, see 00276).
+
 ### bugfix/dot-root-shell-quoting, batch 202612202043
 - [x] 00160-dotfiles-root-runs-extra-commands-v1.md (done 2026-12-20, 1 cycle, fast-track lane): dot quotes the dotfiles root in shell commands and skips git setup outside a repository (7f438062, tests 51205b16).
 
