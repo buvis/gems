@@ -31,7 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **bim**: archive and undo batches report destination symlink loops and continue with other notes on Python 3.11 and 3.12.
-- **bim**: imports preserve sources already at their destination, including through hard links or case aliases; forced imports preserve unreadable batch inputs, skip destinations whose file identity cannot be checked, and report destination symlink loops while continuing with other notes.
+- **bim**: imports preserve sources already at their destination, including through hard links or case aliases, also when another input in the same batch has the same id, in either order; forced imports preserve unreadable batch inputs, skip destinations whose file identity cannot be checked, and report destination symlink loops while continuing with other notes.
 - **bim**: `bim archive` on a note that is already in the archive, and `bim archive --undo` on a note that is already in the zettelkasten, now fails with an error and leaves the note in place. Before, both reported success and deleted the note. The web UI's archive action is covered too.
 - **bim**: preserve archive sources on destination collisions, publication failures and source replacement detected before removal; preserve changed destinations during rollback, and continue edit, archive and delete batches after file errors.
 - **bim**: preserve unreadable notes and report their read errors and TUI notifications without interpreting markup.
