@@ -202,7 +202,15 @@ def build_reference_index(top: Path, paths: TiromexPaths, *, committed: bool = F
             continue
         for key in _reference_keys(text, rel):
             referrers[key].add(rel)
-    for rel, text in _committed_texts(top) if committed else []:
+    if committed:
+        _add_committed_references(top, referrers, unreadable)
+    frozen = {key: frozenset(files) for key, files in referrers.items()}
+    return ReferenceIndex(paths=paths, referrers=frozen, unreadable=frozenset(unreadable))
+
+
+def _add_committed_references(top: Path, referrers: dict[str, set[str]], unreadable: set[str]) -> None:
+    """Add the references of the non-graph notes in HEAD and the index to ``referrers``."""
+    for rel, text in _committed_texts(top):
         if rel == _GIT_UNREADABLE:
             unreadable.add(rel)
             continue
@@ -213,8 +221,6 @@ def build_reference_index(top: Path, paths: TiromexPaths, *, committed: bool = F
         if kind not in (NoteKind.CONCEPT, NoteKind.INDEX):
             for key in _reference_keys(text, rel):
                 referrers[key].add(rel)
-    frozen = {key: frozenset(files) for key, files in referrers.items()}
-    return ReferenceIndex(paths=paths, referrers=frozen, unreadable=frozenset(unreadable))
 
 
 def external_inbound(top: Path, paths: TiromexPaths, target: str) -> list[str]:
