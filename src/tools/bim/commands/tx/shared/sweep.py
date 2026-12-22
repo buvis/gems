@@ -169,7 +169,7 @@ def _sync_mocs(run: _Run, graph: TxGraph) -> None:
 def _prune(run: _Run, graph: TxGraph, *, window_days: int, enabled: bool) -> None:
     """Report the candidates nothing outside the graph links; prune each when enabled and not a dry run."""
     result = run.result
-    index = build_reference_index(run.top, run.paths)
+    index = build_reference_index(run.top, run.paths, committed=True)
     found = find_candidates(graph, window_days=window_days, now=run.now)
     result.prune_candidates = [candidate for candidate in found if not index.external_inbound(candidate.path)]
     if not enabled or result.dry_run:

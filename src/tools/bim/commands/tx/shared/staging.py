@@ -10,7 +10,9 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import unicodedata
+import uuid
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -273,6 +275,31 @@ def _unwind(write_set: WriteSet, manifest: Path) -> list[str]:
     return lines
 
 
+def _delete_checked(target: Path, original: bytes | None) -> None:
+    """Delete ``target`` by moving it aside, so a writer's replacement after the last check is kept.
+
+    Raises:
+        ConcurrentChangeError: The moved bytes differ from ``original``; they go back to ``target``,
+            or stay at the recovery path when a writer created ``target`` again.
+    """
+    recovery = target.with_name(f".{target.name}.{uuid.uuid4().hex}.recover")
+    try:
+        os.replace(target, recovery)
+    except FileNotFoundError:
+        if original is None:
+            return
+        raise ConcurrentChangeError(f"target changed before the delete: {target}") from None
+    if _read(recovery) == original:
+        recovery.unlink()
+        return
+    try:
+        os.link(recovery, target)
+    except FileExistsError:
+        raise ConcurrentChangeError(f"target changed before the delete, bytes kept at {recovery}") from None
+    recovery.unlink()
+    raise ConcurrentChangeError(f"target changed before the delete: {target}")
+
+
 def _write_or_delete_targets(targets: list[Path], write_set: WriteSet) -> None:
     """Write each target's planned bytes, or delete it when the plan holds ``None``."""
     for target in targets:
@@ -280,7 +307,7 @@ def _write_or_delete_targets(targets: list[Path], write_set: WriteSet) -> None:
         if data is None:
             if _read(target) != write_set.originals[target]:
                 raise ConcurrentChangeError(f"target changed before the delete: {target}")
-            target.unlink(missing_ok=True)
+            _delete_checked(target, write_set.originals[target])
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
         atomic_write_bytes(target, data)

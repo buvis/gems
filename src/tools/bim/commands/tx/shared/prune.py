@@ -164,8 +164,11 @@ def _committed_texts(top: Path) -> list[tuple[str, str]]:
     return found
 
 
-def build_reference_index(top: Path, paths: TiromexPaths) -> ReferenceIndex:
-    """Scan every ``*.md`` file under ``top`` except ``.git`` and the folder's concept and index notes."""
+def build_reference_index(top: Path, paths: TiromexPaths, *, committed: bool = False) -> ReferenceIndex:
+    """Scan every ``*.md`` file under ``top`` except ``.git`` and the folder's concept and index notes.
+
+    With ``committed``, also scan the notes in HEAD and in the git index, so the index agrees with ``prune``.
+    """
     top = top.resolve()
     skipped = {
         snapshot.file
@@ -199,6 +202,17 @@ def build_reference_index(top: Path, paths: TiromexPaths) -> ReferenceIndex:
             continue
         for key in _reference_keys(text, rel):
             referrers[key].add(rel)
+    for rel, text in _committed_texts(top) if committed else []:
+        if rel == _GIT_UNREADABLE:
+            unreadable.add(rel)
+            continue
+        try:
+            kind = parse_note(text, rel).kind
+        except ValueError:
+            kind = None
+        if kind not in (NoteKind.CONCEPT, NoteKind.INDEX):
+            for key in _reference_keys(text, rel):
+                referrers[key].add(rel)
     frozen = {key: frozenset(files) for key, files in referrers.items()}
     return ReferenceIndex(paths=paths, referrers=frozen, unreadable=frozenset(unreadable))
 

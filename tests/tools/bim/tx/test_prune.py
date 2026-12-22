@@ -185,14 +185,20 @@ def _interrupt_after_add(monkeypatch: pytest.MonkeyPatch, observe: Callable[[], 
 
 
 def _recreate_after_unlink(monkeypatch: pytest.MonkeyPatch, target: Path, data: bytes) -> list[bool]:
-    """Write ``data`` back to ``target`` right after its first real unlink, as another writer would."""
+    """Write ``data`` back to ``target`` right after its delete lands, as another writer would.
+
+    A delete moves the target aside and unlinks the recovery file ``.<name>.<id>.recover``, so that
+    unlink counts as the delete landing, like an unlink of the target itself.
+    """
     fired: list[bool] = []
     for name in ("unlink", "remove"):
         real = getattr(os, name)
 
         def wrapper(path: Any, *args: Any, _real: Callable[..., None] = real, **kwargs: Any) -> None:
             _real(path, *args, **kwargs)
-            if not fired and Path(os.fsdecode(path)).resolve() == target:
+            gone = Path(os.fsdecode(path)).resolve()
+            recovery = gone.parent == target.parent and gone.name.startswith(f".{target.name}.")
+            if not fired and (gone == target or recovery):
                 fired.append(True)
                 target.write_bytes(data)
 
