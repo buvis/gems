@@ -1,5 +1,6 @@
 ---
 design: skip
+eligibility: "test -f tests/tools/dot/test_run_root_quoting.py"
 default_model: sonnet
 model_tier_rationale: One opt-out flag on one adapter method and one caller; every check fails loudly.
 ---
