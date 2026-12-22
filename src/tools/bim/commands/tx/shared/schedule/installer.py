@@ -123,6 +123,19 @@ def _write_manifest(manifest: dict[str, int | str], *, previous: bytes | None = 
     atomic_write_text(path, json.dumps(payload, indent=2) + "\n")
 
 
+def _read_manifest_bytes() -> bytes | None:
+    path = _manifest_path()
+    return path.read_bytes() if path.exists() else None
+
+
+def _restore_manifest(old: bytes | None) -> None:
+    """Put back the exact manifest bytes ``old`` (``None``: no manifest existed)."""
+    if old is None:
+        _manifest_path().unlink(missing_ok=True)
+    else:
+        atomic_write_text(_manifest_path(), old.decode("utf-8"))
+
+
 def _failure_detail(done: subprocess.CompletedProcess[str]) -> str:
     return done.stderr.strip() or f"exit {done.returncode}"
 
@@ -184,22 +197,35 @@ def _install_launchd(binary: str, hour: int, minute: int, path_env: str, now: dt
     rendered = render_plist(binary=binary, hour=hour, minute=minute, path_env=path_env, log_path=str(_mac_log()))
     current = plist.read_bytes() if plist.exists() else None
     previous = current if current != rendered.encode("utf-8") else None
-    if previous is not None and not _owned(previous):
+    unowned = current is not None and not _owned(current)
+    if unowned and previous is not None:
         return _refusal(str(plist), "overwrite")
     loaded = _launchd_loaded()
+    if unowned and loaded:
+        return _refusal(str(plist), "overwrite")
     if current is None and loaded:
         message = f"refusing to install: {LABEL} is loaded but {plist} is missing, so bim tx cannot own it"
         return ScheduleResult(False, message, str(plist))
+    _mac_log().parent.mkdir(parents=True, exist_ok=True)
+    plist.parent.mkdir(parents=True, exist_ok=True)
+    manifest = _manifest("darwin", str(plist), rendered, binary, now)
+    old_manifest = _read_manifest_bytes()
     if loaded:
         bootout_done = _run(["launchctl", "bootout", f"{_domain()}/{LABEL}"], check=False)
         if bootout_done.returncode != 0:
             message = f"launchctl bootout failed, schedule unchanged: {_failure_detail(bootout_done)}"
             return ScheduleResult(False, message, str(plist))
-    _mac_log().parent.mkdir(parents=True, exist_ok=True)
-    plist.parent.mkdir(parents=True, exist_ok=True)
-    manifest = _manifest("darwin", str(plist), rendered, binary, now)
-    _write_manifest(manifest, previous=previous)
-    atomic_write_text(plist, rendered)
+    manifest_written = False
+    try:
+        _write_manifest(manifest, previous=previous)
+        manifest_written = True
+        atomic_write_text(plist, rendered)
+    except OSError:
+        if loaded:  # the old job was unloaded: put back its manifest and load it again
+            if manifest_written:
+                _restore_manifest(old_manifest)
+            _run(["launchctl", "bootstrap", _domain(), str(plist)], check=False)
+        raise
     done = _run(["launchctl", "bootstrap", _domain(), str(plist)], check=False)
     if done.returncode != 0:
         message = f"wrote {plist} but launchctl bootstrap failed: {_failure_detail(done)}"
@@ -277,7 +303,7 @@ def _split_block(crontab: str) -> tuple[str, str | None]:
     """
     lines = crontab.splitlines(keepends=True)
     bare = [line.rstrip("\r\n") for line in lines]
-    markers = [(i, line) for i, line in enumerate(bare) if line.strip() in (_BEGIN, _END)]
+    markers = [(i, line) for i, line in enumerate(bare) if line.strip().startswith(MANAGED_MARKER)]
     if not markers:
         return crontab, None
     if [line for _, line in markers] != [_BEGIN, _END]:
@@ -321,11 +347,11 @@ def _install_cron(binary: str, hour: int, minute: int, path_env: str, now: dt.da
         return _refusal(_CRON_ARTIFACT, "overwrite")
     log.parent.mkdir(parents=True, exist_ok=True)
     manifest = _manifest("linux", _CRON_ARTIFACT, rendered, binary, now)
+    old_manifest = _read_manifest_bytes()
     _write_manifest(manifest, previous=previous)
     changed = _crontab_changed(crontab)  # right before the replacement, after the manifest publish
     if changed is not None:
-        if previous is None:
-            _manifest_path().unlink(missing_ok=True)
+        _restore_manifest(old_manifest)
         return changed
     if rest and not rest.endswith("\n"):
         rest += "\n"
