@@ -2719,3 +2719,5 @@
 {"id":"e3d64af7","ended_at":1797977767,"elapsed_s":164,"outcome":"ok","detail":"Opus 5.6 confirmed S1-S5 and both list fixes; no blockers"}
 {"kind":"handoff","site":"build","edge":"resume","at":1797977996,"phase":"build","prd":"00273-bim-rust-parser-error-parity-and-pins-v1.md"}
 {"kind":"handoff","site":"build","edge":"leave","at":1798011590,"phase":"done","prd":"00273-bim-rust-parser-error-parity-and-pins-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798011656,"phase":"done","prd":"00273-bim-rust-parser-error-parity-and-pins-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798011701,"phase":"build","prd":"00273-bim-rust-parser-error-parity-and-pins-v1.md"}

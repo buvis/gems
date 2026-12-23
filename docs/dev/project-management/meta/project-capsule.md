@@ -30,7 +30,15 @@ Generated: 2026-12-12 (catchup: feature/bim-source-links, autopilot batch 202612
 ### feature/bim-source-links, batch 202612202151
 
 - [x] 00272-bim-serve-patch-input-errors-v1 (1 cycle, fast-track). Invalid patch fields, missing keys and invalid create backmatter now return HTTP 422. The [review](../reviews/00272-bim-serve-patch-input-errors-v1-review-1.md) records 11,442 passed, 16 skipped and 1 xfailed.
-- [ ] 00273-bim-rust-parser-error-parity-and-pins-v1 is the last PRD required before the pull request. Run it by filename in a fresh session.
+- [x] 00273-bim-rust-parser-error-parity-and-pins-v1 (1 cycle, fast-track). Both parsers reject malformed backmatter. BIM checks formatted notes before writing. The [review](../reviews/00273-bim-rust-parser-error-parity-and-pins-v1-review-1.md) records both stops resolved, 128 Rust tests passed and 11,539 Python tests passed, 16 skipped and 1 xfailed.
+
+Open the pull request at step 26 of the [branch plan](../plans/next-feature-bim-source-links.md). After merge, run these PRDs from master by filename in order.
+
+- [ ] 00263-zettel-last-heading-without-newline-v1
+- [ ] 00268-bim-body-summary-file-errors-name-file-v1
+- [ ] 00270-bim-unreadable-note-guard-gaps-v1
+- [ ] 00271-bim-import-force-keeps-skipped-input-v1
+- [ ] 00274-bim-scanner-cache-refresh-counts-unparseable-v1
 
 The fast-track run has no batch convergence row. The [report](../autopilot/reports/202612202151-report.md) uses the build resume time from the dispatch ledger because the renderer treated the local batch ID as UTC.
 
