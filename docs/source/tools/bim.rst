@@ -399,7 +399,11 @@ Options:
 Forced batch imports check all inputs before overwriting destinations. An
 unreadable input and any source note whose destination would overwrite it
 remain unchanged, regardless of input order, including with
-``--remove-original``. This protection applies to unreadable batch inputs;
+``--remove-original``.
+
+A source that already sits at its own destination, directly or through a
+symlink, hard link or case alias, is left unchanged even with ``--force``.
+Another input with the same id does not overwrite it and is not removed.
 ``--force`` still permits other destination overwrites.
 
 When importing interactively (no flags), if the note has no tags and
