@@ -54,6 +54,10 @@ Scope: source links and backmatter only (owner, 2026-12-20). A step or PRD outsi
     Gates the PR (step 26). The 00261 review follow-ups. Independent of the other open PRDs. Run by name: `/autopilot:run-autopilot 00272-bim-serve-patch-input-errors-v1.md`.
 >>> 24. Implement 273 (Rust parser error parity, `int` label, pinned falsy rule)
     Gates the PR (step 26). The 00265 review follow-ups. It rebuilds `_core` and edits Rust, so run it before 274 (step 31) and never together with it. Borderline for the scope: only its back matter error parity is backmatter work. Decided 2026-12-20 (agent, change it if you disagree): it stays whole on this branch. It is one `_core` rebuild, and a split needs a session on master to edit the PRD first. Run by name: `/autopilot:run-autopilot 00273-bim-rust-parser-error-parity-and-pins-v1.md`.
+26a. Reject multiple YAML documents in backmatter to keep later source links safe
+26b. Preserve body sections when imported notes contain YAML between rules
+26c. Refuse writes that would leave a note with unreadable backmatter
+26d. Protect URL bullets, times and hashtags from being erased as empty backmatter
 26. Open the PR
     Wait until 256, 257, 260, 261, 262, 264, 265, 266, 272 and 273 are in `done/`, and steps 11 and 12 are done. PRDs 268, 270, 271 and 274 left the gate on 2026-12-20: they are outside the scope (steps 28 to 31).
     PR description: list the PRDs built here that are outside the scope (00260, 00262, 00264, 00265, 00266; 00257 is borderline). Decided 2026-12-20 (agent, change it if you disagree): they stay in this PR, because they are built and reviewed, and the description says so.

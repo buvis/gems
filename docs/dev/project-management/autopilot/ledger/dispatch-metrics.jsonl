@@ -2671,3 +2671,51 @@
 {"kind":"handoff","site":"build","edge":"leave","at":1797800693,"phase":"done","prd":"00272-bim-serve-patch-input-errors-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1797801090,"phase":"done","prd":"00272-bim-serve-patch-input-errors-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1797801140,"phase":"build","prd":"00272-bim-serve-patch-input-errors-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797886586,"phase":"build","prd":"00273-bim-rust-parser-error-parity-and-pins-v1.md"}
+{"id":"eb8ece8d","kind":"fast-track:tess","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797886750,"prompt_bytes":42912}
+{"id":"eb8ece8d","ended_at":1797886938,"elapsed_s":188,"outcome":"ok","detail":null}
+{"id":"62e0d0a9","kind":"fast-track:ivan","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797887023,"prompt_bytes":24845}
+{"id":"62e0d0a9","ended_at":1797887132,"elapsed_s":109,"outcome":"ok","detail":null}
+{"id":"d4d909c1","kind":"fast-track:fanout","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797972612,"prompt_bytes":6271}
+{"id":"087dfab4","kind":"fast-track:blake","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797972614,"prompt_bytes":10097}
+{"id":"8608e625","kind":"fast-track:eve","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797972615,"prompt_bytes":10999}
+{"id":"b4009714","kind":"fast-track:bob","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797972616,"prompt_bytes":36294}
+{"id":"98103763","kind":"fast-track:carl","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797972618,"prompt_bytes":6627}
+{"id":"b4009714","ended_at":1797972635,"elapsed_s":19,"outcome":"error","detail":"CLI refused nested dispatch (exit 3)"}
+{"id":"98103763","ended_at":1797972636,"elapsed_s":18,"outcome":"error","detail":"CLI refused nested dispatch (exit 3)"}
+{"id":"59d3b820","kind":"fast-track:bob","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797972651,"prompt_bytes":36294}
+{"id":"59d3b820","ended_at":1797972722,"elapsed_s":71,"outcome":"ok","detail":"Native Codex high effort, isolated fallback, CRLF high and two medium findings"}
+{"id":"087dfab4","ended_at":1797972865,"elapsed_s":251,"outcome":"ok","detail":null}
+{"id":"d4d909c1","ended_at":1797972878,"elapsed_s":266,"outcome":"ok","detail":"review-fanout workflow, 6 agents, run wf_f15f10e8-b21"}
+{"id":"d78e3a07","kind":"fast-track:victor","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797973173,"prompt_bytes":1988}
+{"id":"2f2ce721","kind":"fast-track:victor","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797973194,"prompt_bytes":1543}
+{"id":"2f2ce721","ended_at":1797973230,"elapsed_s":36,"outcome":"ok","detail":"Claude Sonnet 5.6 high, refuted false: confirmed CRLF bypass"}
+{"id":"d78e3a07","ended_at":1797973255,"elapsed_s":82,"outcome":"ok","detail":null}
+{"id":"8608e625","ended_at":1797973332,"elapsed_s":717,"outcome":"ok","detail":null}
+{"id":"83ee8671","kind":"fast-track:ivan","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797973481,"prompt_bytes":25340}
+{"id":"83ee8671","ended_at":1797973744,"elapsed_s":263,"outcome":"ok","detail":null}
+{"id":"a1995cb4","kind":"fast-track:delta","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797973779,"prompt_bytes":15754}
+{"id":"a1995cb4","ended_at":1797974691,"elapsed_s":912,"outcome":"timeout","detail":"Claude background wait ceiling, restart in foreground"}
+{"id":"2ce64fd2","kind":"fast-track:delta","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797974691,"prompt_bytes":15754}
+{"id":"2ce64fd2","ended_at":1797974850,"elapsed_s":159,"outcome":"ok","detail":"Claude Opus 5.6 confirmed all three fixes, found follow-up boundary cases"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797975063,"phase":"build","prd":"00273-bim-rust-parser-error-parity-and-pins-v1.md"}
+{"id":"01903987","kind":"fast-track:bob","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797975081,"prompt_bytes":76792}
+{"id":"fcd3779a","kind":"fast-track:fanout","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797975122,"prompt_bytes":6301}
+{"id":"b1693e09","kind":"fast-track:blake","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797975123,"prompt_bytes":10097}
+{"id":"50a32f87","kind":"fast-track:eve","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797975124,"prompt_bytes":12303}
+{"id":"8d9ab4d1","kind":"fast-track:carl","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797975126,"prompt_bytes":6657}
+{"id":"01903987","ended_at":1797975231,"elapsed_s":150,"outcome":"ok","detail":"Isolated native Codex HIGH - codex-output.txt in docs/dev/tmp/00273-recovery"}
+{"id":"fcd3779a","ended_at":1797977398,"elapsed_s":2276,"outcome":"ok","detail":"workflow duration 784s, row closed late"}
+{"id":"b1693e09","ended_at":1797977399,"elapsed_s":2276,"outcome":"ok","detail":"agent duration 176s, row closed late"}
+{"id":"50a32f87","ended_at":1797977400,"elapsed_s":2276,"outcome":"ok","detail":null}
+{"id":"8d9ab4d1","ended_at":1797977401,"elapsed_s":2275,"outcome":"error","detail":"exit 3"}
+{"id":"a81642bc","kind":"fast-track:victor","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797977477,"prompt_bytes":2459}
+{"id":"2a4ea953","kind":"fast-track:victor","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797977479,"prompt_bytes":2556}
+{"id":"d96e0e75","kind":"fast-track:victor","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797977480,"prompt_bytes":2718}
+{"id":"a81642bc","ended_at":1797977570,"elapsed_s":93,"outcome":"ok","detail":null}
+{"id":"2a4ea953","ended_at":1797977570,"elapsed_s":91,"outcome":"ok","detail":null}
+{"id":"d96e0e75","ended_at":1797977571,"elapsed_s":91,"outcome":"ok","detail":null}
+{"id":"e3d64af7","kind":"fast-track:delta","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797977603,"prompt_bytes":36547}
+{"id":"e3d64af7","ended_at":1797977767,"elapsed_s":164,"outcome":"ok","detail":"Opus 5.6 confirmed S1-S5 and both list fixes; no blockers"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797977996,"phase":"build","prd":"00273-bim-rust-parser-error-parity-and-pins-v1.md"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798011590,"phase":"done","prd":"00273-bim-rust-parser-error-parity-and-pins-v1.md"}
