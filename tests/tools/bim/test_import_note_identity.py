@@ -111,8 +111,11 @@ class TestForcedImportIdentity:
         assert writer.read_bytes() == before
         assert result.success is True
         assert result.metadata == {"imported_count": 2}
-        assert any(alias.name in warning for warning in result.warnings)
-        assert any(writer.name in warning for warning in result.warnings)
+        assert any(warning.startswith(f"{alias.name}: ") for warning in result.warnings)
+        assert (
+            f"{blocked.name} was skipped as unreadable and is left unchanged; not overwritten by {writer.name}"
+            in result.warnings
+        )
         for source, destination, title in zip(
             siblings, destinations, ["Accepted first", "Accepted second"], strict=True
         ):
