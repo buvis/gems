@@ -52,16 +52,16 @@ Scope: source links and backmatter only (owner, 2026-12-20). A step or PRD outsi
     Scope: worktree feature/bim-source-links. From the 00262 review (R3): `--body-file` and `--summary-file` decode and `~user` errors do not name the file. Follow-ups gate the PR (step 26): this PRD must be in `done/` before the PR opens. Number it on `master`, then run `/create-prd` on the draft; skip the discovery review.
 23. Implement 272 (serve patch and create_note: bad input answers 422) DONE 2026-12-20.
     Gates the PR (step 26). The 00261 review follow-ups. Independent of the other open PRDs. Run by name: `/autopilot:run-autopilot 00272-bim-serve-patch-input-errors-v1.md`.
->>> 24. Implement 273 (Rust parser error parity, `int` label, pinned falsy rule)
+24. Implement 273 (Rust parser error parity, `int` label, pinned falsy rule) DONE 2026-12-23.
     Gates the PR (step 26). The 00265 review follow-ups. It rebuilds `_core` and edits Rust, so run it before 274 (step 31) and never together with it. Borderline for the scope: only its back matter error parity is backmatter work. Decided 2026-12-20 (agent, change it if you disagree): it stays whole on this branch. It is one `_core` rebuild, and a split needs a session on master to edit the PRD first. Run by name: `/autopilot:run-autopilot 00273-bim-rust-parser-error-parity-and-pins-v1.md`.
-26a. Reject multiple YAML documents in backmatter to keep later source links safe
-26b. Preserve body sections when imported notes contain YAML between rules
-26c. Refuse writes that would leave a note with unreadable backmatter
-26d. Protect URL bullets, times and hashtags from being erased as empty backmatter
-26. Open the PR
+26a. Reject multiple YAML documents in backmatter to keep later source links safe DONE 2026-12-23.
+26b. Preserve body sections when imported notes contain YAML between rules DONE 2026-12-23.
+26c. Refuse writes that would leave a note with unreadable backmatter DONE 2026-12-23.
+26d. Protect URL bullets, times and hashtags from being erased as empty backmatter DONE 2026-12-23.
+26. Open the PR DONE 2026-12-23.
     Wait until 256, 257, 260, 261, 262, 264, 265, 266, 272 and 273 are in `done/`, and steps 11 and 12 are done. PRDs 268, 270, 271 and 274 left the gate on 2026-12-20: they are outside the scope (steps 28 to 31).
     PR description: list the PRDs built here that are outside the scope (00260, 00262, 00264, 00265, 00266; 00257 is borderline). Decided 2026-12-20 (agent, change it if you disagree): they stay in this PR, because they are built and reviewed, and the description says so.
-27. After the PR merges: run 00263 from master
+>>> 27. After the PR merges: run 00263 from master
     Run `00263-zettel-last-heading-without-newline-v1.md` from master, not on this branch. Owner decision 2026-12-13: the parser bug is older than the branch, so it does not gate the PR.
 28. After the PR merges: run 268 from master (--body-file and --summary-file errors name the file)
     Outside the scope (source links and backmatter only, owner 2026-12-20), so it left the PR gate. From the 00262 review R3. Run by name from master: `/autopilot:run-autopilot 00268-bim-body-summary-file-errors-name-file-v1.md`. The `_read_section_file` helper from 00262 is in `src/tools/bim/note_write_cli.py`.
