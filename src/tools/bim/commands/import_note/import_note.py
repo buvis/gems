@@ -14,7 +14,6 @@ from bim.params.import_note import ImportNoteParams
 if TYPE_CHECKING:
     from os import stat_result
 
-    from buvis.pybase.zettel.domain.entities import Zettel
     from buvis.pybase.zettel.domain.interfaces.zettel_formatter import ZettelFormatter
     from buvis.pybase.zettel.domain.interfaces.zettel_repository import ZettelRepository
 
@@ -39,10 +38,10 @@ class CommandImportNote:
         warnings: list[str] = []
         imported_count = 0
 
-        unreadable_paths, listed_notes = self._scan_protected_inputs()
+        unreadable_paths = self._scan_unreadable_inputs()
         written_paths: set[Path] = set()
         for path in self.params.paths:
-            msgs, warns, count = self._import_path(path, unreadable_paths, listed_notes, written_paths)
+            msgs, warns, count = self._import_path(path, unreadable_paths, written_paths)
             messages.extend(msgs)
             warnings.extend(warns)
             imported_count += count
@@ -57,44 +56,36 @@ class CommandImportNote:
             metadata={"imported_count": imported_count},
         )
 
-    def _scan_protected_inputs(self) -> tuple[set[Path], dict[Path, Zettel | None]]:
-        """Find inputs a forced batch must not overwrite, before anything is written.
-
-        Returns:
-            Unreadable inputs, and the notes of inputs that are files (None if unreadable).
-        """
+    def _scan_unreadable_inputs(self) -> set[Path]:
+        """Find inputs a forced batch cannot read, before anything is written."""
         unreadable_paths: set[Path] = set()
-        listed_notes: dict[Path, Zettel | None] = {}
         if not self.params.force:
-            return unreadable_paths, listed_notes
+            return unreadable_paths
         reader = ReadZettelUseCase(self.repo)
         for path in self.params.paths:
             if not isfile(path):
                 continue
             try:
-                listed_notes[path] = reader.execute(str(path))
+                reader.execute(str(path))
             except (OSError, ValueError):
-                listed_notes[path] = None
                 unreadable_paths.add(path)
-        return unreadable_paths, listed_notes
+        return unreadable_paths
 
     def _import_path(
         self,
         path: Path,
         unreadable_paths: set[Path],
-        listed_notes: dict[Path, Zettel | None],
         written_paths: set[Path],
     ) -> tuple[list[str], list[str], int]:
         # Not Path.is_file: before Python 3.14 it raises when the stat fails, which would end the whole batch.
         if not isfile(path):
             return [], [f"{path} doesn't exist"], 0
 
-        note = listed_notes.get(path)
-        if note is None:
-            try:
-                note = ReadZettelUseCase(self.repo).execute(str(path))
-            except (OSError, ValueError) as exc:
-                return [], [f"{path.name}: {exc}"], 0
+        # Read now, not in the pre-scan: the file may have changed since, and it may be removed below.
+        try:
+            note = ReadZettelUseCase(self.repo).execute(str(path))
+        except (OSError, ValueError) as exc:
+            return [], [f"{path.name}: {exc}"], 0
 
         if note.type == "project":
             note.data.metadata["resources"] = f"[project resources]({path.parent.resolve().as_uri()})"
@@ -164,7 +155,14 @@ class CommandImportNote:
             OSError: A candidate exists but its identity cannot be checked.
         """
         for candidate in candidates:
-            if candidate.resolve() == resolved_output:
+            try:
+                resolved_candidate = candidate.resolve()
+            except (OSError, RuntimeError):
+                # A destination that does not exist cannot be this candidate, so there is nothing to protect.
+                if output_stat is None:
+                    continue
+                raise
+            if resolved_candidate == resolved_output:
                 return True
             if output_stat is None:
                 continue

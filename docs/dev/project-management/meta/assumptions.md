@@ -13,5 +13,5 @@
 ## 5: Never write over a listed input
 
 - A listed path that does not exist still blocks a write to that exact path. This fails safe.
-- A forced run reads each readable input once, before the first write.
+- A forced run reads each input again when it imports it; the pre-scan only finds unreadable inputs.
 - A listed input whose identity cannot be checked (for example a symlink loop) refuses every overwrite of an existing file in that run.

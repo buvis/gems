@@ -9,6 +9,7 @@ from bim.commands.import_note.import_note import CommandImportNote
 from bim.dependencies import get_formatter
 from bim.params.import_note import ImportNoteParams
 from bim.shared.import_helpers import interactive_import
+from buvis.pybase.filesystem import atomic_write_text
 from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.markdown_zettel_repository import (
     MarkdownZettelRepository,
 )
@@ -300,19 +301,27 @@ class TestReadableImportIdentity:
 
 
 def _import_with_stat_failure(paths: list[Path], vault: Path, listed: Path, error: OSError):
-    """Run a forced import where Path.stat of `listed` raises once every input has been read."""
+    """Run a forced import where identity checks of `listed` raise once every input has been read.
+
+    Reading a file is left working, so only the destination checks see the failure.
+    """
     unread = set(paths)
+    reading: list[str] = []
 
     class ReadTrackingRepository(MarkdownZettelRepository):
         def find_by_location(self, location: str):
-            note = super().find_by_location(location)
+            reading.append(location)
+            try:
+                note = super().find_by_location(location)
+            finally:
+                reading.pop()
             unread.discard(Path(location))
             return note
 
     original = Path.stat
 
     def fail_stat(path: Path, *args, **kwargs):
-        if not unread and path == listed:
+        if not unread and not reading and path == listed:
             raise error
         return original(path, *args, **kwargs)
 
@@ -451,6 +460,50 @@ class TestForcedImportKeepsListedInputs:
         survivors = [path.read_text(encoding="utf-8") for path in (listed, moved) if path.exists()]
         assert any("Listed vault note" in text for text in survivors)
         assert writer.read_bytes() == writer_before
+
+    def test_imports_the_text_a_listed_input_holds_when_its_turn_comes(
+        self, tmp_path: Path, minimal_zettel: str, parser: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        vault = tmp_path / "vault"
+        vault.mkdir()
+        first = _write_note(tmp_path / "first.md", minimal_zettel, "First input", "2024-12-01T10:30:00+00:00")
+        later = _write_note(tmp_path / "later.md", minimal_zettel, "Before edit", "2024-12-02T10:30:00+00:00")
+        destination = _destination(later, vault)
+
+        def write_then_edit_later_source(path: Path, content: str) -> None:
+            atomic_write_text(path, content)
+            if later.exists() and "Before edit" in later.read_text(encoding="utf-8"):
+                _write_note(later, minimal_zettel, "Edited mid-batch", "2024-12-02T10:30:00+00:00")
+
+        monkeypatch.setattr("bim.commands.import_note.import_note.atomic_write_text", write_then_edit_later_source)
+
+        _import([first, later], vault)
+
+        assert "Edited mid-batch" in destination.read_text(encoding="utf-8")
+
+    def test_writes_a_new_note_when_another_listed_path_cannot_be_resolved(
+        self, tmp_path: Path, minimal_zettel: str, parser: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        vault = tmp_path / "vault"
+        vault.mkdir()
+        writer = _write_note(tmp_path / "writer.md", minimal_zettel, "New note", "2024-12-03T10:30:00+00:00")
+        destination = _destination(writer, vault)
+        loop = tmp_path / "loop.md"
+        loop.symlink_to(loop)
+        original = Path.resolve
+
+        # Before Python 3.13, resolving a looping symlink raises RuntimeError.
+        def resolve(path: Path, *args, **kwargs):
+            if path == loop:
+                raise RuntimeError("Symlink loop")
+            return original(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "resolve", resolve)
+
+        result = _import([loop, writer], vault)
+
+        assert "New note" in destination.read_text(encoding="utf-8")
+        assert result.warnings == [f"{loop} doesn't exist"]
 
 
 class TestImportWritesEachNoteOnce:
