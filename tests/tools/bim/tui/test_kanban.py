@@ -188,7 +188,7 @@ class TestKanbanTuiAppNotifications:
             await pilot.pause()
 
         notify_mock.assert_any_call("ghost.md doesn't exist", severity="warning", markup=False)
-        notify_mock.assert_any_call("Deleted a.md")
+        notify_mock.assert_any_call("Deleted a.md", markup=False)
         assert not any(row["file_path"] == "/tmp/a.md" for row in app._rows)
 
     @pytest.mark.anyio
@@ -232,4 +232,4 @@ class TestKanbanTuiAppNotifications:
             await pilot.pause()
 
         notify_mock.assert_any_call("stray.md doesn't exist", severity="warning", markup=False)
-        notify_mock.assert_any_call("Formatted a.md")
+        notify_mock.assert_any_call("Formatted a.md", markup=False)

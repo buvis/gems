@@ -404,6 +404,7 @@ remain unchanged, regardless of input order, including with
 A source that already sits at its own destination, directly or through a
 symlink, hard link or case alias, is left unchanged even with ``--force``.
 Another input with the same id does not overwrite it and is not removed.
+The same applies to a destination that an earlier input of the batch wrote.
 ``--force`` still permits other destination overwrites.
 
 When importing interactively (no flags), if the note has no tags and

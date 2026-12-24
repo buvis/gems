@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **bim**: `bim import --force` no longer lets two inputs with the same id overwrite each other; the second is left unchanged, also with `--remove-original`
+- **bim**: interactive `bim import` writes the new id into the note after you accept an id change
+- **bim**: the query and kanban screens show square brackets in a file name as written after delete or format
 - **bim**: archive and undo batches report destination symlink loops and continue with other notes on Python 3.11 and 3.12.
 - **bim**: imports preserve sources already at their destination, including through hard links or case aliases, also when another input in the same batch has the same id, in either order; forced imports preserve unreadable batch inputs, skip destinations whose file identity cannot be checked, and report destination symlink loops while continuing with other notes.
 - **bim**: `bim archive` on a note that is already in the archive, and `bim archive --undo` on a note that is already in the zettelkasten, now fails with an error and leaves the note in place. Before, both reported success and deleted the note. The web UI's archive action is covered too.

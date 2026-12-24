@@ -296,3 +296,45 @@ class TestReadableImportIdentity:
         console.warning.assert_called_once_with(
             f"{source.name} is already at its import destination and is left unchanged"
         )
+
+
+class TestImportWritesEachNoteOnce:
+    def test_forced_batch_keeps_the_first_of_two_inputs_with_the_same_id(
+        self, tmp_path: Path, minimal_zettel: str
+    ) -> None:
+        vault = tmp_path / "vault"
+        vault.mkdir()
+        date = "2024-07-15T10:30:00+00:00"
+        first = _write_note(tmp_path / "inbox" / "first.md", minimal_zettel, "First input", date)
+        second = _write_note(tmp_path / "inbox" / "second.md", minimal_zettel, "Second input", date)
+        second_bytes = second.read_bytes()
+        destination = _destination(first, vault)
+        destination.write_text(minimal_zettel.replace("Original Title", "Replaced"), encoding="utf-8")
+
+        result = _import([first, second], vault)
+
+        assert "First input" in destination.read_text(encoding="utf-8")
+        assert not first.exists()
+        assert second.read_bytes() == second_bytes
+        assert result.metadata["imported_count"] == 1
+        assert result.warnings == [
+            f"{destination.name} was already written by this import; not overwritten by {second.name}"
+        ]
+
+    def test_interactive_import_writes_the_accepted_new_id(
+        self, tmp_path: Path, minimal_zettel: str, mocker: MockerFixture
+    ) -> None:
+        vault = tmp_path / "vault"
+        vault.mkdir()
+        date = "2024-07-15T10:30:00+00:00"
+        source = _write_note(tmp_path / "source.md", minimal_zettel, "Source", date)
+        taken = _destination(source, vault)
+        taken.write_text(minimal_zettel.replace("Original Title", "Existing"), encoding="utf-8")
+        new_id = int(taken.stem) + 1
+        # continue importing, do not overwrite, change the id, keep the original
+        mocker.patch("bim.shared.import_helpers.console.confirm", side_effect=[True, False, True, False])
+
+        interactive_import(source, vault, SimpleNamespace(ollama_model=None))
+
+        note = MarkdownZettelRepository().find_by_location(str(vault / f"{new_id}.md"))
+        assert note.id == new_id

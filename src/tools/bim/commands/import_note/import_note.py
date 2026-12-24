@@ -37,8 +37,9 @@ class CommandImportNote:
         imported_count = 0
 
         unreadable_paths, in_place_paths = self._scan_protected_inputs()
+        written_paths: set[Path] = set()
         for path in self.params.paths:
-            msgs, warns, count = self._import_path(path, unreadable_paths, in_place_paths)
+            msgs, warns, count = self._import_path(path, unreadable_paths, in_place_paths, written_paths)
             messages.extend(msgs)
             warnings.extend(warns)
             imported_count += count
@@ -80,7 +81,7 @@ class CommandImportNote:
         return unreadable_paths, in_place_paths
 
     def _import_path(
-        self, path: Path, unreadable_paths: set[Path], in_place_paths: set[Path]
+        self, path: Path, unreadable_paths: set[Path], in_place_paths: set[Path], written_paths: set[Path]
     ) -> tuple[list[str], list[str], int]:
         if not path.is_file():
             return [], [f"{path} doesn't exist"], 0
@@ -101,7 +102,7 @@ class CommandImportNote:
             return [], [f"Note at {path} has no ID, skipping"], 0
 
         path_output = self.path_zettelkasten / f"{note.id}.md"
-        warning = self._get_destination_warning(path, path_output, unreadable_paths, in_place_paths)
+        warning = self._get_destination_warning(path, path_output, unreadable_paths, in_place_paths, written_paths)
         if warning is not None:
             return [], [warning], 0
 
@@ -110,6 +111,7 @@ class CommandImportNote:
         except ValueError as exc:
             return [], [f"{path.name}: {exc}"], 0
         atomic_write_text(path_output, formatted)
+        written_paths.add(path_output)
         messages = [f"Imported {path.name} as {path_output.name}"]
 
         if self.params.remove_original:
@@ -118,7 +120,12 @@ class CommandImportNote:
         return messages, [], 1
 
     def _get_destination_warning(
-        self, path: Path, path_output: Path, unreadable_paths: set[Path], in_place_paths: set[Path]
+        self,
+        path: Path,
+        path_output: Path,
+        unreadable_paths: set[Path],
+        in_place_paths: set[Path],
+        written_paths: set[Path],
     ) -> str | None:
         try:
             resolved_output = path_output.resolve()
@@ -131,6 +138,7 @@ class CommandImportNote:
                 samestat(output_stat, skipped.stat()) for skipped in unreadable_paths
             )
             is_input = output_stat is not None and any(samestat(output_stat, kept.stat()) for kept in in_place_paths)
+            is_written = output_stat is not None and any(samestat(output_stat, done.stat()) for done in written_paths)
             same_file = resolved_source == resolved_output or (
                 output_stat is not None and samestat(output_stat, path.stat())
             )
@@ -138,6 +146,8 @@ class CommandImportNote:
             return f"{path.name}: {exc}"
         if same_file:
             return f"{path.name} is already at its import destination and is left unchanged"
+        if is_written:
+            return f"{path_output.name} was already written by this import; not overwritten by {path.name}"
         if is_input:
             return (
                 f"{path_output.name} is an input of this import and is left unchanged; not overwritten by {path.name}"

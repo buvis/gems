@@ -199,7 +199,7 @@ class QueryTuiApp(App[None]):
         notify_result(result, self.notify)
         if result.success:
             if result.metadata.get("deleted_count", 0):
-                self.notify(f"Deleted {Path(fp).name}")
+                self.notify(f"Deleted {Path(fp).name}", markup=False)
             self._rows = [r for r in self._rows if r.get("file_path") != fp]
             self._populate(self._rows)
 
@@ -228,7 +228,7 @@ class QueryTuiApp(App[None]):
         notify_result(result, self.notify)
         if not result.success:
             return
-        self.notify(f"Formatted {Path(fp).name}")
+        self.notify(f"Formatted {Path(fp).name}", markup=False)
 
     def action_edit(self) -> None:
         table = self.query_one(DataTable)
@@ -481,7 +481,7 @@ class KanbanTuiApp(App[None]):
         notify_result(result, self.notify)
         if result.success:
             if result.metadata.get("deleted_count", 0):
-                self.notify(f"Deleted {Path(fp).name}")
+                self.notify(f"Deleted {Path(fp).name}", markup=False)
             self._rows = [r for r in self._rows if r.get("file_path") != fp]
             self._rebuild_lanes(self._rows)
 
@@ -507,7 +507,7 @@ class KanbanTuiApp(App[None]):
         notify_result(result, self.notify)
         if not result.success:
             return
-        self.notify(f"Formatted {Path(fp).name}")
+        self.notify(f"Formatted {Path(fp).name}", markup=False)
 
     def action_edit(self) -> None:
         row = self._focused_row()

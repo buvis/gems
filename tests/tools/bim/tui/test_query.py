@@ -174,7 +174,7 @@ class TestQueryTuiAppNotifications:
             await pilot.pause()
 
         notify_mock.assert_any_call("ghost.md doesn't exist", severity="warning", markup=False)
-        notify_mock.assert_any_call("Deleted alpha.md")
+        notify_mock.assert_any_call("Deleted alpha.md", markup=False)
         assert not any(row["file_path"] == "/tmp/alpha.md" for row in app._rows)
 
     @pytest.mark.anyio
@@ -218,4 +218,4 @@ class TestQueryTuiAppNotifications:
             await pilot.pause()
 
         notify_mock.assert_any_call("stray.md doesn't exist", severity="warning", markup=False)
-        notify_mock.assert_any_call("Formatted alpha.md")
+        notify_mock.assert_any_call("Formatted alpha.md", markup=False)

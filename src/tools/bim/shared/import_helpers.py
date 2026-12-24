@@ -83,7 +83,10 @@ def interactive_import(path_note: Path, path_zettelkasten: Path, global_settings
     if not _confirm_import(original_content, formatted_content):
         return
 
+    requested_output = path_output
     path_output = resolve_output_path(note, path_output, path_note, path_zettelkasten)
+    if path_output != requested_output:  # a new id was accepted
+        formatted_content = PrintZettelUseCase(get_formatter()).execute(note.get_data())
 
     if not note.tags and global_settings.ollama_model:
         formatted = _suggest_tags(note, markdown_content, global_settings.ollama_model, global_settings.ollama_url)
