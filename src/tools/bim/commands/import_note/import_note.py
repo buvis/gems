@@ -61,7 +61,7 @@ class CommandImportNote:
         """Find inputs a forced batch must not overwrite, before anything is written.
 
         Returns:
-            Unreadable inputs, and all inputs that are files with their notes (None if unreadable).
+            Unreadable inputs, and the notes of inputs that are files (None if unreadable).
         """
         unreadable_paths: set[Path] = set()
         listed_notes: dict[Path, Zettel | None] = {}
@@ -69,7 +69,7 @@ class CommandImportNote:
             return unreadable_paths, listed_notes
         reader = ReadZettelUseCase(self.repo)
         for path in self.params.paths:
-            if not path.is_file():
+            if not isfile(path):
                 continue
             try:
                 listed_notes[path] = reader.execute(str(path))
@@ -106,7 +106,9 @@ class CommandImportNote:
             return [], [f"Note at {path} has no ID, skipping"], 0
 
         path_output = self.path_zettelkasten / f"{note.id}.md"
-        warning = self._get_destination_warning(path, path_output, unreadable_paths, set(listed_notes), written_paths)
+        # Every listed input, whether or not an existence check succeeded for it.
+        listed_paths = set(self.params.paths) if self.params.force else set()
+        warning = self._get_destination_warning(path, path_output, unreadable_paths, listed_paths, written_paths)
         if warning is not None:
             return [], [warning], 0
 
