@@ -298,6 +298,127 @@ class TestReadableImportIdentity:
         )
 
 
+def _import_with_stat_failure(paths: list[Path], vault: Path, listed: Path, error: OSError):
+    """Run a forced import where Path.stat of `listed` raises once every input has been read."""
+    unread = set(paths)
+
+    class ReadTrackingRepository(MarkdownZettelRepository):
+        def find_by_location(self, location: str):
+            note = super().find_by_location(location)
+            unread.discard(Path(location))
+            return note
+
+    original = Path.stat
+
+    def fail_stat(path: Path, *args, **kwargs):
+        if not unread and path == listed:
+            raise error
+        return original(path, *args, **kwargs)
+
+    command = CommandImportNote(
+        params=ImportNoteParams(paths=paths, force=True, remove_original=True),
+        path_zettelkasten=vault,
+        repo=ReadTrackingRepository(),
+        formatter=get_formatter(),
+    )
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(Path, "stat", fail_stat)
+        return command.execute()
+
+
+class TestForcedImportKeepsListedInputs:
+    @pytest.mark.parametrize(
+        ("draft_date", "note_date"),
+        [
+            ("2024-03-10T09:00:00+00:00", "2024-03-11T09:00:00+00:00"),
+            ("2024-05-20T14:15:00+00:00", "2024-04-02T07:45:00+00:00"),
+        ],
+    )
+    @pytest.mark.parametrize("writer_first", [False, True])
+    @pytest.mark.parametrize("remove_original", [False, True])
+    def test_never_writes_over_a_listed_vault_note_named_unlike_its_own_date(
+        self,
+        tmp_path: Path,
+        minimal_zettel: str,
+        parser: str,
+        draft_date: str,
+        note_date: str,
+        writer_first: bool,
+        remove_original: bool,
+    ) -> None:
+        vault = tmp_path / "vault"
+        vault.mkdir()
+        draft = _write_note(tmp_path / "b.md", minimal_zettel, "Draft writer", draft_date)
+        note = _write_note(_destination(draft, vault), minimal_zettel, "Original vault note", note_date)
+        moved = _destination(note, vault)
+        assert moved != note
+        before, draft_before = note.read_bytes(), draft.read_bytes()
+        siblings, destinations = _readable_siblings(tmp_path, note, vault, minimal_zettel)
+        missing = tmp_path / "missing.md"
+        pair = [draft, note] if writer_first else [note, draft]
+
+        result = _import([missing, *pair, *siblings], vault, remove_original=remove_original)
+
+        assert draft.read_bytes() == draft_before
+        assert "Original vault note" in moved.read_text(encoding="utf-8")
+        assert note.exists() is not remove_original
+        if not remove_original:
+            assert note.read_bytes() == before
+        assert result.success is True
+        assert result.metadata == {"imported_count": 3}
+        assert sorted(result.warnings) == sorted(
+            [
+                f"{missing} doesn't exist",
+                f"{note.name} is an input of this import and is left unchanged; not overwritten by {draft.name}",
+            ]
+        )
+        for destination, title in zip(destinations, ["Accepted first", "Accepted second"], strict=True):
+            assert title in destination.read_text(encoding="utf-8")
+        kept = [] if remove_original else [note]
+        assert sorted(vault.iterdir()) == sorted([moved, *destinations, *kept])
+
+    @pytest.mark.parametrize("writer_first", [False, True])
+    @pytest.mark.parametrize(
+        ("error", "refused"),
+        [
+            (PermissionError("identity denied"), True),
+            (OSError("identity device failure"), True),
+            (FileNotFoundError("input vanished"), False),
+            (NotADirectoryError("input parent replaced"), False),
+        ],
+        ids=["permission", "oserror", "not-found", "not-a-directory"],
+    )
+    def test_refuses_the_write_only_when_a_listed_input_identity_cannot_be_checked(
+        self,
+        tmp_path: Path,
+        minimal_zettel: str,
+        parser: str,
+        writer_first: bool,
+        error: OSError,
+        refused: bool,
+    ) -> None:
+        vault = tmp_path / "vault"
+        vault.mkdir()
+        writer = _write_note(tmp_path / "writer.md", minimal_zettel, "New writer", "2024-06-15T10:30:00+00:00")
+        listed = _write_note(tmp_path / "listed.md", minimal_zettel, "Listed input", "2024-06-16T10:30:00+00:00")
+        destination = _destination(writer, vault)
+        destination.write_text(minimal_zettel.replace("Original Title", "Existing target"), encoding="utf-8")
+        before, writer_before = destination.read_bytes(), writer.read_bytes()
+        paths = [writer, listed] if writer_first else [listed, writer]
+
+        result = _import_with_stat_failure(paths, vault, listed, error)
+
+        assert result.success is True
+        if refused:
+            assert destination.read_bytes() == before
+            assert writer.read_bytes() == writer_before
+            assert f"{writer.name}: {error}" in result.warnings
+        else:
+            assert "New writer" in destination.read_text(encoding="utf-8")
+            assert not writer.exists()
+            assert f"{writer.name}: {error}" not in result.warnings
+
+
 class TestImportWritesEachNoteOnce:
     def test_forced_batch_keeps_the_first_of_two_inputs_with_the_same_id(
         self, tmp_path: Path, minimal_zettel: str
