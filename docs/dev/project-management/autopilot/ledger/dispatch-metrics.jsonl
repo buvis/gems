@@ -2326,3 +2326,4 @@
 {"id":"152caf20","kind":"pat","task":"4","queued_at":1798011591,"prompt_bytes":4945}
 {"id":"152caf20","ended_at":1798011671,"elapsed_s":80,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1798011856,"phase":"review","prd":"00210-archive-deletes-already-archived-note-v2.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798121892,"phase":"review","prd":"00210-archive-deletes-already-archived-note-v2.md"}
