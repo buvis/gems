@@ -31,11 +31,6 @@ Body text.
 
 # Invalid UTF-8 bytes: used for the cross-backend fixture below because it is
 # a failure genuinely isolated by both the Rust and Python-fallback backends.
-# Malformed YAML frontmatter would not work here: the Rust backend silently
-# accepting it (parsing to empty metadata instead of erroring) is a
-# recorded, deliberately deferred gap for this PRD -- not an endorsed
-# permanent divergence -- tracked in
-# dev/local/reviews/00050-zettel-scanner-error-surfacing-v1-ledger.json.
 INVALID_UTF8_NOTE_BYTES = b"\xff\xfe---\ntitle: Bad\n---\n\n## Content\n\nBody.\n"
 
 
