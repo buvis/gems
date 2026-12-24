@@ -2327,3 +2327,9 @@
 {"id":"152caf20","ended_at":1798011671,"elapsed_s":80,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1798011856,"phase":"review","prd":"00210-archive-deletes-already-archived-note-v2.md"}
 {"kind":"handoff","site":"review","edge":"resume","at":1798121892,"phase":"review","prd":"00210-archive-deletes-already-archived-note-v2.md"}
+{"id":"36f2dec7","kind":"bob","task":"review-00210v2c2","queued_at":1798122260,"prompt_bytes":25292}
+{"id":"59f84d8f","kind":"carl","task":"review-00210v2c2","queued_at":1798122260,"prompt_bytes":18335}
+{"id":"60b8f44f","kind":"carl","task":"review-00210v2c2","queued_at":1798122301,"detail":"retry of 59f84d8f"}
+{"id":"59f84d8f","ended_at":1798122310,"elapsed_s":50,"outcome":"error","detail":"retry: exit 1"}
+{"id":"60b8f44f","ended_at":1798122311,"elapsed_s":10,"outcome":"error","detail":"exit 1"}
+{"id":"36f2dec7","ended_at":1798122439,"elapsed_s":179,"outcome":"ok","detail":null}
