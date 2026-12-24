@@ -6,7 +6,12 @@
 
 ## 2: Keep in-place inputs in a forced batch
 
-- Only inputs already at their own destination are protected. A vault file stored under a different name than its id can still be overwritten by another input, as before.
-- Two ordinary inputs with the same id still overwrite each other under `--force`.
-- Protection applies only to forced imports. Without `--force`, the "already exists" refusal covers the case.
 - A refused input does not count toward `imported_count`, and `success` stays as before.
+- A forced import never writes over another listed input (user decision, 2026-12-24). This replaces the earlier rule that protected only inputs at their own destination.
+- The second of two inputs with the same id is refused, with or without `--force`, with "was already written by this import".
+
+## 5: Never write over a listed input
+
+- A listed path that does not exist still blocks a write to that exact path. This fails safe.
+- A forced run reads each readable input once, before the first write.
+- A listed input whose identity cannot be checked (for example a symlink loop) refuses every overwrite of an existing file in that run.
