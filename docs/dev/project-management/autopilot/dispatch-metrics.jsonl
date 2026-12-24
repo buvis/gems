@@ -2333,3 +2333,12 @@
 {"id":"59f84d8f","ended_at":1798122310,"elapsed_s":50,"outcome":"error","detail":"retry: exit 1"}
 {"id":"60b8f44f","ended_at":1798122311,"elapsed_s":10,"outcome":"error","detail":"exit 1"}
 {"id":"36f2dec7","ended_at":1798122439,"elapsed_s":179,"outcome":"ok","detail":null}
+{"id":"36f2dec7","ended_at":1798152639,"elapsed_s":30379,"outcome":"ok","detail":null}
+{"id":"59f84d8f","ended_at":1798152639,"elapsed_s":30379,"outcome":"error","detail":null}
+{"id":"ae995f52","kind":"tess","task":"5","queued_at":1798152675,"prompt_bytes":23362}
+{"id":"c6dac31b","kind":"ivan","task":"5","queued_at":1798152795,"prompt_bytes":25423}
+{"id":"759c215e","kind":"pat","task":"5","queued_at":1798152948,"prompt_bytes":23282}
+{"id":"759c215e","ended_at":1798153324,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"ae995f52","ended_at":1798153324,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"id":"c6dac31b","ended_at":1798153324,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"kind":"handoff","site":"review","edge":"leave","at":1798153324,"phase":"review","prd":"00210-archive-deletes-already-archived-note-v2.md"}

@@ -2,8 +2,9 @@
 
 Scope: note safety for `bim import` and `bim archive` (PRD 00210 and its follow-ups).
 
-- [ ] Decide the PRD 00210 cap pause, then push and open the PR (waiting for the user)
-   Review cycle 2 found two High findings (R13, R2). Nothing is pushed.
+- [ ] Run PRD 00210 review cycle 3, then push and open the PR
+   The R13 and R2 fixes are committed. Nothing is pushed.
+   Run in a fresh session: /autopilot:run-autopilot Review and finish PRD 00210 only. Do not start another PRD. Then push the branch and open the PR.
    docs/dev/project-management/reviews/00210-archive-deletes-already-archived-note-v2-review-2.md
 - [ ] Save PRD draft for bim import write errors (waiting for the 00210 autopilot run to end)
    Draft: docs/dev/tmp/discovery-bim-import-write-errors.md (untracked scratch, scope: repo).
