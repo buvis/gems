@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 import bim.commands.tx.shared.sweep as sweep_module
 import pytest
+from bim.commands.tx.shared.format import Relation
 from bim.commands.tx.shared.graph import TxGraph
 from bim.commands.tx.shared.paths import TiromexPaths, resolve_tiromex
 from bim.commands.tx.shared.sweep import MaintainResult, run_maintain
@@ -36,6 +37,8 @@ SRC_Z = "mirror:books/z.md"
 SRC_W = "mirror:books/w.md"
 NOW = dt.datetime(2026, 4, 21, 12, 0, tzinfo=dt.UTC)
 DISAGREE_ON_ALPHA = f"doubts:\n  - mode: disagreement\n    target: {{to: {PREFIX}/alpha.md}}\n"
+REGRESS_ON_ALPHA = f"doubts:\n  - mode: regress\n    target: {{to: {PREFIX}/alpha.md}}\n"
+DISAGREE_ON_ZETA = f"doubts:\n  - mode: disagreement\n    target: {{to: {PREFIX}/zeta.md}}\n"
 SEPARATOR = "\n---\n\n"
 PENDING = "\nA pending remark.\n"
 
@@ -51,6 +54,7 @@ def _concept(
     sources: list[str],
     supports: str | None = None,
     doubts: str = "",
+    prefix: str = PREFIX,
 ) -> str:
     """A concept note with ``assent: tentative``; ``supports`` names the stem it supports."""
     date = f"{note_id[0:4]}-{note_id[4:6]}-{note_id[6:8]}T{note_id[8:10]}:{note_id[10:12]}:{note_id[12:14]}+02:00"
@@ -59,9 +63,9 @@ def _concept(
         f"publish: false\nprocessed: false\nconcept-type: thesis\nassent: tentative\nlifecycle: {lifecycle}\n"
         f"{doubts}---\n"
     )
-    back = [f"- parent:: [[{PREFIX}/epistemology|§ Epistemology]]", f"- source:: {', '.join(sources)}"]
+    back = [f"- parent:: [[{prefix}/epistemology|§ Epistemology]]", f"- source:: {', '.join(sources)}"]
     if supports is not None:
-        back.append(f"- supports:: [[{PREFIX}/{supports}|{supports}]]")
+        back.append(f"- supports:: [[{prefix}/{supports}|{supports}]]")
     return front + f"\n# Concept {note_id}\n\nA claim.\n\n---\n\n" + "\n".join(back) + "\n"
 
 
@@ -69,7 +73,7 @@ def _meta(paths: TiromexPaths, stem: str) -> dict[str, object]:
     return dict(TxGraph.build(paths).concepts[_rel(stem)].note.data.metadata)
 
 
-def _sweep(paths: TiromexPaths, top: Path) -> MaintainResult:
+def _sweep(paths: TiromexPaths, top: Path, *, dry_run: bool = False) -> MaintainResult:
     return run_maintain(
         paths,
         top,
@@ -78,7 +82,7 @@ def _sweep(paths: TiromexPaths, top: Path) -> MaintainResult:
         max_body_lines=60,
         prune_window_days=30,
         pruning_enabled=False,
-        dry_run=False,
+        dry_run=dry_run,
     )
 
 
@@ -225,6 +229,24 @@ class TestDirtyNonConceptLinkers:
         assert _touched(linker_vault, base, stem) == []
         assert _status(linker_vault, stem) != ""
 
+    @pytest.mark.parametrize("relation", list(Relation), ids=[relation.value for relation in Relation])
+    def test_fleeting_is_not_promoted_on_any_relation_link_from_an_untracked_plain_note(
+        self, tx_notes: TxNoteBuilder, paths: TiromexPaths, linker_vault: Path, relation: Relation
+    ) -> None:
+        tail = f"{SEPARATOR}- {relation.value}:: [[{PREFIX}/alpha|alpha]]\n"
+        dirty_bytes = _untracked_linker(linker_vault, "shopping", tx_notes.plain(), tail)
+        base = head(linker_vault)
+        alpha_before = (linker_vault / _rel("alpha")).read_bytes()
+
+        result = _sweep(paths, linker_vault)
+
+        assert result.transitions == []
+        assert _meta(paths, "alpha")["lifecycle"] == "fleeting"
+        assert (linker_vault / _rel("alpha")).read_bytes() == alpha_before
+        assert _touched(linker_vault, base, "alpha") == []
+        assert (linker_vault / _rel("shopping")).read_bytes() == dirty_bytes
+        assert _untracked(linker_vault, "shopping") == [_rel("shopping")]
+
     @LINKER_KIND
     def test_fleeting_is_promoted_on_a_link_from_a_committed_clean_plain_or_index_note(
         self, tx_notes: TxNoteBuilder, paths: TiromexPaths, linker_vault: Path, kind: str
@@ -285,6 +307,25 @@ def _assert_alpha_accepted(paths: TiromexPaths, top: Path, base: str, result: Ma
     assert len(_touched(top, base, "alpha")) == 1
 
 
+class TestUnrelatedDirtyNote:
+    @pytest.mark.parametrize("kind", ["concept", "plain"])
+    def test_tentative_is_accepted_beside_an_unrelated_tracked_note_with_a_dirty_body(
+        self, tx_notes: TxNoteBuilder, paths: TiromexPaths, open_vault: Path, kind: str
+    ) -> None:
+        concept = _concept("20260411145305", lifecycle="evergreen", sources=[SRC_W])
+        text = concept if kind == "concept" else tx_notes.plain()
+        _write(open_vault, "epsilon", text)
+        _commit(open_vault, "add epsilon")
+        epsilon_bytes = _write(open_vault, "epsilon", text + PENDING)
+        base = head(open_vault)
+
+        result = _sweep(paths, open_vault)
+
+        _assert_alpha_accepted(paths, open_vault, base, result)
+        assert (open_vault / _rel("epsilon")).read_bytes() == epsilon_bytes
+        assert _status(open_vault, "epsilon") == f" M {_rel('epsilon')}\n"
+
+
 def _delete_plain(top: Path, stem: str) -> None:
     (top / _rel(stem)).unlink()
 
@@ -321,6 +362,55 @@ class TestDeletedDisagreeingConcept:
 
         _assert_alpha_accepted(paths, blocked_vault, base, result)
         assert _in_head(blocked_vault, "delta") == []
+
+    @pytest.mark.parametrize("committed", [False, True], ids=["uncommitted", "committed"])
+    def test_dry_run_plans_acceptance_only_once_the_disagreeing_concepts_deletion_is_committed(
+        self, paths: TiromexPaths, blocked_vault: Path, committed: bool
+    ) -> None:
+        _delete_plain(blocked_vault, "delta")
+        if committed:
+            _commit(blocked_vault, "delete delta")
+        base = head(blocked_vault)
+        alpha_before = (blocked_vault / _rel("alpha")).read_bytes()
+
+        result = _sweep(paths, blocked_vault, dry_run=True)
+
+        planned = [move for move in _moves(result) if move[0] == _rel("alpha")]
+        assert planned == ([(_rel("alpha"), "assent", "tentative", "accepted")] if committed else [])
+        _assert_alpha_not_accepted(paths, blocked_vault, base, alpha_before)
+        assert head(blocked_vault) == base
+
+
+class TestDeletedDisagreerInAnotherFolder:
+    @pytest.mark.parametrize("committed", [False, True], ids=["uncommitted", "committed"])
+    def test_deletion_releases_the_target_only_once_committed_whatever_the_folder_is_named(
+        self, tx_vault: TxVault, tx_notes: TxNoteBuilder, committed: bool
+    ) -> None:
+        prefix, folder, ever = "notes/lore", tx_vault.zettelkasten / "lore", "evergreen"
+        doubt = f"doubts:\n  - mode: disagreement\n    target: {{to: {prefix}/alpha.md}}\n"
+        notes = {
+            "alpha": _concept("20260411145301", lifecycle=ever, sources=[SRC_X], prefix=prefix),
+            "beta": _concept("20260411145302", lifecycle=ever, sources=[SRC_Y], supports="alpha", prefix=prefix),
+            "gamma": _concept("20260411145303", lifecycle=ever, sources=[SRC_Z], supports="alpha", prefix=prefix),
+            "delta": _concept("20260411145304", lifecycle=ever, sources=[SRC_W], doubts=doubt, prefix=prefix),
+        }
+        for stem, text in notes.items():
+            tx_notes.write(text, stem, folder=folder)
+        top = init_git_vault(tx_vault.root)
+        (folder / "delta.md").unlink()
+        if committed:
+            _commit(top, "delete delta")
+        base = head(top)
+        lore = resolve_tiromex(tx_vault.zettelkasten, "lore")
+        alpha = f"{prefix}/alpha.md"
+
+        result = _sweep(lore, top)
+
+        assert _moves(result) == ([(alpha, "assent", "tentative", "accepted")] if committed else [])
+        expected = "accepted" if committed else "tentative"
+        assert TxGraph.build(lore).concepts[alpha].note.data.metadata["assent"] == expected
+        touched = git(top, "log", "--format=%H", f"{base}..HEAD", "--", alpha).stdout.split()
+        assert len(touched) == (1 if committed else 0)
 
 
 def _stage_new_then_remove(top: Path) -> None:
@@ -370,6 +460,45 @@ class TestStagedOnlyObjection:
         _assert_alpha_accepted(paths, open_vault, base, result)
 
 
+def _committed_then_edited(top: Path, text: str) -> None:
+    _write(top, "delta", text)
+    _commit(top, "add delta")
+    _write(top, "delta", text + PENDING)
+
+
+def _committed_then_deleted(top: Path, text: str) -> None:
+    _write(top, "delta", text)
+    _commit(top, "add delta")
+    (top / _rel("delta")).unlink()
+
+
+def _staged_only(top: Path, text: str) -> None:
+    _write(top, "delta", text)
+    git(top, "add", "--", _rel("delta"))
+    (top / _rel("delta")).unlink()
+
+
+class TestDirtyConceptWithoutAnObjectionToTheTarget:
+    @pytest.mark.parametrize(
+        "doubts", [REGRESS_ON_ALPHA, DISAGREE_ON_ZETA], ids=["regress-on-alpha", "disagreement-on-another-note"]
+    )
+    @pytest.mark.parametrize(
+        "state",
+        [_committed_then_edited, _committed_then_deleted, _staged_only],
+        ids=["edited", "deleted", "staged-only"],
+    )
+    def test_tentative_is_accepted_beside_a_dirty_concept_whose_doubt_is_no_disagreement_with_it(
+        self, paths: TiromexPaths, open_vault: Path, doubts: str, state: Callable[[Path, str], None]
+    ) -> None:
+        state(open_vault, _doubter(doubts=doubts))
+        base = head(open_vault)
+
+        result = _sweep(paths, open_vault)
+
+        _assert_alpha_accepted(paths, open_vault, base, result)
+        assert _status(open_vault, "delta") != ""
+
+
 def _first_git_arg(args: tuple[object, ...], kwargs: dict[str, object]) -> object:
     """The first git argument of a ``git_read`` call, skipping the repository path."""
     for value in (*args, *kwargs.values()):
@@ -380,19 +509,24 @@ def _first_git_arg(args: tuple[object, ...], kwargs: dict[str, object]) -> objec
     return None
 
 
-def _fail_show(monkeypatch: pytest.MonkeyPatch) -> list[object]:
-    """Make every ``git show`` read through ``sweep.git_read`` fail; return the failed calls."""
+def _fail_reads(monkeypatch: pytest.MonkeyPatch, *, show: bool) -> list[object]:
+    """Make the ``sweep.git_read`` calls fail that are (``show``) or are not ``git show``; return the failed calls."""
     real = sweep_module.git_read
     failed: list[object] = []
 
     def reader(*args: object, **kwargs: object) -> object:
-        if _first_git_arg(args, kwargs) == "show":
+        if (_first_git_arg(args, kwargs) == "show") == show:
             failed.append(args)
             return None
         return real(*args, **kwargs)
 
     monkeypatch.setattr(sweep_module, "git_read", reader)
     return failed
+
+
+def _fail_show(monkeypatch: pytest.MonkeyPatch) -> list[object]:
+    """Make every ``git show`` read through ``sweep.git_read`` fail; return the failed calls."""
+    return _fail_reads(monkeypatch, show=True)
 
 
 def _drop_doubt(top: Path) -> None:
@@ -436,6 +570,41 @@ class TestGitReadFailureFailsClosed:
         _assert_alpha_not_accepted(paths, blocked_vault, base, alpha_before)
         assert (blocked_vault / _rel("delta")).read_bytes() == delta_before
         assert _touched(blocked_vault, base, "delta") == []
+
+    @pytest.mark.parametrize(
+        "dirty", [_drop_doubt, _dirty_doubt_dropped_staged], ids=["doubt-dropped-unstaged", "doubt-dropped-staged"]
+    )
+    def test_tentative_is_not_accepted_while_the_committed_disagreement_is_removed_but_not_committed(
+        self, paths: TiromexPaths, blocked_vault: Path, dirty: Callable[[Path], None]
+    ) -> None:
+        base = head(blocked_vault)
+        alpha_before = (blocked_vault / _rel("alpha")).read_bytes()
+        dirty(blocked_vault)
+
+        result = _sweep(paths, blocked_vault)
+
+        assert result.transitions == []
+        _assert_alpha_not_accepted(paths, blocked_vault, base, alpha_before)
+        assert "mode: disagreement" not in (blocked_vault / _rel("delta")).read_text(encoding="utf-8")
+        assert "mode: disagreement" in git(blocked_vault, "show", f"HEAD:{_rel('delta')}").stdout
+
+    @pytest.mark.parametrize("dirty", [_dirty_body_edit, _drop_doubt], ids=["body-edited", "doubt-dropped-unstaged"])
+    def test_tentative_is_not_accepted_when_a_status_or_listing_read_fails(
+        self,
+        paths: TiromexPaths,
+        blocked_vault: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        dirty: Callable[[Path], None],
+    ) -> None:
+        base = head(blocked_vault)
+        alpha_before = (blocked_vault / _rel("alpha")).read_bytes()
+        dirty(blocked_vault)
+        _fail_reads(monkeypatch, show=False)
+
+        result = _sweep(paths, blocked_vault)
+
+        assert [move for move in _moves(result) if move[0] == _rel("alpha")] == []
+        _assert_alpha_not_accepted(paths, blocked_vault, base, alpha_before)
 
     @pytest.mark.parametrize("failing_show", [False, True], ids=["real-reader", "failing-show"])
     def test_an_untracked_concept_without_a_doubt_does_not_block_an_unrelated_target(
