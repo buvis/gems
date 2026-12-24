@@ -2,10 +2,12 @@
 
 Scope: note safety for `bim import` and `bim archive` (PRD 00210 and its follow-ups).
 
-- [ ] Run PRD 00210 review cycle 3, then push and open the PR
-   The R13 and R2 fixes are committed. Nothing is pushed.
+- [ ] Run PRD 00210 review cycle 4, then push and open the PR
+   Cycle 3 found one HIGH (stale cached note), fixed in ee2cc687. Nothing is pushed.
+   The rework cap is raised to 4. If cycle 4 does not converge, stop.
    Run in a fresh session: /autopilot:run-autopilot Review and finish PRD 00210 only. Do not start another PRD. Then push the branch and open the PR.
-   docs/dev/project-management/reviews/00210-archive-deletes-already-archived-note-v2-review-2.md
+   docs/dev/project-management/reviews/00210-archive-deletes-already-archived-note-v2-review-3.md
+   Follow-up: a vault note listed through an alias before the draft is renamed over (review 3, R4).
 - [ ] Save PRD draft for bim import write errors (waiting for the 00210 autopilot run to end)
    Draft: docs/dev/tmp/discovery-bim-import-write-errors.md (untracked scratch, scope: repo).
    Then run /create-prd on it. An active autopilot run blocks the save.
