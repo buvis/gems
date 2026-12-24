@@ -15,11 +15,11 @@ import uuid
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
 
-from bim.shared.git_commit import dirty_paths
+from bim.shared.git_commit import GitCommitError, _has_head, dirty_paths
 
 from .format import MEMBERS_CLOSE, MEMBERS_OPEN, NoteKind, as_datetime, link_file, parents, parse_links, parse_note
 from .graph import TxGraph
@@ -102,9 +102,25 @@ def _target_keys(paths: TiromexPaths, target: str) -> set[str]:
     }
 
 
+def _link_keys(text: str) -> set[str]:
+    """Return every normalized wikilink target of the text."""
+    return {match.split("#", 1)[0].removesuffix(".md") for match in _LINK.findall(text)}
+
+
+def _relation_keys(text: str, metadata: dict[str, Any]) -> set[str]:
+    """Return the relations of a graph note: its wikilink targets and doubt targets; a bare id is no relation."""
+    keys = _link_keys(text)
+    for doubt in metadata.get("doubts") or []:
+        target = doubt.get("target") if isinstance(doubt, dict) else None
+        to = target.get("to") if isinstance(target, dict) else None
+        if isinstance(to, str):
+            keys.add(to.removesuffix(".md"))
+    return keys
+
+
 def _reference_keys(text: str, rel: str) -> set[str]:
     """Return every normalized wikilink target of the text, plus its bare note ids unless it is a run note."""
-    keys = {match.split("#", 1)[0].removesuffix(".md") for match in _LINK.findall(text)}
+    keys = _link_keys(text)
     try:
         kind = parse_note(text, rel).kind
     except ValueError:
@@ -142,12 +158,16 @@ def _git(top: Path, *args: str) -> bytes | None:
 def _committed_texts(top: Path) -> list[tuple[str, str]]:
     """Return the ``(path, text)`` of every ``*.md`` blob in HEAD and in the index.
 
-    A git read that fails (other than HEAD being unborn) adds a ``_GIT_UNREADABLE`` entry, so the caller fails closed.
+    A git read that fails, or a HEAD that is neither unborn nor a commit, adds a ``_GIT_UNREADABLE`` entry,
+    so the caller fails closed. An unborn HEAD scans the index only.
     """
     found: list[tuple[str, str]] = []
     specs: list[tuple[str, tuple[str, ...]]] = [(":", ("ls-files", "-z"))]
-    if _git(top, "rev-parse", "--verify", "-q", "HEAD") is not None:
-        specs.insert(0, ("HEAD:", ("ls-tree", "-r", "-z", "--name-only", "HEAD")))
+    try:
+        if _has_head(top):
+            specs.insert(0, ("HEAD:", ("ls-tree", "-r", "-z", "--name-only", "HEAD")))
+    except GitCommitError:
+        found.append((_GIT_UNREADABLE, ""))
     for spec, listing in specs:
         names = _git(top, *listing)
         if names is None:
@@ -203,24 +223,54 @@ def build_reference_index(top: Path, paths: TiromexPaths, *, committed: bool = F
         for key in _reference_keys(text, rel):
             referrers[key].add(rel)
     if committed:
-        _add_committed_references(top, referrers, unreadable)
+        _add_committed_references(top, paths, referrers, unreadable)
     frozen = {key: frozenset(files) for key, files in referrers.items()}
     return ReferenceIndex(paths=paths, referrers=frozen, unreadable=frozenset(unreadable))
 
 
-def _add_committed_references(top: Path, referrers: dict[str, set[str]], unreadable: set[str]) -> None:
-    """Add the references of the non-graph notes in HEAD and the index to ``referrers``."""
+def _unchanged(top: Path, file: Path) -> bool:
+    """Whether the working copy of ``file`` is present and has no uncommitted change; a failed git read is a change."""
+    try:
+        return file.exists() and not dirty_paths(top, [file])
+    except GitCommitError:
+        return False
+
+
+def _committed_references(top: Path, paths: TiromexPaths) -> list[tuple[str, set[str]]]:
+    """Return ``(path, link keys)`` of every ``*.md`` blob in HEAD and in the index; unreadable git yields its marker.
+
+    A concept or index blob inside the tiromex folder whose working copy is unchanged is skipped: the graph
+    already holds its relations. A dirty or deleted one counts with its committed relations. Every other
+    blob, outside graph notes included, counts with its references.
+    """
+    folder = paths.folder.resolve()
+    found: list[tuple[str, set[str]]] = []
     for rel, text in _committed_texts(top):
+        if rel == _GIT_UNREADABLE:
+            found.append((rel, set()))
+            continue
+        try:
+            note = parse_note(text, rel)
+        except ValueError:
+            note = None
+        file = top / rel
+        if note is None or note.kind not in (NoteKind.CONCEPT, NoteKind.INDEX) or not file.is_relative_to(folder):
+            found.append((rel, _reference_keys(text, rel)))
+        elif not _unchanged(top, file):
+            found.append((rel, _relation_keys(text, note.data.metadata)))
+    return found
+
+
+def _add_committed_references(
+    top: Path, paths: TiromexPaths, referrers: dict[str, set[str]], unreadable: set[str]
+) -> None:
+    """Add the references of the counted notes in HEAD and the index to ``referrers``."""
+    for rel, keys in _committed_references(top, paths):
         if rel == _GIT_UNREADABLE:
             unreadable.add(rel)
             continue
-        try:
-            kind = parse_note(text, rel).kind
-        except ValueError:
-            kind = None
-        if kind not in (NoteKind.CONCEPT, NoteKind.INDEX):
-            for key in _reference_keys(text, rel):
-                referrers[key].add(rel)
+        for key in keys:
+            referrers[key].add(rel)
 
 
 def external_inbound(top: Path, paths: TiromexPaths, target: str) -> list[str]:
@@ -228,23 +278,36 @@ def external_inbound(top: Path, paths: TiromexPaths, target: str) -> list[str]:
     return build_reference_index(top, paths).external_inbound(target)
 
 
-def _outside_references(top: Path, paths: TiromexPaths, target: str) -> list[str]:
-    """Return sorted files referencing ``target`` in the work-tree, HEAD or the index (graph notes excluded)."""
+def _outside_references(top: Path, paths: TiromexPaths, target: str, graph: TxGraph) -> list[str]:
+    """Return sorted files referencing ``target`` in the work-tree, HEAD or the index.
+
+    A graph note is excluded only while its bytes match ``graph``, the graph the prune decision rests on.
+    """
     top = top.resolve()
-    found: set[str] = set()
     keys = _target_keys(paths, target)
-    for rel, text in _committed_texts(top):
-        if rel == _GIT_UNREADABLE:
-            found.add(rel)
-            continue
-        try:
-            kind = parse_note(text, rel).kind
-        except ValueError:
-            kind = None
-        if kind not in (NoteKind.CONCEPT, NoteKind.INDEX) and keys & _reference_keys(text, rel):
-            found.add(rel)
+    found = {rel for rel, refs in _committed_references(top, paths) if rel == _GIT_UNREADABLE or keys & refs}
     found |= set(external_inbound(top, paths, target))
+    found |= _changed_graph_referrers(top, paths, keys, graph)
     return sorted(found)
+
+
+def _changed_graph_referrers(top: Path, paths: TiromexPaths, keys: set[str], graph: TxGraph) -> set[str]:
+    """Return the folder's notes that changed or appeared since ``graph`` was built and hold one of ``keys``.
+
+    The work-tree walk skips every graph note it builds itself, so this closes the gap between ``graph`` and that
+    build. A note that cannot be read counts.
+    """
+    built = {snapshot.file: snapshot.raw for snapshot in graph.all_notes.values()}
+    found: set[str] = set()
+    for file in sorted(paths.folder.resolve().rglob("*.md")):
+        rel = file.relative_to(top).as_posix()
+        try:
+            raw = file.read_bytes()
+            if built.get(file) != raw and keys & _reference_keys(raw.decode("utf-8"), rel):
+                found.add(rel)
+        except (OSError, UnicodeDecodeError):
+            found.add(rel)
+    return found
 
 
 def _targets(doubt: object, target: str) -> bool:
@@ -306,12 +369,14 @@ def _eligible(target: str, candidates: list[PruneCandidate]) -> str | None:
     return None
 
 
-def _recheck(top: Path, paths: TiromexPaths, target: str, candidates: list[PruneCandidate]) -> str | None:
+def _recheck(
+    top: Path, paths: TiromexPaths, target: str, graph: TxGraph, candidates: list[PruneCandidate]
+) -> str | None:
     """Return why the candidate no longer qualifies, or ``None`` when it still does."""
     skip = _eligible(target, candidates)
     if skip is not None:
         return skip
-    outside = _outside_references(top, paths, target)
+    outside = _outside_references(top, paths, target, graph)
     return f"{target} is referenced by {', '.join(outside)}" if outside else None
 
 
@@ -344,19 +409,12 @@ def prune(
     """Recheck the candidate, then delete it and rewrite its referrers in one commit; skip with a reason otherwise."""
     target = candidate.path
     graph = TxGraph.build(paths)
-    candidates = find_candidates(graph, window_days=window_days, now=now)
-    skip = _recheck(top, paths, target, candidates)
+    skip = _recheck(top, paths, target, graph, find_candidates(graph, window_days=window_days, now=now))
     if skip is None:
+        # The final outside scan runs after the final graph build, so a backlink written during any build is
+        # seen, and it scans every graph note that changed since that build like an outside note.
         graph = TxGraph.build(paths)
-        candidates = find_candidates(graph, window_days=window_days, now=now)
-        skip = _eligible(target, candidates)
-    if skip is None:
-        outside = _outside_references(top, paths, target)
-        skip = f"{target} is referenced by {', '.join(outside)}" if outside else None
-    if skip is None:
-        graph = TxGraph.build(paths)
-        candidates = find_candidates(graph, window_days=window_days, now=now)
-        skip = _eligible(target, candidates)
+        skip = _recheck(top, paths, target, graph, find_candidates(graph, window_days=window_days, now=now))
     planned = skip or _plan(top, paths, graph, target)
     if isinstance(planned, str):
         return PruneOutcome(path=target, sha=None, skipped=planned)
