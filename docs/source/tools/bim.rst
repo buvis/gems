@@ -393,7 +393,8 @@ Import a markdown file into the zettelkasten.
 Options:
 
 - ``--tags TEXT`` — comma-separated tags
-- ``--force`` — overwrite if target exists
+- ``--force`` — overwrite if target exists, unless the target is another file
+  listed in the same command
 - ``--remove-original`` — delete source file after import
 
 Forced batch imports check all inputs before overwriting destinations. An
@@ -405,7 +406,11 @@ A source that already sits at its own destination, directly or through a
 symlink, hard link or case alias, is left unchanged even with ``--force``.
 Another input with the same id does not overwrite it and is not removed.
 The same applies to a destination that an earlier input of the batch wrote.
-``--force`` still permits other destination overwrites.
+
+``--force`` never writes over another file listed in the same command, also
+after ``--remove-original`` removed that file. If the identity of a listed
+file cannot be checked, the write is skipped. ``--force`` still permits other
+destination overwrites.
 
 When importing interactively (no flags), if the note has no tags and
 ``ollama_model`` is configured globally (see :ref:`configuration`), bim

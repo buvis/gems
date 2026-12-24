@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from os.path import samestat
+from os.path import isfile, samestat
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -12,6 +12,9 @@ from buvis.pybase.zettel.application.use_cases.print_zettel_use_case import Prin
 from bim.params.import_note import ImportNoteParams
 
 if TYPE_CHECKING:
+    from os import stat_result
+
+    from buvis.pybase.zettel.domain.entities import Zettel
     from buvis.pybase.zettel.domain.interfaces.zettel_formatter import ZettelFormatter
     from buvis.pybase.zettel.domain.interfaces.zettel_repository import ZettelRepository
 
@@ -36,10 +39,10 @@ class CommandImportNote:
         warnings: list[str] = []
         imported_count = 0
 
-        unreadable_paths, in_place_paths = self._scan_protected_inputs()
+        unreadable_paths, listed_notes = self._scan_protected_inputs()
         written_paths: set[Path] = set()
         for path in self.params.paths:
-            msgs, warns, count = self._import_path(path, unreadable_paths, in_place_paths, written_paths)
+            msgs, warns, count = self._import_path(path, unreadable_paths, listed_notes, written_paths)
             messages.extend(msgs)
             warnings.extend(warns)
             imported_count += count
@@ -54,43 +57,44 @@ class CommandImportNote:
             metadata={"imported_count": imported_count},
         )
 
-    def _scan_protected_inputs(self) -> tuple[set[Path], set[Path]]:
+    def _scan_protected_inputs(self) -> tuple[set[Path], dict[Path, Zettel | None]]:
         """Find inputs a forced batch must not overwrite, before anything is written.
 
         Returns:
-            Unreadable inputs, and inputs that already sit at their own destination.
+            Unreadable inputs, and all inputs that are files with their notes (None if unreadable).
         """
         unreadable_paths: set[Path] = set()
-        in_place_paths: set[Path] = set()
+        listed_notes: dict[Path, Zettel | None] = {}
         if not self.params.force:
-            return unreadable_paths, in_place_paths
+            return unreadable_paths, listed_notes
         reader = ReadZettelUseCase(self.repo)
         for path in self.params.paths:
             if not path.is_file():
                 continue
             try:
-                note = reader.execute(str(path))
+                listed_notes[path] = reader.execute(str(path))
             except (OSError, ValueError):
+                listed_notes[path] = None
                 unreadable_paths.add(path)
-                continue
-            try:
-                if note.id is not None and path.samefile(self.path_zettelkasten / f"{note.id}.md"):
-                    in_place_paths.add(path)
-            except OSError:
-                pass  # _get_destination_warning reports it for this path
-        return unreadable_paths, in_place_paths
+        return unreadable_paths, listed_notes
 
     def _import_path(
-        self, path: Path, unreadable_paths: set[Path], in_place_paths: set[Path], written_paths: set[Path]
+        self,
+        path: Path,
+        unreadable_paths: set[Path],
+        listed_notes: dict[Path, Zettel | None],
+        written_paths: set[Path],
     ) -> tuple[list[str], list[str], int]:
-        if not path.is_file():
+        # Not Path.is_file: before Python 3.14 it raises when the stat fails, which would end the whole batch.
+        if not isfile(path):
             return [], [f"{path} doesn't exist"], 0
 
-        reader = ReadZettelUseCase(self.repo)
-        try:
-            note = reader.execute(str(path))
-        except (OSError, ValueError) as exc:
-            return [], [f"{path.name}: {exc}"], 0
+        note = listed_notes.get(path)
+        if note is None:
+            try:
+                note = ReadZettelUseCase(self.repo).execute(str(path))
+            except (OSError, ValueError) as exc:
+                return [], [f"{path.name}: {exc}"], 0
 
         if note.type == "project":
             note.data.metadata["resources"] = f"[project resources]({path.parent.resolve().as_uri()})"
@@ -102,7 +106,7 @@ class CommandImportNote:
             return [], [f"Note at {path} has no ID, skipping"], 0
 
         path_output = self.path_zettelkasten / f"{note.id}.md"
-        warning = self._get_destination_warning(path, path_output, unreadable_paths, in_place_paths, written_paths)
+        warning = self._get_destination_warning(path, path_output, unreadable_paths, set(listed_notes), written_paths)
         if warning is not None:
             return [], [warning], 0
 
@@ -124,38 +128,48 @@ class CommandImportNote:
         path: Path,
         path_output: Path,
         unreadable_paths: set[Path],
-        in_place_paths: set[Path],
+        listed_paths: set[Path],
         written_paths: set[Path],
     ) -> str | None:
         try:
             resolved_output = path_output.resolve()
-            resolved_source = path.resolve()
             try:
                 output_stat = path_output.stat()
             except FileNotFoundError:
                 output_stat = None
-            protected = output_stat is not None and any(
-                samestat(output_stat, skipped.stat()) for skipped in unreadable_paths
-            )
-            is_input = output_stat is not None and any(samestat(output_stat, kept.stat()) for kept in in_place_paths)
-            is_written = output_stat is not None and any(samestat(output_stat, done.stat()) for done in written_paths)
-            same_file = resolved_source == resolved_output or (
-                output_stat is not None and samestat(output_stat, path.stat())
-            )
+            same_file = self._is_any_of(resolved_output, output_stat, {path})
+            is_written = self._is_any_of(resolved_output, output_stat, written_paths)
+            protected = self._is_any_of(resolved_output, output_stat, unreadable_paths)
+            is_input = self._is_any_of(resolved_output, output_stat, listed_paths)
         except (OSError, RuntimeError) as exc:
             return f"{path.name}: {exc}"
         if same_file:
             return f"{path.name} is already at its import destination and is left unchanged"
         if is_written:
             return f"{path_output.name} was already written by this import; not overwritten by {path.name}"
-        if is_input:
-            return (
-                f"{path_output.name} is an input of this import and is left unchanged; not overwritten by {path.name}"
-            )
-        if protected or (path_output.is_file() and not self.params.force):
-            return (
-                f"{path_output.name} was skipped as unreadable and is left unchanged; not overwritten by {path.name}"
-                if protected
-                else f"{path_output} already exists"
-            )
+        if protected or is_input:
+            reason = "was skipped as unreadable" if protected else "is an input of this import"
+            return f"{path_output.name} {reason} and is left unchanged; not overwritten by {path.name}"
+        if path_output.is_file() and not self.params.force:
+            return f"{path_output} already exists"
         return None
+
+    @staticmethod
+    def _is_any_of(resolved_output: Path, output_stat: stat_result | None, candidates: set[Path]) -> bool:
+        """Tell whether the destination is one of the candidates, by resolved path or file identity.
+
+        Raises:
+            OSError: A candidate exists but its identity cannot be checked.
+        """
+        for candidate in candidates:
+            if candidate.resolve() == resolved_output:
+                return True
+            if output_stat is None:
+                continue
+            try:
+                candidate_stat = candidate.stat()
+            except (FileNotFoundError, NotADirectoryError):
+                continue
+            if samestat(output_stat, candidate_stat):
+                return True
+        return False
