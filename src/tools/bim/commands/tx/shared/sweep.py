@@ -116,19 +116,31 @@ def _step(run: _Run, graph: TxGraph, transition: Transition, failed: set[str]) -
     run.result.transitions.append(transition)
 
 
-def _prior_doubts(top: Path, graph: TxGraph) -> dict[str, list[object]]:
-    """The doubts that each dirty concept holds in the index and in HEAD; an unreadable version adds none."""
+def _prior_doubts(top: Path, paths: TiromexPaths) -> dict[str, list[object]] | None:
+    """The doubts each tracked dirty note of the folder holds in the index and in HEAD; None when git cannot tell.
+
+    An absent version (a deletion staged in the index, a note new since HEAD) adds no doubt; a version
+    that should exist but cannot be read or parsed makes the doubts unknown.
+    """
+    status = git_read(top, "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=no")
+    if status is None:
+        return None
+    folder, root = paths.folder.resolve(), paths.vault_root.resolve()
     found: dict[str, list[object]] = {}
-    for path in graph.dirty:
-        rel = graph.concepts[path].file.resolve().relative_to(top.resolve()).as_posix()
-        for spec in (f":{rel}", f"HEAD:{rel}"):
+    for entry in status.decode(errors="replace").split("\0"):
+        code, rel = entry[:2], entry[3:]
+        if not rel.endswith(".md") or not (top / rel).resolve().is_relative_to(folder):
+            continue
+        path = (top / rel).resolve().relative_to(root).as_posix()
+        specs = ([] if code[0] == "D" else [f":{rel}"]) + ([] if code[0] == "A" else [f"HEAD:{rel}"])
+        for spec in specs:
             blob = git_read(top, "show", spec)
             if blob is None:
-                continue
+                return None
             try:
                 data = parse_note(blob.decode(errors="replace"), path).data
             except ValueError:
-                continue
+                return None
             found.setdefault(path, []).extend(data.metadata.get("doubts") or [])
     return found
 
@@ -138,12 +150,14 @@ def _converge(
 ) -> TxGraph:
     """Plan and apply rounds of ``planner`` until it plans nothing; return the current graph."""
     for _ in range(MAX_ROUNDS):
-        all_files = {path: snapshot.file for path, snapshot in graph.concepts.items()}
+        all_files = {path: snapshot.file for path, snapshot in graph.all_notes.items()}
         dirty = dirty_paths(run.top, list(all_files.values()))
         graph.dirty = frozenset(
             path for path, file in all_files.items() if Path(unicodedata.normalize("NFC", str(file.resolve()))) in dirty
         )
-        graph.prior_doubts = _prior_doubts(run.top, graph)
+        prior = _prior_doubts(run.top, run.paths)
+        graph.prior_doubts = prior or {}
+        graph.doubts_unknown = prior is None
         proposed = [planner(graph.concepts[path].note, graph) for path in sorted(graph.concepts) if path not in failed]
         planned = [transition for transition in proposed if transition is not None]
         if not planned:

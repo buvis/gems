@@ -30,7 +30,8 @@ class TxGraph:
     all_notes: dict[str, NoteSnapshot]
     unparsed: list[str]
     dirty: frozenset[str] = frozenset()  # vault-relative paths with uncommitted changes; never evidence
-    prior_doubts: dict[str, list[object]] = field(default_factory=dict)  # doubts of dirty concepts in HEAD, index
+    prior_doubts: dict[str, list[object]] = field(default_factory=dict)  # doubts of dirty notes in HEAD, index
+    doubts_unknown: bool = False  # git could not tell the prior doubts; every concept counts as disagreed
 
     @classmethod
     def build(cls, paths: TiromexPaths) -> TxGraph:
@@ -78,6 +79,8 @@ class TxGraph:
 
     def open_disagreements(self, path: str) -> bool:
         """Return whether the concept holds a disagreement doubt or any concept's disagreement doubt targets it."""
+        if self.doubts_unknown:
+            return True
         held = [(source, snapshot.note.data.metadata.get("doubts") or []) for source, snapshot in self.concepts.items()]
         held += list(self.prior_doubts.items())
         for source, doubts in held:
