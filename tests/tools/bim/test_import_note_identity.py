@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -417,6 +418,39 @@ class TestForcedImportKeepsListedInputs:
             assert "New writer" in destination.read_text(encoding="utf-8")
             assert not writer.exists()
             assert f"{writer.name}: {error}" not in result.warnings
+
+    def test_keeps_a_listed_note_when_its_first_existence_check_is_denied(
+        self, tmp_path: Path, minimal_zettel: str, parser: str
+    ) -> None:
+        vault = tmp_path / "vault"
+        vault.mkdir()
+        writer = _write_note(tmp_path / "writer.md", minimal_zettel, "New writer", "2024-06-15T10:30:00+00:00")
+        listed = _write_note(
+            _destination(writer, vault), minimal_zettel, "Listed vault note", "2024-06-16T10:30:00+00:00"
+        )
+        moved = _destination(listed, vault)
+        assert moved != listed
+        writer_before = writer.read_bytes()
+        denied: list[str] = []
+
+        def deny_first(original):
+            def stat(path, *args, **kwargs):
+                if not denied and path in (listed, str(listed)):
+                    denied.append(str(path))
+                    raise PermissionError("identity denied once")
+                return original(path, *args, **kwargs)
+
+            return stat
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(Path, "stat", deny_first(Path.stat))
+            patch.setattr(os, "stat", deny_first(os.stat))
+            _import([writer, listed], vault)
+
+        assert denied == [str(listed)]
+        survivors = [path.read_text(encoding="utf-8") for path in (listed, moved) if path.exists()]
+        assert any("Listed vault note" in text for text in survivors)
+        assert writer.read_bytes() == writer_before
 
 
 class TestImportWritesEachNoteOnce:
