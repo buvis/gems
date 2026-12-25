@@ -37,6 +37,7 @@
     2026-12-17: Autopilot moved the PRD to prds/hold at the cycle 2 cap with seven high findings (fe1128ee). The full suite recorded 13460 passed, 17 skipped and 1 xfailed at 6d084926. See reviews/00154-bim-tiromex-maintenance-v1-review-2.md and autopilot/deferred/202611291200-deferred.json.
     Resume this step after the recovery step below returns 00154 to prds/backlog. Start a fresh Autopilot run for 00154 explicitly.
     2026-12-25: the run reached review cycle 3 (cap raised to 4 in the PRD frontmatter), then reworked it: tasks 14 to 17 are done (c754ef88, b6e1340d, 341d3aee, 9dca627a, c36c363c, f2628544). The bim tx suite passed (2208 passed, 1 skipped). The state is `phase: review`, cycle 4. Start cycle 4 with this command in a fresh session: the review never runs from the work session.
+    2026-12-25: review cycle 4 is saved (reviews/00154-bim-tiromex-maintenance-v1-review-4.md): 41 findings, 0 critical, 11 high. The rework cap (4) is reached, so the state is `paused`. Run this command again to choose: raise the cap, or stop. Carl failed again (model not available).
     Check at cycle 4: the strengthened tests of task 15 (tests/tools/bim/tx/test_prune_git_scope.py, ac6d08a1) failed 44 of 70 on the old prune.py, so fail-first holds. Carl (Gemini) may fail again: see the Gemini step below.
 - [ ] Update the Linux cron log description in the BIM guide and PRD 00154 design
     Update the log table in docs/source/tools/bim.rst and the cron example in designs/00154-bim-tiromex-maintenance-v1-design.md. Both ingest and maintain now write to the log.

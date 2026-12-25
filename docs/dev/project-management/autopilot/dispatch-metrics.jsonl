@@ -3280,3 +3280,8 @@
 {"id":"897db193","ended_at":1798158412,"elapsed_s":599,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1798159343,"phase":"review","prd":"00154-bim-tiromex-maintenance-v1.md"}
 {"kind":"handoff","site":"review","edge":"resume","at":1798200458,"phase":"review","prd":"00154-bim-tiromex-maintenance-v1.md"}
+{"id":"ac88d58d","kind":"bob","task":"review-c4-20261225","queued_at":1798201159,"prompt_bytes":46639}
+{"id":"1858ad4e","kind":"carl","task":"review-c4-20261225","queued_at":1798201159,"prompt_bytes":39775}
+{"id":"1858ad4e","ended_at":1798201199,"elapsed_s":40,"outcome":"error","detail":"exit 1"}
+{"id":"ac88d58d","ended_at":1798201307,"elapsed_s":148,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798201564,"phase":"paused","prd":"00154-bim-tiromex-maintenance-v1.md"}
