@@ -153,6 +153,7 @@ class CommandImportNote:
 
         Raises:
             OSError: A candidate exists but its identity cannot be checked.
+            RuntimeError: A candidate is a symlink loop (before Python 3.13) and the destination exists.
         """
         for candidate in candidates:
             try:
