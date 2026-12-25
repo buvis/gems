@@ -13,12 +13,11 @@ Scope: note safety for `bim import` and `bim archive` (PRD 00210 and its follow-
    Second gap in the draft: a note listed through an alias is written over (cycle 3, R4).
    Then run /create-prd on it. An active autopilot run blocks the save.
    `_import_path` in src/tools/bim/commands/import_note/import_note.py guards neither
-   `atomic_write_text` nor `path.unlink()`. 9aa251ba (feature/bim-source-links) covers
+   `atomic_write_text` nor `path.unlink()`. PR 374 (now in master) covers
    archive, delete and edit only.
 - [ ] Merge PR 378 after CI passes (waiting for the user)
-- [ ] Drop PRD 00271 after this branch merges (waiting for a session on feature/bim-source-links)
+- [ ] Drop PRD 00271 after this branch merges
    PRD 00210 already refuses to overwrite an input skipped as unreadable
    (`_get_destination_warning` in import_note.py), and keeps the later input with
-   --remove-original. 00271 lives in prds/backlog on feature/bim-source-links.
+   --remove-original. 00271 is in prds/backlog (came with PR 374).
    That PRD also owns hold stub 00267; the stub goes with it.
-   Expect merge conflicts in import_note.py, import_helpers.py and tui/query.py.
