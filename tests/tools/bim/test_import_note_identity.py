@@ -505,6 +505,32 @@ class TestForcedImportKeepsListedInputs:
         assert "New note" in destination.read_text(encoding="utf-8")
         assert result.warnings == [f"{loop} doesn't exist"]
 
+    @pytest.mark.parametrize("error", [RuntimeError("Symlink loop"), OSError("resolve failed")])
+    def test_keeps_an_existing_note_when_another_listed_path_cannot_be_resolved(
+        self, tmp_path: Path, minimal_zettel: str, parser: str, monkeypatch: pytest.MonkeyPatch, error: Exception
+    ) -> None:
+        vault = tmp_path / "vault"
+        vault.mkdir()
+        writer = _write_note(tmp_path / "writer.md", minimal_zettel, "New note", "2024-12-04T10:30:00+00:00")
+        destination = _destination(writer, vault)
+        destination.write_text(minimal_zettel.replace("Original Title", "Existing target"), encoding="utf-8")
+        before, writer_before = destination.read_bytes(), writer.read_bytes()
+        unresolvable = tmp_path / "unresolvable.md"
+        original = Path.resolve
+
+        def resolve(path: Path, *args, **kwargs):
+            if path == unresolvable:
+                raise error
+            return original(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "resolve", resolve)
+
+        result = _import([unresolvable, writer], vault)
+
+        assert destination.read_bytes() == before
+        assert writer.read_bytes() == writer_before
+        assert result.warnings == [f"{unresolvable} doesn't exist", f"writer.md: {error}"]
+
 
 class TestImportWritesEachNoteOnce:
     def test_forced_batch_keeps_the_first_of_two_inputs_with_the_same_id(
