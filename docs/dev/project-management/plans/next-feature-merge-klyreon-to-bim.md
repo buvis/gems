@@ -33,14 +33,14 @@
     2026-12-20: Batch 202611291200 remains in build with no registered loop. Autopilot skips 00155 until 00154 is done and selects 00160 (dotfiles) next. Recovery waits for batch closeout. Resuming the batch here would start work outside this branch plan.
     2026-12-20: The user approved archiving batch 202611291200 as interrupted. The original state and its backup are in autopilot/reports/202611291200-state-interrupted.json and 202611291200-state-before-interruption.json. The report, deferred findings, PRDs and remaining branch steps are preserved. Recovery can start. PRD 00160 stays in the backlog.
     2026-12-20: f27e8fde resolves R1 through R7. The focused run passed 398 tests, including the corrected 00154 acceptance checks, and mypy passed. 6605e48c returns 00154 to the backlog. The original review and triage records remain available for the fresh run.
->>> - [ ] /autopilot:run-autopilot 00154-bim-tiromex-maintenance-v1.md
+- [x] /autopilot:run-autopilot 00154-bim-tiromex-maintenance-v1.md
     2026-12-17: Autopilot moved the PRD to prds/hold at the cycle 2 cap with seven high findings (fe1128ee). The full suite recorded 13460 passed, 17 skipped and 1 xfailed at 6d084926. See reviews/00154-bim-tiromex-maintenance-v1-review-2.md and autopilot/deferred/202611291200-deferred.json.
     Resume this step after the recovery step below returns 00154 to prds/backlog. Start a fresh Autopilot run for 00154 explicitly.
     2026-12-25: the run reached review cycle 3 (cap raised to 4 in the PRD frontmatter), then reworked it: tasks 14 to 17 are done (c754ef88, b6e1340d, 341d3aee, 9dca627a, c36c363c, f2628544). The bim tx suite passed (2208 passed, 1 skipped). The state is `phase: review`, cycle 4. Start cycle 4 with this command in a fresh session: the review never runs from the work session.
     2026-12-25: review cycle 4 is saved (reviews/00154-bim-tiromex-maintenance-v1-review-4.md): 41 findings, 0 critical, 11 high. The rework cap (4) is reached, so the state is `paused`. Run this command again to choose: raise the cap, or stop. Carl failed again (model not available).
     2026-12-25: the user chose to close 00154 with all 41 rows deferred and to write one follow-up PRD. The state is `phase: done`. Run this command once more, to move the PRD to prds/done. Then stop: a further run takes the next backlog PRD (the whole backlog) onto this branch.
     Check at cycle 4: the strengthened tests of task 15 (tests/tools/bim/tx/test_prune_git_scope.py, ac6d08a1) failed 44 of 70 on the old prune.py, so fail-first holds. Carl (Gemini) may fail again: see the Gemini step below.
-- [ ] Update the Linux cron log description in the BIM guide and PRD 00154 design
+>>> - [ ] Update the Linux cron log description in the BIM guide and PRD 00154 design
     Update the log table in docs/source/tools/bim.rst and the cron example in designs/00154-bim-tiromex-maintenance-v1-design.md. Both ingest and maintain now write to the log.
 - [ ] /autopilot:run-autopilot 00155-bim-tiromex-retirement-v1.md
     In prds/backlog. Its eligibility check requires 00154 in prds/done.
@@ -55,6 +55,7 @@
     Draft: docs/dev/tmp/prd-draft-bim-tx-safety-followup.md (written 2026-12-25). It holds review-4 rows R1 to R41 and the seven cycle-3 cleanup items. Save it before any /purge-devtmp. The branch opens no PR until this PRD is done.
     create-prd refuses to save while autopilot/state.json is present. Close or archive the batch first (the user approved this once, 2026-12-20). Then run /create-prd on the draft.
     The done step of 00154 mints triage stubs in prds/hold for the HIGH rows. Quote their ledger keys in the first 20 lines of the PRD, so that it owns them, and remove the stubs.
+    2026-12-25: 00154 is in prds/done. The stubs are prds/hold/00266 to 00276. The ledger is autopilot/deferred/202612202042-deferred.json (45 rows). state.json is still present (batch 202612202042, no loop).
 - [ ] Before the pull request: clean docs/dev/tmp and the merged fast-track branch (waiting for 00255, 00154 and 00155 in prds/done)
     Wait check: ls docs/dev/project-management/prds/done/00255-* docs/dev/project-management/prds/done/00154-* docs/dev/project-management/prds/done/00155-*
     Do it after 00255, 00154 and 00155 are in prds/done. Run /purge-devtmp: docs/dev/tmp holds the scratch files of 00152, 00153, 00252, 00253, 00254 and 00255 (2026-12-13).
