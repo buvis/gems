@@ -63,7 +63,7 @@ METADATA_SECTION_REGEX = r"---\n(.*?)\n---"
 REFERENCE_SEPARATOR = "\n---\n"
 REFERENCE_LIST_RE = re.compile(r"\n---\n(?:---\n)?(?:[ \t]*(?:#.*)?\n)*[ \t]*- +[^\s:]+[ \t]*:(?:[: \t\n]|$)")
 SECTION_RE = re.compile(r"\n\n#{1,6} [^\n]+(?:\n\n|\n?\Z)")
-HEADING_REGEX = r"(#{1,6} .+?)\n"
+HEADING_REGEX = r"(#{1,6} .+?)(?:\n|\Z)"
 # The shared date-text rule (PRD 00229); Rust `DATE_TEXT_RE` holds the same body. Use with fullmatch only.
 DATE_TEXT_REGEX = re.compile(
     r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T"

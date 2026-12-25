@@ -1,7 +1,7 @@
 use regex::Regex;
 use std::sync::LazyLock;
 
-static HEADING_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(#{1,6} .+?)\n").unwrap());
+static HEADING_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(#{1,6} .+?)(?:\n|\z)").unwrap());
 
 /// Split content into (heading, body) sections.
 /// Mirrors Python's split_content_into_sections().
@@ -55,5 +55,17 @@ mod tests {
         assert_eq!(result.len(), 2);
         assert_eq!(result[0].0, "# Title");
         assert_eq!(result[1].0, "## Sub");
+    }
+
+    #[test]
+    fn test_split_heading_at_end_without_newline() {
+        let result = split_into_sections("# Title\nbody\n## Solution");
+        assert_eq!(
+            result,
+            vec![
+                ("# Title".to_string(), "body\n".to_string()),
+                ("## Solution".to_string(), "".to_string())
+            ]
+        );
     }
 }
