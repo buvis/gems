@@ -2721,3 +2721,26 @@
 {"kind":"handoff","site":"build","edge":"leave","at":1798011590,"phase":"done","prd":"00273-bim-rust-parser-error-parity-and-pins-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798011656,"phase":"done","prd":"00273-bim-rust-parser-error-parity-and-pins-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798011701,"phase":"build","prd":"00273-bim-rust-parser-error-parity-and-pins-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798235646,"phase":"build","prd":"00263-zettel-last-heading-without-newline-v1.md"}
+{"id":"e708d65b","kind":"fast-track:tess","task":"00263-zettel-last-heading-without-newline-v1-c1","queued_at":1798235699,"prompt_bytes":59789}
+{"id":"e708d65b","ended_at":1798235771,"elapsed_s":72,"outcome":"ok","detail":null}
+{"id":"3102c404","kind":"fast-track:ivan","task":"00263-zettel-last-heading-without-newline-v1-c1","queued_at":1798235781,"prompt_bytes":29518}
+{"id":"3102c404","ended_at":1798235853,"elapsed_s":72,"outcome":"ok","detail":null}
+{"id":"9544e4bd","kind":"fast-track:fanout","task":"00263-zettel-last-heading-without-newline-v1-c1","queued_at":1798235951,"prompt_bytes":6232}
+{"id":"16e2fc4d","kind":"fast-track:blake","task":"00263-zettel-last-heading-without-newline-v1-c1","queued_at":1798235952,"prompt_bytes":10557}
+{"id":"bcfe368f","kind":"fast-track:eve","task":"00263-zettel-last-heading-without-newline-v1-c1","queued_at":1798235953,"prompt_bytes":9267}
+{"id":"4852c3db","kind":"fast-track:bob","task":"00263-zettel-last-heading-without-newline-v1-c1","queued_at":1798235954,"prompt_bytes":8869}
+{"id":"ed6d606b","kind":"fast-track:carl","task":"00263-zettel-last-heading-without-newline-v1-c1","queued_at":1798235955,"prompt_bytes":6588}
+{"id":"16e2fc4d","ended_at":1798236270,"elapsed_s":318,"outcome":"ok","detail":null}
+{"id":"4852c3db","ended_at":1798236270,"elapsed_s":316,"outcome":"ok","detail":null}
+{"id":"ed6d606b","ended_at":1798236271,"elapsed_s":316,"outcome":"error","detail":"exit 1: gemini-3.8-flash unavailable, retry hit copilot monthly quota"}
+{"id":"bcfe368f","ended_at":1798236272,"elapsed_s":319,"outcome":"error","detail":"Fable limit (HTTP 429); copilot quota exhausted; kiro not logged in"}
+{"id":"9544e4bd","ended_at":1798236296,"elapsed_s":345,"outcome":"ok","detail":null}
+{"id":"c0f296d7","kind":"fast-track:bob","task":"00263-zettel-last-heading-without-newline-v1-c1","queued_at":1798236297,"prompt_bytes":36407}
+{"id":"c0f296d7","ended_at":1798236329,"elapsed_s":32,"outcome":"ok","detail":null}
+{"id":"5018df8f","kind":"fast-track:victor","task":"00263-zettel-last-heading-without-newline-v1-c1","queued_at":1798236454,"prompt_bytes":1973}
+{"id":"5018df8f","ended_at":1798236493,"elapsed_s":39,"outcome":"ok","detail":null}
+{"id":"f4bdb445","kind":"fast-track:ivan","task":"00263-zettel-last-heading-without-newline-v1-c1","queued_at":1798236496,"prompt_bytes":22598}
+{"id":"f4bdb445","ended_at":1798236587,"elapsed_s":91,"outcome":"ok","detail":null}
+{"id":"d89d5c59","kind":"fast-track:delta","task":"00263-zettel-last-heading-without-newline-v1-c1","queued_at":1798236658,"prompt_bytes":11510}
+{"id":"d89d5c59","ended_at":1798237079,"elapsed_s":421,"outcome":"ok","detail":null}

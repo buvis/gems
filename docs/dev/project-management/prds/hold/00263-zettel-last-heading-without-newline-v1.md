@@ -92,3 +92,20 @@ Rebuild the `_core` extension after the Rust edit (steps: the "Rust _core rebuil
 - The three Python tests and `test_split_heading_at_end_without_newline` pass.
 - Full gate, once at the end: `uv run pytest -m "bim or lib"`, `uv run ruff check src/ tests/` and `uv run mypy src/lib/ src/tools/` pass.
 - Risk: code that adds a section when its heading is missing (for example a log or body append on a project) may have added a second `## Solution` to notes that it did not recognize. This PRD does not clean up notes that were saved before. Record such a note as a new PRD.
+
+## Resume notes (2026-12-25)
+
+The work is on branch `fast-track/00263-zettel-last-heading-without-newline-v1-c1` (3 commits on `5ef7f2a7`). Do not rebuild it from scratch.
+
+The pattern in "Implementation" loses data. The branch fixes two losses:
+- A `# ` in the middle of the last line became a heading (`Written in C# and Go.`). A last-line heading must now start its line.
+- Text before a lone last-line heading was dropped. It is now kept as a `""` section.
+
+One HIGH loss is open. With title P, the body `## Call Bob about the invoice` is saved as `# P` only. The old code kept the line.
+
+Fix to apply in both splitters (tried in Python only): keep the `""` section when the lone last-line heading is not an H1.
+- Python: `if not sections and (head.strip() or not last.group().startswith("# ")):`
+- Rust: `if sections.is_empty() && (!head.trim().is_empty() || !last.as_str().starts_with("# "))`
+- Change the asserts for `### Only` and `\n## Solution`. Add a test that runs the consistency step and the formatter. Rebuild `_core`.
+
+The parity test is in `tests/lib/zettel/parity/test_rust_python_parity_sections.py`, because the named file is at the 800-line limit.

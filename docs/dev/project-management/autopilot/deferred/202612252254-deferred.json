@@ -1,0 +1,12 @@
+{
+  "batch_id": "202612252254",
+  "items": [
+    {
+      "type": "stall",
+      "site": "fast_track_blocked",
+      "detail": "fast-track/00263-zettel-last-heading-without-newline-v1-c1: HIGH a note whose only heading is a non-H1 last-line heading loses that line on save (align_h1_to_title overwrites it); keep the empty-heading section for non-H1 in both splitters, see the delta finding in docs/dev/tmp/00263-zettel-last-heading-without-newline-v1-c1-fast-track-review.md",
+      "op_id": "b92d12d3be77",
+      "prd": "00263-zettel-last-heading-without-newline-v1.md"
+    }
+  ]
+}
