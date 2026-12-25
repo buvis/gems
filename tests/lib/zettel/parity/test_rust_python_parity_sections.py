@@ -1,0 +1,44 @@
+"""Parity tests for section splitting: parse notes with both Python and Rust."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from buvis.pybase.zettel.domain.entities.zettel.zettel import Zettel
+from buvis.pybase.zettel.infrastructure.persistence.file_parsers.zettel_file_parser import (
+    ZettelFileParser,
+)
+
+try:
+    from buvis.pybase.zettel._core import parse_file
+
+    HAS_RUST = True
+except ImportError:
+    HAS_RUST = False
+
+pytestmark = pytest.mark.skipif(not HAS_RUST, reason="Rust _core not available")
+
+
+def _sections_from_both(note: Path, content: str) -> tuple[list, list]:
+    note.write_text(content, encoding="utf-8")
+    py_zettel = Zettel(ZettelFileParser.from_file(note))
+    py_zettel.ensure_consistency()
+    py_zettel.migrate()
+    py_zettel.ensure_consistency()
+    rust_sections = parse_file(str(note))["sections"]
+    return [(h, c) for h, c in py_zettel.get_data().sections], [(h, c) for h, c in rust_sections]
+
+
+def test_last_heading_without_newline_parses_alike_in_python_and_rust(tmp_path: Path):
+    title_only = "---\ntitle: P\n---\n# P\n---\n- us:: A\n"
+    empty_last = "---\ntitle: P\n---\n\n# P\n\nBody.\n\n## Solution\n\n---\n\n- us:: A\n"
+
+    py_title_only, rust_title_only = _sections_from_both(tmp_path / "title-only.md", title_only)
+    py_empty_last, rust_empty_last = _sections_from_both(tmp_path / "empty-last.md", empty_last)
+
+    assert py_title_only == rust_title_only == [("# P", "")]
+    assert py_empty_last == rust_empty_last
+    assert [heading for heading, _ in rust_empty_last] == ["# P", "## Solution"]
+    assert rust_empty_last[0][1].strip() == "Body."
+    assert rust_empty_last[1][1] == ""
