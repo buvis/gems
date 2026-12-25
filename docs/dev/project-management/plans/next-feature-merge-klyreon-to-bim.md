@@ -50,12 +50,15 @@
     When to do it: after 00154 and 00155 are in prds/done and no Autopilot batch is active in the worktree. Any session on this branch can do it; it needs no memory of the session that wrote the draft.
     How: 1) Check that docs/dev/tmp/quote-unsafe-strings-discovery.md still exists (a /purge-devtmp may have removed it; the step "clean docs/dev/tmp" runs after this one, so do this one first). 2) Run /create-prd on that file. Skip /review-discovery-doc. Have create-prd put the line `Scope: repo` below the title. Title: back matter values that start with a quote and hold more text parse as broken YAML. 3) Change this step to `Filed PRD <NNNNN> (scope: repo)` and tick it. It does not gate the pull request of this branch.
     Cause: quote_unsafe_strings (back_matter_preprocessor.py lines 36-41) treats a value that starts with `"` but does not end with one as already quoted. Probe: `"mirror:git/a.md", mirror:git/b.md` and `'a', "b"` give "Failed to parse reference". Safe today: bim tx blocks a move by the raw-bytes check.
-18a. [ ] Save the 00154 follow-up PRD to the backlog (waiting for 00154 in prds/done)
+- [x] Save the 00154 follow-up PRD to the backlog (waiting for 00154 in prds/done)
     Wait check: ls docs/dev/project-management/prds/done/00154-*
     Draft: docs/dev/tmp/prd-draft-bim-tx-safety-followup.md (written 2026-12-25). It holds review-4 rows R1 to R41 and the seven cycle-3 cleanup items. Save it before any /purge-devtmp. The branch opens no PR until this PRD is done.
     create-prd refuses to save while autopilot/state.json is present. Close or archive the batch first (the user approved this once, 2026-12-20). Then run /create-prd on the draft.
     The done step of 00154 mints triage stubs in prds/hold for the HIGH rows. Quote their ledger keys in the first 20 lines of the PRD, so that it owns them, and remove the stubs.
     2026-12-25: 00154 is in prds/done. The stubs are prds/hold/00266 to 00276. The ledger is autopilot/deferred/202612202042-deferred.json (45 rows). state.json is still present (batch 202612202042, no loop).
+    2026-12-25: batch 202612202042 is closed (autopilot/reports/202612202042-state-final.json). Filed PRD 00281 (prds/backlog) on this branch only: not on master, not pushed. It owns the 11 rows; stubs 00266 to 00276 are removed. It also covers the cycle-1 row on outside file names in the maintain journal.
+- [ ] /autopilot:run-autopilot 00281-bim-tx-safety-followup-v1.md
+    The follow-up of 00154. The branch opens no pull request until this PRD is in prds/done.
 - [ ] Before the pull request: clean docs/dev/tmp and the merged fast-track branch (waiting for 00255, 00154 and 00155 in prds/done)
     Wait check: ls docs/dev/project-management/prds/done/00255-* docs/dev/project-management/prds/done/00154-* docs/dev/project-management/prds/done/00155-*
     Do it after 00255, 00154 and 00155 are in prds/done. Run /purge-devtmp: docs/dev/tmp holds the scratch files of 00152, 00153, 00252, 00253, 00254 and 00255 (2026-12-13).

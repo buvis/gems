@@ -1,0 +1,69 @@
+{
+  "phase": "done",
+  "next_phase": "",
+  "schema_version": 1,
+  "batch": {
+    "id": "202612202042",
+    "mode": "autopilot",
+    "completed_prds": [
+      {
+        "filename": "00154-bim-tiromex-maintenance-v1.md",
+        "cycles": 4,
+        "autonomous_decisions": 39,
+        "escalated_decisions": 0,
+        "tasks_completed": 17,
+        "tasks_total": 17,
+        "lane": "full",
+        "lane_reason": "design",
+        "lane_effective": "full",
+        "lane_escalated": null
+      }
+    ],
+    "plugin_versions": {
+      "aegis@buvis-plugins": "0.4.1",
+      "warden@buvis-plugins": "0.14.2"
+    },
+    "catchup_completed_at": "2026-12-20T20:50:00+01:00",
+    "catchup_head_sha": "64a9656455b013d039681dd6d8761eef0b15ef67",
+    "parks_consecutive": 0,
+    "minted_stubs": [
+      "00266-triage-r1-cycle-3-r12-is-still-open-at-the-user-v1.md",
+      "00267-triage-r2-complete-raises-concurrentchangeerror-v1.md",
+      "00268-triage-r6-prune-deletes-a-note-that-has-a-backl-v1.md",
+      "00269-triage-r7-one-concept-note-with-a-non-list-doub-v1.md",
+      "00270-triage-r8-the-webui-discards-every-tx-command-r-v1.md",
+      "00271-triage-r9-changed-graph-referrers-reads-every-m-v1.md",
+      "00272-triage-r10-prior-r8-remains-partly-open-outside-v1.md",
+      "00273-triage-r11-changed-graph-referrers-checks-chang-v1.md",
+      "00274-triage-r12-prior-doubts-determines-historical-m-v1.md",
+      "00275-triage-r13-own-recovery-accepts-any-sibling-wit-v1.md",
+      "00276-triage-r14-a-recovery-bootstrap-that-raises-ose-v1.md"
+    ]
+  },
+  "prd": "00154-bim-tiromex-maintenance-v1.md",
+  "catchup_mode": "run",
+  "doubt_reviewer": "codex",
+  "consensus_engine": "legacy",
+  "session_model": "sonnet",
+  "rework_cap": 4,
+  "lane": "full",
+  "lane_reason": "design",
+  "lane_effective": "full",
+  "catchup_probe": {
+    "batch_id": "202612202042",
+    "gh": "ok",
+    "engram": "ok",
+    "checked_at": "2026-12-20T19:42:24Z"
+  },
+  "tasks_total": 0,
+  "tasks_completed": 0,
+  "applied_review_batches": [
+    "/Users/bob/git/src/worktrees/gems/feature-merge-klyreon-to-bim/docs/dev/project-management/reviews/00154-bim-tiromex-maintenance-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/feature-merge-klyreon-to-bim/docs/dev/project-management/reviews/00154-bim-tiromex-maintenance-v1-review-2.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/feature-merge-klyreon-to-bim/docs/dev/project-management/reviews/00154-bim-tiromex-maintenance-v1-review-3.md::decision-gate"
+  ],
+  "cycle": 1,
+  "phases_completed": [],
+  "replan_count": 0,
+  "contract_card": "step: PRD 00154 done, per-PRD state reset | invariants: do not select another PRD without an explicit filename; follow-up draft docs/dev/tmp/prd-draft-bim-tx-safety-followup.md stays; no PR before it is done | next: worktree plan"
+}
