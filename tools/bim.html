@@ -61,6 +61,7 @@
 <li class="toctree-l3"><a class="reference internal" href="backup.html">backup</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">bim</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="#configuration">Configuration</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#note-safety">Note safety</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#agent-skill">Agent skill</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#commands">Commands</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#bim-doc">bim doc</a></li>
@@ -204,6 +205,18 @@ correct the value or choose a zone (<code class="docutils literal notranslate"><
 <code class="docutils literal notranslate"><span class="pre">id_naive_timezone</span></code> from <code class="docutils literal notranslate"><span class="pre">buvis-bim.yaml</span></code> (older releases reject unknown
 keys), or set it through the env var.</p>
 </section>
+</section>
+<section id="note-safety">
+<h2>Note safety<a class="headerlink" href="#note-safety" title="Link to this heading"></a></h2>
+<p>Both parsers reject malformed YAML front matter instead of treating it as
+missing metadata. Guarded note reads report unreadable notes without changing
+their bytes. Batch edit, archive, delete, show, format, sync and import skip
+unreadable notes with a warning and continue with other notes. Warnings name
+the file and the error. Format and sync retain their success-with-warning
+behavior.</p>
+<p>Edit, archive and delete also report save or remove <code class="docutils literal notranslate"><span class="pre">OSError</span></code> failures as
+per-note warnings and continue the batch. If no note succeeds, these commands
+fail. A batch that processes some notes can succeed with warnings.</p>
 </section>
 <section id="agent-skill">
 <h2>Agent skill<a class="headerlink" href="#agent-skill" title="Link to this heading"></a></h2>
@@ -531,9 +544,22 @@ bim<span class="w"> </span>import<span class="w"> </span>~/Downloads/draft.md<sp
 <p>Options:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">--tags</span> <span class="pre">TEXT</span></code> — comma-separated tags</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">--force</span></code> — overwrite if target exists</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--force</span></code> — overwrite if target exists, unless the target is another file
+listed in the same command</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--remove-original</span></code> — delete source file after import</p></li>
 </ul>
+<p>Forced batch imports check all inputs before overwriting destinations. An
+unreadable input and any source note whose destination would overwrite it
+remain unchanged, regardless of input order, including with
+<code class="docutils literal notranslate"><span class="pre">--remove-original</span></code>.</p>
+<p>A source that already sits at its own destination, directly or through a
+symlink, hard link or case alias, is left unchanged even with <code class="docutils literal notranslate"><span class="pre">--force</span></code>.
+Another input with the same id does not overwrite it and is not removed.
+The same applies to a destination that an earlier input of the batch wrote.</p>
+<p><code class="docutils literal notranslate"><span class="pre">--force</span></code> never writes over another file listed in the same command, also
+after <code class="docutils literal notranslate"><span class="pre">--remove-original</span></code> removed that file. If the identity of a listed
+file cannot be checked, the write is skipped. <code class="docutils literal notranslate"><span class="pre">--force</span></code> still permits other
+destination overwrites.</p>
 <p>When importing interactively (no flags), if the note has no tags and
 <code class="docutils literal notranslate"><span class="pre">ollama_model</span></code> is configured globally (see <a class="reference internal" href="../configuration.html#configuration"><span class="std std-ref">Configuration</span></a>), bim
 suggests tags via ollama. Each suggested tag is presented for confirmation.
@@ -605,6 +631,24 @@ bim<span class="w"> </span>archive<span class="w"> </span>--undo<span class="w">
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">--undo</span></code> — unarchive (move back to zettelkasten)</p></li>
 </ul>
+<section id="archive-safety">
+<h4>Archive safety<a class="headerlink" href="#archive-safety" title="Link to this heading"></a></h4>
+<p>A note already in the archive is refused with <code class="docutils literal notranslate"><span class="pre">{path}</span> <span class="pre">is</span> <span class="pre">already</span> <span class="pre">in</span> <span class="pre">the</span>
+<span class="pre">archive</span></code>. With <code class="docutils literal notranslate"><span class="pre">--undo</span></code>, a note already in the zettelkasten is refused with
+<code class="docutils literal notranslate"><span class="pre">{path}</span> <span class="pre">is</span> <span class="pre">already</span> <span class="pre">in</span> <span class="pre">the</span> <span class="pre">zettelkasten</span></code>. The resolved source and destination
+are checked before the note is loaded. A refused note stays unchanged; other
+notes in the batch can still move. The web UI uses the same protection.</p>
+<p>An occupied destination is never overwritten, including one created during
+publication. Archive and undo require filesystem hard-link support to publish
+the saved note exclusively. If hard links are unsupported, publication fails
+with a warning and the source remains in place. There is no copy fallback.</p>
+<p>If source removal fails, bim attempts to remove its published destination.
+Rollback preserves a destination that was replaced or changed. If rollback
+also fails, bim reports both errors. A replacement source detected before the
+final removal check is preserved.</p>
+<p>Replacement after the final check, and edits through an open file handle,
+require further coordination. Archive and undo do not provide an atomic move.</p>
+</section>
 </section>
 <section id="bim-delete">
 <h3>bim delete<a class="headerlink" href="#bim-delete" title="Link to this heading"></a></h3>
