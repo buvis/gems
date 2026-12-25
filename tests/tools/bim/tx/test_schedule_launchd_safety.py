@@ -119,13 +119,8 @@ class TestPublicationFailureKeepsOldJobLoadedDarwin:
         target = _plist() if which == "plist" else _manifest_path()
         _fail_write_of(monkeypatch, target)
 
-        try:
-            res = installer.install(binary=BIN2, hour=5, minute=30, path_env="/usr/bin", now=NOW2)
-        except OSError as exc:
-            assert f"write failed: {target.name}" in str(exc)
-        else:
-            assert res.success is False
-            assert res.message
+        with pytest.raises(OSError, match=f"write failed: {target.name}"):
+            installer.install(binary=BIN2, hour=5, minute=30, path_env="/usr/bin", now=NOW2)
 
         assert darwin.loaded is True
         assert _plist().read_bytes() == plist_before

@@ -172,7 +172,11 @@ class TestGitFailureFailsClosed:
         outcome = _prune(tx_vault.root, paths, found)
 
         assert outcome.path == T
-        assert outcome.skipped is None or outcome.skipped.strip()
+        assert outcome.sha is None
+        assert isinstance(outcome.skipped, str)
+        assert "uncommitted changes" in outcome.skipped  # the untracked target, not an unreadable HEAD
+        assert "unreadable" not in outcome.skipped
+        assert (tx_vault.root / T).exists()
 
 
 class TestNonUtf8FileName:
@@ -186,8 +190,12 @@ class TestNonUtf8FileName:
 
         outcome = _prune(top, paths, candidate)
 
+        # the odd-named tracked note holds T's id, so it protects T; the name must not crash the scan
         assert outcome.path == T
-        assert (outcome.sha is None) != (outcome.skipped is None)
+        assert outcome.sha is None
+        assert isinstance(outcome.skipped, str)
+        assert odd in outcome.skipped
+        assert (top / T).exists()
 
 
 class TestAliasRegex:
