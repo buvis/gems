@@ -8,20 +8,31 @@ a fake host built on the one of ``test_schedule_install``.
 
 from __future__ import annotations
 
+import errno
 import os
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
+from bim.commands.tx.shared.paths import tx_state_dir
 from bim.commands.tx.shared.schedule import installer
 
 from tests.tools.bim.tx.test_schedule_install import BIN, BIN2, NOW, NOW2, FakeHost, _plist, no_real_subprocess
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 __all__ = ["no_real_subprocess"]
 
 WRITE_ERROR = "write failed: net.buvis.bim.tx.plist"
 EIO = "5: Input/output error"
 IN_PROGRESS = "37: Operation already in progress"
+WRITE_ERRORS: dict[str, Callable[[str], OSError]] = {
+    "oserror": lambda text: OSError(text),
+    "permission": lambda text: PermissionError(text),
+    "enospc": lambda text: OSError(errno.ENOSPC, text),
+}
 
 
 class ReloadHost(FakeHost):
@@ -47,13 +58,18 @@ def mac(monkeypatch: pytest.MonkeyPatch) -> ReloadHost:
     return fake
 
 
-def _fail_write_of(monkeypatch: pytest.MonkeyPatch, target: Path) -> None:
-    """Make ``atomic_write_text`` raise ``OSError`` for ``target`` only."""
+def _schedule_manifest() -> Path:
+    """The installer's schedule manifest, ``schedule.json`` in the tx state directory."""
+    return tx_state_dir() / "schedule.json"
+
+
+def _fail_write_of(monkeypatch: pytest.MonkeyPatch, target: Path, kind: str = "oserror") -> None:
+    """Make ``atomic_write_text`` raise the ``kind`` of ``OSError`` for ``target`` only."""
     write = installer.atomic_write_text
 
     def fail(path: Path, text: str) -> None:
         if path == target:
-            raise OSError(f"write failed: {path.name}")
+            raise WRITE_ERRORS[kind](f"write failed: {path.name}")
         write(path, text)
 
     monkeypatch.setattr(installer, "atomic_write_text", fail)
@@ -93,6 +109,28 @@ class TestRecoveryBootstrapDarwin:
         assert "bootout" in [argv[1] for argv in mac.calls[start:]]
         assert _bootstraps_since(mac, start) == [["launchctl", "bootstrap", "gui/501", str(_plist())]]
         assert mac.loaded is False
+
+    @pytest.mark.parametrize("kind", ["permission", "enospc"])
+    @pytest.mark.parametrize("failed", ["plist", "manifest"])
+    def test_failed_recovery_bootstrap_is_reported_with_any_write_error_of_plist_or_manifest(
+        self, kind: str, failed: str, mac: ReloadHost, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        assert installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW).success
+        plist_before, manifest_before = _plist().read_bytes(), _schedule_manifest().read_bytes()
+        target = _plist() if failed == "plist" else _schedule_manifest()
+        start = len(mac.calls)
+        mac.bootstrap_failure = (5, EIO)
+        _fail_write_of(monkeypatch, target, kind)
+
+        text = _replace_outcome()
+
+        assert f"write failed: {target.name}" in text
+        assert EIO in text
+        assert "bootout" in [argv[1] for argv in mac.calls[start:]]
+        assert _bootstraps_since(mac, start) == [["launchctl", "bootstrap", "gui/501", str(_plist())]]
+        assert mac.loaded is False
+        assert _plist().read_bytes() == plist_before
+        assert _schedule_manifest().read_bytes() == manifest_before
 
     def test_successful_recovery_bootstrap_re_raises_only_the_original_write_error(
         self, mac: ReloadHost, monkeypatch: pytest.MonkeyPatch
