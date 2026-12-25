@@ -16,6 +16,7 @@ Scope: note safety for `bim import` and `bim archive` (PRD 00210 and its follow-
    `atomic_write_text` nor `path.unlink()`. PR 374 (now in master) covers
    archive, delete and edit only.
 - [ ] Merge PR 378 after CI passes (waiting for the user)
+   Wait check: false
 - [ ] Drop PRD 00271 after this branch merges
    PRD 00210 already refuses to overwrite an input skipped as unreadable
    (`_get_destination_warning` in import_note.py), and keeps the later input with
