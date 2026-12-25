@@ -218,6 +218,30 @@ wrapping, so it can be redirected into a file or piped to another tool.</p>
 </section>
 <section id="commands">
 <h2>Commands<a class="headerlink" href="#commands" title="Link to this heading"></a></h2>
+<p>A note that cannot load is skipped, never rewritten. This covers a file that is
+not UTF-8, front matter that is not valid YAML, a front matter block that is
+not a mapping (also two <code class="docutils literal notranslate"><span class="pre">---</span></code> lines with prose between them and no front
+matter), and a date outside years 1-9999.</p>
+<p>BIM reads a standalone <code class="docutils literal notranslate"><span class="pre">---</span></code> in the final section as the start of
+backmatter. In a note that starts with a heading after the front matter,
+a rule before a later heading with blank lines around it stays in the body.
+This also applies to an empty final section. Once a field list such as
+<code class="docutils literal notranslate"><span class="pre">-</span> <span class="pre">source::</span> <span class="pre">link</span></code> starts after a rule, headings count as YAML comments.
+Keep all source links in one YAML list. Repeat a field on separate lines
+to give it several values. BIM skips notes with a backmatter parse error,
+multiple YAML documents, or prose in place of the list. A list of bare
+URLs or times and a block of only comments also cause an error. Use
+<code class="docutils literal notranslate"><span class="pre">-</span> <span class="pre">web::</span> <span class="pre">https://example.com</span></code> for a source link. As before, empty
+YAML values such as <code class="docutils literal notranslate"><span class="pre">null</span></code>, <code class="docutils literal notranslate"><span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">false</span></code> and <code class="docutils literal notranslate"><span class="pre">[]</span></code> give no fields.</p>
+<p>BIM checks the formatted backmatter before saving. If the reader would
+reject it, BIM stops before writing the note or removing the source.
+This can happen when a quoted value needs its quotes to remain valid YAML.
+The same check applies to a create preview and to <code class="docutils literal notranslate"><span class="pre">bim</span> <span class="pre">show</span></code>, which
+prints formatted Markdown. Use spaces and align all top-level list items.</p>
+<p>The batch commands (<code class="docutils literal notranslate"><span class="pre">edit</span></code>, <code class="docutils literal notranslate"><span class="pre">archive</span></code>, <code class="docutils literal notranslate"><span class="pre">delete</span></code>, <code class="docutils literal notranslate"><span class="pre">show</span></code>, <code class="docutils literal notranslate"><span class="pre">format</span></code>, <code class="docutils literal notranslate"><span class="pre">import</span></code>, <code class="docutils literal notranslate"><span class="pre">sync</span></code>) warn
+<code class="docutils literal notranslate"><span class="pre">&lt;file&gt;:</span> <span class="pre">&lt;error&gt;</span></code> and go on with the other notes, and the file stays
+unchanged. Per-file commands show the YAML error. Bulk reads such as <code class="docutils literal notranslate"><span class="pre">query</span></code>
+list only the skipped paths. To remove such a note, fix or delete it outside bim.</p>
 <section id="bim-create">
 <h3>bim create<a class="headerlink" href="#bim-create" title="Link to this heading"></a></h3>
 <p>Create a new zettel from a template.</p>
@@ -249,8 +273,10 @@ is dropped and it is lowercased; duplicates are removed. A tag must match
 <code class="docutils literal notranslate"><span class="pre">[\w-]+(/[\w-]+)*</span></code> and must not be purely numeric, otherwise the command
 fails and nothing is written.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">-a,</span> <span class="pre">--answer</span> <span class="pre">TEXT</span></code> — template answer as <code class="docutils literal notranslate"><span class="pre">key=value</span></code> (repeatable)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--backmatter</span> <span class="pre">TEXT</span></code> — backmatter link as <code class="docutils literal notranslate"><span class="pre">key=value</span></code>, written as <code class="docutils literal notranslate"><span class="pre">-</span> <span class="pre">key::</span> <span class="pre">value</span></code> (repeatable); a repeated key writes one line per value</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--body-file</span> <span class="pre">PATH</span></code> — Markdown appended to the template’s body section;
 <code class="docutils literal notranslate"><span class="pre">-</span></code> reads stdin</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--section</span> <span class="pre">NAME=FILE</span></code> — replace the text of the template section headed NAME (without <code class="docutils literal notranslate"><span class="pre">#</span></code>) with the file (repeatable); an unknown NAME fails and lists the sections</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--source</span> <span class="pre">PATH</span></code> — a Markdown file inside <code class="docutils literal notranslate"><span class="pre">&lt;vault&gt;/inbox/</span></code> to convert: a
 leading frontmatter block is dropped and the file is moved to
 <code class="docutils literal notranslate"><span class="pre">&lt;vault&gt;/.trash/</span></code> after the note is written. Mutually exclusive with
@@ -262,11 +288,11 @@ original</p></li>
 hooks, no move</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--json</span></code> — print one JSON object and nothing else</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--no-daily-log</span></code> — do not add the note to today’s daily note</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">--no-link-contacts</span></code> — keep the body verbatim; do not wikilink known
-contacts</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--no-link-contacts</span></code> — keep the body and section texts verbatim; do not
+wikilink known contacts</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">-l,</span> <span class="pre">--list</span></code> — list available templates</p></li>
 </ul>
-<p>Any scripting flag (<code class="docutils literal notranslate"><span class="pre">--body-file</span></code>, <code class="docutils literal notranslate"><span class="pre">--source</span></code>, <code class="docutils literal notranslate"><span class="pre">--summary-file</span></code>,
+<p>Any scripting flag (<code class="docutils literal notranslate"><span class="pre">--body-file</span></code>, <code class="docutils literal notranslate"><span class="pre">--section</span></code>, <code class="docutils literal notranslate"><span class="pre">--source</span></code>, <code class="docutils literal notranslate"><span class="pre">--summary-file</span></code>,
 <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code>, <code class="docutils literal notranslate"><span class="pre">--json</span></code>, <code class="docutils literal notranslate"><span class="pre">--no-daily-log</span></code>, <code class="docutils literal notranslate"><span class="pre">--no-link-contacts</span></code>) runs
 the command directly, even without <code class="docutils literal notranslate"><span class="pre">--title</span></code>. A bare <code class="docutils literal notranslate"><span class="pre">bim</span> <span class="pre">create</span></code> still
 opens the TUI.</p>
@@ -302,7 +328,8 @@ their own <code class="docutils literal notranslate"><span class="pre">type</spa
 Solution (the body lands here); backmatter <code class="docutils literal notranslate"><span class="pre">parent</span></code> (the note itself),
 <code class="docutils literal notranslate"><span class="pre">ticket</span></code> when given, <code class="docutils literal notranslate"><span class="pre">us</span></code>, <code class="docutils literal notranslate"><span class="pre">psd</span></code>. <code class="docutils literal notranslate"><span class="pre">resources</span></code> links
 <code class="docutils literal notranslate"><span class="pre">&lt;path_projects&gt;/&lt;id&gt;-&lt;slug&gt;</span></code>, which is created when <code class="docutils literal notranslate"><span class="pre">path_projects</span></code>
-exists and reported as a warning otherwise.</p></td>
+exists and reported as a warning otherwise. <code class="docutils literal notranslate"><span class="pre">--json</span></code> reports its path
+as <code class="docutils literal notranslate"><span class="pre">resources</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">contact</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">company</span></code>, <code class="docutils literal notranslate"><span class="pre">job-title</span></code>, <code class="docutils literal notranslate"><span class="pre">email</span></code> (optional)</p></td>
@@ -356,6 +383,17 @@ a <code class="docutils literal notranslate"><span class="pre">note</span></code
 <code class="docutils literal notranslate"><span class="pre">name</span></code> overrides a bundled template. YAML templates may set <code class="docutils literal notranslate"><span class="pre">folder</span></code>,
 <code class="docutils literal notranslate"><span class="pre">file_stem:</span> <span class="pre">slug</span></code>, <code class="docutils literal notranslate"><span class="pre">default_tags</span></code>, <code class="docutils literal notranslate"><span class="pre">body_section</span></code> and a <code class="docutils literal notranslate"><span class="pre">reference</span></code>
 mapping, and may use <code class="docutils literal notranslate"><span class="pre">{slug}</span></code> wherever <code class="docutils literal notranslate"><span class="pre">{title}</span></code> works.</p>
+<p>A config template with the same <code class="docutils literal notranslate"><span class="pre">name</span></code> and <code class="docutils literal notranslate"><span class="pre">extends</span></code> set to that name
+keeps the bundled template and adds to it. This
+<code class="docutils literal notranslate"><span class="pre">~/.local/.config/buvis/templates/project.yaml</span></code> adds two empty backmatter
+fields after <code class="docutils literal notranslate"><span class="pre">psd</span></code>:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">project</span>
+<span class="nt">extends</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">project</span>
+<span class="nt">reference</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">review</span><span class="p">:</span><span class="w"> </span><span class="s">""</span>
+<span class="w">  </span><span class="nt">release</span><span class="p">:</span><span class="w"> </span><span class="s">""</span>
+</pre></div>
+</div>
 <p>Deviations from the Templater output, all deliberate: the <code class="docutils literal notranslate"><span class="pre">resources</span></code> link
 is a plain <code class="docutils literal notranslate"><span class="pre">file://</span></code> URL (Obsidian opens both forms); the PRR heading is
 <code class="docutils literal notranslate"><span class="pre">#</span> <span class="pre">&lt;title&gt;</span></code> because bim keeps the H1 equal to the title; a title that gives
@@ -371,14 +409,15 @@ the daily note and never touches one without a <code class="docutils literal not
 entry. <code class="docutils literal notranslate"><span class="pre">--no-daily-log</span></code> turns it off.
 The daily-note date and the log time are the note’s <code class="docutils literal notranslate"><span class="pre">date</span></code> in
 <code class="docutils literal notranslate"><span class="pre">id_naive_timezone</span></code>, on any machine.</p>
-<p>Known people are linked on first mention: the body’s first occurrence of
-each contact’s <code class="docutils literal notranslate"><span class="pre">title</span></code>, each multi-word <code class="docutils literal notranslate"><span class="pre">aliases</span></code> entry or the
-<code class="docutils literal notranslate"><span class="pre">Last,</span> <span class="pre">First</span></code> form (case- and diacritic-insensitive) becomes
+<p>Known people are linked on first mention: the first occurrence, in the
+section texts (in the order given) and then in the body, of each contact’s
+<code class="docutils literal notranslate"><span class="pre">title</span></code>, each multi-word <code class="docutils literal notranslate"><span class="pre">aliases</span></code> entry or the <code class="docutils literal notranslate"><span class="pre">Last,</span> <span class="pre">First</span></code> form
+(case- and diacritic-insensitive) becomes
 <code class="docutils literal notranslate"><span class="pre">[[notes/contact/&lt;slug&gt;|text</span> <span class="pre">as</span> <span class="pre">written]]</span></code>. Code, existing links and URLs
 are never touched; single-word names and names shared by two contacts are
 never linked; a contact note’s own body is left alone. The links land in
-<code class="docutils literal notranslate"><span class="pre">linked_contacts</span></code>. <code class="docutils literal notranslate"><span class="pre">--no-link-contacts</span></code> keeps the body verbatim, which is
-what an exact copy needs.</p>
+<code class="docutils literal notranslate"><span class="pre">linked_contacts</span></code>. <code class="docutils literal notranslate"><span class="pre">--no-link-contacts</span></code> keeps the body and the section
+texts verbatim, which is what an exact copy needs.</p>
 <p><code class="docutils literal notranslate"><span class="pre">bim</span> <span class="pre">create</span> <span class="pre">-t</span> <span class="pre">article</span></code> keeps the original outside the vault and writes a
 <code class="docutils literal notranslate"><span class="pre">note</span></code> holding only the core facts:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>bim<span class="w"> </span>create<span class="w"> </span>-t<span class="w"> </span>article<span class="w"> </span>--title<span class="w"> </span><span class="s2">"Why caches lie"</span><span class="w"> </span>--tags<span class="w"> </span>cache<span class="w"> </span><span class="se">\</span>
@@ -408,15 +447,16 @@ The <code class="docutils literal notranslate"><span class="pre">&lt;YYYY&gt;</s
 of <code class="docutils literal notranslate"><span class="pre">path_zettelkasten</span></code>. Extra keys appear when relevant: <code class="docutils literal notranslate"><span class="pre">dry_run</span></code> and
 <code class="docutils literal notranslate"><span class="pre">content</span></code> (the rendered note) on a dry run, <code class="docutils literal notranslate"><span class="pre">trashed_source</span></code> after an
 inbox file was moved, <code class="docutils literal notranslate"><span class="pre">daily_log</span></code> (status and entry of the daily-note log
-line), <code class="docutils literal notranslate"><span class="pre">linked_contacts</span></code> (the wikilinks added to the body), <code class="docutils literal notranslate"><span class="pre">archive</span></code> (the
-article’s archive path), <code class="docutils literal notranslate"><span class="pre">warnings</span></code> (a list) when a template hook could not
-do all of its work (for example the <code class="docutils literal notranslate"><span class="pre">path_projects</span></code> root is missing), and
-<code class="docutils literal notranslate"><span class="pre">errors</span></code> (a list) when the note was written but a follow-up step such as
-that move or the daily log failed. On failure the output is
-<code class="docutils literal notranslate"><span class="pre">{&quot;error&quot;:</span> <span class="pre">&quot;&lt;message&gt;&quot;}</span></code> and the exit code is 1. An error starting with
-<code class="docutils literal notranslate"><span class="pre">note</span> <span class="pre">saved</span> <span class="pre">at</span></code> means the file exists: do not retry the create. The keys and their types
-are stable: later versions only add keys, so consumers must ignore unknown
-ones.</p>
+line), <code class="docutils literal notranslate"><span class="pre">linked_contacts</span></code> (the wikilinks added to the section texts and the
+body), <code class="docutils literal notranslate"><span class="pre">archive</span></code> (the article’s archive path), <code class="docutils literal notranslate"><span class="pre">resources</span></code> (the
+project’s resources folder path, after a real create), <code class="docutils literal notranslate"><span class="pre">warnings</span></code> (a list)
+when a template hook could not do all of its work (for example the
+<code class="docutils literal notranslate"><span class="pre">path_projects</span></code> root is missing), and <code class="docutils literal notranslate"><span class="pre">errors</span></code> (a list) when the note was
+written but a follow-up step such as that move or the daily log failed. On
+failure the output is <code class="docutils literal notranslate"><span class="pre">{&quot;error&quot;:</span> <span class="pre">&quot;&lt;message&gt;&quot;}</span></code> and the exit code is 1. An
+error starting with <code class="docutils literal notranslate"><span class="pre">note</span> <span class="pre">saved</span> <span class="pre">at</span></code> means the file exists: do not retry the
+create. The keys and their types are stable: later versions only add keys, so
+consumers must ignore unknown ones.</p>
 <p><code class="docutils literal notranslate"><span class="pre">id</span></code> equals the UTC digits of the note’s <code class="docutils literal notranslate"><span class="pre">date</span></code>, so it does not depend on
 the machine’s time zone. A second create in the same UTC second gets seconds
 <code class="docutils literal notranslate"><span class="pre">60</span></code>, then <code class="docutils literal notranslate"><span class="pre">61</span></code>, up to <code class="docutils literal notranslate"><span class="pre">99</span></code>. A create never waits; when all of them are
@@ -516,22 +556,30 @@ bim<span class="w"> </span>edit<span class="w"> </span>~/bim/notes/my-note.md<sp
 <li><p><code class="docutils literal notranslate"><span class="pre">--processed</span> <span class="pre">/</span> <span class="pre">--no-processed</span></code> — processed flag</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--publish</span> <span class="pre">/</span> <span class="pre">--no-publish</span></code> — publish flag</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">-s,</span> <span class="pre">--set</span> <span class="pre">TEXT</span></code> — arbitrary <code class="docutils literal notranslate"><span class="pre">key=value</span></code> metadata (repeatable)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--backmatter</span> <span class="pre">TEXT</span></code> — set a backmatter field as <code class="docutils literal notranslate"><span class="pre">key=value</span></code> and replace its values; repeat a key for several values</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--backmatter-add</span> <span class="pre">TEXT</span></code> — add a value to a backmatter field as <code class="docutils literal notranslate"><span class="pre">key=value</span></code>; a value the field already holds is skipped</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--backmatter-del</span> <span class="pre">TEXT</span></code> — remove a backmatter field by key (repeatable)</p></li>
 </ul>
+<p>One call makes one kind of change: <code class="docutils literal notranslate"><span class="pre">--backmatter</span></code>, <code class="docutils literal notranslate"><span class="pre">--backmatter-add</span></code>, <code class="docutils literal notranslate"><span class="pre">--backmatter-del</span></code> or the frontmatter options.</p>
 </section>
 <section id="bim-format">
 <h3>bim format<a class="headerlink" href="#bim-format" title="Link to this heading"></a></h3>
-<p>Format a note’s metadata and content.</p>
+<p>Print a note with normalised metadata and spacing. Without <code class="docutils literal notranslate"><span class="pre">-o</span></code> the file
+does not change. With two or more notes (several paths, or a query that
+matches more than one), <code class="docutils literal notranslate"><span class="pre">bim</span> <span class="pre">format</span></code> rewrites every note in place and
+ignores <code class="docutils literal notranslate"><span class="pre">-o</span></code>.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>bim<span class="w"> </span>format<span class="w"> </span>~/bim/notes/my-note.md
 bim<span class="w"> </span>format<span class="w"> </span>~/bim/notes/my-note.md<span class="w"> </span>-d<span class="w">    </span><span class="c1"># show diff</span>
 bim<span class="w"> </span>format<span class="w"> </span>~/bim/notes/my-note.md<span class="w"> </span>-h<span class="w">    </span><span class="c1"># highlight output</span>
 bim<span class="w"> </span>format<span class="w"> </span>~/bim/notes/my-note.md<span class="w"> </span>-o<span class="w"> </span>formatted.md
+bim<span class="w"> </span>format<span class="w"> </span>~/bim/notes/my-note.md<span class="w"> </span>-o<span class="w"> </span>~/bim/notes/my-note.md<span class="w">   </span><span class="c1"># rewrite in place</span>
 </pre></div>
 </div>
 <p>Options:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">-h,</span> <span class="pre">--highlight</span></code> — highlight formatted content</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">-d,</span> <span class="pre">--diff</span></code> — show side-by-side diff if content changed</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">-o,</span> <span class="pre">--output</span> <span class="pre">FILE</span></code> — write to file instead of in-place</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">-o,</span> <span class="pre">--output</span> <span class="pre">FILE</span></code> — write the formatted note to FILE; give the note’s own path to rewrite it in place</p></li>
 </ul>
 </section>
 <section id="bim-show">
@@ -544,6 +592,10 @@ bim<span class="w"> </span>format<span class="w"> </span>~/bim/notes/my-note.md<
 <section id="bim-archive">
 <h3>bim archive<a class="headerlink" href="#bim-archive" title="Link to this heading"></a></h3>
 <p>Mark zettel(s) as processed and move to archive directory.</p>
+<p>Archive and undo skip a note if its destination already exists. If source
+removal fails, the command removes the copy it made. If rollback also fails,
+the warning gives the affected path. The destination filesystem must support
+hard links. The batch continues after a warning.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>bim<span class="w"> </span>archive<span class="w"> </span>~/bim/notes/done-note.md
 bim<span class="w"> </span>archive<span class="w"> </span>~/bim/notes/a.md<span class="w"> </span>~/bim/notes/b.md
 bim<span class="w"> </span>archive<span class="w"> </span>--undo<span class="w"> </span>~/Documents/reference/40-archives/done-note.md
