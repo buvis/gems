@@ -1504,6 +1504,89 @@
 {"id":"50b8b147","ended_at":1795965818,"elapsed_s":196,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1795965838,"phase":"done","prd":"00196-engram-port-settings-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1796037290,"phase":"done","prd":"00196-engram-port-settings-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1796933719,"phase":"build","prd":"00249-bim-skill-source-links-v1.md"}
+{"id":"aeb418cb","kind":"solo:delta","task":"00249","queued_at":1796935751,"prompt_bytes":6105}
+{"id":"aeb418cb","ended_at":1796935792,"elapsed_s":41,"outcome":"ok","detail":"both prior MEDIUM findings resolved, no new issue"}
+{"kind":"handoff","site":"build","edge":"leave","at":1796935981,"phase":"done","prd":"00249-bim-skill-source-links-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1796935999,"phase":"build","prd":"00249-bim-skill-source-links-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1796936011,"phase":"done","prd":"00249-bim-skill-source-links-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1796936125,"phase":"build","prd":"00249-bim-skill-source-links-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1796936179,"phase":"build","prd":"00250-bim-backmatter-flags-v1.md"}
+{"id":"c3e4ffd4","kind":"tess","task":"1","queued_at":1796936450,"prompt_bytes":11427}
+{"id":"c3e4ffd4","ended_at":1796936539,"elapsed_s":89,"outcome":"ok","detail":null}
+{"id":"78d94538","kind":"ivan","task":"1","queued_at":1796936577,"prompt_bytes":23524}
+{"id":"78d94538","ended_at":1796936853,"elapsed_s":276,"outcome":"ok","detail":null}
+{"id":"94f53d22","kind":"pat","task":"1","queued_at":1796936907,"prompt_bytes":14622}
+{"id":"94f53d22","ended_at":1796936934,"elapsed_s":27,"outcome":"ok","detail":null}
+{"id":"379e13da","kind":"ivan","task":"1","queued_at":1796936948,"prompt_bytes":20981}
+{"id":"379e13da","ended_at":1796936989,"elapsed_s":41,"outcome":"ok","detail":null}
+{"id":"dc74958c","kind":"pat","task":"1","queued_at":1796937036,"prompt_bytes":4630}
+{"id":"dc74958c","ended_at":1796937058,"elapsed_s":22,"outcome":"ok","detail":null}
+{"id":"02b2b44d","kind":"tess","task":"2","queued_at":1796937125,"prompt_bytes":10993}
+{"id":"02b2b44d","ended_at":1796937219,"elapsed_s":94,"outcome":"ok","detail":null}
+{"id":"c0c77e12","kind":"devon","task":"2","queued_at":1796937256,"prompt_bytes":4313}
+{"id":"c0c77e12","ended_at":1796937354,"elapsed_s":98,"outcome":"ok","detail":null}
+{"id":"34eff00b","kind":"tess","task":"2","queued_at":1796937381,"prompt_bytes":6542}
+{"id":"34eff00b","ended_at":1796937451,"elapsed_s":70,"outcome":"ok","detail":null}
+{"id":"fdc859fb","kind":"ivan","task":"2","queued_at":1796937489,"prompt_bytes":27562}
+{"id":"fdc859fb","ended_at":1796937529,"elapsed_s":40,"outcome":"ok","detail":null}
+{"id":"3496e579","kind":"pat","task":"2","queued_at":1796937576,"prompt_bytes":19264}
+{"id":"3496e579","ended_at":1796937591,"elapsed_s":15,"outcome":"ok","detail":null}
+{"id":"dc352c8f","kind":"tess","task":"3","queued_at":1796937694,"prompt_bytes":26409}
+{"id":"dc352c8f","ended_at":1796937832,"elapsed_s":138,"outcome":"ok","detail":null}
+{"id":"5d1f2653","kind":"devon","task":"3","queued_at":1796937872,"prompt_bytes":4962}
+{"id":"5d1f2653","ended_at":1796937976,"elapsed_s":104,"outcome":"ok","detail":null}
+{"id":"f992c91c","kind":"tess","task":"3","queued_at":1796937998,"prompt_bytes":7491}
+{"id":"f992c91c","ended_at":1796938074,"elapsed_s":76,"outcome":"ok","detail":null}
+{"id":"49e9be33","kind":"ivan","task":"3","queued_at":1796938116,"prompt_bytes":49707}
+{"id":"7d894cee","kind":"ivan","task":"3","queued_at":1796938129,"prompt_bytes":37519}
+{"id":"49e9be33","ended_at":1796938132,"elapsed_s":16,"outcome":"error","detail":null}
+{"id":"7d894cee","ended_at":1796938183,"elapsed_s":54,"outcome":"ok","detail":null}
+{"id":"7ec79eb8","kind":"pat","task":"3","queued_at":1796938262,"prompt_bytes":31622}
+{"id":"7ec79eb8","ended_at":1796938280,"elapsed_s":18,"outcome":"ok","detail":null}
+{"id":"e8faada3","kind":"tess","task":"4","queued_at":1796938421,"prompt_bytes":22211}
+{"id":"e8faada3","ended_at":1796938598,"elapsed_s":177,"outcome":"ok","detail":null}
+{"id":"14bb2d85","kind":"devon","task":"4","queued_at":1796938642,"prompt_bytes":4969}
+{"id":"14bb2d85","ended_at":1796938761,"elapsed_s":119,"outcome":"ok","detail":null}
+{"id":"921706e5","kind":"tess","task":"4","queued_at":1796938789,"prompt_bytes":6782}
+{"id":"921706e5","ended_at":1796938854,"elapsed_s":65,"outcome":"ok","detail":null}
+{"id":"25db8ae7","kind":"ivan","task":"4","queued_at":1796938889,"prompt_bytes":56479}
+{"id":"25db8ae7","ended_at":1796938892,"elapsed_s":3,"outcome":"error","detail":null}
+{"id":"f9550190","kind":"ivan","task":"4","queued_at":1796938905,"prompt_bytes":37744}
+{"id":"f9550190","ended_at":1796938967,"elapsed_s":62,"outcome":"ok","detail":null}
+{"id":"567bdc64","kind":"deslop","task":"4","queued_at":1796939022,"prompt_bytes":13654}
+{"id":"567bdc64","ended_at":1796939038,"elapsed_s":16,"outcome":"ok","detail":null}
+{"id":"43c53389","kind":"ivan","task":"4","queued_at":1796939064,"prompt_bytes":23607}
+{"id":"43c53389","ended_at":1796939111,"elapsed_s":47,"outcome":"ok","detail":null}
+{"id":"934319b4","kind":"pat","task":"4","queued_at":1796939148,"prompt_bytes":34633}
+{"id":"934319b4","ended_at":1796939166,"elapsed_s":18,"outcome":"ok","detail":null}
+{"id":"19047b7a","kind":"tess","task":"5","queued_at":1796940089,"prompt_bytes":14039}
+{"id":"19047b7a","ended_at":1796940126,"elapsed_s":37,"outcome":"ok","detail":null}
+{"id":"333d3e88","kind":"tess","task":"5","queued_at":1796940154,"prompt_bytes":7244}
+{"id":"333d3e88","ended_at":1796940183,"elapsed_s":29,"outcome":"ok","detail":null}
+{"id":"5f656205","kind":"ivan","task":"5","queued_at":1796940203,"prompt_bytes":27191}
+{"id":"5f656205","ended_at":1796940608,"elapsed_s":405,"outcome":"ok","detail":null}
+{"id":"f3d4a16d","kind":"pat","task":"5","queued_at":1796940723,"prompt_bytes":15327}
+{"id":"f3d4a16d","ended_at":1796940747,"elapsed_s":24,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1796941132,"phase":"review","prd":"00250-bim-backmatter-flags-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1796941621,"phase":"review","prd":"00250-bim-backmatter-flags-v1.md"}
+{"id":"663fd89f","kind":"bob","task":"review-250c1-20261210","queued_at":1796941731,"prompt_bytes":13514}
+{"id":"83c434cf","kind":"carl","task":"review-250c1-20261210","queued_at":1796941731,"prompt_bytes":6648}
+{"id":"663fd89f","ended_at":1796942182,"elapsed_s":451,"outcome":"ok","detail":null}
+{"id":"83c434cf","ended_at":1796942186,"elapsed_s":455,"outcome":"ok","detail":null}
+{"id":"663fd89f","ended_at":1796942355,"elapsed_s":624,"outcome":"ok","detail":null}
+{"id":"83c434cf","ended_at":1796942355,"elapsed_s":624,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1796942386,"phase":"review","prd":"00250-bim-backmatter-flags-v1.md"}
+{"id":"1248520c","kind":"tess","task":"6","queued_at":1796942639,"prompt_bytes":57934}
+{"id":"81451612","kind":"tess","task":"6","queued_at":1796942650,"prompt_bytes":44423}
+{"id":"84c60749","kind":"ivan","task":"6","queued_at":1796942960,"prompt_bytes":40156}
+{"id":"9dbcbc6f","kind":"pat","task":"6","queued_at":1796943168,"prompt_bytes":10425}
+{"id":"9dbcbc6f","ended_at":1796943249,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"1248520c","ended_at":1796943249,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"id":"81451612","ended_at":1796943249,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"id":"84c60749","ended_at":1796943249,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"kind":"handoff","site":"review","edge":"leave","at":1796943249,"phase":"done","prd":"00250-bim-backmatter-flags-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1796943466,"phase":"done","prd":"00250-bim-backmatter-flags-v1.md"}
 {"kind":"handoff","site":"build","edge":"resume","at":1795945864,"phase":"build","prd":"00165-bim-naive-timezone-v1.md"}
 {"id":"7341d41f","kind":"tess","task":"1","queued_at":1795947196,"prompt_bytes":17854}
 {"id":"7341d41f","ended_at":1795947377,"elapsed_s":181,"outcome":"ok","detail":null}
@@ -2304,6 +2387,340 @@
 {"id":"6f137ce3","ended_at":1796928647,"elapsed_s":18,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1796929002,"phase":"done","prd":"00248-bim-date-range-remaining-surfaces-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1796929010,"phase":"done","prd":"00248-bim-date-range-remaining-surfaces-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1796944075,"phase":"build","prd":"00256-bim-backmatter-operations-v1.md"}
+{"id":"4e0ef1ae","kind":"tess","task":"1","queued_at":1796944457,"prompt_bytes":36017}
+{"id":"4e0ef1ae","ended_at":1796944506,"elapsed_s":49,"outcome":"ok","detail":null}
+{"id":"5d3b0d8a","kind":"devon","task":"1","queued_at":1796944541,"prompt_bytes":4852}
+{"id":"5d3b0d8a","ended_at":1796944628,"elapsed_s":87,"outcome":"ok","detail":"8 weak points"}
+{"id":"ca0e82de","kind":"tess","task":"1","queued_at":1796944651,"prompt_bytes":10514}
+{"id":"ca0e82de","ended_at":1796944717,"elapsed_s":66,"outcome":"ok","detail":null}
+{"id":"7b61a6ae","kind":"ivan","task":"1","queued_at":1796944757,"prompt_bytes":23566}
+{"id":"7b61a6ae","ended_at":1796944784,"elapsed_s":27,"outcome":"ok","detail":null}
+{"id":"c19837c7","kind":"pat","task":"1","queued_at":1796944810,"prompt_bytes":14687}
+{"id":"c19837c7","ended_at":1796944827,"elapsed_s":17,"outcome":"ok","detail":null}
+{"id":"b3e5ef50","kind":"tess","task":"2","queued_at":1796944903,"prompt_bytes":15056}
+{"id":"b3e5ef50","ended_at":1796944944,"elapsed_s":41,"outcome":"ok","detail":null}
+{"id":"d1905124","kind":"devon","task":"2","queued_at":1796944974,"prompt_bytes":4313}
+{"id":"d1905124","ended_at":1796944978,"elapsed_s":4,"outcome":"error","detail":"stale prompt file measured, never dispatched"}
+{"id":"3e1bd630","kind":"devon","task":"2","queued_at":1796944996,"prompt_bytes":5922}
+{"id":"3e1bd630","ended_at":1796945110,"elapsed_s":114,"outcome":"ok","detail":"9 weak points"}
+{"id":"bb2f3e49","kind":"tess","task":"2","queued_at":1796945127,"prompt_bytes":11754}
+{"id":"bb2f3e49","ended_at":1796945185,"elapsed_s":58,"outcome":"ok","detail":null}
+{"id":"85e4d3db","kind":"ivan","task":"2","queued_at":1796945207,"prompt_bytes":26269}
+{"id":"85e4d3db","ended_at":1796945227,"elapsed_s":20,"outcome":"ok","detail":null}
+{"id":"8e2d774f","kind":"pat","task":"2","queued_at":1796945257,"prompt_bytes":15087}
+{"id":"8e2d774f","ended_at":1796945273,"elapsed_s":16,"outcome":"ok","detail":null}
+{"id":"ad474457","kind":"tess","task":"3","queued_at":1796945365,"prompt_bytes":25154}
+{"id":"ad474457","ended_at":1796945493,"elapsed_s":128,"outcome":"ok","detail":null}
+{"id":"3be1c1e9","kind":"tess","task":"3","queued_at":1796945528,"prompt_bytes":10527}
+{"id":"3be1c1e9","ended_at":1796945555,"elapsed_s":27,"outcome":"ok","detail":null}
+{"id":"8411d5be","kind":"devon","task":"3","queued_at":1796945583,"prompt_bytes":5322}
+{"id":"8411d5be","ended_at":1796945756,"elapsed_s":173,"outcome":"ok","detail":"8 weak points"}
+{"id":"37bd21aa","kind":"tess","task":"3","queued_at":1796945776,"prompt_bytes":13999}
+{"id":"37bd21aa","ended_at":1796945880,"elapsed_s":104,"outcome":"ok","detail":null}
+{"id":"f59563ed","kind":"ivan","task":"3","queued_at":1796945924,"prompt_bytes":67239}
+{"id":"f59563ed","ended_at":1796945929,"elapsed_s":5,"outcome":"error","detail":"over budget 67239 bytes, trimmed and re-rendered, never dispatched"}
+{"id":"c7b2ab11","kind":"ivan","task":"3","queued_at":1796945942,"prompt_bytes":28928}
+{"id":"c7b2ab11","ended_at":1796946035,"elapsed_s":93,"outcome":"ok","detail":null}
+{"id":"708a720b","kind":"deslop","task":"3","queued_at":1796946067,"prompt_bytes":21103}
+{"id":"708a720b","ended_at":1796946081,"elapsed_s":14,"outcome":"ok","detail":"noop"}
+{"id":"a55f6915","kind":"pat","task":"3","queued_at":1796946103,"prompt_bytes":48065}
+{"id":"a55f6915","ended_at":1796946117,"elapsed_s":14,"outcome":"ok","detail":null}
+{"id":"6f911ebe","kind":"ivan","task":"4","queued_at":1796946169,"prompt_bytes":20162}
+{"id":"6f911ebe","ended_at":1796946199,"elapsed_s":30,"outcome":"ok","detail":null}
+{"id":"e670a93e","kind":"ivan","task":"5","queued_at":1796970638,"prompt_bytes":23134}
+{"id":"e670a93e","ended_at":1796970680,"elapsed_s":42,"outcome":"ok","detail":null}
+{"id":"82f9c0af","kind":"pat","task":"5","queued_at":1796970711,"prompt_bytes":13536}
+{"id":"82f9c0af","ended_at":1796970735,"elapsed_s":24,"outcome":"error","detail":"sonnet-run.sh keychain refresh failed twice; rerouted to Agent"}
+{"kind":"handoff","site":"build","edge":"leave","at":1796970815,"phase":"review","prd":"00256-bim-backmatter-operations-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1796970945,"phase":"review","prd":"00256-bim-backmatter-operations-v1.md"}
+{"id":"44b07113","kind":"bob","task":"review-00256-c1","queued_at":1796971118,"prompt_bytes":13251}
+{"id":"3aefabe2","kind":"carl","task":"review-00256-c1","queued_at":1796971118,"prompt_bytes":6630}
+{"id":"44b07113","ended_at":1796971495,"elapsed_s":377,"outcome":"ok","detail":null}
+{"id":"3aefabe2","ended_at":1796971498,"elapsed_s":380,"outcome":"ok","detail":null}
+{"id":"44b07113","ended_at":1796971697,"elapsed_s":579,"outcome":"ok","detail":null}
+{"id":"3aefabe2","ended_at":1796971697,"elapsed_s":579,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1796971741,"phase":"review","prd":"00256-bim-backmatter-operations-v1.md"}
+{"id":"a4508995","kind":"pat","task":"6","queued_at":1796990332,"prompt_bytes":7742}
+{"id":"94194c32","kind":"pat","task":"6","queued_at":1796990459,"prompt_bytes":4969}
+{"id":"a4508995","ended_at":1796990625,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"94194c32","ended_at":1796990625,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"kind":"handoff","site":"review","edge":"leave","at":1796990625,"phase":"review","prd":"00256-bim-backmatter-operations-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1797111865,"phase":"review","prd":"00256-bim-backmatter-operations-v1.md"}
+{"id":"1df3cc3b","kind":"bob","task":"review-00256-c2","queued_at":1797111922,"prompt_bytes":26646}
+{"id":"5bad3eec","kind":"carl","task":"review-00256-c2","queued_at":1797111922,"prompt_bytes":20646}
+{"id":"1df3cc3b","ended_at":1797112194,"elapsed_s":272,"outcome":"ok","detail":null}
+{"id":"5bad3eec","ended_at":1797112194,"elapsed_s":272,"outcome":"ok","detail":null}
+{"id":"1df3cc3b","ended_at":1797112325,"elapsed_s":403,"outcome":"ok","detail":null}
+{"id":"5bad3eec","ended_at":1797112325,"elapsed_s":403,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1797112353,"phase":"review","prd":"00256-bim-backmatter-operations-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1797112616,"phase":"review","prd":"00256-bim-backmatter-operations-v1.md"}
+{"id":"96b0b5c7","kind":"pat","task":"7","queued_at":1797112895,"prompt_bytes":8112}
+{"id":"96b0b5c7","ended_at":1797112914,"elapsed_s":19,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1797113050,"phase":"done","prd":"00256-bim-backmatter-operations-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1797114274,"phase":"done","prd":"00256-bim-backmatter-operations-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1797114372,"phase":"done","prd":"00256-bim-backmatter-operations-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797114535,"phase":"build","prd":"00257-bim-create-sections-and-resources-v1.md"}
+{"id":"111fca9c","kind":"tess","task":"1","queued_at":1797115321,"prompt_bytes":19684}
+{"id":"111fca9c","ended_at":1797115397,"elapsed_s":76,"outcome":"ok","detail":null}
+{"id":"fa92094e","kind":"devon","task":"1","queued_at":1797115483,"prompt_bytes":8915}
+{"id":"fa92094e","ended_at":1797115582,"elapsed_s":99,"outcome":"ok","detail":"tests broken, 8 weak points"}
+{"id":"34bedd93","kind":"tess","task":"1","queued_at":1797115635,"prompt_bytes":12451}
+{"id":"34bedd93","ended_at":1797115715,"elapsed_s":80,"outcome":"ok","detail":null}
+{"id":"c6a35486","kind":"ivan","task":"1","queued_at":1797115759,"prompt_bytes":14078}
+{"id":"c6a35486","ended_at":1797115804,"elapsed_s":45,"outcome":"ok","detail":null}
+{"id":"2f882b88","kind":"pat","task":"1","queued_at":1797115875,"prompt_bytes":18310}
+{"id":"2f882b88","ended_at":1797115905,"elapsed_s":30,"outcome":"ok","detail":null}
+{"id":"16b7e096","kind":"ivan","task":"2","queued_at":1797115979,"prompt_bytes":6872}
+{"id":"16b7e096","ended_at":1797116030,"elapsed_s":51,"outcome":"ok","detail":null}
+{"id":"fb81b860","kind":"tess","task":"3","queued_at":1797116207,"prompt_bytes":33824}
+{"id":"fb81b860","ended_at":1797116367,"elapsed_s":160,"outcome":"ok","detail":null}
+{"id":"33e6f353","kind":"devon","task":"3","queued_at":1797116441,"prompt_bytes":5473}
+{"id":"33e6f353","ended_at":1797116633,"elapsed_s":192,"outcome":"ok","detail":null}
+{"id":"748dd8f4","kind":"tess","task":"3","queued_at":1797116738,"prompt_bytes":17587}
+{"id":"748dd8f4","ended_at":1797116862,"elapsed_s":124,"outcome":"ok","detail":null}
+{"id":"74288b7c","kind":"ivan","task":"3","queued_at":1797116920,"prompt_bytes":14098}
+{"id":"74288b7c","ended_at":1797117015,"elapsed_s":95,"outcome":"ok","detail":null}
+{"id":"39e4dd52","kind":"deslop","task":"3","queued_at":1797117060,"prompt_bytes":21709}
+{"id":"39e4dd52","ended_at":1797117082,"elapsed_s":22,"outcome":"ok","detail":null}
+{"id":"8d702111","kind":"pat","task":"3","queued_at":1797117115,"prompt_bytes":46959}
+{"id":"8d702111","ended_at":1797117151,"elapsed_s":36,"outcome":"ok","detail":null}
+{"id":"015d0daa","kind":"ivan","task":"4","queued_at":1797117192,"prompt_bytes":9516}
+{"id":"015d0daa","ended_at":1797117234,"elapsed_s":42,"outcome":"ok","detail":null}
+{"id":"e653989e","kind":"deslop","task":"4","queued_at":1797117275,"prompt_bytes":12277}
+{"id":"e653989e","ended_at":1797117295,"elapsed_s":20,"outcome":"ok","detail":null}
+{"id":"9875a0d2","kind":"pat","task":"4","queued_at":1797117318,"prompt_bytes":14344}
+{"id":"9875a0d2","ended_at":1797117336,"elapsed_s":18,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1797117498,"phase":"review","prd":"00257-bim-create-sections-and-resources-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1797150190,"phase":"review","prd":"00257-bim-create-sections-and-resources-v1.md"}
+{"id":"90ee3e8d","kind":"bob","task":"review-00257-c1","queued_at":1797150263,"prompt_bytes":13538}
+{"id":"b0dde28c","kind":"carl","task":"review-00257-c1","queued_at":1797150263,"prompt_bytes":6630}
+{"id":"90ee3e8d","ended_at":1797150700,"elapsed_s":437,"outcome":"ok","detail":null}
+{"id":"b0dde28c","ended_at":1797150701,"elapsed_s":438,"outcome":"ok","detail":null}
+{"id":"90ee3e8d","ended_at":1797151864,"elapsed_s":1601,"outcome":"ok","detail":null}
+{"id":"b0dde28c","ended_at":1797151864,"elapsed_s":1601,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1797152155,"phase":"done","prd":"00257-bim-create-sections-and-resources-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1797158525,"phase":"done","prd":"00257-bim-create-sections-and-resources-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1797158592,"phase":"build","prd":"00257-bim-create-sections-and-resources-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797158748,"phase":"build","prd":"00260-bim-unreadable-note-stops-batch-v1.md"}
+{"id":"bba1db39","kind":"fast-track:tess","task":"00260-bim-unreadable-note-stops-batch-v1-c1","queued_at":1797158812,"prompt_bytes":32175}
+{"id":"bba1db39","ended_at":1797158878,"elapsed_s":66,"outcome":"ok","detail":null}
+{"id":"c176dd43","kind":"fast-track:ivan","task":"00260-bim-unreadable-note-stops-batch-v1-c1","queued_at":1797158896,"prompt_bytes":23789}
+{"id":"c176dd43","ended_at":1797158930,"elapsed_s":34,"outcome":"ok","detail":null}
+{"id":"af21b6f5","kind":"fast-track:alice","task":"00260-bim-unreadable-note-stops-batch-v1-c1","queued_at":1797159231,"prompt_bytes":6259}
+{"id":"9a41bd1c","kind":"fast-track:blake","task":"00260-bim-unreadable-note-stops-batch-v1-c1","queued_at":1797159232,"prompt_bytes":13527}
+{"id":"f47af6ff","kind":"fast-track:eve","task":"00260-bim-unreadable-note-stops-batch-v1-c1","queued_at":1797159233,"prompt_bytes":4868}
+{"id":"8edd63a1","kind":"fast-track:bob","task":"00260-bim-unreadable-note-stops-batch-v1-c1","queued_at":1797159235,"prompt_bytes":8811}
+{"id":"3ec7d0e4","kind":"fast-track:carl","task":"00260-bim-unreadable-note-stops-batch-v1-c1","queued_at":1797159236,"prompt_bytes":6615}
+{"id":"af21b6f5","ended_at":1797159267,"elapsed_s":36,"outcome":"ok","detail":null}
+{"id":"9a41bd1c","ended_at":1797159272,"elapsed_s":40,"outcome":"ok","detail":null}
+{"id":"8edd63a1","ended_at":1797159281,"elapsed_s":46,"outcome":"ok","detail":null}
+{"id":"b0cbd437","kind":"fast-track:bob","task":"00260-bim-unreadable-note-stops-batch-v1-c1","queued_at":1797159285,"prompt_bytes":8811}
+{"id":"b0cbd437","ended_at":1797159346,"elapsed_s":61,"outcome":"ok","detail":"codex sandbox failed; general-purpose substitute"}
+{"id":"3ec7d0e4","ended_at":1797159357,"elapsed_s":121,"outcome":"ok","detail":null}
+{"id":"f47af6ff","ended_at":1797159679,"elapsed_s":446,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1797159851,"phase":"done","prd":"00260-bim-unreadable-note-stops-batch-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1797176644,"phase":"done","prd":"00260-bim-unreadable-note-stops-batch-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1797176672,"phase":"build","prd":"00260-bim-unreadable-note-stops-batch-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797187114,"phase":"build","prd":"00264-bim-unreadable-note-remaining-read-sites-v1.md"}
+{"id":"1d4398f0","kind":"tess","task":"1","queued_at":1797187940,"prompt_bytes":17204}
+{"id":"1d4398f0","ended_at":1797188036,"elapsed_s":96,"outcome":"ok","detail":null}
+{"id":"bba865ed","kind":"ivan","task":"1","queued_at":1797188072,"prompt_bytes":31688}
+{"id":"bba865ed","ended_at":1797188118,"elapsed_s":46,"outcome":"ok","detail":null}
+{"id":"526935ce","kind":"pat","task":"1","queued_at":1797188207,"prompt_bytes":28696}
+{"id":"526935ce","ended_at":1797188217,"elapsed_s":10,"outcome":"ok","detail":null}
+{"id":"e3082fd3","kind":"tess","task":"2","queued_at":1797195538,"prompt_bytes":27059}
+{"id":"e3082fd3","ended_at":1797195632,"elapsed_s":94,"outcome":"ok","detail":null}
+{"id":"339ef292","kind":"ivan","task":"2","queued_at":1797195654,"prompt_bytes":31240}
+{"id":"339ef292","ended_at":1797195686,"elapsed_s":32,"outcome":"ok","detail":null}
+{"id":"a7a1e89f","kind":"pat","task":"2","queued_at":1797195710,"prompt_bytes":18441}
+{"id":"a7a1e89f","ended_at":1797195734,"elapsed_s":24,"outcome":"ok","detail":null}
+{"id":"afa9da29","kind":"tess","task":"3","queued_at":1797195770,"prompt_bytes":27270}
+{"id":"afa9da29","ended_at":1797195863,"elapsed_s":93,"outcome":"ok","detail":null}
+{"id":"5d42b4e3","kind":"ivan","task":"3","queued_at":1797195900,"prompt_bytes":34714}
+{"id":"5d42b4e3","ended_at":1797195951,"elapsed_s":51,"outcome":"ok","detail":null}
+{"id":"e2aa80bb","kind":"pat","task":"3","queued_at":1797196043,"prompt_bytes":23953}
+{"id":"e2aa80bb","ended_at":1797196064,"elapsed_s":21,"outcome":"ok","detail":null}
+{"id":"acea8447","kind":"ivan","task":"4","queued_at":1797196104,"prompt_bytes":21608}
+{"id":"acea8447","ended_at":1797196145,"elapsed_s":41,"outcome":"ok","detail":null}
+{"id":"719dddca","kind":"ivan","task":"5","queued_at":1797196205,"prompt_bytes":20160}
+{"id":"719dddca","ended_at":1797196224,"elapsed_s":19,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1797196487,"phase":"review","prd":"00264-bim-unreadable-note-remaining-read-sites-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1797196557,"phase":"review","prd":"00264-bim-unreadable-note-remaining-read-sites-v1.md"}
+{"id":"619c67f0","kind":"bob","task":"review-202612131900","queued_at":1797196605,"prompt_bytes":13262}
+{"id":"a8a472ff","kind":"carl","task":"review-202612131900","queued_at":1797196605,"prompt_bytes":6642}
+{"id":"619c67f0","ended_at":1797196877,"elapsed_s":272,"outcome":"ok","detail":null}
+{"id":"a8a472ff","ended_at":1797196878,"elapsed_s":273,"outcome":"ok","detail":null}
+{"id":"619c67f0","ended_at":1797196946,"elapsed_s":341,"outcome":"ok","detail":null}
+{"id":"a8a472ff","ended_at":1797196946,"elapsed_s":341,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1797197370,"phase":"done","prd":"00264-bim-unreadable-note-remaining-read-sites-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1797198141,"phase":"done","prd":"00264-bim-unreadable-note-remaining-read-sites-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1797198183,"phase":"build","prd":"00264-bim-unreadable-note-remaining-read-sites-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797198252,"phase":"build","prd":"00261-bim-serve-patch-validates-backmatter-v1.md"}
+{"id":"dce2906c","kind":"fast-track:tess","task":"00261-bim-serve-patch-validates-backmatter-v1-c1","queued_at":1797198309,"prompt_bytes":51705}
+{"id":"dce2906c","ended_at":1797198361,"elapsed_s":52,"outcome":"ok","detail":null}
+{"id":"849ecd06","kind":"fast-track:ivan","task":"00261-bim-serve-patch-validates-backmatter-v1-c1","queued_at":1797198379,"prompt_bytes":38704}
+{"id":"849ecd06","ended_at":1797198406,"elapsed_s":27,"outcome":"ok","detail":null}
+{"id":"49769527","kind":"fast-track:alice","task":"00261-bim-serve-patch-validates-backmatter-v1-c1","queued_at":1797198487,"prompt_bytes":6770}
+{"id":"e1bb9b4e","kind":"fast-track:blake","task":"00261-bim-serve-patch-validates-backmatter-v1-c1","queued_at":1797198488,"prompt_bytes":8817}
+{"id":"874525c0","kind":"fast-track:eve","task":"00261-bim-serve-patch-validates-backmatter-v1-c1","queued_at":1797198489,"prompt_bytes":4794}
+{"id":"9c61f347","kind":"fast-track:bob","task":"00261-bim-serve-patch-validates-backmatter-v1-c1","queued_at":1797198490,"prompt_bytes":9172}
+{"id":"e2c426a8","kind":"fast-track:carl","task":"00261-bim-serve-patch-validates-backmatter-v1-c1","queued_at":1797198491,"prompt_bytes":7126}
+{"id":"e1bb9b4e","ended_at":1797198524,"elapsed_s":36,"outcome":"ok","detail":null}
+{"id":"49769527","ended_at":1797198527,"elapsed_s":40,"outcome":"ok","detail":null}
+{"id":"9c61f347","ended_at":1797198535,"elapsed_s":45,"outcome":"error","detail":"codex sandbox failed to start, no review produced"}
+{"id":"5b83dca5","kind":"fast-track:bob","task":"00261-bim-serve-patch-validates-backmatter-v1-c1","queued_at":1797198536,"prompt_bytes":9172}
+{"id":"5b83dca5","ended_at":1797198586,"elapsed_s":50,"outcome":"ok","detail":"general-purpose substitute for failed codex sandbox"}
+{"id":"e2c426a8","ended_at":1797198618,"elapsed_s":127,"outcome":"ok","detail":null}
+{"id":"874525c0","ended_at":1797198902,"elapsed_s":413,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1797199153,"phase":"done","prd":"00261-bim-serve-patch-validates-backmatter-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1797199238,"phase":"done","prd":"00261-bim-serve-patch-validates-backmatter-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1797199265,"phase":"build","prd":"00261-bim-serve-patch-validates-backmatter-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797199308,"phase":"build","prd":"00265-bim-malformed-front-matter-note-rewritten-v1.md"}
+{"id":"a316f12b","kind":"tess","task":"1","queued_at":1797200802,"prompt_bytes":22935}
+{"id":"a316f12b","ended_at":1797200930,"elapsed_s":128,"outcome":"ok","detail":null}
+{"id":"d7c97a17","kind":"ivan","task":"1","queued_at":1797200958,"prompt_bytes":16278}
+{"id":"d7c97a17","ended_at":1797201207,"elapsed_s":249,"outcome":"ok","detail":null}
+{"id":"c51b1b17","kind":"pat","task":"1","queued_at":1797201234,"prompt_bytes":43335}
+{"id":"a8f8fc0e","kind":"ivan","task":"1","queued_at":1797201266,"prompt_bytes":8637}
+{"id":"a8f8fc0e","ended_at":1797201308,"elapsed_s":42,"outcome":"ok","detail":null}
+{"id":"def838b9","kind":"ivan","task":"2","queued_at":1797201394,"prompt_bytes":11778}
+{"id":"def838b9","ended_at":1797201483,"elapsed_s":89,"outcome":"ok","detail":null}
+{"id":"e00c1081","kind":"tess","task":"3","queued_at":1797201518,"prompt_bytes":18797}
+{"id":"e00c1081","ended_at":1797201925,"elapsed_s":407,"outcome":"ok","detail":null}
+{"id":"dff4c7c8","kind":"devon","task":"3","queued_at":1797201950,"prompt_bytes":3852}
+{"id":"dff4c7c8","ended_at":1797202174,"elapsed_s":224,"outcome":"ok","detail":null}
+{"id":"c11ce5c8","kind":"tess","task":"3","queued_at":1797202183,"prompt_bytes":3133}
+{"id":"c11ce5c8","ended_at":1797202312,"elapsed_s":129,"outcome":"ok","detail":null}
+{"id":"c406e29f","kind":"ivan","task":"3","queued_at":1797202331,"prompt_bytes":7291}
+{"id":"c406e29f","ended_at":1797202389,"elapsed_s":58,"outcome":"ok","detail":null}
+{"id":"3f2907ff","kind":"pat","task":"3","queued_at":1797202411,"prompt_bytes":11795}
+{"id":"4141e319","kind":"tess","task":"4","queued_at":1797202443,"prompt_bytes":29800}
+{"id":"4141e319","ended_at":1797202686,"elapsed_s":243,"outcome":"ok","detail":null}
+{"id":"f6d2028e","kind":"devon","task":"4","queued_at":1797202703,"prompt_bytes":3102}
+{"id":"f6d2028e","ended_at":1797203046,"elapsed_s":343,"outcome":"ok","detail":null}
+{"id":"ffa1a5e0","kind":"tess","task":"4","queued_at":1797203056,"prompt_bytes":3965}
+{"id":"ffa1a5e0","ended_at":1797203213,"elapsed_s":157,"outcome":"ok","detail":null}
+{"id":"d8a97093","kind":"ivan","task":"4","queued_at":1797203227,"prompt_bytes":6256}
+{"id":"d8a97093","ended_at":1797203290,"elapsed_s":63,"outcome":"ok","detail":null}
+{"id":"af2a1da6","kind":"pat","task":"4","queued_at":1797203325,"prompt_bytes":9528}
+{"id":"6c93ac49","kind":"tess","task":"6","queued_at":1797203354,"prompt_bytes":25697}
+{"id":"6c93ac49","ended_at":1797203434,"elapsed_s":80,"outcome":"ok","detail":null}
+{"id":"f749b7fb","kind":"devon","task":"6","queued_at":1797203445,"prompt_bytes":2605}
+{"id":"f749b7fb","ended_at":1797203538,"elapsed_s":93,"outcome":"ok","detail":null}
+{"id":"d99463fa","kind":"tess","task":"6","queued_at":1797203546,"prompt_bytes":3178}
+{"id":"d99463fa","ended_at":1797203641,"elapsed_s":95,"outcome":"ok","detail":null}
+{"id":"63a10cf3","kind":"ivan","task":"6","queued_at":1797203654,"prompt_bytes":5361}
+{"id":"63a10cf3","ended_at":1797203679,"elapsed_s":25,"outcome":"ok","detail":null}
+{"id":"00b60009","kind":"pat","task":"6","queued_at":1797203687,"prompt_bytes":6364}
+{"id":"a5ffbe65","kind":"tess","task":"5","queued_at":1797203723,"prompt_bytes":38882}
+{"id":"a5ffbe65","ended_at":1797204026,"elapsed_s":303,"outcome":"ok","detail":null}
+{"id":"46080f48","kind":"devon","task":"5","queued_at":1797204037,"prompt_bytes":2848}
+{"id":"46080f48","ended_at":1797204258,"elapsed_s":221,"outcome":"ok","detail":null}
+{"id":"6e14ea5c","kind":"tess","task":"5","queued_at":1797204267,"prompt_bytes":3451}
+{"id":"6e14ea5c","ended_at":1797204449,"elapsed_s":182,"outcome":"ok","detail":null}
+{"id":"075b483e","kind":"ivan","task":"5","queued_at":1797204460,"prompt_bytes":5634}
+{"id":"075b483e","ended_at":1797204552,"elapsed_s":92,"outcome":"ok","detail":null}
+{"id":"179bd32f","kind":"pat","task":"5","queued_at":1797204559,"prompt_bytes":8919}
+{"id":"c51b1b17","ended_at":1797204815,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"3f2907ff","ended_at":1797204815,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"af2a1da6","ended_at":1797204815,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"00b60009","ended_at":1797204815,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"179bd32f","ended_at":1797204815,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"kind":"handoff","site":"build","edge":"leave","at":1797204815,"phase":"review","prd":"00265-bim-malformed-front-matter-note-rewritten-v1.md"}
+{"id":"127179d3","kind":"bob","task":"review-c1-00265","queued_at":1797457555,"prompt_bytes":13486}
+{"id":"8b27d1af","kind":"carl","task":"review-c1-00265","queued_at":1797457555,"prompt_bytes":6630}
+{"id":"8b27d1af","ended_at":1797457595,"elapsed_s":40,"outcome":"error","detail":"exit 1: copilot model gemini-3.8-flash not available"}
+{"id":"127179d3","ended_at":1797457642,"elapsed_s":87,"outcome":"ok","detail":null}
+{"id":"127179d3","ended_at":1797457801,"elapsed_s":246,"outcome":"ok","detail":null}
+{"id":"8b27d1af","ended_at":1797457801,"elapsed_s":246,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1797458135,"phase":"done","prd":"00265-bim-malformed-front-matter-note-rewritten-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1797491416,"phase":"done","prd":"00265-bim-malformed-front-matter-note-rewritten-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1797491464,"phase":"build","prd":"00265-bim-malformed-front-matter-note-rewritten-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797792153,"phase":"build","prd":"00262-bim-project-indentation-and-section-file-errors-v1.md"}
+{"kind":"handoff","site":"build","edge":"leave","at":1797794590,"phase":"review","prd":"00262-bim-project-indentation-and-section-file-errors-v1.md"}
+{"id":"dd0ef5b2","kind":"bob","task":"review-c1-00262","queued_at":1797794814,"prompt_bytes":13552}
+{"id":"b090cc6e","kind":"carl","task":"review-c1-00262","queued_at":1797794814,"prompt_bytes":6630}
+{"id":"b090cc6e","ended_at":1797794843,"elapsed_s":29,"outcome":"error","detail":"exit 1: copilot model gemini-3.8-flash not available"}
+{"id":"dd0ef5b2","ended_at":1797794900,"elapsed_s":86,"outcome":"error","detail":"codex sandbox unavailable (probe); claude fallback ran"}
+{"id":"dd0ef5b2","ended_at":1797794942,"elapsed_s":128,"outcome":"ok","detail":null}
+{"id":"b090cc6e","ended_at":1797794942,"elapsed_s":128,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1797794958,"phase":"done","prd":"00262-bim-project-indentation-and-section-file-errors-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1797795030,"phase":"done","prd":"00262-bim-project-indentation-and-section-file-errors-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797799905,"phase":"build","prd":"00272-bim-serve-patch-input-errors-v1.md"}
+{"id":"4b0b1fbc","kind":"fast-track:tess","task":"00272-bim-serve-patch-input-errors-v1-c1","queued_at":1797799972,"prompt_bytes":183}
+{"id":"4b0b1fbc","ended_at":1797799990,"elapsed_s":18,"outcome":"killed","detail":"Prompt renderer rejected relative required paths"}
+{"id":"8e8f9e6d","kind":"fast-track:tess","task":"00272-bim-serve-patch-input-errors-v1-c1","queued_at":1797799990,"prompt_bytes":197068}
+{"id":"8e8f9e6d","ended_at":1797800020,"elapsed_s":30,"outcome":"ok","detail":"Claude Sonnet medium through native Claude CLI, session 4a5af3e3-027d-4703-8ebc-6255fcc8c214"}
+{"id":"65f8a983","kind":"fast-track:ivan","task":"00272-bim-serve-patch-input-errors-v1-c1","queued_at":1797800039,"prompt_bytes":47212}
+{"id":"65f8a983","ended_at":1797800077,"elapsed_s":38,"outcome":"ok","detail":"Claude Sonnet medium through native Claude CLI, session e8d3e049-94e8-48c2-9be0-7666c7c0c9da"}
+{"id":"21a81a37","kind":"fast-track:blake","task":"00272-bim-serve-patch-input-errors-v1-c1","queued_at":1797800182,"prompt_bytes":13007}
+{"id":"3c4bd707","kind":"fast-track:bob","task":"00272-bim-serve-patch-input-errors-v1-c1","queued_at":1797800182,"prompt_bytes":9548}
+{"id":"8f61421b","kind":"fast-track:alice","task":"00272-bim-serve-patch-input-errors-v1-c1","queued_at":1797800182,"prompt_bytes":6254}
+{"id":"37eda263","kind":"fast-track:eve","task":"00272-bim-serve-patch-input-errors-v1-c1","queued_at":1797800182,"prompt_bytes":11767}
+{"id":"d257556d","kind":"fast-track:carl","task":"00272-bim-serve-patch-input-errors-v1-c1","queued_at":1797800182,"prompt_bytes":6610}
+{"id":"37d3a60c","kind":"fast-track:fanout","task":"00272-bim-serve-patch-input-errors-v1-c1","queued_at":1797800182,"prompt_bytes":6254}
+{"id":"37d3a60c","ended_at":1797800182,"elapsed_s":0,"outcome":"error","detail":"Workflow tool unavailable on this host; Alice fallback"}
+{"id":"3c4bd707","ended_at":1797800194,"elapsed_s":12,"outcome":"error","detail":"CLI refused nested dispatch (exit 3)"}
+{"id":"d257556d","ended_at":1797800194,"elapsed_s":12,"outcome":"error","detail":"CLI refused nested dispatch (exit 3)"}
+{"id":"76c3cee8","kind":"fast-track:bob","task":"00272-bim-serve-patch-input-errors-v1-c1","queued_at":1797800194,"prompt_bytes":9548}
+{"id":"8f61421b","ended_at":1797800224,"elapsed_s":42,"outcome":"ok","detail":"Native Claude CLI claude-sonnet-5-5 high, session 6883b698-ce22-48a6-b7ff-f34b776900e3"}
+{"id":"21a81a37","ended_at":1797800224,"elapsed_s":42,"outcome":"ok","detail":"Native Claude CLI claude-sonnet-5-5 high, session 856e58ab-051c-49b2-819b-79f5ec9da699"}
+{"id":"76c3cee8","ended_at":1797800272,"elapsed_s":78,"outcome":"ok","detail":"Native Codex agent /root/bob_review, explicit gpt-6.3-astra high, isolated context; nested CLI refused"}
+{"id":"37eda263","ended_at":1797800416,"elapsed_s":234,"outcome":"ok","detail":"Native Claude CLI claude-fable-5 xhigh, session fb08e806-824a-4d6e-a872-f01c1e45a23f"}
+{"kind":"handoff","site":"build","edge":"leave","at":1797800693,"phase":"done","prd":"00272-bim-serve-patch-input-errors-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1797801090,"phase":"done","prd":"00272-bim-serve-patch-input-errors-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1797801140,"phase":"build","prd":"00272-bim-serve-patch-input-errors-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797886586,"phase":"build","prd":"00273-bim-rust-parser-error-parity-and-pins-v1.md"}
+{"id":"eb8ece8d","kind":"fast-track:tess","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797886750,"prompt_bytes":42912}
+{"id":"eb8ece8d","ended_at":1797886938,"elapsed_s":188,"outcome":"ok","detail":null}
+{"id":"62e0d0a9","kind":"fast-track:ivan","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797887023,"prompt_bytes":24845}
+{"id":"62e0d0a9","ended_at":1797887132,"elapsed_s":109,"outcome":"ok","detail":null}
+{"id":"d4d909c1","kind":"fast-track:fanout","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797972612,"prompt_bytes":6271}
+{"id":"087dfab4","kind":"fast-track:blake","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797972614,"prompt_bytes":10097}
+{"id":"8608e625","kind":"fast-track:eve","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797972615,"prompt_bytes":10999}
+{"id":"b4009714","kind":"fast-track:bob","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797972616,"prompt_bytes":36294}
+{"id":"98103763","kind":"fast-track:carl","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797972618,"prompt_bytes":6627}
+{"id":"b4009714","ended_at":1797972635,"elapsed_s":19,"outcome":"error","detail":"CLI refused nested dispatch (exit 3)"}
+{"id":"98103763","ended_at":1797972636,"elapsed_s":18,"outcome":"error","detail":"CLI refused nested dispatch (exit 3)"}
+{"id":"59d3b820","kind":"fast-track:bob","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797972651,"prompt_bytes":36294}
+{"id":"59d3b820","ended_at":1797972722,"elapsed_s":71,"outcome":"ok","detail":"Native Codex high effort, isolated fallback, CRLF high and two medium findings"}
+{"id":"087dfab4","ended_at":1797972865,"elapsed_s":251,"outcome":"ok","detail":null}
+{"id":"d4d909c1","ended_at":1797972878,"elapsed_s":266,"outcome":"ok","detail":"review-fanout workflow, 6 agents, run wf_f15f10e8-b21"}
+{"id":"d78e3a07","kind":"fast-track:victor","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797973173,"prompt_bytes":1988}
+{"id":"2f2ce721","kind":"fast-track:victor","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797973194,"prompt_bytes":1543}
+{"id":"2f2ce721","ended_at":1797973230,"elapsed_s":36,"outcome":"ok","detail":"Claude Sonnet 5.6 high, refuted false: confirmed CRLF bypass"}
+{"id":"d78e3a07","ended_at":1797973255,"elapsed_s":82,"outcome":"ok","detail":null}
+{"id":"8608e625","ended_at":1797973332,"elapsed_s":717,"outcome":"ok","detail":null}
+{"id":"83ee8671","kind":"fast-track:ivan","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797973481,"prompt_bytes":25340}
+{"id":"83ee8671","ended_at":1797973744,"elapsed_s":263,"outcome":"ok","detail":null}
+{"id":"a1995cb4","kind":"fast-track:delta","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797973779,"prompt_bytes":15754}
+{"id":"a1995cb4","ended_at":1797974691,"elapsed_s":912,"outcome":"timeout","detail":"Claude background wait ceiling, restart in foreground"}
+{"id":"2ce64fd2","kind":"fast-track:delta","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797974691,"prompt_bytes":15754}
+{"id":"2ce64fd2","ended_at":1797974850,"elapsed_s":159,"outcome":"ok","detail":"Claude Opus 5.6 confirmed all three fixes, found follow-up boundary cases"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797975063,"phase":"build","prd":"00273-bim-rust-parser-error-parity-and-pins-v1.md"}
+{"id":"01903987","kind":"fast-track:bob","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797975081,"prompt_bytes":76792}
+{"id":"fcd3779a","kind":"fast-track:fanout","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797975122,"prompt_bytes":6301}
+{"id":"b1693e09","kind":"fast-track:blake","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797975123,"prompt_bytes":10097}
+{"id":"50a32f87","kind":"fast-track:eve","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797975124,"prompt_bytes":12303}
+{"id":"8d9ab4d1","kind":"fast-track:carl","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797975126,"prompt_bytes":6657}
+{"id":"01903987","ended_at":1797975231,"elapsed_s":150,"outcome":"ok","detail":"Isolated native Codex HIGH - codex-output.txt in docs/dev/tmp/00273-recovery"}
+{"id":"fcd3779a","ended_at":1797977398,"elapsed_s":2276,"outcome":"ok","detail":"workflow duration 784s, row closed late"}
+{"id":"b1693e09","ended_at":1797977399,"elapsed_s":2276,"outcome":"ok","detail":"agent duration 176s, row closed late"}
+{"id":"50a32f87","ended_at":1797977400,"elapsed_s":2276,"outcome":"ok","detail":null}
+{"id":"8d9ab4d1","ended_at":1797977401,"elapsed_s":2275,"outcome":"error","detail":"exit 3"}
+{"id":"a81642bc","kind":"fast-track:victor","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797977477,"prompt_bytes":2459}
+{"id":"2a4ea953","kind":"fast-track:victor","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797977479,"prompt_bytes":2556}
+{"id":"d96e0e75","kind":"fast-track:victor","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797977480,"prompt_bytes":2718}
+{"id":"a81642bc","ended_at":1797977570,"elapsed_s":93,"outcome":"ok","detail":null}
+{"id":"2a4ea953","ended_at":1797977570,"elapsed_s":91,"outcome":"ok","detail":null}
+{"id":"d96e0e75","ended_at":1797977571,"elapsed_s":91,"outcome":"ok","detail":null}
+{"id":"e3d64af7","kind":"fast-track:delta","task":"00273-bim-rust-parser-error-parity-and-pins-v1-c1","queued_at":1797977603,"prompt_bytes":36547}
+{"id":"e3d64af7","ended_at":1797977767,"elapsed_s":164,"outcome":"ok","detail":"Opus 5.6 confirmed S1-S5 and both list fixes; no blockers"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797977996,"phase":"build","prd":"00273-bim-rust-parser-error-parity-and-pins-v1.md"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798011590,"phase":"done","prd":"00273-bim-rust-parser-error-parity-and-pins-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798011656,"phase":"done","prd":"00273-bim-rust-parser-error-parity-and-pins-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798011701,"phase":"build","prd":"00273-bim-rust-parser-error-parity-and-pins-v1.md"}
 {"kind":"handoff","site":"build","edge":"resume","at":1797807581,"phase":"build","prd":"00210-archive-deletes-already-archived-note-v2.md"}
 {"kind":"handoff","site":"build","edge":"resume","at":1797807582,"phase":"build","prd":"00210-archive-deletes-already-archived-note-v2.md"}
 {"id":"0253bf2d","kind":"tess","task":"1","queued_at":1797807667,"prompt_bytes":17861}

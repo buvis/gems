@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **engram**: engram extra with the ported Engram library; the engram command arrives with the cutover release
 - **engram**: read settings from buvis-engram.yaml through the gems config layers; a machine with only the old config.toml gets the equivalent YAML printed and exit 1
 - **sysup**: `sysup --unattended` runs daily maintenance from a shell hook without prompting or using sudo, and `elevation: never` in the machine-local `buvis-sysup.yaml` forbids sudo on that host for every run; work that needs sudo is skipped and reported, and the rest of the plan runs
+- **bim**: `bim create --backmatter key=value` and `bim edit --backmatter key=value` write source links such as `- web:: URL` into the note's backmatter
+- **bim**: the serve `create_note` action takes a `backmatter` map and writes source links such as `- web:: URL` into the note's backmatter
+- **bim**: `bim edit --backmatter-add key=value` adds a value to a backmatter field without repeating one it holds, `bim edit --backmatter-del key` removes a field, and a repeated `--backmatter key=...` writes one line per value
+- **bim**: `bim create --section NAME=FILE` fills a named template section, for example a project's `## Description` and `## Plan`
+- **bim**: `bim create --json` reports a project's resources folder as `resources`
 
 ### Changed
 
@@ -36,9 +41,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: archive and undo batches report destination symlink loops and continue with other notes on Python 3.11 and 3.12.
 - **bim**: imports preserve sources already at their destination, including through hard links or case aliases, also when another input in the same batch has the same id, in either order; forced imports never write over another file listed in the same command, preserve unreadable batch inputs, skip destinations whose file identity cannot be checked, and report destination symlink loops while continuing with other notes.
 - **bim**: `bim archive` on a note that is already in the archive, and `bim archive --undo` on a note that is already in the zettelkasten, now fails with an error and leaves the note in place. Before, both reported success and deleted the note. The web UI's archive action is covered too.
-- **bim**: preserve archive sources on destination collisions, publication failures and source replacement detected before removal; preserve changed destinations during rollback, and continue edit, archive and delete batches after file errors.
-- **bim**: preserve unreadable notes and report their read errors and TUI notifications without interpreting markup.
-- **bim**: reject malformed note front matter with a metadata error instead of silently treating it as missing.
+- **bim**: archive and undo keep the source note when it changes before removal, and rollback keeps a destination that changed.
+- **bim**: show backmatter errors with brackets as plain text during create and interactive import
+- **bim**: format, import, sync and create previews now check that BIM can read the backmatter they produce before any write or source removal
+- **bim**: keep indented source lists and refuse to erase bare URL bullets, times or comment-only text after a final rule
+- **bim**: keep horizontal rules in earlier sections and empty final headings when importing or editing notes
+- **bim**: stop before saving a note with unreadable backmatter so an edit keeps the original and a failed import leaves no duplicate
+- **bim**: the serve patch action rejects a non-string `field` or a missing `value`, and the create action rejects a `null` backmatter value, with HTTP 422 instead of 500
+- **bim**: a project note keeps the indentation of nested list items and code blocks; saving it no longer moves every line to the left margin
+- **bim**: `bim create --section` reports a file under an unknown home or in a wrong encoding as one error that names the file, instead of a traceback
+- **bim**: `edit`, `archive` and `delete` warn when a note cannot be saved or removed and continue the batch. Archive and undo preserve existing destination notes and roll back a new copy if source removal fails. The destination filesystem must support hard links.
+- **bim**: the serve `patch` action rejects an empty, multi-line or badly keyed backmatter value, as `bim edit` does, instead of writing it into the note
+- **bim**: `bim edit`, `bim archive`, `bim delete` and `bim show` skip a note they cannot read (for example one that is not UTF-8) with a warning and go on with the other notes, instead of stopping with a traceback after the earlier notes were already changed
+- **bim**: `bim format`, `bim import` (scripted and interactive), `bim sync` and the edit and query TUIs report a note they cannot read instead of stopping with a traceback; the batch commands skip it with a warning and go on with the other notes, and the unreadable file is left unchanged
+- **bim**: a note whose front matter does not parse (invalid YAML, a block that is not a mapping, or prose between two `---` lines) was rewritten by `bim format`, `bim edit`, `archive`, `import` and `sync` and lost its title, heading and text, and `bim delete` removed it; it is now skipped with a warning (`<file>: <error>`) and left unchanged, the web UI's note view answers HTTP 422, and the Rust and Python parsers fail the same way on inputs that both YAML engines reject
+- **bim**: saving a backmatter field that holds `0` or `False`, alone or in a repeated list, no longer turns that value into an empty slot
 - **backup**: preserve bracketed text in step labels and messages.
 - **backup**: show tags in `--list` and the `[replaces existing]` notice in `--plan`, including when names or paths contain brackets.
 - **bim**: `bim serve` installed from PyPI serves its web UI again; the wheel had left out the built frontend
@@ -73,11 +90,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **sysup**: a failed uv tool Python move now waits a week before retrying, also when the rollback reinstall fails too. Before, a tool left broken by both steps was retried on every run.
 - **updater**: right after a release, `--update` and the automatic update no longer fail with "no version of buvis-gems[all]==X" when installed with mise or `uv tool`; the updater clears uv's cached index for buvis-gems before it upgrades, also on uv older than 0.8.20.
 - **updater**: two tools started at the same time no longer upgrade buvis-gems in parallel; the second one skips the update, and `--update` reports that another update is running.
+- **bim**: `bim create -a` fails on a key the template does not ask for, or on a value without `=`, instead of dropping it silently
+- **bim**: `bim edit -s` fails on a value without `=` instead of dropping it silently
 - **bim**: editing or archiving a note whose date is not a date no longer fails with "Invalid date format"; the note keeps its text and gets no id
 - **bim**: keep the explicit offset of a saved date at midnight; only values written as a date stay date-only, also on a day that skips midnight for a clock change
 - **bim**: rebuild the note metadata cache when a release ships new timezone data, so cached ids of offset-free dates follow the new rules
 - **zettel**: a note whose back matter has a key that is not text (for example a number) is reported as a parse error instead of stopping the scan
+- **bim**: skip a note if its backmatter fails to parse, contains several YAML documents or has prose in place of a list of fields
+- **bim**: a note with Windows line endings loads its front matter and back matter instead of ignoring both
 - **bim**: a note date written with an explicit !!timestamp tag follows the same date-text rule as untagged text, and an invalid one no longer stops the note from loading
+- **bim**: saving a note whose backmatter repeats a key (two `- us::` lines) no longer rewrites it as `- us:: ['A', 'B']`; each value keeps its own line
 
 ## [0.21.0] - 2026-11-25
 

@@ -7,6 +7,7 @@ from typing import Any
 
 from buvis.pybase.result import CommandResult
 from fastapi import HTTPException
+from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from bim.commands.serve._security import AppState, confine_path
@@ -35,7 +36,22 @@ async def handle_patch(file_path: str, args: dict[str, Any], app_state: AppState
     from bim.params.edit_note import EditNoteParams
 
     target = args.get("target", "metadata")
-    changes = {args["field"]: args["value"]}
+    field, value = args.get("field"), args.get("value")
+    if not isinstance(field, str) or "value" not in args:
+        return CommandResult(success=False, error="patch needs a string 'field' and a 'value'").to_dict()
+    changes: dict[str, Any] = {field: value}
+    if target in ("reference", "reference_extend", "reference_delete"):
+        from bim.shared.edit_helpers import _check_key, check_backmatter
+
+        try:
+            if target == "reference_delete":
+                _check_key(field)
+            else:
+                if value is None or (isinstance(value, list) and None in value):
+                    raise ValueError(f"backmatter '{field}' needs a value on one line")
+                changes = check_backmatter({field: value})
+        except ValueError as exc:
+            return CommandResult(success=False, error=str(exc)).to_dict()
     params = EditNoteParams(paths=[fp], changes=changes, target=target)
     result = CommandEditNote(params=params, repo=get_repo()).execute()
     return result.to_dict()
@@ -74,17 +90,22 @@ async def handle_create_note(file_path: str, args: dict[str, Any], app_state: Ap
     )
     # ``source`` is deliberately not forwarded: it names a path, and the command's inbox
     # check is the only confinement it would get here.
-    params = CreateNoteParams(
-        zettel_type=args.get("type"),
-        title=args.get("title"),
-        tags=args.get("tags"),
-        extra_answers=args.get("extra_answers"),
-        body=args.get("body"),
-        summary=args.get("summary"),
-        dry_run=bool(args.get("dry_run", False)),
-        daily_log=bool(args.get("daily_log", True)),
-        link_contacts=bool(args.get("link_contacts", True)),
-    )
+    try:
+        params = CreateNoteParams(
+            zettel_type=args.get("type"),
+            title=args.get("title"),
+            tags=args.get("tags"),
+            extra_answers=args.get("extra_answers"),
+            backmatter=args.get("backmatter"),
+            sections=args.get("sections"),
+            body=args.get("body"),
+            summary=args.get("summary"),
+            dry_run=bool(args.get("dry_run", False)),
+            daily_log=bool(args.get("daily_log", True)),
+            link_contacts=bool(args.get("link_contacts", True)),
+        )
+    except ValidationError as exc:
+        return CommandResult(success=False, error=str(exc)).to_dict()
     cmd = CommandCreateNote(
         params=params,
         path_zettelkasten=directory,

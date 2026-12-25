@@ -4,24 +4,32 @@ pub mod front_matter;
 pub mod key_normalizer;
 pub mod sections;
 
+#[cfg(test)]
+mod malformed_tests;
+
 use std::path::Path;
 
 use chrono_tz::Tz;
 
 use crate::types::{YamlValue, ZettelData};
 
+/// Why a note could not be parsed.
 #[derive(Debug)]
 pub enum ParseError {
     /// "Failed to read <path>: <io error>"
     Read(String),
     /// "Failed to parse metadata: <yaml error>"
     FrontMatter(String),
+    /// "Failed to parse reference: <yaml error>"
+    BackMatter(String),
 }
 
 impl std::fmt::Display for ParseError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ParseError::Read(msg) | ParseError::FrontMatter(msg) => f.write_str(msg),
+            ParseError::Read(msg) | ParseError::FrontMatter(msg) | ParseError::BackMatter(msg) => {
+                f.write_str(msg)
+            }
         }
     }
 }
@@ -37,7 +45,8 @@ pub fn parse_content(content: &str, tz: Tz) -> Result<ZettelData, ParseError> {
         .map(key_normalizer::normalize_keys)
         .unwrap_or_default();
 
-    let (reference, remaining) = back_matter::extract_reference(&remaining);
+    let (reference, remaining) =
+        back_matter::extract_reference(&remaining).map_err(ParseError::BackMatter)?;
     data.reference = reference
         .map(key_normalizer::normalize_keys)
         .unwrap_or_default();
@@ -51,6 +60,12 @@ pub fn parse_content(content: &str, tz: Tz) -> Result<ZettelData, ParseError> {
 pub fn parse_file(path: &Path, tz: Tz) -> Result<ZettelData, ParseError> {
     let content = std::fs::read_to_string(path)
         .map_err(|e| ParseError::Read(format!("Failed to read {}: {}", path.display(), e)))?;
+    // Python opens the file in text mode, which reads "\r\n" and a lone "\r" as "\n".
+    let content = if content.contains('\r') {
+        content.replace("\r\n", "\n").replace('\r', "\n")
+    } else {
+        content
+    };
 
     let mut data = parse_content(&content, tz)?;
     data.file_path = Some(path.to_string_lossy().to_string());
@@ -545,6 +560,3 @@ mod naive_front_matter_tests {
         }
     }
 }
-
-#[cfg(test)]
-mod malformed_tests;

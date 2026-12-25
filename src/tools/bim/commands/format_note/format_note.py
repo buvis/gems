@@ -27,41 +27,40 @@ class CommandFormatNote:
         self.repo = repo
         self.formatter = formatter
 
-    def execute(self) -> CommandResult:
+    def _format_many(self, reader: ReadZettelUseCase, printer: PrintZettelUseCase) -> CommandResult:
+        """Format every path, skipping missing or unreadable notes with a warning."""
         warnings: list[str] = []
+        formatted_count = 0
+        for path in self.params.paths:
+            if not path.is_file():
+                warnings.append(f"{path} doesn't exist")
+                continue
+            try:
+                zettel = reader.execute(str(path))
+            except (OSError, ValueError) as exc:  # unreadable file or front matter, e.g. not UTF-8
+                warnings.append(f"{path.name}: {exc}")
+                continue
+            try:
+                formatted_content = printer.execute(zettel.get_data())
+            except ValueError as exc:
+                warnings.append(f"{path.name}: {exc}")
+                continue
+            atomic_write_text(path, formatted_content)
+            formatted_count += 1
+        return CommandResult(
+            success=True,
+            metadata={"formatted_count": formatted_count},
+            warnings=warnings,
+        )
+
+    def execute(self) -> CommandResult:
         reader = ReadZettelUseCase(self.repo)
         printer = PrintZettelUseCase(self.formatter)
         path_output = self.params.path_output.resolve() if self.params.path_output else None
 
         if len(self.params.paths) > 1:
-            formatted_count = 0
-            for path in self.params.paths:
-                if not path.is_file():
-                    warnings.append(f"{path} doesn't exist")
-                    continue
-                try:
-                    zettel = reader.execute(str(path))
-                except (OSError, ValueError) as exc:
-                    warnings.append(f"{path.name}: {exc}")
-                    continue
-                try:
-                    formatted_content = printer.execute(zettel.get_data())
-                except ValueError as exc:
-                    warnings.append(f"{path.name}: {exc}")
-                    continue
-                atomic_write_text(path, formatted_content)
-                formatted_count += 1
-            return CommandResult(
-                success=True,
-                metadata={"formatted_count": formatted_count},
-                warnings=warnings,
-            )
+            return self._format_many(reader, printer)
 
-        return self._format_single(reader, printer, path_output)
-
-    def _format_single(
-        self, reader: ReadZettelUseCase, printer: PrintZettelUseCase, path_output: Path | None
-    ) -> CommandResult:
         path = self.params.paths[0]
         if not path.is_file():
             return CommandResult(success=False, error=f"{path} doesn't exist")
@@ -69,7 +68,7 @@ class CommandFormatNote:
         try:
             original_content = path.read_text(encoding="utf-8")
             zettel = reader.execute(str(path))
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError) as exc:  # unreadable file or front matter, e.g. not UTF-8
             return CommandResult(success=False, error=f"{path.name}: {exc}")
         try:
             formatted_content = printer.execute(zettel.get_data())

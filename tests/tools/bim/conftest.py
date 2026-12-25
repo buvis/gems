@@ -16,11 +16,17 @@ if TYPE_CHECKING:
 
 @pytest.fixture(params=["rust", "python"])
 def parser(request: pytest.FixtureRequest) -> Iterator[str]:
-    """Exercise note reads with both parser backends."""
+    """Run a test once with the Rust parser and once with the pure-Python one."""
+    from buvis.pybase.zettel.infrastructure.formatting.markdown_zettel_formatter import markdown_zettel_formatter
+    from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository import markdown_zettel_repository
+
     if request.param == "python":
-        with patch(HAS_RUST, False):
+        with patch(HAS_RUST, False), patch.object(markdown_zettel_formatter, "_HAS_RUST", False):
             yield "python"
     else:
+        pytest.importorskip("buvis.pybase.zettel._core")
+        assert markdown_zettel_repository._HAS_RUST
+        assert markdown_zettel_formatter._HAS_RUST
         yield "rust"
 
 

@@ -34,7 +34,7 @@ class CommandEditNote:
                 continue
             try:
                 zettel = self.repo.find_by_location(str(path))
-            except (OSError, ValueError) as exc:
+            except (OSError, ValueError) as exc:  # unreadable file or front matter, e.g. not UTF-8
                 warnings.append(f"{path.name}: {exc}")
                 continue
             try:

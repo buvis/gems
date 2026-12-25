@@ -263,7 +263,7 @@ class TestInteractiveImportDateRange:
         assert list(inbox.iterdir()) == [path_note]
         assert path_note.read_bytes() == before
 
-    def test_load_value_error_reports_failure_and_leaves_input_unchanged(
+    def test_load_value_error_is_reported_as_a_named_skip_and_writes_nothing(
         self, tmp_path: Path, mocker: MockerFixture, minimal_zettel: str
     ) -> None:
         inbox, zettels = _dirs(tmp_path)
@@ -275,7 +275,7 @@ class TestInteractiveImportDateRange:
 
         interactive_import(path_note, zettels, NO_OLLAMA)
 
-        assert console.method_calls == [call.failure(f"{path_note.name}: {PRAGUE_MESSAGE}")]
+        assert console.method_calls == [call.failure(f"note.md: {PRAGUE_MESSAGE}")]
         assert list(zettels.iterdir()) == []
         assert list(inbox.iterdir()) == [path_note]
         assert path_note.read_bytes() == before

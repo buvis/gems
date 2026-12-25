@@ -10,7 +10,7 @@ model_tier_rationale: invented predicate - the counting of new, modified and fai
 # Rust scanner cache: an unparseable note is not "new" on every refresh; cache version bump
 
 Source: `docs/dev/project-management/reviews/00265-bim-malformed-front-matter-note-rewritten-v1-review-1.md` (rows R13, R18, R19) and the 00265 design record on warm filtered runs
-Scope: worktree feature/bim-source-links
+Scope: repo
 
 ## Problem
 

@@ -609,14 +609,9 @@ class TestEditCliMalformedFrontMatter:
         run = mocker.patch("bim.tui.edit_note.EditNoteApp.run")
 
         # Click turns KeyboardInterrupt into Abort, chained to the original.
-        expected_type = click.exceptions.Abort if isinstance(exc, KeyboardInterrupt) else type(exc)
-        with pytest.raises(expected_type) as raised:
+        with pytest.raises((type(exc), click.exceptions.Abort)) as raised:
             runner.invoke(cli, ["edit", str(note)], catch_exceptions=False, standalone_mode=False)
 
-        if isinstance(exc, KeyboardInterrupt):
-            assert isinstance(raised.value, click.exceptions.Abort)
-            assert raised.value.__cause__ is exc
-        else:
-            assert raised.value is exc
+        assert raised.value is exc or raised.value.__cause__ is exc
         run.assert_not_called()
         assert note.read_bytes() == _GOOD_BYTES

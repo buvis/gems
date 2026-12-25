@@ -244,7 +244,7 @@ class QueryTuiApp(App[None]):
 
         try:
             screen = EditScreen(Path(fp))
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError) as exc:  # unreadable file, e.g. not UTF-8
             self.notify(f"{Path(fp).name}: {exc}", severity="error", markup=False)
             return
         self.push_screen(screen, callback=self._on_edit_done)
@@ -259,7 +259,7 @@ class QueryTuiApp(App[None]):
         repo = get_repo()
         try:
             meta = repo.find_by_location(fp).get_data().metadata
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError) as exc:  # unreadable file, e.g. not UTF-8
             self.notify(f"{Path(fp).name}: {exc}", severity="error", markup=False)
             return
         for row in self._rows:
@@ -520,7 +520,7 @@ class KanbanTuiApp(App[None]):
 
         try:
             screen = EditScreen(Path(fp))
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError) as exc:  # unreadable file, e.g. not UTF-8
             self.notify(f"{Path(fp).name}: {exc}", severity="error", markup=False)
             return
         self.push_screen(screen, callback=self._on_edit_done)
@@ -534,7 +534,7 @@ class KanbanTuiApp(App[None]):
         repo = get_repo()
         try:
             meta = repo.find_by_location(fp).get_data().metadata
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError) as exc:  # unreadable file, e.g. not UTF-8
             self.notify(f"{Path(fp).name}: {exc}", severity="error", markup=False)
             return
         for row in self._rows:

@@ -476,7 +476,6 @@ class TestCommandImportNoteDateRange:
         assert (a.read_bytes(), b.read_bytes()) == (a_bytes, b_bytes)
         assert list(zettelkasten_dir.iterdir()) == []
 
-    # Unreadable loads now warn and skip; save failures still propagate.
     @pytest.mark.parametrize("message", ["bad yaml", "Failed to parse metadata: bad id"])
     def test_import_date_range_guard_skips_note_whose_load_raises_value_error_with_a_warning(
         self, tmp_path: Path, minimal_zettel: str, zettelkasten_dir: Path, message: str

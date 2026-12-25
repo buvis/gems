@@ -349,6 +349,24 @@ class TestResolveOutputPathUnreadableDestination:
 
 
 class TestUnreadableNoteMarkupEscaping:
+    def test_import_keeps_the_source_when_formatted_backmatter_fails(
+        self, tmp_path: Path, mocker: MockerFixture, capfd: pytest.CaptureFixture[str], parser: str
+    ) -> None:
+        inbox, zettels = _vault(tmp_path)
+        path_note = inbox / "quoted.md"
+        original = GOOD_NOTE + b'\n---\n- note: "say \\"[/b]\\" x"\n'
+        path_note.write_bytes(original)
+        confirm = mocker.patch.object(import_helpers.console, "confirm")
+
+        interactive_import(path_note, zettels, _settings(zettels))
+
+        captured = capfd.readouterr()
+        assert "Failed to parse reference:" in captured.out + captured.err
+        if parser == "python":
+            assert "[/b]" in captured.out + captured.err
+        confirm.assert_not_called()
+        _assert_untouched(path_note, original, zettels)
+
     def test_source_failure_with_square_brackets_prints_literally(
         self, tmp_path: Path, mocker: MockerFixture, capfd: pytest.CaptureFixture[str]
     ) -> None:

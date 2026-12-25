@@ -26,9 +26,13 @@
 #   reason = "no fix released upstream; tracked in <issue/PRD>"
 #   date_added = "2026-01-01"
 #
-# There are currently ZERO ignored CVEs. Both vulnerabilities that previously
-# required suppression (CVE-2026-4539 pygments, CVE-2026-49265 oauthlib) were
-# resolved by upgrading (see PRD 00086). Keep this list empty unless a CVE is
-# provably unfixable, and record why here so the next person can re-evaluate.
+# Both vulnerabilities that previously required suppression (CVE-2026-4539
+# pygments, CVE-2026-49265 oauthlib) were resolved by upgrading (see PRD 00086).
+# Keep this list empty unless a CVE is provably unfixable, and record why here
+# so the next person can re-evaluate.
 
-ignore = []
+[[ignore]]
+cve = "CVE-2026-137940"
+package = "pillow"
+reason = "no fixed release; fix merged upstream (python-pillow/Pillow#10641), due in 13.1.0 on 2027-01-02. ImageMath crash only (no code execution); gems never calls ImageMath"
+date_added = "2026-12-24"

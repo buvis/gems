@@ -159,7 +159,7 @@ class TestFormatHandlerOutputBranches:
             result = runner.invoke(cli, ["format", str(note)], catch_exceptions=False)
 
             assert result.exit_code == 1
-            assert result.output == " ⚠ warn1\n ✘ Parse error\n"
+            assert result.output.splitlines() == [" ⚠ warn1", " ✘ Parse error"]
 
     def test_format_no_paths_no_query(self, runner: CliRunner) -> None:
         with patch("bim.shared.query_paths.console") as mock_console:
@@ -189,7 +189,7 @@ class TestSyncHandlerBranches:
             result = runner.invoke(cli, ["sync", str(note), "-t", "jira"], catch_exceptions=False)
 
             assert result.exit_code == 0
-            assert result.output == " ⚠ w1\n ✔ Synced 1\n"
+            assert result.output.splitlines() == [" ⚠ w1", " ✔ Synced 1"]
 
     def test_sync_failure(self, runner: CliRunner, tmp_path: Path) -> None:
         note = tmp_path / "note.md"
@@ -210,7 +210,7 @@ class TestSyncHandlerBranches:
             result = runner.invoke(cli, ["sync", str(note), "-t", "jira"], catch_exceptions=False)
 
             assert result.exit_code == 1
-            assert result.output == " ✘ Sync error\n"
+            assert result.output.splitlines() == [" ✘ Sync error"]
 
     def test_sync_not_supported(self, runner: CliRunner, tmp_path: Path) -> None:
         note = tmp_path / "note.md"
@@ -307,7 +307,7 @@ class TestImportHandlerBranches:
             )
 
             assert result.exit_code == 1
-            assert result.output == " ⚠ w1\n ✘ Import failed\n"
+            assert result.output.splitlines() == [" ⚠ w1", " ✘ Import failed"]
 
 
 class TestArchiveHandlerBranches:
@@ -331,7 +331,7 @@ class TestArchiveHandlerBranches:
             result = runner.invoke(cli, ["archive", str(note)], catch_exceptions=False)
 
             assert result.exit_code == 0
-            assert result.output == " ✔ Archived 1\n"
+            assert result.output.splitlines() == [" ✔ Archived 1"]
 
     def test_archive_failure(self, runner: CliRunner, tmp_path: Path) -> None:
         note = tmp_path / "note.md"
@@ -353,7 +353,7 @@ class TestArchiveHandlerBranches:
             result = runner.invoke(cli, ["archive", str(note)], catch_exceptions=False)
 
             assert result.exit_code == 1
-            assert result.output == " ✘ Archive error\n"
+            assert result.output.splitlines() == [" ✘ Archive error"]
 
 
 class TestQueryHandlerBranches:
@@ -404,8 +404,6 @@ class TestCreateHandlerBranches:
             patch("bim.dependencies.get_repo") as mock_get_repo,
             patch("bim.dependencies.get_templates") as mock_get_templates,
             patch("bim.dependencies.get_hook_runner") as mock_get_hook_runner,
-            patch("bim.note_write_cli.console.warning") as mock_warning,
-            patch("bim.note_write_cli.console.failure") as mock_failure,
         ):
             mock_settings.return_value = MagicMock(
                 path_zettelkasten=str(tmp_path),
@@ -426,8 +424,7 @@ class TestCreateHandlerBranches:
             )
 
             assert result.exit_code == 1
-            mock_failure.assert_called_once_with("Template error")
-            mock_warning.assert_called_once_with("w1")
+            assert result.output.splitlines() == [" ⚠ w1", " ✘ Template error"]
 
     def test_create_file_not_found(self, runner: CliRunner, tmp_path: Path) -> None:
         with (
@@ -467,6 +464,7 @@ class TestDeleteHandlerBranches:
         with (
             patch("bim.commands.delete_note.delete_note.CommandDeleteNote") as mock_cmd,
             patch("bim.dependencies.get_repo") as mock_get_repo,
+            patch("bim.note_write_cli.console.success") as mock_success,
         ):
             mock_get_repo.return_value = MagicMock()
             instance = mock_cmd.return_value
@@ -475,7 +473,8 @@ class TestDeleteHandlerBranches:
             result = runner.invoke(cli, ["delete", str(note), "--force"], catch_exceptions=False)
 
             assert result.exit_code == 0
-            assert result.output == " ⚠ w1\n ✔ Deleted 3 zettel(s)\n"
+            mock_success.assert_called_once_with("Deleted 3 zettel(s)")
+            assert result.output.splitlines() == [" ⚠ w1"]
 
     def test_delete_failure(self, runner: CliRunner, tmp_path: Path) -> None:
         note = tmp_path / "note.md"
@@ -492,7 +491,7 @@ class TestDeleteHandlerBranches:
             result = runner.invoke(cli, ["delete", str(note), "--force"], catch_exceptions=False)
 
             assert result.exit_code == 1
-            assert result.output == " ✘ Delete error\n"
+            assert result.output.splitlines() == [" ✘ Delete error"]
 
     def test_delete_batch_confirm_denied(self, runner: CliRunner, tmp_path: Path) -> None:
         note = tmp_path / "note.md"
@@ -552,7 +551,7 @@ class TestShowHandlerBranches:
             result = runner.invoke(cli, ["show", str(note)], catch_exceptions=False)
 
             assert result.exit_code == 1
-            assert result.output == " ✘ Show error\n"
+            assert result.output.splitlines() == [" ✘ Show error"]
 
 
 class TestResolvePathsBranches:

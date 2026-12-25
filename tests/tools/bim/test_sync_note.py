@@ -654,7 +654,6 @@ class TestSyncNoteDateRangePreflight:
         _assert_no_jira_call(jira)
         assert note.read_bytes() == before
 
-    # Unreadable loads now warn and skip; save failures still propagate.
     @pytest.mark.parametrize("message", ["load failed", "Failed to parse metadata: bad id"])
     def test_date_range_value_error_while_loading_is_skipped_with_a_warning(
         self, tmp_path: Path, minimal_zettel: str, jira: MagicMock, mocker, message: str

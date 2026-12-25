@@ -114,6 +114,34 @@ wrapping, so it can be redirected into a file or piped to another tool.
 Commands
 --------
 
+A note that cannot load is skipped, never rewritten. This covers a file that is
+not UTF-8, front matter that is not valid YAML, a front matter block that is
+not a mapping (also two ``---`` lines with prose between them and no front
+matter), and a date outside years 1-9999.
+
+BIM reads a standalone ``---`` in the final section as the start of
+backmatter. In a note that starts with a heading after the front matter,
+a rule before a later heading with blank lines around it stays in the body.
+This also applies to an empty final section. Once a field list such as
+``- source:: link`` starts after a rule, headings count as YAML comments.
+Keep all source links in one YAML list. Repeat a field on separate lines
+to give it several values. BIM skips notes with a backmatter parse error,
+multiple YAML documents, or prose in place of the list. A list of bare
+URLs or times and a block of only comments also cause an error. Use
+``- web:: https://example.com`` for a source link. As before, empty
+YAML values such as ``null``, ``0``, ``false`` and ``[]`` give no fields.
+
+BIM checks the formatted backmatter before saving. If the reader would
+reject it, BIM stops before writing the note or removing the source.
+This can happen when a quoted value needs its quotes to remain valid YAML.
+The same check applies to a create preview and to ``bim show``, which
+prints formatted Markdown. Use spaces and align all top-level list items.
+
+The batch commands (``edit``, ``archive``, ``delete``, ``show``, ``format``, ``import``, ``sync``) warn
+``<file>: <error>`` and go on with the other notes, and the file stays
+unchanged. Per-file commands show the YAML error. Bulk reads such as ``query``
+list only the skipped paths. To remove such a note, fix or delete it outside bim.
+
 bim create
 ~~~~~~~~~~
 
@@ -148,8 +176,10 @@ Options:
   ``[\w-]+(/[\w-]+)*`` and must not be purely numeric, otherwise the command
   fails and nothing is written.
 - ``-a, --answer TEXT`` — template answer as ``key=value`` (repeatable)
+- ``--backmatter TEXT`` — backmatter link as ``key=value``, written as ``- key:: value`` (repeatable); a repeated key writes one line per value
 - ``--body-file PATH`` — Markdown appended to the template's body section;
   ``-`` reads stdin
+- ``--section NAME=FILE`` — replace the text of the template section headed NAME (without ``#``) with the file (repeatable); an unknown NAME fails and lists the sections
 - ``--source PATH`` — a Markdown file inside ``<vault>/inbox/`` to convert: a
   leading frontmatter block is dropped and the file is moved to
   ``<vault>/.trash/`` after the note is written. Mutually exclusive with
@@ -161,11 +191,11 @@ Options:
   hooks, no move
 - ``--json`` — print one JSON object and nothing else
 - ``--no-daily-log`` — do not add the note to today's daily note
-- ``--no-link-contacts`` — keep the body verbatim; do not wikilink known
-  contacts
+- ``--no-link-contacts`` — keep the body and section texts verbatim; do not
+  wikilink known contacts
 - ``-l, --list`` — list available templates
 
-Any scripting flag (``--body-file``, ``--source``, ``--summary-file``,
+Any scripting flag (``--body-file``, ``--section``, ``--source``, ``--summary-file``,
 ``--dry-run``, ``--json``, ``--no-daily-log``, ``--no-link-contacts``) runs
 the command directly, even without ``--title``. A bare ``bim create`` still
 opens the TUI.
@@ -197,7 +227,8 @@ answers a template question; a missing required answer fails with
        Solution (the body lands here); backmatter ``parent`` (the note itself),
        ``ticket`` when given, ``us``, ``psd``. ``resources`` links
        ``<path_projects>/<id>-<slug>``, which is created when ``path_projects``
-       exists and reported as a warning otherwise.
+       exists and reported as a warning otherwise. ``--json`` reports its path
+       as ``resources``.
    * - ``contact``
      - ``company``, ``job-title``, ``email`` (optional)
      - ``contact/<slug>.md``; every word of the title is capitalised, the tag
@@ -243,6 +274,19 @@ a ``note`` fails. A YAML file in ``~/.config/buvis/templates/`` with the same
 ``file_stem: slug``, ``default_tags``, ``body_section`` and a ``reference``
 mapping, and may use ``{slug}`` wherever ``{title}`` works.
 
+A config template with the same ``name`` and ``extends`` set to that name
+keeps the bundled template and adds to it. This
+``~/.local/.config/buvis/templates/project.yaml`` adds two empty backmatter
+fields after ``psd``:
+
+.. code-block:: yaml
+
+    name: project
+    extends: project
+    reference:
+      review: ""
+      release: ""
+
 Deviations from the Templater output, all deliberate: the ``resources`` link
 is a plain ``file://`` URL (Obsidian opens both forms); the PRR heading is
 ``# <title>`` because bim keeps the H1 equal to the title; a title that gives
@@ -260,14 +304,15 @@ entry. ``--no-daily-log`` turns it off.
 The daily-note date and the log time are the note's ``date`` in
 ``id_naive_timezone``, on any machine.
 
-Known people are linked on first mention: the body's first occurrence of
-each contact's ``title``, each multi-word ``aliases`` entry or the
-``Last, First`` form (case- and diacritic-insensitive) becomes
+Known people are linked on first mention: the first occurrence, in the
+section texts (in the order given) and then in the body, of each contact's
+``title``, each multi-word ``aliases`` entry or the ``Last, First`` form
+(case- and diacritic-insensitive) becomes
 ``[[notes/contact/<slug>|text as written]]``. Code, existing links and URLs
 are never touched; single-word names and names shared by two contacts are
 never linked; a contact note's own body is left alone. The links land in
-``linked_contacts``. ``--no-link-contacts`` keeps the body verbatim, which is
-what an exact copy needs.
+``linked_contacts``. ``--no-link-contacts`` keeps the body and the section
+texts verbatim, which is what an exact copy needs.
 
 ``bim create -t article`` keeps the original outside the vault and writes a
 ``note`` holding only the core facts:
@@ -301,15 +346,16 @@ With ``--json`` a successful create prints one object::
 of ``path_zettelkasten``. Extra keys appear when relevant: ``dry_run`` and
 ``content`` (the rendered note) on a dry run, ``trashed_source`` after an
 inbox file was moved, ``daily_log`` (status and entry of the daily-note log
-line), ``linked_contacts`` (the wikilinks added to the body), ``archive`` (the
-article's archive path), ``warnings`` (a list) when a template hook could not
-do all of its work (for example the ``path_projects`` root is missing), and
-``errors`` (a list) when the note was written but a follow-up step such as
-that move or the daily log failed. On failure the output is
-``{"error": "<message>"}`` and the exit code is 1. An error starting with
-``note saved at`` means the file exists: do not retry the create. The keys and their types
-are stable: later versions only add keys, so consumers must ignore unknown
-ones.
+line), ``linked_contacts`` (the wikilinks added to the section texts and the
+body), ``archive`` (the article's archive path), ``resources`` (the
+project's resources folder path, after a real create), ``warnings`` (a list)
+when a template hook could not do all of its work (for example the
+``path_projects`` root is missing), and ``errors`` (a list) when the note was
+written but a follow-up step such as that move or the daily log failed. On
+failure the output is ``{"error": "<message>"}`` and the exit code is 1. An
+error starting with ``note saved at`` means the file exists: do not retry the
+create. The keys and their types are stable: later versions only add keys, so
+consumers must ignore unknown ones.
 
 ``id`` equals the UTC digits of the note's ``date``, so it does not depend on
 the machine's time zone. A second create in the same UTC second gets seconds
@@ -437,11 +483,19 @@ Options:
 - ``--processed / --no-processed`` — processed flag
 - ``--publish / --no-publish`` — publish flag
 - ``-s, --set TEXT`` — arbitrary ``key=value`` metadata (repeatable)
+- ``--backmatter TEXT`` — set a backmatter field as ``key=value`` and replace its values; repeat a key for several values
+- ``--backmatter-add TEXT`` — add a value to a backmatter field as ``key=value``; a value the field already holds is skipped
+- ``--backmatter-del TEXT`` — remove a backmatter field by key (repeatable)
+
+One call makes one kind of change: ``--backmatter``, ``--backmatter-add``, ``--backmatter-del`` or the frontmatter options.
 
 bim format
 ~~~~~~~~~~
 
-Format a note's metadata and content.
+Print a note with normalised metadata and spacing. Without ``-o`` the file
+does not change. With two or more notes (several paths, or a query that
+matches more than one), ``bim format`` rewrites every note in place and
+ignores ``-o``.
 
 .. code-block:: bash
 
@@ -449,12 +503,13 @@ Format a note's metadata and content.
     bim format ~/bim/notes/my-note.md -d    # show diff
     bim format ~/bim/notes/my-note.md -h    # highlight output
     bim format ~/bim/notes/my-note.md -o formatted.md
+    bim format ~/bim/notes/my-note.md -o ~/bim/notes/my-note.md   # rewrite in place
 
 Options:
 
 - ``-h, --highlight`` — highlight formatted content
 - ``-d, --diff`` — show side-by-side diff if content changed
-- ``-o, --output FILE`` — write to file instead of in-place
+- ``-o, --output FILE`` — write the formatted note to FILE; give the note's own path to rewrite it in place
 
 bim show
 ~~~~~~~~
@@ -469,6 +524,11 @@ bim archive
 ~~~~~~~~~~~
 
 Mark zettel(s) as processed and move to archive directory.
+
+Archive and undo skip a note if its destination already exists. If source
+removal fails, the command removes the copy it made. If rollback also fails,
+the warning gives the affected path. The destination filesystem must support
+hard links. The batch continues after a warning.
 
 .. code-block:: bash
 

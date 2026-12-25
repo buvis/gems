@@ -80,6 +80,22 @@ class TestCommandFormatNote:
         assert result.metadata["written_to"] == str(output_path)
         assert output_path.read_text(encoding="utf-8") == "formatted content"
 
+    def test_output_to_same_path_rewrites_note_in_place(
+        self,
+        zettel_file: Path,
+        format_note_dependencies,
+    ) -> None:
+        cmd = CommandFormatNote(
+            params=FormatNoteParams(paths=[zettel_file], path_output=zettel_file),
+            repo=format_note_dependencies["repo"],
+            formatter=format_note_dependencies["formatter"],
+        )
+        result = cmd.execute()
+
+        assert result.success is True
+        assert result.metadata["written_to"] == str(zettel_file)
+        assert zettel_file.read_text(encoding="utf-8") == "formatted content"
+
     def test_batch_formats_all(
         self,
         tmp_path: Path,
@@ -101,6 +117,31 @@ class TestCommandFormatNote:
         assert result.metadata["formatted_count"] == 2
         assert a.read_text(encoding="utf-8") == "formatted content"
         assert b.read_text(encoding="utf-8") == "formatted content"
+
+    def test_batch_ignores_output_path(
+        self,
+        tmp_path: Path,
+        minimal_zettel: str,
+        format_note_dependencies,
+    ) -> None:
+        a = tmp_path / "a.md"
+        b = tmp_path / "b.md"
+        out = tmp_path / "out.md"
+        a.write_text(minimal_zettel, encoding="utf-8")
+        b.write_text(minimal_zettel, encoding="utf-8")
+
+        cmd = CommandFormatNote(
+            params=FormatNoteParams(paths=[a, b], path_output=out),
+            repo=format_note_dependencies["repo"],
+            formatter=format_note_dependencies["formatter"],
+        )
+        result = cmd.execute()
+        assert result.success is True
+        assert result.metadata["formatted_count"] == 2
+        assert a.read_text(encoding="utf-8") == "formatted content"
+        assert b.read_text(encoding="utf-8") == "formatted content"
+        assert not out.exists()
+        assert "written_to" not in result.metadata
 
     def test_batch_skips_missing(
         self,
@@ -428,7 +469,6 @@ class TestCommandFormatNoteDateRange:
         assert excinfo.value is probe
         assert [p.read_bytes() for p in paths] == before
 
-    # Unreadable loads now warn and skip; save failures still propagate.
     @pytest.mark.parametrize("message", ["bad yaml", "Failed to parse metadata: bad id"])
     def test_date_range_guard_skips_note_whose_load_raises_value_error_with_a_warning(
         self, tmp_path: Path, minimal_zettel: str, mocker: MockerFixture, message: str

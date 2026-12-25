@@ -198,7 +198,6 @@ class TestShowNoteDateRange:
 
         assert raised.value is exc
 
-    # Unreadable loads now warn and skip; save failures still propagate.
     @pytest.mark.parametrize("message", ["broken front matter", "Failed to parse metadata: bad id"])
     def test_show_load_value_error_is_skipped_with_a_warning(
         self, tmp_path: Path, minimal_zettel: str, message: str

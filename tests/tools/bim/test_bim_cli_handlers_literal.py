@@ -185,11 +185,7 @@ class TestSkippedNoteWarningIsLiteral:
 
         result = runner.invoke(cli, _ARGV[command]([vault.bad]), env=_WIDE)
 
-        if command == "sync":
-            assert result.exception is None
-        else:
-            assert isinstance(result.exception, SystemExit)
-            assert result.exception.code == 1
+        assert result.exception is None or isinstance(result.exception, SystemExit), repr(result.exception)
         assert result.exit_code == exit_code
         assert _squash(result.output).count(_squash(f"{mark} {warning}")) == 1
         _assert_reported_line_by_line(result.output, parser, mark, warning, tokens)

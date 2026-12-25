@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 import click
 from buvis.pybase.adapters import console
 from buvis.pybase.configuration import apply_generated_options, get_settings
+from rich.markup import escape
 
 from bim.params.archive_note import ArchiveNoteParams
 from bim.params.delete_note import DeleteNoteParams
@@ -86,7 +87,19 @@ def import_note(
 @click.option("--title", default=None, help="Zettel title")
 @click.option("--tags", default=None, help="Comma-separated tags")
 @click.option("-a", "--answer", multiple=True, help="Template question answer as key=value")
+@click.option(
+    "--backmatter",
+    "backmatter",
+    multiple=True,
+    help="Backmatter field as key=value, written as '- key:: value'; repeat a key for several values",
+)
 @click.option("--body-file", default=None, help="Markdown file with the note body, or - for stdin")
+@click.option(
+    "--section",
+    "section",
+    multiple=True,
+    help="Replace a template section's text with a file, as NAME=FILE; NAME is the heading without # (repeatable)",
+)
 @click.option(
     "--source", default=None, help="Inbox Markdown file to convert; moved to .trash/ after the note is written"
 )
@@ -109,7 +122,7 @@ def import_note(
     is_flag=True,
     flag_value=False,
     default=True,
-    help="Keep the body verbatim: do not wikilink known contacts",
+    help="Keep the body and section texts verbatim: do not wikilink known contacts",
 )
 @click.option("-l", "--list", "list_templates", is_flag=True, default=False, help="List available templates")
 @click.pass_context
@@ -120,7 +133,9 @@ def create_note(
     title: str | None,
     tags: str | None,
     answer: tuple[str, ...],
+    backmatter: tuple[str, ...],
     body_file: str | None,
+    section: tuple[str, ...],
     source: str | None,
     summary_file: str | None,
     dry_run: bool,
@@ -141,18 +156,60 @@ def create_note(
     settings = get_settings(ctx, BimSettings)
     from bim.params.create_note import CreateNoteParams
 
-    extra_answers = dict(a.split("=", 1) for a in answer if "=" in a)
+    pairs = _split_create_pairs(ctx, answer, backmatter, section, as_json=as_json)
+    if pairs is None:
+        return
+    extra_answers, backmatter_pairs, sections = pairs
     params = CreateNoteParams(
         zettel_type=zettel_type,
         title=title,
         tags=tags,
         extra_answers=extra_answers,
+        backmatter=backmatter_pairs or None,
+        sections=sections or None,
         source=Path(source) if source is not None else None,
         dry_run=dry_run,
         daily_log=daily_log,
         link_contacts=link_contacts,
     )
     _dispatch_create(settings, ctx, params, body_file, summary_file, as_json=as_json)
+
+
+def _split_create_pairs(
+    ctx: click.Context,
+    answer: tuple[str, ...],
+    backmatter: tuple[str, ...],
+    section: tuple[str, ...],
+    *,
+    as_json: bool,
+) -> tuple[dict[str, str], dict[str, str | list[str]], dict[str, str]] | None:
+    try:
+        return _parse_create_options(answer, backmatter, section)
+    except (ValueError, OSError, UnicodeError) as exc:
+        if as_json:
+            _fail_json(ctx, str(exc))
+        else:
+            console.panic(str(exc))
+        return None
+
+
+def _parse_create_options(
+    answer: tuple[str, ...], backmatter: tuple[str, ...], section: tuple[str, ...]
+) -> tuple[dict[str, str], dict[str, str | list[str]], dict[str, str]]:
+    """Parse the repeated key=value options and read each --section file."""
+    from bim.shared.edit_helpers import collect_pairs, split_pairs
+
+    sections = {name: _read_section_file(file) for name, file in split_pairs(section, "--section").items()}
+    return split_pairs(answer, "--answer"), collect_pairs(backmatter, "--backmatter"), sections
+
+
+def _read_section_file(file: str) -> str:
+    """Read one --section file as UTF-8; a bad home or encoding names the file."""
+    try:
+        return Path(file).expanduser().read_text(encoding="utf-8")
+    except (RuntimeError, UnicodeError) as exc:
+        msg = f"cannot read --section file {file}: {exc}"
+        raise ValueError(msg) from exc
 
 
 def _dispatch_create(
@@ -183,6 +240,8 @@ def _dispatch_create(
             summary_file is not None,
             not params.daily_log,
             not params.link_contacts,
+            bool(params.backmatter),
+            bool(params.sections),
             params.zettel_type and params.title,
         )
     ):
@@ -198,7 +257,28 @@ def _dispatch_create(
             as_json=as_json,
         )
         return
+    if not _check_interactive_answers(params):
+        return
     _create_note_interactive(path_zettelkasten, path_projects, path_daily, path_articles, params)
+
+
+def _check_interactive_answers(params: CreateNoteParams) -> bool:
+    if not params.extra_answers or not params.zettel_type:
+        return True
+    from bim.dependencies import get_templates
+
+    template = get_templates().get(params.zettel_type)
+    if template is None:
+        return True
+    declared = {question.key for question in template.questions()}
+    for key in params.extra_answers:
+        if key not in declared:
+            console.panic(
+                f"template '{params.zettel_type}' has no question '{key}'; "
+                f"use --backmatter {key}=... for a backmatter link"
+            )
+            return False
+    return True
 
 
 def _create_note_interactive(
@@ -298,7 +378,9 @@ def _render_create_result(ctx: click.Context, result: Any, *, as_json: bool) -> 
         else:
             console.success(r.output or "Created")
 
-    console.report_result(result, on_success=report_success, failure_msg="Create failed", exit_on_failure=True)
+    console.report_result(
+        result, on_success=report_success, failure_msg="Create failed", literal=True, exit_on_failure=True
+    )
 
 
 @click.command("edit", help="Edit zettel metadata")
@@ -307,6 +389,19 @@ def _render_create_result(ctx: click.Context, result: Any, *, as_json: bool) -> 
 @click.option("-q", "--query", "query_string", default=None, help="Inline YAML query string")
 @apply_generated_options(EditNoteParams)
 @click.option("-s", "--set", "extra_sets", multiple=True, help="Arbitrary key=value metadata")
+@click.option(
+    "--backmatter",
+    "backmatter",
+    multiple=True,
+    help="Set a backmatter field as key=value; repeat a key for several values",
+)
+@click.option(
+    "--backmatter-add",
+    "backmatter_add",
+    multiple=True,
+    help="Add a value to a backmatter field as key=value; a value already there is skipped (repeatable)",
+)
+@click.option("--backmatter-del", "backmatter_del", multiple=True, help="Delete a backmatter field by key (repeatable)")
 @click.pass_context
 def edit_note(
     ctx: click.Context,
@@ -315,46 +410,77 @@ def edit_note(
     query_file: str | None,
     query_string: str | None,
     extra_sets: tuple[str, ...],
+    *,
+    backmatter: tuple[str, ...],
+    backmatter_add: tuple[str, ...],
+    backmatter_del: tuple[str, ...],
     **kwargs: Any,
 ) -> None:
-    from bim.shared.edit_helpers import build_edit_changes
-
-    changes = build_edit_changes(kwargs, extra_sets)
+    parsed = _parse_edit_changes(kwargs, extra_sets, backmatter, backmatter_add, backmatter_del)
+    if parsed is None:
+        return
+    changes, edits = parsed
 
     resolved = resolve_paths(ctx, paths, query_file, query_string)
     if resolved is None:
         return
 
-    if not changes:
-        if len(resolved) > 1:
-            console.failure("TUI edit requires a single path")
-            ctx.exit(1)
-            return
-        path = resolved[0]
-        if not path.is_file():
-            console.failure(f"{path} doesn't exist")
-            ctx.exit(1)
-            return
-        from bim.tui.edit_note import EditNoteApp
-
-        try:
-            app = EditNoteApp(path=path)
-        except (OSError, ValueError) as exc:
-            from rich.markup import escape
-
-            console.failure(escape(f"{path.name}: {exc}"))
-            ctx.exit(1)
-            return
-        app.run()
+    if not changes and not edits:
+        _run_edit_tui(ctx, resolved)
         return
 
     from bim.commands.edit_note.edit_note import CommandEditNote
     from bim.dependencies import get_repo
 
-    params = EditNoteParams(paths=resolved, changes=changes, **kwargs)
+    target, entries = edits[0] if edits else ("metadata", changes)
+    params = EditNoteParams(paths=resolved, changes=entries, target=target, **kwargs)
     cmd = CommandEditNote(params=params, repo=get_repo())
     result = cmd.execute()
     console.report_result(result, failure_msg="Edit failed", literal=True, exit_on_failure=True)
+
+
+def _run_edit_tui(ctx: click.Context, resolved: list[Path]) -> None:
+    if len(resolved) > 1:
+        console.failure("TUI edit requires a single path")
+        ctx.exit(1)
+        return
+    path = resolved[0]
+    if not path.is_file():
+        console.failure(f"{path} doesn't exist")
+        ctx.exit(1)
+        return
+    from bim.tui.edit_note import EditNoteApp
+
+    try:
+        app = EditNoteApp(path=path)
+    except (OSError, ValueError) as exc:  # unreadable file, e.g. not UTF-8
+        console.failure(escape(f"{path.name}: {exc}"))
+        ctx.exit(1)
+        return
+    app.run()
+
+
+def _parse_edit_changes(
+    kwargs: dict[str, Any],
+    extra_sets: tuple[str, ...],
+    backmatter: tuple[str, ...],
+    backmatter_add: tuple[str, ...],
+    backmatter_del: tuple[str, ...],
+) -> tuple[dict[str, Any], list[tuple[str, dict[str, Any]]]] | None:
+    from bim.shared.edit_helpers import build_backmatter_edits, build_edit_changes
+
+    try:
+        changes = build_edit_changes(kwargs, extra_sets)
+        edits = build_backmatter_edits(backmatter, backmatter_add, backmatter_del)
+    except ValueError as exc:
+        console.panic(str(exc))
+        return None
+    if len(edits) + bool(changes) > 1:
+        console.panic(
+            "use one kind of change per call: --backmatter, --backmatter-add, --backmatter-del or the frontmatter flags"
+        )
+        return None
+    return changes, edits
 
 
 @click.command("archive", help="Archive zettel(s): set processed + move to archive dir")

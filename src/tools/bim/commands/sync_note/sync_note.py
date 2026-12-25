@@ -80,12 +80,10 @@ class CommandSyncNote:
         if not path.is_file():
             return [], [f"{path} doesn't exist"], 0
 
-        reader = ReadZettelUseCase(self.repo)
         try:
-            note = reader.execute(str(path))
-        except (OSError, ValueError) as exc:
+            note = ReadZettelUseCase(self.repo).execute(str(path))
+        except (OSError, ValueError) as exc:  # unreadable file or front matter, e.g. not UTF-8
             return [], [f"{path.name}: {exc}"], 0
-
         return self._sync_note(path, note, target)
 
     def _sync_note(
