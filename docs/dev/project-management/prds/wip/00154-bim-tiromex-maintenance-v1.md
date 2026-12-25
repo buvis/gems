@@ -1,6 +1,7 @@
 ---
 design: run
 default_model: opus
+rework_cap: 4
 model_tier_rationale: concurrency and equivalence obligations in maintenance, pruning and scheduling
 eligibility: test -f docs/dev/project-management/prds/done/00153-bim-tiromex-ingest-v1.md
 ---
