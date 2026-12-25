@@ -21,12 +21,12 @@ def resolve_output_path(
         console.failure(f"{path_output} already exists")
         console.nl()
         try:
-            existing = path_output.read_text(encoding="utf-8")
-        except (OSError, UnicodeError) as exc:  # unreadable file, e.g. not UTF-8
+            content = path_output.read_text(encoding="utf-8")
+        except (OSError, ValueError) as exc:
             console.failure(escape(f"{path_output.name}: {exc}"))
             console.panic(escape(f"Can't import {path_note}"))
             return path_output
-        console.print(existing, mode="raw")
+        console.print(content, mode="raw")
         console.nl()
         overwrite_file = console.confirm("Overwrite file?")
 
@@ -66,15 +66,13 @@ def interactive_import(path_note: Path, path_zettelkasten: Path, global_settings
     try:
         original_content = path_note.read_text(encoding="utf-8")
         note = _load_note_for_import(path_note)
-    except (OSError, ValueError) as exc:  # unreadable file, e.g. not UTF-8
+    except (OSError, ValueError) as exc:
         console.failure(escape(f"{path_note.name}: {exc}"))
         return
 
-    if note.id is None:
-        console.failure(f"Note at {path_note} has no ID, skipping")
+    path_output = _resolve_import_destination(path_note, path_zettelkasten, note)
+    if path_output is None:
         return
-
-    path_output = path_zettelkasten / f"{note.id}.md"
     try:
         formatted_content = PrintZettelUseCase(get_formatter()).execute(note.get_data())
     except ValueError as exc:
@@ -85,7 +83,10 @@ def interactive_import(path_note: Path, path_zettelkasten: Path, global_settings
     if not _confirm_import(original_content, formatted_content):
         return
 
+    requested_output = path_output
     path_output = resolve_output_path(note, path_output, path_note, path_zettelkasten)
+    if path_output != requested_output:  # a new id was accepted
+        formatted_content = PrintZettelUseCase(get_formatter()).execute(note.get_data())
 
     if not note.tags and global_settings.ollama_model:
         formatted = _suggest_tags(note, markdown_content, global_settings.ollama_model, global_settings.ollama_url)
@@ -100,6 +101,27 @@ def interactive_import(path_note: Path, path_zettelkasten: Path, global_settings
     if remove_file:
         path_note.unlink()
         console.success(f"{path_note} was removed")
+
+
+def _resolve_import_destination(path_note: Path, path_zettelkasten: Path, note: Any) -> Path | None:
+    if note.id is None:
+        console.failure(f"Note at {path_note} has no ID, skipping")
+        return None
+    path_output = path_zettelkasten / f"{note.id}.md"
+    try:
+        same_path = path_note.resolve() == path_output.resolve()
+        if not same_path:
+            try:
+                same_path = path_note.samefile(path_output)
+            except FileNotFoundError:
+                pass
+    except (OSError, RuntimeError) as exc:
+        console.warning(escape(f"{path_note.name}: {exc}"))
+        return None
+    if same_path:
+        console.warning(escape(f"{path_note.name} is already at its import destination and is left unchanged"))
+        return None
+    return path_output
 
 
 def _load_note_for_import(path_note: Path) -> Any:

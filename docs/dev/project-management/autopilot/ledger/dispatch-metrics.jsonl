@@ -2721,3 +2721,67 @@
 {"kind":"handoff","site":"build","edge":"leave","at":1798011590,"phase":"done","prd":"00273-bim-rust-parser-error-parity-and-pins-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798011656,"phase":"done","prd":"00273-bim-rust-parser-error-parity-and-pins-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798011701,"phase":"build","prd":"00273-bim-rust-parser-error-parity-and-pins-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797807581,"phase":"build","prd":"00210-archive-deletes-already-archived-note-v2.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797807582,"phase":"build","prd":"00210-archive-deletes-already-archived-note-v2.md"}
+{"id":"0253bf2d","kind":"tess","task":"1","queued_at":1797807667,"prompt_bytes":17861}
+{"id":"3e47bbef","kind":"ivan","task":"1","queued_at":1797807761,"prompt_bytes":39195}
+{"id":"0253bf2d","ended_at":1797807776,"elapsed_s":109,"outcome":"ok","detail":"Tess gpt-6.1-sol medium; quality gates clean; red 24 failed 58 passed"}
+{"id":"3e47bbef","ended_at":1797974033,"elapsed_s":166272,"outcome":"ok","detail":null}
+{"id":"319385a4","kind":"pat","task":"1","queued_at":1797974054,"prompt_bytes":15719}
+{"id":"319385a4","ended_at":1797974463,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"kind":"handoff","site":"build","edge":"leave","at":1797974463,"phase":"review","prd":"00210-archive-deletes-already-archived-note-v2.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797974712,"phase":"build","prd":"00210-archive-deletes-already-archived-note-v2.md"}
+{"id":"f7759c72","kind":"bob","task":"review-00210v2c1","queued_at":1797975163,"prompt_bytes":13462}
+{"id":"f7759c72","ended_at":1797975358,"elapsed_s":195,"outcome":"ok","detail":null}
+{"id":"f7759c72","ended_at":1797975441,"elapsed_s":278,"outcome":"ok","detail":null}
+{"id":"b5ade19d","kind":"tess","task":"2","queued_at":1797975467,"prompt_bytes":18053}
+{"id":"b5ade19d","ended_at":1797975525,"elapsed_s":58,"outcome":"ok","detail":null}
+{"id":"fbb75141","kind":"ivan","task":"2","queued_at":1797975549,"prompt_bytes":31482}
+{"id":"fbb75141","ended_at":1797975631,"elapsed_s":82,"outcome":"ok","detail":null}
+{"id":"19a55b1f","kind":"pat","task":"2","queued_at":1797975646,"prompt_bytes":14683}
+{"id":"19a55b1f","ended_at":1797975710,"elapsed_s":64,"outcome":"ok","detail":null}
+{"id":"152caf20","kind":"pat","task":"4","queued_at":1798011591,"prompt_bytes":4945}
+{"id":"152caf20","ended_at":1798011671,"elapsed_s":80,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798011856,"phase":"review","prd":"00210-archive-deletes-already-archived-note-v2.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798121892,"phase":"review","prd":"00210-archive-deletes-already-archived-note-v2.md"}
+{"id":"36f2dec7","kind":"bob","task":"review-00210v2c2","queued_at":1798122260,"prompt_bytes":25292}
+{"id":"59f84d8f","kind":"carl","task":"review-00210v2c2","queued_at":1798122260,"prompt_bytes":18335}
+{"id":"60b8f44f","kind":"carl","task":"review-00210v2c2","queued_at":1798122301,"detail":"retry of 59f84d8f"}
+{"id":"59f84d8f","ended_at":1798122310,"elapsed_s":50,"outcome":"error","detail":"retry: exit 1"}
+{"id":"60b8f44f","ended_at":1798122311,"elapsed_s":10,"outcome":"error","detail":"exit 1"}
+{"id":"36f2dec7","ended_at":1798122439,"elapsed_s":179,"outcome":"ok","detail":null}
+{"id":"36f2dec7","ended_at":1798152639,"elapsed_s":30379,"outcome":"ok","detail":null}
+{"id":"59f84d8f","ended_at":1798152639,"elapsed_s":30379,"outcome":"error","detail":null}
+{"id":"ae995f52","kind":"tess","task":"5","queued_at":1798152675,"prompt_bytes":23362}
+{"id":"c6dac31b","kind":"ivan","task":"5","queued_at":1798152795,"prompt_bytes":25423}
+{"id":"759c215e","kind":"pat","task":"5","queued_at":1798152948,"prompt_bytes":23282}
+{"id":"759c215e","ended_at":1798153324,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"ae995f52","ended_at":1798153324,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"id":"c6dac31b","ended_at":1798153324,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"kind":"handoff","site":"review","edge":"leave","at":1798153324,"phase":"review","prd":"00210-archive-deletes-already-archived-note-v2.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798154710,"phase":"build","prd":"00210-archive-deletes-already-archived-note-v2.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798154719,"phase":"review","prd":"00210-archive-deletes-already-archived-note-v2.md"}
+{"id":"3dd1eb0d","kind":"bob","task":"review-00210v2c3","queued_at":1798154772,"prompt_bytes":19121}
+{"id":"0b1f74a4","kind":"carl","task":"review-00210v2c3","queued_at":1798154772,"prompt_bytes":12528}
+{"id":"1941926c","kind":"carl","task":"review-00210v2c3","queued_at":1798154804,"detail":"retry of 0b1f74a4"}
+{"id":"0b1f74a4","ended_at":1798154812,"elapsed_s":40,"outcome":"error","detail":"exit 1"}
+{"id":"1941926c","ended_at":1798154813,"elapsed_s":9,"outcome":"error","detail":"retry: exit 1"}
+{"id":"3dd1eb0d","ended_at":1798154877,"elapsed_s":105,"outcome":"ok","detail":null}
+{"id":"3dd1eb0d","ended_at":1798155512,"elapsed_s":740,"outcome":"ok","detail":null}
+{"id":"1941926c","ended_at":1798155512,"elapsed_s":708,"outcome":"error","detail":null}
+{"id":"e4cdc26d","kind":"pat","task":"7","queued_at":1798155646,"prompt_bytes":13794}
+{"id":"e4cdc26d","ended_at":1798155739,"elapsed_s":93,"outcome":"ok","detail":"native pat fallback"}
+{"kind":"handoff","site":"review","edge":"leave","at":1798155926,"phase":"review","prd":"00210-archive-deletes-already-archived-note-v2.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798200328,"phase":"review","prd":"00210-archive-deletes-already-archived-note-v2.md"}
+{"id":"cfbc0f99","kind":"bob","task":"review-00210-c4","queued_at":1798200624,"prompt_bytes":20918}
+{"id":"ce3a4338","kind":"carl","task":"review-00210-c4","queued_at":1798200624,"prompt_bytes":14266}
+{"id":"4ac6f84c","kind":"carl","task":"review-00210-c4","queued_at":1798200657,"detail":"retry of ce3a4338"}
+{"id":"ce3a4338","ended_at":1798200666,"elapsed_s":42,"outcome":"error","detail":"exit 1"}
+{"id":"4ac6f84c","ended_at":1798200667,"elapsed_s":10,"outcome":"error","detail":"retry: exit 1"}
+{"id":"cfbc0f99","ended_at":1798200714,"elapsed_s":90,"outcome":"ok","detail":null}
+{"id":"cfbc0f99","ended_at":1798209178,"elapsed_s":8554,"outcome":"ok","detail":null}
+{"id":"ce3a4338","ended_at":1798209178,"elapsed_s":8554,"outcome":"error","detail":null}
+{"id":"0dfc2173","kind":"pat","task":"8","queued_at":1798209252,"prompt_bytes":6191}
+{"id":"0dfc2173","ended_at":1798209337,"elapsed_s":85,"outcome":"ok","detail":"native-pat"}
+{"kind":"handoff","site":"review","edge":"leave","at":1798209471,"phase":"done","prd":"00210-archive-deletes-already-archived-note-v2.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798209472,"phase":"done","prd":"00210-archive-deletes-already-archived-note-v2.md"}

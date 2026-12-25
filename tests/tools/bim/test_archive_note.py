@@ -77,13 +77,84 @@ def repo_mocks() -> tuple[MagicMock, MagicMock, MagicMock]:
 
 
 class TestCommandArchiveNote:
+    @pytest.mark.parametrize("name", ["first.md", "second.md"])
+    def test_refuses_to_archive_a_note_already_in_the_archive(self, tmp_path: Path, name: str) -> None:
+        archive = tmp_path / "archive"
+        archive.mkdir()
+        note = archive / name
+        note.write_text("keep this note", encoding="utf-8")
+        repo = MagicMock()
+
+        result = CommandArchiveNote(
+            params=ArchiveNoteParams(paths=[note]), path_archive=archive, path_zettelkasten=tmp_path, repo=repo
+        ).execute()
+
+        assert result.success is False
+        assert result.error == f"{note} is already in the archive"
+        repo.find_by_location.assert_not_called()
+        assert note.read_text(encoding="utf-8") == "keep this note"
+
+    @pytest.mark.parametrize("name", ["first.md", "second.md"])
+    def test_refuses_to_unarchive_a_note_already_in_the_zettelkasten(self, tmp_path: Path, name: str) -> None:
+        note = tmp_path / name
+        note.write_text("keep this note", encoding="utf-8")
+        repo = MagicMock()
+
+        result = CommandArchiveNote(
+            params=ArchiveNoteParams(paths=[note], undo=True),
+            path_archive=tmp_path / "archive",
+            path_zettelkasten=tmp_path,
+            repo=repo,
+        ).execute()
+
+        assert result.success is False
+        assert result.error == f"{note} is already in the zettelkasten"
+        repo.find_by_location.assert_not_called()
+        assert note.read_text(encoding="utf-8") == "keep this note"
+
+    @pytest.mark.parametrize("undo", [False, True])
+    def test_already_archived_note_beside_a_real_one_is_a_warning(
+        self, tmp_path: Path, minimal_zettel: str, undo: bool
+    ) -> None:
+        archive = tmp_path / "archive"
+        archive.mkdir()
+        source, target = (archive, tmp_path) if undo else (tmp_path, archive)
+        refused = target / "first.md"
+        valid = source / "second.md"
+        refused.write_text(minimal_zettel, encoding="utf-8")
+        valid.write_text(
+            minimal_zettel.replace("Original Title", "Another title").replace("processed: false", "processed: true"),
+            encoding="utf-8",
+        )
+        original = refused.read_bytes()
+
+        result = CommandArchiveNote(
+            params=ArchiveNoteParams(paths=[refused, valid], undo=undo),
+            path_archive=archive,
+            path_zettelkasten=tmp_path,
+            repo=MarkdownZettelRepository(),
+        ).execute()
+
+        direction = "zettelkasten" if undo else "archive"
+        assert result.success is True
+        assert result.metadata["count"] == 1
+        assert result.warnings == [f"{refused} is already in the {direction}"]
+        assert refused.read_bytes() == original
+        assert not valid.exists()
+        metadata = MarkdownZettelRepository().find_by_location(str(target / valid.name)).get_data().metadata
+        assert metadata["title"] == "Another title"
+        assert metadata["processed"] is not undo
+
+    @pytest.mark.parametrize("note_type", ["note", "project"])
     def test_archives_note(
         self,
         zettel_file: Path,
         tmp_path: Path,
         repo_mocks: tuple[MagicMock, MagicMock, MagicMock],
+        note_type: str,
     ) -> None:
         repo, _zettel, data = repo_mocks
+        data.metadata = {"type": note_type}
         data.file_path = str(zettel_file)
         archive_dir = tmp_path / "archive"
         cmd = CommandArchiveNote(
@@ -97,6 +168,27 @@ class TestCommandArchiveNote:
         assert result.metadata["count"] == 1
         assert "Archived" in (result.output or "")
         assert data.metadata["processed"] is True
+        if note_type == "project":
+            assert data.metadata["completed"] is True
+
+    def test_archives_two_notes_and_reports_both_in_order(self, tmp_path: Path, minimal_zettel: str) -> None:
+        notes = [tmp_path / "a.md", tmp_path / "b.md"]
+        for note in notes:
+            note.write_text(minimal_zettel, encoding="utf-8")
+
+        result = _archive(tmp_path, notes)
+
+        assert result.success is True
+        assert result.metadata["count"] == 2
+        assert result.output == "Archived a.md\nArchived b.md"
+        assert result.warnings == []
+        assert _archived(tmp_path) == ["a.md", "b.md"]
+        for note in notes:
+            assert not note.exists()
+            saved = MarkdownZettelRepository().find_by_location(str(tmp_path / "archive" / note.name)).get_data()
+            metadata = saved.metadata
+            assert metadata["title"] == "Original Title"
+            assert metadata["processed"] is True
 
     def test_unarchives_project(
         self,
@@ -281,6 +373,7 @@ class TestArchiveNoteDateRange:
         assert not out.exists()
         assert _archived(tmp_path) == sorted([edge.name, out.name])
 
+    # Load ValueError now warns and skips; the batch regression covers that contract.
     @pytest.mark.parametrize(
         "exc",
         [KeyboardInterrupt(), RuntimeError("x")],

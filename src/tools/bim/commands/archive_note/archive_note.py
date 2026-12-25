@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from buvis.pybase.zettel.domain.interfaces.zettel_repository import ZettelRepository
 
 
-class _PublishedCopy(NamedTuple):
+class _FileSnapshot(NamedTuple):
     identity: os.stat_result
     digest: bytes
 
@@ -46,11 +46,20 @@ class CommandArchiveNote:
                 warnings.append(f"{path} doesn't exist")
                 continue
             try:
-                zettel = self.repo.find_by_location(str(path))
-            except (OSError, ValueError) as exc:  # unreadable file or front matter, e.g. not UTF-8
+                if path.resolve() == (destination / path.name).resolve():
+                    direction = "archive" if archive else "zettelkasten"
+                    warnings.append(f"{path} is already in the {direction}")
+                    continue
+            except (OSError, ValueError, RuntimeError) as exc:
                 warnings.append(f"{path.name}: {exc}")
                 continue
-            moved, warning = self._move_note(zettel, destination / path.name, archive)
+            try:
+                original = _FileSnapshot(path.stat(), _digest(path))
+                zettel = self.repo.find_by_location(str(path))
+            except (OSError, ValueError) as exc:
+                warnings.append(f"{path.name}: {exc}")
+                continue
+            moved, warning = self._move_note(zettel, path, original, destination / path.name, archive)
             if warning is not None:
                 warnings.append(f"{path.name}: {warning}")
             if moved:
@@ -67,7 +76,9 @@ class CommandArchiveNote:
             metadata={"count": len(messages)},
         )
 
-    def _move_note(self, zettel: Zettel, dest: Path, archive: bool) -> tuple[bool, str | None]:
+    def _move_note(
+        self, zettel: Zettel, source: Path, original: _FileSnapshot, dest: Path, archive: bool
+    ) -> tuple[bool, str | None]:
         changes: dict[str, object] = {"processed": archive}
         if zettel.get_data().metadata.get("type") == "project":
             changes["completed"] = archive
@@ -82,6 +93,9 @@ class CommandArchiveNote:
                 saved, warning = self._publish_copy(zettel, changes, staged, dest)
                 if saved is not None:
                     try:
+                        # Recheck before unlinking; a later writer still needs external coordination.
+                        if not os.path.samestat(source.stat(), original.identity) or _digest(source) != original.digest:
+                            raise OSError("source changed before removal")
                         DeleteZettelUseCase(self.repo).execute(zettel)
                     except OSError as exc:
                         warning = _rollback_copy(saved, dest, exc)
@@ -93,7 +107,7 @@ class CommandArchiveNote:
 
     def _publish_copy(
         self, zettel: Zettel, changes: dict[str, object], staged: Path, dest: Path
-    ) -> tuple[_PublishedCopy | None, str | None]:
+    ) -> tuple[_FileSnapshot | None, str | None]:
         data = zettel.get_data()
         source = data.file_path
         try:
@@ -106,7 +120,7 @@ class CommandArchiveNote:
 
         # Publish the full note without replacing another move's copy.
         try:
-            saved = _PublishedCopy(staged.stat(), _digest(staged))
+            saved = _FileSnapshot(staged.stat(), _digest(staged))
             os.link(staged, dest)
         except FileExistsError:
             return None, f"destination already exists: {dest}"
@@ -115,7 +129,7 @@ class CommandArchiveNote:
         return saved, None
 
 
-def _rollback_copy(saved: _PublishedCopy, dest: Path, removal_error: OSError) -> str:
+def _rollback_copy(saved: _FileSnapshot, dest: Path, removal_error: OSError) -> str:
     try:
         try:
             current = dest.lstat()
@@ -128,7 +142,7 @@ def _rollback_copy(saved: _PublishedCopy, dest: Path, removal_error: OSError) ->
     return str(removal_error)
 
 
-def _remove_published_copy(saved: _PublishedCopy, dest: Path) -> bool:
+def _remove_published_copy(saved: _FileSnapshot, dest: Path) -> bool:
     recovery_dir = Path(mkdtemp(prefix=".bim-rollback-", dir=dest.parent))
     recovered = recovery_dir / "note.tmp"
     try:
