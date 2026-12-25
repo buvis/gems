@@ -61,13 +61,23 @@ Scope: source links and backmatter only (owner, 2026-12-20). A step or PRD outsi
 26. Open the PR DONE 2026-12-23.
     Wait until 256, 257, 260, 261, 262, 264, 265, 266, 272 and 273 are in `done/`, and steps 11 and 12 are done. PRDs 268, 270, 271 and 274 left the gate on 2026-12-20: they are outside the scope (steps 28 to 31).
     PR description: list the PRDs built here that are outside the scope (00260, 00262, 00264, 00265, 00266; 00257 is borderline). Decided 2026-12-20 (agent, change it if you disagree): they stay in this PR, because they are built and reviewed, and the description says so.
->>> 27. After the PR merges: run 00263 from master
+>>> 27a. Merge PR 374 (waiting for the user)
+    Why: the owner merges. The Pillow audit failure (CVE-2026-137940) is fixed on master by PR 375, merged 2026-12-24.
+    Do: when `gh pr checks 374` shows `test` as passed, merge PR 374 on GitHub.
+    If a macOS job has no runner, `retry-unacquired.yml` reruns it up to attempt 3. After attempt 3, click "Re-run failed jobs" on the run page: the token of the agent cannot do this.
+    Check: `gh pr view 374 --json state` shows MERGED.
+27b. Update the main checkout to the merged master
+    Why: steps 27 to 31 run in `/Users/bob/git/src/github.com/buvis/gems`. On 2026-12-25 it was 11 local commits ahead of origin/master (edits of `next-master.md` and merges) with a clean tree.
+    Do: run `git fetch origin`, then `git merge --no-edit origin/master` there. Do not reset, and do not push the local commits. Then rebuild `_core`: PRDs 00262, 00265 and 00273 changed Rust code.
+    Check: PRDs 00272 and 00273 are in `prds/done/` there, and `uv run pytest -m lib` passes.
+    Order: the merge of PR 374 brings the PRDs and the code that steps 27 to 31 need.
+27. Run PRD 00263 zettel-last-heading-without-newline
     Run `00263-zettel-last-heading-without-newline-v1.md` from master, not on this branch. Owner decision 2026-12-13: the parser bug is older than the branch, so it does not gate the PR.
-28. After the PR merges: run 268 from master (--body-file and --summary-file errors name the file)
-    Outside the scope (source links and backmatter only, owner 2026-12-20), so it left the PR gate. From the 00262 review R3. Run by name from master: `/autopilot:run-autopilot 00268-bim-body-summary-file-errors-name-file-v1.md`. The `_read_section_file` helper from 00262 is in `src/tools/bim/note_write_cli.py`.
-29. After the PR merges: run 270 from master (guard gaps: migrate-layout and is_file errors)
+28. Run PRD 00268 bim-body-summary-file-errors-name-file
+    `--body-file` and `--summary-file` errors name the file. Outside the scope (source links and backmatter only, owner 2026-12-20), so it left the PR gate. From the 00262 review R3. Run by name from master: `/autopilot:run-autopilot 00268-bim-body-summary-file-errors-name-file-v1.md`. The `_read_section_file` helper from 00262 is in `src/tools/bim/note_write_cli.py`.
+29. Run PRD 00270 bim-unreadable-note-guard-gaps
     Outside the scope, left the PR gate 2026-12-20. Fixes the `UnicodeError` in migrate-layout and the `PermissionError` from `is_file`. Run by name from master: `/autopilot:run-autopilot 00270-bim-unreadable-note-guard-gaps-v1.md`.
-30. After the PR merges: run 271 from master (import --force keeps an input skipped as unreadable)
-    Outside the scope, left the PR gate 2026-12-20. Owns hold stub 00267, removed 2026-12-20. Run it after 270 (step 29), because both touch the bim batch commands. Run by name from master: `/autopilot:run-autopilot 00271-bim-import-force-keeps-skipped-input-v1.md`.
-31. After the PR merges: run 274 from master (scanner cache counting, CACHE_VERSION 7)
-    Outside the scope, left the PR gate 2026-12-20. The 00265 review follow-ups. Run it after 273 (step 24), because both rebuild `_core` and edit Rust. Run by name from master: `/autopilot:run-autopilot 00274-bim-scanner-cache-refresh-counts-unparseable-v1.md`.
+30. Run PRD 00271 bim-import-force-keeps-skipped-input
+    `bim import --force` keeps an input skipped as unreadable. Outside the scope, left the PR gate 2026-12-20. Owns hold stub 00267, removed 2026-12-20. Run it after 270 (step 29), because both touch the bim batch commands. Run by name from master: `/autopilot:run-autopilot 00271-bim-import-force-keeps-skipped-input-v1.md`.
+31. Run PRD 00274 bim-scanner-cache-refresh-counts-unparseable
+    Scanner cache counting and CACHE_VERSION 7. Outside the scope, left the PR gate 2026-12-20. The 00265 review follow-ups. Run it after 273 (step 24), because both rebuild `_core` and edit Rust. Run by name from master: `/autopilot:run-autopilot 00274-bim-scanner-cache-refresh-counts-unparseable-v1.md`.
