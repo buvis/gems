@@ -42,3 +42,19 @@ def test_last_heading_without_newline_parses_alike_in_python_and_rust(tmp_path: 
     assert [heading for heading, _ in rust_empty_last] == ["# P", "## Solution"]
     assert rust_empty_last[0][1].strip() == "Body."
     assert rust_empty_last[1][1] == ""
+
+
+def test_text_before_last_line_heading_and_mid_line_hash_parse_alike(tmp_path: Path):
+    intro = "---\ntitle: P\n---\n\nIntro text.\n\n## Solution\n\n---\n\n- us:: A\n"
+    mid_line = "---\ntitle: P\n---\n\n# P\n\nWritten in C# and Go.\n\n---\n\n- us:: A\n"
+
+    py_intro, rust_intro = _sections_from_both(tmp_path / "intro.md", intro)
+    py_mid_line, rust_mid_line = _sections_from_both(tmp_path / "mid-line.md", mid_line)
+
+    assert py_intro == rust_intro
+    # The consistency step gives the headingless first section the note's title.
+    assert [heading for heading, _ in rust_intro] == ["# P", "## Solution"]
+    assert rust_intro[0][1].strip() == "Intro text."
+    assert py_mid_line == rust_mid_line
+    assert [heading for heading, _ in rust_mid_line] == ["# P"]
+    assert rust_mid_line[0][1].strip() == "Written in C# and Go."

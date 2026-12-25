@@ -171,6 +171,22 @@ class TestSplitContentIntoSections:
         assert split_content_into_sections("### Only") == [("### Only", "")]
         assert split_content_into_sections("# Title\nbody\n##Solution") == [("# Title", "body\n##Solution")]
 
+    def test_text_before_only_last_line_heading_is_kept(self):
+        assert split_content_into_sections("Intro text.\n\n## Solution") == [
+            ("", "Intro text.\n\n"),
+            ("## Solution", ""),
+        ]
+        assert split_content_into_sections("\n## Solution") == [("## Solution", "")]
+
+    def test_mid_line_hash_on_last_line_is_body_text(self):
+        assert split_content_into_sections("I like C# very much") == [("", "I like C# very much")]
+        assert split_content_into_sections("# P\n\nI like C# very much") == [("# P", "\nI like C# very much")]
+
+    def test_note_with_mid_line_hash_on_last_line_round_trips(self):
+        note = "---\ntitle: P\n---\n\n# P\n\nWritten in C# and Go.\n\n---\n\n- us:: A\n"
+
+        assert MarkdownZettelFormatter.format(MarkdownZettelFileParser.parse(note)) == note
+
 
 class TestLastHeadingRoundTrip:
     def test_title_only_note_with_backmatter_round_trips(self):

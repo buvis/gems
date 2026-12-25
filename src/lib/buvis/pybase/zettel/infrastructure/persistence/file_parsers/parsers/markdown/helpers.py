@@ -63,7 +63,9 @@ METADATA_SECTION_REGEX = r"---\n(.*?)\n---"
 REFERENCE_SEPARATOR = "\n---\n"
 REFERENCE_LIST_RE = re.compile(r"\n---\n(?:---\n)?(?:[ \t]*(?:#.*)?\n)*[ \t]*- +[^\s:]+[ \t]*:(?:[: \t\n]|$)")
 SECTION_RE = re.compile(r"\n\n#{1,6} [^\n]+(?:\n\n|\n?\Z)")
-HEADING_REGEX = r"(#{1,6} .+?)(?:\n|\Z)"
+HEADING_REGEX = r"(#{1,6} .+?)\n"
+# A heading with no newline after it counts only at the start of a line.
+LAST_HEADING_RE = re.compile(r"^#{1,6} .+\Z", re.MULTILINE)
 # The shared date-text rule (PRD 00229); Rust `DATE_TEXT_RE` holds the same body. Use with fullmatch only.
 DATE_TEXT_REGEX = re.compile(
     r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T"
@@ -219,9 +221,15 @@ def normalize_dict_keys(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def split_content_into_sections(content: str) -> list[tuple[str, str]]:
-    sections = re.split(HEADING_REGEX, content)[1:]  # Skip the first empty element
+    last = LAST_HEADING_RE.search(content)
+    head = content[: last.start()] if last else content
+    parts = re.split(HEADING_REGEX, head)
+    # parts[0] is the text before the first heading (skip)
+    sections = [(parts[i], parts[i + 1]) for i in range(1, len(parts), 2)]
 
-    if not sections:
-        return [("", content)]
+    if last:
+        if not sections and head.strip():
+            sections.append(("", head))
+        sections.append((last.group(), ""))
 
-    return [(sections[i], sections[i + 1]) for i in range(0, len(sections), 2)]
+    return sections or [("", content)]
