@@ -580,7 +580,8 @@ class TestOpenDescriptorAcrossTheRename:
         holders = _holders(paths.folder, _original(name) + extra)
         assert holders, "the write through the open descriptor was lost"
         assert any(str(path) in str(raised.value) for path in holders)
-        stray = [path for path in _holders(paths.folder, _original(other)) if path != paths.folder / other]
+        outside_the_write_set = {paths.folder / other, paths.folder / "d.txt"}  # d.txt holds the same bytes as d.md
+        stray = [path for path in _holders(paths.folder, _original(other)) if path not in outside_the_write_set]
         assert stray == []  # the unchanged moved file of the other delete is not kept
 
     def test_same_length_overwrite_through_a_descriptor_opened_before_the_delete_is_kept_and_reported(

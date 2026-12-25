@@ -40,6 +40,8 @@ if TYPE_CHECKING:
     from bim.shared.git_commit import GitIdentity
 
 LEFT_IN_PLACE = "left in place, changed by another writer: {}"
+KEPT_MOVED = "kept the moved-aside bytes of {} at {}, another writer created it again"
+KEPT_CHANGED = "kept bytes another writer changed after the delete at {}"
 
 
 class ApplyError(RuntimeError):
@@ -173,6 +175,36 @@ def rollback(writes: dict[Path, bytes | None], originals: dict[Path, bytes | Non
     return lines
 
 
+def _restore_moved(target: Path, original: bytes | None, recovery: Path) -> str | None:
+    """Link the moved-aside ``recovery`` back to an absent ``target`` when it holds ``original``.
+
+    Returns None when restored, else a line naming ``recovery``, which keeps the bytes:
+    another writer changed them or created ``target`` again.
+    """
+    if _read(recovery) != original:
+        return KEPT_CHANGED.format(recovery)
+    try:
+        os.link(recovery, target)
+    except FileExistsError:
+        return KEPT_MOVED.format(target, recovery)
+    recovery.unlink()
+    return None
+
+
+def _settle_moved(moved: dict[Path, bytes | None]) -> list[Path]:
+    """Remove each moved-aside file of a landed commit that still holds its original; return the kept ones."""
+    kept: list[Path] = []
+    for recovery, original in moved.items():
+        data = _read(recovery)
+        if data is None:
+            continue
+        if data == original:
+            recovery.unlink()
+        else:
+            kept.append(recovery)
+    return kept
+
+
 def _unstage_ours(top: Path, blobs: dict[Path, str | None]) -> None:
     """Unstage the targets whose index entry still holds the blob we wrote, or lacks the entry we deleted."""
     staged = index_blobs(top, list(blobs))
@@ -202,7 +234,9 @@ def _check_plan(write_set: WriteSet, targets: list[Path]) -> None:
         raise ConcurrentChangeError(f"targets changed since the plan: {names}")
 
 
-def _write_manifest(manifest: Path, write_set: WriteSet, paths: TiromexPaths, header: dict[str, object]) -> None:
+def _write_manifest(
+    manifest: Path, write_set: WriteSet, paths: TiromexPaths, header: dict[str, object], recovery: dict[Path, Path]
+) -> None:
     entries: list[dict[str, object]] = []
     for target, original in sorted(write_set.originals.items()):
         entry: dict[str, object] = {
@@ -211,7 +245,9 @@ def _write_manifest(manifest: Path, write_set: WriteSet, paths: TiromexPaths, he
         }
         data = write_set.writes[target]
         if data is None:
-            entry.update({"sha256": None, "blob": None, "deleted": True})
+            entry.update(
+                {"sha256": None, "blob": None, "deleted": True, "recovery": to_vault_rel(paths, recovery[target])}
+            )
         else:
             entry.update({"sha256": hashlib.sha256(data).hexdigest(), "blob": _blob_id(data)})
         entries.append(entry)
@@ -221,11 +257,11 @@ def _write_manifest(manifest: Path, write_set: WriteSet, paths: TiromexPaths, he
 
 def _begin(
     write_set: WriteSet, manifest: Path, header: dict[str, object]
-) -> tuple[str, dict[Path, frozenset[str | None]]]:
+) -> tuple[str, dict[Path, frozenset[str | None]], dict[Path, Path]]:
     """Read the index, check the plan, read HEAD, write the manifest; nothing to undo when this raises.
 
-    Returns HEAD before the apply and, per target, the index blobs its commit accepts:
-    the plan-time entry and our own blob.
+    Returns HEAD before the apply, per target the index blobs its commit accepts (the plan-time
+    entry and our own blob) and per delete target the journaled path it is moved aside to.
 
     Raises:
         ConcurrentChangeError: A target changed since the plan.
@@ -249,11 +285,16 @@ def _begin(
         )
         for target, data in write_set.writes.items()
     }
+    recovery = {
+        target: target.with_name(f".{target.name}.{uuid.uuid4().hex}.recover")
+        for target in targets
+        if write_set.writes[target] is None
+    }
     try:
-        _write_manifest(manifest, write_set, write_set.paths, {**header, "head_before": head_before})
+        _write_manifest(manifest, write_set, write_set.paths, {**header, "head_before": head_before}, recovery)
     except OSError as exc:
         raise ApplyError(f"cannot write the manifest {manifest}: {exc}") from exc
-    return head_before, expected
+    return head_before, expected, recovery
 
 
 def _landed(top: Path, head_before: str, tx_id: str, manifest: Path, targets: list[Path]) -> str | None:
@@ -263,26 +304,46 @@ def _landed(top: Path, head_before: str, tx_id: str, manifest: Path, targets: li
         raise RecoveryRequiredError(f"cannot tell whether the commit landed, kept {manifest}: {exc}") from exc
 
 
-def _unwind(write_set: WriteSet, manifest: Path) -> list[str]:
+def _unwind(write_set: WriteSet, manifest: Path, recovery: dict[Path, Path]) -> list[str]:
     """Unstage and roll back an apply whose commit did not land; drop the manifest only when both succeed."""
     try:
         blobs = {target: None if data is None else _blob_id(data) for target, data in write_set.writes.items()}
         _unstage_ours(write_set.top, blobs)
-        lines = rollback(write_set.writes, write_set.originals)
+        moved = {target: path for target, path in recovery.items() if path.exists()}
+        rest = {target: data for target, data in write_set.writes.items() if target not in moved}
+        lines = rollback(rest, write_set.originals)
+        for target, path in moved.items():
+            line = _restore_moved(target, write_set.originals[target], path)
+            if line is not None:
+                lines.append(line)
     except (GitCommitError, OSError) as exc:
         raise RecoveryRequiredError(f"could not undo the apply, kept {manifest} for the next run: {exc}") from exc
     manifest.unlink()
     return lines
 
 
-def _delete_checked(target: Path, original: bytes | None) -> None:
-    """Delete ``target`` by moving it aside, so a writer's replacement after the last check is kept.
+def _complete(
+    moved: dict[Path, bytes | None], paths: TiromexPaths, record: RecordUpdate | None, manifest: Path, sha: str
+) -> None:
+    """Settle the ``moved`` files (path to original) of the landed commit ``sha``, then store its record.
+
+    Raises:
+        ConcurrentChangeError: Another writer changed a moved-aside file; it is kept and named.
+        RecordPendingError: The record was not stored; the manifest is kept.
+    """
+    kept = _settle_moved(moved)
+    _finish(paths, record, manifest, sha)
+    if kept:
+        raise ConcurrentChangeError(f"commit {sha} landed; " + "; ".join(KEPT_CHANGED.format(path) for path in kept))
+
+
+def _delete_checked(target: Path, original: bytes | None, recovery: Path) -> None:
+    """Delete ``target`` by moving it to its journaled ``recovery`` path, kept there until the transaction ends.
 
     Raises:
         ConcurrentChangeError: The moved bytes differ from ``original``; they go back to ``target``,
-            or stay at the recovery path when a writer created ``target`` again.
+            or stay at ``recovery`` when a writer created ``target`` again.
     """
-    recovery = target.with_name(f".{target.name}.{uuid.uuid4().hex}.recover")
     try:
         os.replace(target, recovery)
     except FileNotFoundError:
@@ -290,7 +351,6 @@ def _delete_checked(target: Path, original: bytes | None) -> None:
             return
         raise ConcurrentChangeError(f"target changed before the delete: {target}") from None
     if _read(recovery) == original:
-        recovery.unlink()
         return
     try:
         os.link(recovery, target)
@@ -300,14 +360,14 @@ def _delete_checked(target: Path, original: bytes | None) -> None:
     raise ConcurrentChangeError(f"target changed before the delete: {target}")
 
 
-def _write_or_delete_targets(targets: list[Path], write_set: WriteSet) -> None:
-    """Write each target's planned bytes, or delete it when the plan holds ``None``."""
+def _write_or_delete_targets(targets: list[Path], write_set: WriteSet, recovery: dict[Path, Path]) -> None:
+    """Write each target's planned bytes, or move it to its ``recovery`` path when the plan holds ``None``."""
     for target in targets:
         data = write_set.writes[target]
         if data is None:
             if _read(target) != write_set.originals[target]:
                 raise ConcurrentChangeError(f"target changed before the delete: {target}")
-            _delete_checked(target, write_set.originals[target])
+            _delete_checked(target, write_set.originals[target], recovery[target])
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
         atomic_write_bytes(target, data)
@@ -336,10 +396,11 @@ def apply_and_commit(
     top, targets = write_set.top, sorted(write_set.writes)
     stored_record = None if record is None else asdict(record)
     header: dict[str, object] = {"tx_id": tx_id, "subject": subject, "record": stored_record}
-    head_before, expected = _begin(write_set, manifest, header)
+    head_before, expected, recovery = _begin(write_set, manifest, header)
+    moved = {path: write_set.originals[target] for target, path in recovery.items()}
     must_land = [target for target in targets if write_set.writes[target] != write_set.originals[target]]
     try:
-        _write_or_delete_targets(targets, write_set)
+        _write_or_delete_targets(targets, write_set, recovery)
         changed = [str(target) for target in targets if _read(target) != write_set.writes[target]]
         if changed:
             raise ConcurrentChangeError(f"targets changed before the commit: {', '.join(changed)}")
@@ -347,29 +408,33 @@ def apply_and_commit(
     except BaseException as exc:
         landed = _landed(top, head_before, tx_id, manifest, must_land)
         if landed is not None:
-            _finish(paths, record, manifest, landed)
+            _complete(moved, paths, record, manifest, landed)
             if isinstance(exc, GitCommitError):
                 return landed
             raise
-        lines = _unwind(write_set, manifest)
+        lines = _unwind(write_set, manifest, recovery)
         if isinstance(exc, (GitCommitError, ConcurrentChangeError, OSError)):
             concurrent = isinstance(exc, (ConcurrentChangeError, IndexChangedError))
             error = ConcurrentChangeError if concurrent else ApplyError
             raise error("; ".join([str(exc), *lines])) from exc
         raise
-    _finish(paths, record, manifest, sha)
+    _complete(moved, paths, record, manifest, sha)
     return sha
 
 
 @dataclass(frozen=True, slots=True)
 class _Journal:
-    """A validated manifest: per target its original bytes, written sha256 and written blob id (None for a delete)."""
+    """A validated manifest: per target its original bytes, written sha256 and written blob id (None for a delete).
+
+    ``recovery`` maps each delete target to the path it is moved aside to (absent in older manifests).
+    """
 
     subject: str
     tx_id: str
     head_before: str
     record: RecordUpdate | None
     targets: dict[Path, tuple[bytes | None, str | None, str | None]]
+    recovery: dict[Path, Path]
 
 
 def _load_manifest(paths: TiromexPaths, manifest: Path) -> _Journal:
@@ -383,8 +448,16 @@ def _load_manifest(paths: TiromexPaths, manifest: Path) -> _Journal:
             )
             for entry in data["paths"]
         }
+        recovery = {
+            confine_write(paths, paths.vault_root / entry["path"]): confine_write(
+                paths, paths.vault_root / entry["recovery"]
+            )
+            for entry in data["paths"]
+            if entry.get("recovery") is not None
+        }
         record = None if data["record"] is None else RecordUpdate(**data["record"])
-        return _Journal(str(data["subject"]), str(data["tx_id"]), str(data["head_before"]), record, targets)
+        head_before = str(data["head_before"])
+        return _Journal(str(data["subject"]), str(data["tx_id"]), head_before, record, targets, recovery)
     except (ApplyError, OSError, ValueError, KeyError, TypeError) as exc:
         raise ApplyError(f"refusing interrupted-apply manifest {manifest}, kept for inspection: {exc}") from exc
 
@@ -392,7 +465,7 @@ def _load_manifest(paths: TiromexPaths, manifest: Path) -> _Journal:
 def _undo_journal(top: Path, journal: _Journal) -> list[str]:
     """Unstage each target whose index entry holds our blob; restore each that still holds our bytes.
 
-    A deleted target is ours while its file is absent.
+    A deleted target is ours while its file is absent; one whose moved-aside file exists goes back from it.
     """
     current = {target: _read(target) for target in journal.targets}
     ours = {
@@ -403,6 +476,11 @@ def _undo_journal(top: Path, journal: _Journal) -> list[str]:
     _unstage_ours(top, {target: blob for target, (_, _, blob) in journal.targets.items()})
     lines: list[str] = []
     for target, (original, _, _) in journal.targets.items():
+        recovery = journal.recovery.get(target)
+        if recovery is not None and recovery.exists():
+            kept = _restore_moved(target, original, recovery)
+            lines.append(f"restored {target}" if kept is None else kept)
+            continue
         line = _undo(target, target in ours, current[target], original)
         if target in ours:
             lines.append(f"restored {target}")
@@ -432,16 +510,20 @@ def recover_interrupted(paths: TiromexPaths, top: Path) -> list[str]:
             for target, (original, sha256, _) in journal.targets.items()
             if original is None or hashlib.sha256(original).hexdigest() != sha256
         ]
+        kept: list[Path] = []
         try:
             landed = landed_commit(top, journal.head_before, f"Tx-Id: {journal.tx_id}", must_land)
             if landed is None:
                 lines.extend(_undo_journal(top, journal))
+            else:
+                kept = _settle_moved({path: journal.targets[target][0] for target, path in journal.recovery.items()})
         except (GitCommitError, OSError) as exc:
             msg = f"recovery of {manifest} failed, manifest kept: {exc}"
             raise RecoveryRequiredError(msg) from exc
         if landed is not None:
             _finish(paths, journal.record, manifest, landed)
             lines.append(f"kept landed commit {landed}")
+            lines.extend(KEPT_CHANGED.format(path) for path in kept)
             continue
         manifest.unlink()
     return lines

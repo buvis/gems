@@ -220,13 +220,15 @@ def _install_launchd(binary: str, hour: int, minute: int, path_env: str, now: dt
         _write_manifest(manifest, previous=previous)
         manifest_written = True
         atomic_write_text(plist, rendered)
-    except OSError:
+    except OSError as exc:
         if loaded:  # the old job was unloaded: put back its manifest and load it again
             try:
                 if manifest_written:
                     _restore_manifest(old_manifest)
             finally:
-                _run(["launchctl", "bootstrap", _domain(), str(plist)], check=False)
+                reload = _run(["launchctl", "bootstrap", _domain(), str(plist)], check=False)
+            if reload.returncode != 0:
+                exc.add_note(f"launchctl bootstrap of the old {LABEL} job also failed: {_failure_detail(reload)}")
         raise
     done = _run(["launchctl", "bootstrap", _domain(), str(plist)], check=False)
     if done.returncode != 0:
