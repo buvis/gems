@@ -316,6 +316,8 @@ def _unwind(write_set: WriteSet, manifest: Path, recovery: dict[Path, Path]) -> 
             line = _restore_moved(target, write_set.originals[target], path)
             if line is not None:
                 lines.append(line)
+                if _read(target) not in (None, write_set.originals[target]):
+                    lines.append(LEFT_IN_PLACE.format(target))  # another writer's file stays at the target
     except (GitCommitError, OSError) as exc:
         raise RecoveryRequiredError(f"could not undo the apply, kept {manifest} for the next run: {exc}") from exc
     manifest.unlink()
