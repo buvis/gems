@@ -27,3 +27,11 @@ class TestFixListsBullets:
             ("Section 3", "- First item\n- Second item\nThird item"),
             ("Section 4", "- Fourth item\n- Fifth item"),
         ]
+
+    def test_keeps_indentation_and_strips_trailing_whitespace(self):
+        zettel_data = ZettelData()
+        zettel_data.sections = [("## Plan", "- a\n  - b\n    detail  \n* c")]
+
+        fix_lists_bullets(zettel_data)
+
+        assert zettel_data.sections == [("## Plan", "- a\n  - b\n    detail\n- c")]

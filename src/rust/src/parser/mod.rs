@@ -4,38 +4,70 @@ pub mod front_matter;
 pub mod key_normalizer;
 pub mod sections;
 
+#[cfg(test)]
+mod malformed_tests;
+
 use std::path::Path;
 
 use chrono_tz::Tz;
 
 use crate::types::{YamlValue, ZettelData};
 
+/// Why a note could not be parsed.
+#[derive(Debug)]
+pub enum ParseError {
+    /// "Failed to read <path>: <io error>"
+    Read(String),
+    /// "Failed to parse metadata: <yaml error>"
+    FrontMatter(String),
+    /// "Failed to parse reference: <yaml error>"
+    BackMatter(String),
+}
+
+impl std::fmt::Display for ParseError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ParseError::Read(msg) | ParseError::FrontMatter(msg) | ParseError::BackMatter(msg) => {
+                f.write_str(msg)
+            }
+        }
+    }
+}
+
 /// Parse markdown file content into ZettelData.
 /// Mirrors MarkdownZettelFileParser.parse() + ZettelFileParser.from_file().
-pub fn parse_content(content: &str, tz: Tz) -> ZettelData {
+pub fn parse_content(content: &str, tz: Tz) -> Result<ZettelData, ParseError> {
     let mut data = ZettelData::new();
 
-    let (metadata, remaining) = front_matter::extract_metadata(content, tz);
+    let (metadata, remaining) =
+        front_matter::extract_metadata(content, tz).map_err(ParseError::FrontMatter)?;
     data.metadata = metadata
         .map(key_normalizer::normalize_keys)
         .unwrap_or_default();
 
-    let (reference, remaining) = back_matter::extract_reference(&remaining);
+    let (reference, remaining) =
+        back_matter::extract_reference(&remaining).map_err(ParseError::BackMatter)?;
     data.reference = reference
         .map(key_normalizer::normalize_keys)
         .unwrap_or_default();
 
     data.sections = sections::split_into_sections(&remaining);
 
-    data
+    Ok(data)
 }
 
 /// Parse a file from disk into ZettelData with filename enrichment.
-pub fn parse_file(path: &Path, tz: Tz) -> Result<ZettelData, String> {
+pub fn parse_file(path: &Path, tz: Tz) -> Result<ZettelData, ParseError> {
     let content = std::fs::read_to_string(path)
-        .map_err(|e| format!("Failed to read {}: {}", path.display(), e))?;
+        .map_err(|e| ParseError::Read(format!("Failed to read {}: {}", path.display(), e)))?;
+    // Python opens the file in text mode, which reads "\r\n" and a lone "\r" as "\n".
+    let content = if content.contains('\r') {
+        content.replace("\r\n", "\n").replace('\r', "\n")
+    } else {
+        content
+    };
 
-    let mut data = parse_content(&content, tz);
+    let mut data = parse_content(&content, tz)?;
     data.file_path = Some(path.to_string_lossy().to_string());
 
     // Enrich from filename (date, title) — only set defaults, don't override
@@ -59,7 +91,7 @@ pub fn parse_file(path: &Path, tz: Tz) -> Result<ZettelData, String> {
 
 /// Parse a file with full fallback date resolution (fs creation date).
 /// Used for single-file parse_file() Python API.
-pub fn parse_file_with_fallback(path: &Path, tz: Tz) -> Result<ZettelData, String> {
+pub fn parse_file_with_fallback(path: &Path, tz: Tz) -> Result<ZettelData, ParseError> {
     let mut data = parse_file(path, tz)?;
 
     // Fallback: if no date from filename, try filesystem creation date
@@ -99,8 +131,12 @@ mod naive_front_matter_tests {
         format!("---\n{front}\n---\n\n## Body\n\nText.\n")
     }
 
+    fn parse_ok(content: &str, tz: Tz) -> ZettelData {
+        parse_content(content, tz).expect("note must parse")
+    }
+
     fn front_date(front: &str, tz: Tz) -> DateTime<Utc> {
-        instant(parse_content(&note(front), tz).metadata.get("date"))
+        instant(parse_ok(&note(front), tz).metadata.get("date"))
     }
 
     #[test]
@@ -142,7 +178,7 @@ mod naive_front_matter_tests {
     #[test]
     fn date_with_two_trailing_t_stays_a_string() {
         for raw in ["2026-12-01TT", "2026-11-30TT", "2026-12-01TTT"] {
-            let data = parse_content(&note(&format!("date: {raw}")), Prague);
+            let data = parse_ok(&note(&format!("date: {raw}")), Prague);
             match data.metadata.get("date") {
                 Some(YamlValue::String(s)) => assert_eq!(s, raw),
                 _ => panic!("{raw} must stay a YamlValue::String"),
@@ -173,7 +209,7 @@ mod naive_front_matter_tests {
             utc(2026, 12, 1, 6, 0, 0)
         );
         let (meta, _) =
-            front_matter::extract_metadata(&note("date: 2026-11-17 08:37:39"), Chicago);
+            front_matter::extract_metadata(&note("date: 2026-11-17 08:37:39"), Chicago).unwrap();
         assert_eq!(
             instant(meta.unwrap().get("date")),
             utc(2026, 11, 17, 14, 37, 39)
@@ -187,7 +223,7 @@ mod naive_front_matter_tests {
         let expected_block = [utc(2026, 11, 17, 7, 37, 39), utc(2026, 7, 1, 6, 0, 0)];
         let expected_flow = [utc(2026, 11, 17, 7, 37, 39), utc(2026, 11, 30, 23, 0, 0)];
         for (front, expected) in [(block, &expected_block[..]), (flow, &expected_flow[..])] {
-            let data = parse_content(&note(front), Prague);
+            let data = parse_ok(&note(front), Prague);
             match data.metadata.get("dates") {
                 Some(YamlValue::List(items)) => {
                     let got: Vec<DateTime<Utc>> =
@@ -197,7 +233,7 @@ mod naive_front_matter_tests {
                 _ => panic!("dates must be a YamlValue::List for {front}"),
             }
         }
-        match parse_content(&note("dates: []"), Prague).metadata.get("dates") {
+        match parse_ok(&note("dates: []"), Prague).metadata.get("dates") {
             Some(YamlValue::List(items)) => assert!(items.is_empty()),
             _ => panic!("empty dates must stay an empty YamlValue::List"),
         }
@@ -207,7 +243,7 @@ mod naive_front_matter_tests {
     fn naive_dates_inside_a_mapping_are_localized() {
         let front =
             "meta:\n  created: 2026-11-17 08:37:39\n  modified: 2026-12-01\n  label: 2026 plans";
-        let (meta, _) = front_matter::extract_metadata(&note(front), Prague);
+        let (meta, _) = front_matter::extract_metadata(&note(front), Prague).unwrap();
         let meta = meta.expect("front matter should parse");
         match meta.get("meta") {
             Some(YamlValue::Dict(inner)) => {
@@ -233,7 +269,7 @@ mod naive_front_matter_tests {
                 front_date("date: 2026-11-17T08:37:39+05:30", tz),
                 utc(2026, 11, 17, 3, 7, 39)
             );
-            let data = parse_content(&note("date: 2026-11-17T08:37:39+05:30"), tz);
+            let data = parse_ok(&note("date: 2026-11-17T08:37:39+05:30"), tz);
             match data.metadata.get("date") {
                 Some(YamlValue::DateTime(dt) | YamlValue::CalendarDate(dt)) => {
                     assert_eq!(dt.offset().local_minus_utc(), 19800)
@@ -246,7 +282,7 @@ mod naive_front_matter_tests {
     #[test]
     fn non_date_strings_and_ints_keep_their_types() {
         let front = "id: 42\ntitle: 2026 plans\nsummary: 2026-11-17 notes";
-        let data = parse_content(&note(front), Prague);
+        let data = parse_ok(&note(front), Prague);
         match data.metadata.get("id") {
             Some(YamlValue::Int(n)) => assert_eq!(*n, 42),
             _ => panic!("id must stay a YamlValue::Int"),
@@ -268,7 +304,7 @@ mod naive_front_matter_tests {
             (Prague, utc(2026, 11, 17, 7, 37, 39)),
             (Chicago, utc(2026, 11, 17, 14, 37, 39)),
         ] {
-            let data = parse_content(content, tz);
+            let data = parse_ok(content, tz);
             assert_eq!(instant(data.metadata.get("date")), front);
             for (key, text) in [("seen", "2026-11-17 08:37:39"), ("day", "2026-11-17")] {
                 match data.reference.get(key) {
@@ -314,7 +350,7 @@ mod naive_front_matter_tests {
     #[test]
     fn naive_dates_two_levels_deep_are_localized() {
         let front = "meta:\n  history:\n    - 2026-11-17 08:37:39\nitems:\n  - when: 2026-12-01";
-        let data = parse_content(&note(front), Prague);
+        let data = parse_ok(&note(front), Prague);
         match data.metadata.get("meta") {
             Some(YamlValue::Dict(inner)) => match inner.get("history") {
                 Some(YamlValue::List(items)) => {
@@ -345,7 +381,7 @@ mod naive_front_matter_tests {
         ];
         for tz in [Prague, Chicago] {
             for (front, offset, expected) in cases {
-                let data = parse_content(&note(front), tz);
+                let data = parse_ok(&note(front), tz);
                 match data.metadata.get("date") {
                     Some(YamlValue::DateTime(dt) | YamlValue::CalendarDate(dt)) => {
                         assert_eq!(dt.offset().local_minus_utc(), offset, "{front}");
@@ -387,7 +423,7 @@ mod naive_front_matter_tests {
     #[test]
     fn bools_floats_and_nulls_keep_their_types_at_top_level_and_nested() {
         let front = "publish: true\nscore: 1.5\nempty:\nmeta:\n  publish: true\n  empty:\n  score: 1.5";
-        let data = parse_content(&note(front), Prague);
+        let data = parse_ok(&note(front), Prague);
         let top = &data.metadata;
         let nested = match top.get("meta") {
             Some(YamlValue::Dict(inner)) => inner,
@@ -412,23 +448,24 @@ mod naive_front_matter_tests {
     #[test]
     fn naive_date_under_any_top_level_key_is_localized() {
         let (meta, _) =
-            front_matter::extract_metadata(&note("created: 2026-11-17 08:37:39"), Prague);
+            front_matter::extract_metadata(&note("created: 2026-11-17 08:37:39"), Prague).unwrap();
         assert_eq!(
             instant(meta.expect("front matter should parse").get("created")),
             utc(2026, 11, 17, 7, 37, 39)
         );
-        let data = parse_content(&note("reviewed: 2026-07-01 08:00:00"), Prague);
+        let data = parse_ok(&note("reviewed: 2026-07-01 08:00:00"), Prague);
         assert_eq!(instant(data.metadata.get("reviewed")), utc(2026, 7, 1, 6, 0, 0));
     }
 
     #[test]
-    fn empty_and_malformed_front_matter_yield_no_metadata() {
-        assert!(parse_content("", Prague).metadata.is_empty());
-        let (meta, _) = front_matter::extract_metadata("", Prague);
+    fn empty_content_yields_no_metadata_and_malformed_front_matter_is_an_error() {
+        assert!(parse_ok("", Prague).metadata.is_empty());
+        let (meta, _) = front_matter::extract_metadata("", Prague).unwrap();
         assert!(meta.is_none());
-        let (meta, _) =
-            front_matter::extract_metadata(&note("date: [2026-11-17 08:37:39"), Prague);
-        assert!(meta.is_none(), "malformed YAML must not yield metadata");
+        // The contract changed: malformed YAML is an error, not missing metadata.
+        let err = front_matter::extract_metadata(&note("date: [2026-11-17 08:37:39"), Prague)
+            .expect_err("malformed YAML must be an error");
+        assert!(err.starts_with("Failed to parse metadata: "), "{err:?}");
     }
 
     fn calendar_value(value: Option<&YamlValue>, what: &str) -> DateTime<chrono::FixedOffset> {
@@ -439,7 +476,7 @@ mod naive_front_matter_tests {
     }
 
     fn calendar(front: &str, tz: Tz) -> DateTime<chrono::FixedOffset> {
-        let data = parse_content(&note(front), tz);
+        let data = parse_ok(&note(front), tz);
         calendar_value(data.metadata.get("date"), &format!("{front} in {tz}"))
     }
 
@@ -472,7 +509,7 @@ mod naive_front_matter_tests {
     #[test]
     fn calendar_date_marker_holds_under_any_key_in_lists_and_nested_maps() {
         let front = "created: 2026-12-01\ndates: [2026-12-01]\nmeta: {modified: 2026-12-01}";
-        let data = parse_content(&note(front), Prague);
+        let data = parse_ok(&note(front), Prague);
         let midnight = utc(2026, 11, 30, 23, 0, 0);
         let created = calendar_value(data.metadata.get("created"), "created");
         assert_eq!(created.with_timezone(&Utc), midnight);
@@ -503,7 +540,7 @@ mod naive_front_matter_tests {
             ("date: 2026-12-01T00:00:00-06:00", utc(2026, 12, 1, 6, 0, 0)),
         ];
         for (front, expected) in cases {
-            match parse_content(&note(front), Prague).metadata.get("date") {
+            match parse_ok(&note(front), Prague).metadata.get("date") {
                 Some(YamlValue::DateTime(dt)) => {
                     assert_eq!(dt.with_timezone(&Utc), expected, "{front}")
                 }
@@ -515,7 +552,7 @@ mod naive_front_matter_tests {
     #[test]
     fn back_matter_date_only_text_is_not_a_calendar_date() {
         let content = "---\ndate: 2026-12-01\n---\n\n## Body\n\nText.\n\n---\n- day:: 2026-12-01\n";
-        let data = parse_content(content, Prague);
+        let data = parse_ok(content, Prague);
         assert!(matches!(data.metadata.get("date"), Some(YamlValue::CalendarDate(_))));
         match data.reference.get("day") {
             Some(YamlValue::String(s)) => assert_eq!(s, "2026-12-01"),

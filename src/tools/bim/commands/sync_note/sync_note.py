@@ -16,6 +16,7 @@ from bim.params.sync_note import SyncNoteParams
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from buvis.pybase.zettel.domain.entities import Zettel
     from buvis.pybase.zettel.domain.interfaces.zettel_formatter import ZettelFormatter
     from buvis.pybase.zettel.domain.interfaces.zettel_repository import ZettelRepository
 
@@ -79,9 +80,19 @@ class CommandSyncNote:
         if not path.is_file():
             return [], [f"{path} doesn't exist"], 0
 
-        reader = ReadZettelUseCase(self.repo)
-        note = reader.execute(str(path))
+        try:
+            note = ReadZettelUseCase(self.repo).execute(str(path))
+        except (OSError, ValueError) as exc:  # unreadable file or front matter, e.g. not UTF-8
+            return [], [f"{path.name}: {exc}"], 0
+        return self._sync_note(path, note, target)
 
+    def _sync_note(
+        self,
+        path: Path,
+        note: Zettel,
+        target: ZettelJiraAdapter,
+    ) -> tuple[list[str], list[str], int]:
+        """Return (messages, warnings, synced_count) for one loaded note."""
         if isinstance(note, ProjectZettel):
             project: ProjectZettel = note
         else:

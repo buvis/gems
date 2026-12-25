@@ -10,7 +10,7 @@ model_tier_rationale: transcription only - exact guard text given, one regressio
 # bim import --force keeps an input it skipped as unreadable
 
 Source: `docs/dev/tmp/discovery-import-force-overwrites-skipped-input.md` (PRD 00264 design doc, Risks section)
-Scope: worktree feature/bim-source-links
+Scope: repo
 Owns hold stub: `docs/dev/project-management/prds/hold/00267-triage-scripted-bim-import-force-can-overwrite-v1.md` (ledger_key: 528066ad145b, ledger: deferred/202612110007-deferred.json); the stub is removed on the branch in the commit that merges this PRD in, because this PRD now owns the finding.
 
 ## Problem
