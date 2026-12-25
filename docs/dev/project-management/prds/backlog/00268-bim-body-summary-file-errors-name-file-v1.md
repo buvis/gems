@@ -10,7 +10,7 @@ model_tier_rationale: transcription only - exact final text given for every edit
 # bim create: --body-file and --summary-file errors name the file
 
 Source: `docs/dev/project-management/reviews/00262-bim-project-indentation-and-section-file-errors-v1-review-1.md` (finding R3), draft `docs/dev/tmp/discovery-body-summary-file-errors-name-file.md`
-Scope: worktree feature/bim-source-links
+Scope: repo
 
 ## Problem
 
