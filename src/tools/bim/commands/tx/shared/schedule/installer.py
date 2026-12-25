@@ -192,6 +192,18 @@ def _launchd_loaded() -> bool:
     return _run(["launchctl", "print", f"{_domain()}/{LABEL}"], check=False).returncode == 0
 
 
+def _reload_old_job(exc: OSError, plist: Path, old_manifest: bytes | None, *, restore: bool) -> None:
+    """Undo a failed replace: restore the old manifest, load the old job, and note each failure on ``exc``."""
+    try:
+        if restore:
+            _restore_manifest(old_manifest)
+    except OSError as err:
+        exc.add_note(f"restoring the old {LABEL} manifest also failed: {err}")
+    reload = _run(["launchctl", "bootstrap", _domain(), str(plist)], check=False)
+    if reload.returncode != 0:
+        exc.add_note(f"launchctl bootstrap of the old {LABEL} job also failed: {_failure_detail(reload)}")
+
+
 def _install_launchd(binary: str, hour: int, minute: int, path_env: str, now: dt.datetime) -> ScheduleResult:
     plist = _plist_path()
     rendered = render_plist(binary=binary, hour=hour, minute=minute, path_env=path_env, log_path=str(_mac_log()))
@@ -222,13 +234,7 @@ def _install_launchd(binary: str, hour: int, minute: int, path_env: str, now: dt
         atomic_write_text(plist, rendered)
     except OSError as exc:
         if loaded:  # the old job was unloaded: put back its manifest and load it again
-            try:
-                if manifest_written:
-                    _restore_manifest(old_manifest)
-            finally:
-                reload = _run(["launchctl", "bootstrap", _domain(), str(plist)], check=False)
-            if reload.returncode != 0:
-                exc.add_note(f"launchctl bootstrap of the old {LABEL} job also failed: {_failure_detail(reload)}")
+            _reload_old_job(exc, plist, old_manifest if manifest_written else None, restore=manifest_written)
         raise
     done = _run(["launchctl", "bootstrap", _domain(), str(plist)], check=False)
     if done.returncode != 0:

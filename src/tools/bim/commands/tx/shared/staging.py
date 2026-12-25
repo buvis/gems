@@ -437,6 +437,14 @@ class _Journal:
     recovery: dict[Path, Path]
 
 
+def _own_recovery(paths: TiromexPaths, target: Path, recovery: Path) -> Path:
+    """Return ``recovery`` when it is a `.recover` file beside ``target``; a damaged manifest cannot name a note."""
+    confine_write(paths, recovery)
+    if recovery.parent != target.parent or recovery.suffix != ".recover":
+        raise ApplyError(f"recovery path is not a .recover file beside its target: {recovery}")
+    return recovery
+
+
 def _load_manifest(paths: TiromexPaths, manifest: Path) -> _Journal:
     try:
         data = json.loads(manifest.read_text(encoding="utf-8"))
@@ -449,11 +457,10 @@ def _load_manifest(paths: TiromexPaths, manifest: Path) -> _Journal:
             for entry in data["paths"]
         }
         recovery = {
-            confine_write(paths, paths.vault_root / entry["path"]): confine_write(
-                paths, paths.vault_root / entry["recovery"]
-            )
+            target: _own_recovery(paths, target, paths.vault_root / entry["recovery"])
             for entry in data["paths"]
             if entry.get("recovery") is not None
+            for target in [confine_write(paths, paths.vault_root / entry["path"])]
         }
         record = None if data["record"] is None else RecordUpdate(**data["record"])
         head_before = str(data["head_before"])

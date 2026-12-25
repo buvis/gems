@@ -132,6 +132,27 @@ class TestRecoveryBootstrapDarwin:
         assert _plist().read_bytes() == plist_before
         assert _schedule_manifest().read_bytes() == manifest_before
 
+    def test_failed_manifest_restore_does_not_hide_the_failed_recovery_bootstrap(
+        self, mac: ReloadHost, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        assert installer.install(binary=BIN, hour=3, minute=0, path_env="/bin", now=NOW).success
+        start = len(mac.calls)
+        mac.bootstrap_failure = (5, EIO)
+        _fail_write_of(monkeypatch, _plist())
+
+        def fail_restore(_old: bytes | None) -> None:
+            raise OSError("restore failed: schedule.json")
+
+        monkeypatch.setattr(installer, "_restore_manifest", fail_restore)
+
+        text = _replace_outcome()
+
+        assert WRITE_ERROR in text
+        assert "restore failed: schedule.json" in text
+        assert EIO in text  # the reload failure is reported although the restore also failed
+        assert _bootstraps_since(mac, start) == [["launchctl", "bootstrap", "gui/501", str(_plist())]]
+        assert mac.loaded is False
+
     def test_successful_recovery_bootstrap_re_raises_only_the_original_write_error(
         self, mac: ReloadHost, monkeypatch: pytest.MonkeyPatch
     ) -> None:
