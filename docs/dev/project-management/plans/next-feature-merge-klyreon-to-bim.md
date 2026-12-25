@@ -38,23 +38,25 @@
     Resume this step after the recovery step below returns 00154 to prds/backlog. Start a fresh Autopilot run for 00154 explicitly.
     2026-12-25: the run reached review cycle 3 (cap raised to 4 in the PRD frontmatter), then reworked it: tasks 14 to 17 are done (c754ef88, b6e1340d, 341d3aee, 9dca627a, c36c363c, f2628544). The bim tx suite passed (2208 passed, 1 skipped). The state is `phase: review`, cycle 4. Start cycle 4 with this command in a fresh session: the review never runs from the work session.
     2026-12-25: review cycle 4 is saved (reviews/00154-bim-tiromex-maintenance-v1-review-4.md): 41 findings, 0 critical, 11 high. The rework cap (4) is reached, so the state is `paused`. Run this command again to choose: raise the cap, or stop. Carl failed again (model not available).
+    2026-12-25: the user chose to close 00154 with all 41 rows deferred and to write one follow-up PRD. The state is `phase: done`. Run this command once more, to move the PRD to prds/done. Then stop: a further run takes the next backlog PRD (the whole backlog) onto this branch.
     Check at cycle 4: the strengthened tests of task 15 (tests/tools/bim/tx/test_prune_git_scope.py, ac6d08a1) failed 44 of 70 on the old prune.py, so fail-first holds. Carl (Gemini) may fail again: see the Gemini step below.
 - [ ] Update the Linux cron log description in the BIM guide and PRD 00154 design
     Update the log table in docs/source/tools/bim.rst and the cron example in designs/00154-bim-tiromex-maintenance-v1-design.md. Both ingest and maintain now write to the log.
 - [ ] /autopilot:run-autopilot 00155-bim-tiromex-retirement-v1.md
     In prds/backlog. Its eligibility check requires 00154 in prds/done.
 - [ ] Save PRD draft docs/dev/tmp/quote-unsafe-strings-discovery.md (waiting for 00154 and 00155 in prds/done)
+    Wait check: ls docs/dev/project-management/prds/done/00154-* docs/dev/project-management/prds/done/00155-*
     Discovery doc is written (elicit-requirements, review-discovery-doc skipped). It could not be numbered and committed on master: state.json is present, so a merge under a running loop is refused.
     When to do it: after 00154 and 00155 are in prds/done and no Autopilot batch is active in the worktree. Any session on this branch can do it; it needs no memory of the session that wrote the draft.
     How: 1) Check that docs/dev/tmp/quote-unsafe-strings-discovery.md still exists (a /purge-devtmp may have removed it; the step "clean docs/dev/tmp" runs after this one, so do this one first). 2) Run /create-prd on that file. Skip /review-discovery-doc. Have create-prd put the line `Scope: repo` below the title. Title: back matter values that start with a quote and hold more text parse as broken YAML. 3) Change this step to `Filed PRD <NNNNN> (scope: repo)` and tick it. It does not gate the pull request of this branch.
     Cause: quote_unsafe_strings (back_matter_preprocessor.py lines 36-41) treats a value that starts with `"` but does not end with one as already quoted. Probe: `"mirror:git/a.md", mirror:git/b.md` and `'a', "b"` give "Failed to parse reference". Safe today: bim tx blocks a move by the raw-bytes check.
-18a. [ ] Write PRD: tx prune and staging cleanups (waiting for 00154 in prds/done)
-    Why: cycle 3 rework of 00154 (2026-12-25) left LOW findings of the per-task review (Pat) unfixed. Every follow-up becomes a backlog PRD, and the branch opens no PR until it is done.
-    Do: after 00154 is in prds/done and no Autopilot batch is active, run /elicit-requirements, then /create-prd with `Scope: worktree feature/merge-klyreon-to-bim`. Skip /review-discovery-doc. One PRD, items below.
-    Items in src/tools/bim/commands/tx/shared/prune.py: (1) import of private `_has_head` from bim.shared.git_commit (expose a public name); (2) `_unchanged` runs one `dirty_paths` git call per in-folder blob (call once per scan); (3) `_committed_references` mixes a `(_GIT_UNREADABLE, set())` sentinel into its list of (path, keys) tuples (return a flag or a dataclass); (4) `top` is not resolved inside `_committed_references`, so a symlinked top can count in-folder notes as outside references.
-    Items in staging.py: (5) `_settle_moved` reads, then unlinks: a write through an old descriptor between the two is lost (compare inode, size and mtime, or document it); (6) `_unwind` and `_undo_journal` repeat the same restore loop (one helper); (7) a recreated target with the same bytes keeps the `.recover` file with a misleading "another writer created it again" line (remove it and report a restore).
-    Check: the PRD is in prds/backlog with `Scope: worktree`, and this step names its number. Source: reviews/00154-bim-tiromex-maintenance-v1-review-3.md and the attempt notes of tasks 14 and 15 in autopilot/state.json (may be reset after the PRD is done; the items above are the full list).
+18a. [ ] Save the 00154 follow-up PRD to the backlog (waiting for 00154 in prds/done)
+    Wait check: ls docs/dev/project-management/prds/done/00154-*
+    Draft: docs/dev/tmp/prd-draft-bim-tx-safety-followup.md (written 2026-12-25). It holds review-4 rows R1 to R41 and the seven cycle-3 cleanup items. Save it before any /purge-devtmp. The branch opens no PR until this PRD is done.
+    create-prd refuses to save while autopilot/state.json is present. Close or archive the batch first (the user approved this once, 2026-12-20). Then run /create-prd on the draft.
+    The done step of 00154 mints triage stubs in prds/hold for the HIGH rows. Quote their ledger keys in the first 20 lines of the PRD, so that it owns them, and remove the stubs.
 - [ ] Before the pull request: clean docs/dev/tmp and the merged fast-track branch (waiting for 00255, 00154 and 00155 in prds/done)
+    Wait check: ls docs/dev/project-management/prds/done/00255-* docs/dev/project-management/prds/done/00154-* docs/dev/project-management/prds/done/00155-*
     Do it after 00255, 00154 and 00155 are in prds/done. Run /purge-devtmp: docs/dev/tmp holds the scratch files of 00152, 00153, 00252, 00253, 00254 and 00255 (2026-12-13).
     Delete the branch fast-track/00255-bim-tx-recovery-refs-and-citations-v1-c1 when the 00255 session does not use it. It is merged (536b84c8).
 - [ ] Merge origin/master into the branch
@@ -68,20 +70,24 @@
 - [ ] After the pull request is merged: move 00207-bim-migrate-articles-hardening-v1.md from prds/hold to prds/backlog
     The PRD holds review rows of 00152. Its header says to hold it until this branch is on master.
 - [ ] Review PRD 00122 in buvis/agent-plugins before it runs (waiting for the user: /review-prd-backlog in that repo)
+    Wait check: false
     Follow-up of 00253. File: ~/git/src/github.com/buvis/agent-plugins/docs/dev/project-management/prds/backlog/00122-autopilot-review-workflow-by-name-and-solo-model-v1.md (42b3045e, pushed).
     Run /review-prd-backlog in that repo. The PRD has one guess: the form of the model id for a host that is not Claude. It had no discovery doc.
     Its design differs from the chosen options in two points. The workflow call is by name only, with no path step. A new field orchestrator_model holds the real model, and model stays unchanged.
     It does not gate the pull request of this branch, because the work is in another repo.
 - [ ] Run the codex review lane with -y under Seatbelt, and fix it in the plugin (waiting for a session in buvis/agent-plugins)
+    Wait check: false
     codex-run.sh exits 0 but codex logs `sandbox_apply: Operation not permitted`, so no file can be read (twice, 2026-12-13). The profile is ~/.config/seatbelt/ai-agents.sb; the agent does not change it.
     Decided 2026-12-13: run codex without its own sandbox; the outer Seatbelt confines it. Probe, same day: `codex-run.sh -y -f <prompt> -o <out>` read a scratchpad file and answered (sandbox: danger-full-access). Not tested on a real review prompt; codex can then write inside the project dirs, so the reviewer's read-only rule rests on the prompt and Seatbelt.
     Next review before the plugin fix: dispatch the codex lane with `-y` by hand. The fix belongs in buvis/agent-plugins/plugins/autopilot (the use-codex script or the fast-track and review dispatch text); buvis/claude-autopilot is frozen.
     Prompt for the agent-plugins session (covers this step and the next): docs/dev/tmp/agent-plugins-prompt-00255.txt (scratch, may be purged; the details of both steps hold the same evidence). When that session reports done, tick both steps with the commits it names.
 - [ ] Fix the changelog field parse quirk in cards_from_prd.py (waiting for a session in buvis/agent-plugins)
+    Wait check: false
     Seen on 00255: the card's `changelog` field held a task line, not the PRD's CHANGELOG text. The script is in the autopilot plugin; buvis/claude-autopilot is frozen, so the fix goes to buvis/agent-plugins/plugins/autopilot.
 - [ ] Restore the optional Gemini review in Autopilot
     In both 00154 review cycles, Copilot rejected the Gemini model selected by gemini-run.sh. Check the supported model IDs and verify a review dispatch in the plugin workspace.
 - [ ] Fix the duplicate dispatch completion record (waiting for a session in buvis/agent-plugins)
+    Wait check: false
     Why: review 00154 cycle 3, row R35 (reviews/00154-bim-tiromex-maintenance-v1-review-3.md). Dispatch `ebe7b93f` has two successful terminal records with different durations in both metrics files (docs/dev/project-management/autopilot/dispatch-metrics.jsonl line 3200 and ledger/dispatch-metrics.jsonl).
     Do: in buvis/agent-plugins/plugins/autopilot, find the producer that writes a terminal row (the `record_dispatch.py end` path) and make a second `end` for the same id a no-op or an update. buvis/claude-autopilot is frozen.
     Check: two `end` calls for one id leave one terminal row. It does not gate the pull request of this branch, because the work is in another repo.
