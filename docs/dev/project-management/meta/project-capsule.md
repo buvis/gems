@@ -27,6 +27,11 @@ Generated: 2026-12-08 (catchup: feature/bim-naive-timezone, autopilot batch 2026
 
 ## Active Work
 
+### bugfix/bim-note-safety, batch 202612202359
+- [x] 00210-archive-deletes-already-archived-note-v2.md (done 2026-12-25, 4 review cycles; full suite 11347 passed, 17 skipped at e0788d79): `bim archive`, `--undo` and `bim import` no longer delete or overwrite a note that is its own destination or another listed input. Cargo tests, parity and `pre-commit --all-files` were not rerun at finalize.
+
+Observations: Carl (Gemini) failed in cycles 3 and 4 (copilot reports `gemini-3.8-flash` not available). `sonnet-run.sh` cannot refresh OAuth in the sandbox; the native `autopilot:pat` agent worked.
+
 ### feature/bim-naive-timezone, batch 202612062238 (PR #334 closure)
 - [x] 00247-bim-date-range-errors-v1.md (done 2026-12-08, 1 cycle, lane full, design run; suite 10370 passed, 17 skipped at f0efcd21): closes PR 334 closure-audit R3. `to_naive_timezone` raises a contextual ValueError (date + zone) instead of a raw OverflowError when a UTC instant leaves the zone's year 1-9999 range; query returns a failed `CommandResult`, serve read routes raise `HTTPException(422)`, failed saves keep note bytes. Source: `reviews/pr-334-review-2026-12-06.md`.
 - [x] 00248-bim-date-range-remaining-surfaces-v1.md (batch 202612080032, done 2026-12-10, 1 cycle, lane full, design run; suite 10565 passed, 17 skipped at 7cfffc00 after the merge of origin/master): closes the 2 deferred 00247 items. show/format/archive/import/sync, interactive import, `-Q`/`-q` selection, the query refresh and the edit/create TUI previews report an out-of-range date instead of a traceback. Guards catch only `ValueError`, only around the format/save/query call; archive fails before the delete and sync before a Jira create or update. Review: 10 findings, none blocking; 3 fixed (unknown `-Q` name traceback, two TUI cancel tests without an assertion), 7 discarded to the review ledger. No deferred items. Open question for the owner (review file, build open item 4): a failed `-Q`/`-q` selection prints a failure and exits 0, as the PRD specifies.
