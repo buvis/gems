@@ -165,6 +165,8 @@ def format_metadata(metadata: dict[str, Any], first_keys: tuple[str, ...]) -> st
 def format_reference(reference: dict[str, Any]) -> str:
     """Format reference dictionary into a string with key-value pairs.
 
+    A list value is written as one line per item, the form both parsers read back as a list.
+
     Args:
         reference: Dictionary containing reference data.
 
@@ -174,10 +176,11 @@ def format_reference(reference: dict[str, Any]) -> str:
     formatted_reference = "\n"
 
     for key, value in reference.items():
-        if value:
-            formatted_reference += f"- {key}:: {str(value).lstrip()}\n"
-        else:
-            formatted_reference += f"- {key}::\n"
+        for item in value if isinstance(value, list) and value else [value]:
+            if not item and not isinstance(item, (int, float)):
+                formatted_reference += f"- {key}::\n"
+            else:
+                formatted_reference += f"- {key}:: {str(item).lstrip()}\n"
 
     return formatted_reference.rstrip()
 

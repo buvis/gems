@@ -15,6 +15,7 @@ from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.m
 from buvis.pybase.zettel.naive_timezone import get_naive_timezone, set_naive_timezone
 
 from tests.tools.bim.date_range_cases import DATE_RANGE_THREE_ZONES, with_date
+from tests.tools.bim.unreadable_note_helpers import fail_on_b
 
 _SYNC_MODULE = "bim.commands.sync_note.sync_note"
 _OUT_OF_RANGE = "9999-12-31T23:59:59+00:00"
@@ -653,16 +654,25 @@ class TestSyncNoteDateRangePreflight:
         _assert_no_jira_call(jira)
         assert note.read_bytes() == before
 
-    def test_date_range_value_error_while_loading_propagates(
-        self, tmp_path: Path, minimal_zettel: str, jira: MagicMock, mocker
+    @pytest.mark.parametrize("message", ["load failed", "Failed to parse metadata: bad id"])
+    def test_date_range_value_error_while_loading_is_skipped_with_a_warning(
+        self, tmp_path: Path, minimal_zettel: str, jira: MagicMock, mocker, message: str
     ) -> None:
-        note = _project_note(tmp_path, minimal_zettel, "202401151030 Load.md", _NEAR_MISS, _LINK_1)
-        error = ValueError("load failed")
-        reader = mocker.patch(f"{_SYNC_MODULE}.ReadZettelUseCase")
-        reader.return_value.execute.side_effect = error
+        good = _project_note(tmp_path, minimal_zettel, "a.md", _NEAR_MISS, _LINK_1)
+        note = _project_note(tmp_path, minimal_zettel, "b.md", _NEAR_MISS, _LINK_2)
+        before = note.read_bytes()
+        mocker.patch.object(MarkdownZettelRepository, "find_by_location", fail_on_b(ValueError(message)))
 
-        with pytest.raises(ValueError) as raised:
-            _sync([note])
+        alone = _sync([note])
 
-        assert raised.value is error
+        assert alone.success is True
+        assert alone.warnings == [f"b.md: {message}"]
+        assert alone.metadata == {"synced_count": 0}
         _assert_no_jira_call(jira)
+
+        mixed = _sync([good, note])
+
+        assert mixed.success is True
+        assert mixed.warnings == [f"b.md: {message}"]
+        assert jira.return_value.update_description_from_project.call_count == 1
+        assert note.read_bytes() == before

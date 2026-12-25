@@ -34,7 +34,24 @@ class UpdateZettelUseCase:
                 data.sections = new_sections
         elif target == "reference":
             data.reference.update(changes)
+        elif target == "reference_extend":
+            for key, value in changes.items():
+                data.reference[key] = _extend(data.reference.get(key), value)
+        elif target == "reference_delete":
+            for key in changes:
+                data.reference.pop(key, None)
         else:
             data.metadata.update(changes)
 
         self.writer.save(zettel)
+
+
+def _extend(current: Any, added: Any) -> Any:
+    """Append each value of ``added`` that ``current`` does not hold; empty slots drop, one value stays a scalar."""
+    values = [v for v in (current if isinstance(current, list) else [current]) if v not in (None, "")]
+    for value in added if isinstance(added, list) else [added]:
+        if str(value).strip() not in {str(v).strip() for v in values}:
+            values.append(value)
+    if not values:
+        return ""
+    return values[0] if len(values) == 1 else values

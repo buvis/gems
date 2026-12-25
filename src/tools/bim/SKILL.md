@@ -93,8 +93,18 @@ JSON has `errors`, the note exists but a follow-up step (moving the source to
   `--source PATH` converts a file from `<vault>/inbox/`: its frontmatter is
   dropped, its name is the default title, and it moves to `.trash/` once the
   note is written. Never combine the two.
+- `--section NAME=FILE` (repeatable) replaces the template text of the section
+  headed NAME (without `#`): `-t project ... --section Description=desc.md
+  --section Plan=plan.md`. A NAME the template does not have fails and lists
+  the sections. `--body-file` still appends to the body section.
 - `-a key=value` answers a template question; a missing required answer fails
-  with `Missing required answer: <key>`.
+  with `Missing required answer: <key>`. A key the template does not ask for
+  fails with `template '<name>' has no question '<key>'`.
+- `--backmatter key=value` (repeatable) writes `- key:: value` after a `---`
+  rule on any template: `--backmatter web=https://...` for a web page,
+  `--backmatter teams=https://...` for a Teams message. The value is written
+  as given. Repeat a key for several values; each gets its own
+  `- key:: value` line. Never hand-write the rule into `--body-file`.
 - Tags: comma-separated, `#` optional, lowercased, deduplicated. Use letters,
   digits, `-` and `_`, and `/` to nest; a tag with spaces or only digits fails.
   `person` and `book` belong to contacts and books, are added automatically
@@ -104,13 +114,13 @@ JSON has `errors`, the note exists but a follow-up step (moving the source to
 - Every create logs the note under `## Log` in today's daily note
   (`path_daily`, default `~/bim/notes/calendar/daily/`; never created, a
   missing note is reported as `skipped`) and wikilinks the first mention of
-  each person from `notes/contact/` in the body: title, multi-word aliases
-  and `Last, First`, case- and diacritic-insensitive, never inside code,
-  links or URLs, never one-word names or names two contacts share. The JSON
-  reports `daily_log` and `linked_contacts`; mention both to the user. Pass
-  `--no-link-contacts` for an exact copy that must stay verbatim and
-  `--no-daily-log` when the note should not appear in the daily log. When a
-  sender's full name is known but was not linked, write it in full in the body.
+  each person from `notes/contact/` in the section texts and the body:
+  title, multi-word aliases and `Last, First`, case- and
+  diacritic-insensitive, never inside code, links or URLs, never one-word
+  names or names two contacts share. The JSON reports `daily_log` and
+  `linked_contacts`; mention both to the user. Pass `--no-link-contacts` for
+  an exact copy that must stay verbatim and `--no-daily-log` when the note
+  should not appear in the daily log. When a sender's full name is known but was not linked, write it in full in the body.
 
 Articles (published prose to read and keep: a post, an announcement, a
 newsletter) are a pair: `-t article` archives the original (`--body-file` or
@@ -132,7 +142,8 @@ Bundled templates and their answers:
   `ticket` (optional). The note links a resources folder
   `<path_projects>/<id>-<slug>` (`path_projects` defaults to
   `~/Documents/reference/10-projects/`); when that root is missing the JSON
-  carries a `warnings` entry and the note is still written.
+  carries a `warnings` entry and the note is still written. The JSON reports
+  the folder path as `resources`.
 - `contact`: full name as `--title` (every word is capitalised); optional
   `company`, `job-title`, `email`. Written to `notes/contact/<slug>.md`.
 - `book`: the title as printed on the cover. Written to `notes/book/<slug>.md`.
@@ -146,7 +157,8 @@ A contact or book whose slug already exists fails with `Zettel already
 exists`; tell the user the note exists (open it only if they approve)
 instead of retrying with another title. A
 YAML file in `~/.config/buvis/templates/` with the same `name` overrides a
-bundled template.
+bundled template. Add `extends: <name>` to keep the bundled template and add
+to it, for example backmatter fields under `reference:`.
 
 ## Edit metadata
 
@@ -154,13 +166,24 @@ bundled template.
 bim edit PATH --title "Better title"
 bim edit PATH --tags "a,b" --processed
 bim edit PATH -s "priority=high"
+bim edit PATH --backmatter web=https://example.com/post
+bim edit PATH --backmatter-add us=PROJ-2
+bim edit PATH --backmatter-del psd
 bim edit -q '{filter: {field: type, op: eq, value: note}}' --processed
 ```
 
+`--backmatter key=value` sets a backmatter field and replaces its values.
+`--backmatter-add key=value` adds a value that the field does not hold yet.
+`--backmatter-del key` removes the field. `-s` writes frontmatter. Use one
+kind of change per call.
+
 Without a change flag `bim edit PATH` opens a TUI. Edit the body with your file
-tools, then run `bim format PATH` to normalise frontmatter and spacing;
-`bim format PATH -d` shows the diff first. Both keep tags in place and in
-order, and keep the keys after `processed` in the note's own order.
+tools, then run `bim format PATH -o PATH` to normalise frontmatter and spacing
+in place. `bim format PATH` alone only prints the formatted note and changes
+nothing; `bim format PATH -d` shows the diff. With two or more notes (several
+paths, or a query that matches more than one) `bim format` rewrites every note
+in place and ignores `-o`. Formatting keeps tags in place and in order, and
+keeps the keys after `processed` in the note's own order.
 
 ## Import
 
@@ -187,6 +210,8 @@ pipeline; both have their own `--help`.
 - Never run `bim create`, `bim edit PATH` or `bim import FILE` without flags in
   automation: they open a TUI or a prompt and hang.
 - Do not invent ids and do not edit `id` or `date` by hand.
+- Every note made from source material links its original in the
+  backmatter; see "Note anatomy".
 - Delete only when the user asked for deletion; archive otherwise.
 - Write procedures, how-tos, and any other instructions in Simplified Technical
   English (ASD-STE100): one instruction per sentence, imperative mood, present
@@ -258,14 +283,25 @@ Body in Markdown.
   to narrow with `/` (`lang/rust`), `tags: []` when there are none. Reuse
   existing tags when the user approves looking them up. They are a flow list before `type`, in the order written, as
   above; some older notes use a block list.
-- Backmatter is everything after the last `---`: Dataview fields written as
+- Use one `---` rule in the final section to start backmatter. Keep body
+  rules in earlier sections with blank lines around each heading.
+  Write one list of Dataview fields in the form
   `- key:: value`, where the value is text, a URL, a Markdown link or a
   wikilink. bim omits the rule when the backmatter is empty. Common keys:
   `parent`, `project`, `ticket`, `sr`, `us`, `psd`, `web`, `teams`, `article`,
   `book`, `referral`, `twitter`, `intranet`, `repo`, `shop`. Put Microsoft
-  Teams URLs in `teams::`, never `web::`. A note that comes from a web page
-  keeps the URL in `web::`, not only in the body. Keep every key you do not
+  Teams URLs in `teams::`, never `web::`. Keep every key you do not
   recognise when you rewrite a note.
+- Every note made from source material links its original in the backmatter:
+  `web::` for a web page, `teams::` for a Teams message, `article::` for an
+  archived article, or another common key that fits. When you do not have the
+  permalink, ask the user for it before you create the note. Put a file the
+  user supplies (a PDF, a screenshot, a cover) in the matching
+  `resources/<category>/` folder and link it from the backmatter.
+- Never add a `Sources`, `References` or `Links` section to the body: sources
+  belong in the backmatter. When the text refers to a source, use an inline
+  Markdown link when the reader should go there now ("go to"), or a footnote
+  (`[^1]`) when it is further reading ("see more").
 - `type` is a closed vocabulary: the bundled templates plus `configuration`,
   `customizing`, `project-tracker`, `tracker`, `index`, `toc`, `ai-prompt`,
   `budget`, `meter-reading`, `itinerary`, `poem`, `joke` and `application`

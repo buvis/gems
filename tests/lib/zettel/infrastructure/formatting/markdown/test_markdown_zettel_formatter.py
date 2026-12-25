@@ -36,6 +36,17 @@ def vault_timezone() -> Iterator[None]:
 
 
 class TestFormat:
+    def test_stale_core_cannot_skip_backmatter_validation(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from buvis.pybase.zettel.infrastructure.formatting.markdown_zettel_formatter import markdown_zettel_formatter
+
+        monkeypatch.setattr(markdown_zettel_formatter, "_HAS_RUST", True, raising=False)
+        monkeypatch.setattr(markdown_zettel_formatter, "_core", object(), raising=False)
+
+        ordinary = ZettelData(sections=[("# Body", "text --- text")])
+        assert "text --- text" in MarkdownZettelFormatter.format(ordinary)
+        with pytest.raises(ValueError, match="Rebuild"):
+            MarkdownZettelFormatter.format(ZettelData(reference={"source": "link"}))
+
     def test_round_trip_preserves_nested_yaml_aliases(self) -> None:
         original = """---
 title: Aliases
@@ -191,6 +202,130 @@ second:
 
         assert parsed.reference["parent"] == "[[100]]"
         assert parsed.reference["related"] == "[[200]]"
+
+    def test_reference_list_preserves_falsy_non_empty_values(self) -> None:
+        data = ZettelData(
+            metadata={"title": "Falsy values"},
+            sections=[],
+            reference={"flag": [0, False, "A"]},
+        )
+
+        formatted = MarkdownZettelFormatter.format(data)
+
+        assert "- flag:: 0\n" in formatted
+        assert "- flag:: False\n" in formatted
+        assert "- flag:: A" in formatted
+        assert "- flag::\n" not in formatted
+
+        parsed = MarkdownZettelFileParser.parse(formatted)
+
+        assert parsed.reference["flag"] == [0, False, "A"]
+
+    def test_reference_lone_value_preserves_falsy_non_empty_values(self) -> None:
+        data = ZettelData(
+            metadata={"title": "Lone falsy values"},
+            sections=[],
+            reference={"count": 0, "flag": False, "ratio": 0.0, "empty": None},
+        )
+
+        formatted = MarkdownZettelFormatter.format(data)
+
+        assert "- count:: 0\n" in formatted
+        assert "- flag:: False\n" in formatted
+        assert "- ratio:: 0.0\n" in formatted
+        assert formatted.rstrip("\n").endswith("- empty::")
+
+        parsed = MarkdownZettelFileParser.parse(formatted)
+
+        assert parsed.reference["count"] == 0
+        assert parsed.reference["count"] is not False
+        assert parsed.reference["flag"] is False
+        assert isinstance(parsed.reference["ratio"], float)
+        assert parsed.reference["ratio"] == 0.0
+
+    def test_reference_empty_list_still_writes_empty_slot(self) -> None:
+        data = ZettelData(
+            metadata={"title": "Empty list"},
+            sections=[],
+            reference={"related": []},
+        )
+
+        formatted = MarkdownZettelFormatter.format(data)
+
+        assert "- related::\n" in formatted
+        assert "[]" not in formatted
+
+    def test_repeated_reference_key_round_trips_as_lines(self) -> None:
+        note = "---\ntitle: P\n---\n\n# P\n\n---\n\n- us:: A\n- us:: B\n- psd::\n"
+        parsed = MarkdownZettelFileParser.parse(note)
+
+        formatted = MarkdownZettelFormatter.format(parsed)
+
+        assert parsed.reference["us"] == ["A", "B"]
+        assert "\n---\n\n- us:: A\n- us:: B\n- psd::" in formatted
+        assert "['A', 'B']" not in formatted
+        reparsed = MarkdownZettelFileParser.parse(formatted)
+        assert reparsed.reference["us"] == ["A", "B"]
+        assert MarkdownZettelFormatter.format(reparsed) == formatted
+
+    @pytest.mark.parametrize(
+        ("lines", "expected_reference"),
+        [
+            pytest.param(["- source:: X", "- source:: Y"], {"source": ["X", "Y"]}, id="another-key"),
+            pytest.param(
+                ["- us:: A", "- us:: B", "- us:: C", "- web:: W"],
+                {"us": ["A", "B", "C"], "web": "W"},
+                id="three-items-then-single",
+            ),
+            pytest.param(["- us:: B", "- us:: A"], {"us": ["B", "A"]}, id="reverse-order"),
+            pytest.param(["- us:: A", "- us:: A"], {"us": ["A", "A"]}, id="duplicate-values"),
+            pytest.param(
+                ["- web:: W", "- us:: A", "- us:: B", "- src:: S"],
+                {"web": "W", "us": ["A", "B"], "src": "S"},
+                id="plain-key-first",
+            ),
+            pytest.param(
+                ["- n:: 2", "- n:: 1", "- q:: it's", '- q:: say "hi"', "- s:: a', 'b", "- s:: c"],
+                {"n": [2, 1], "q": ["it's", 'say "hi"'], "s": ["a', 'b", "c"]},
+                id="numbers-and-quotes",
+            ),
+            pytest.param(["- web:: W", "- src:: S"], {"web": "W", "src": "S"}, id="no-repeated-key"),
+        ],
+    )
+    def test_repeated_reference_keys_are_written_back_one_line_per_item_in_order(
+        self, lines: list[str], expected_reference: dict[str, object]
+    ) -> None:
+        note = "---\ntitle: P\n---\n\n# P\n\n---\n\n" + "\n".join(lines) + "\n"
+        parsed = MarkdownZettelFileParser.parse(note)
+        assert parsed.reference == expected_reference
+        assert list(parsed.reference) == list(expected_reference)
+
+        formatted = MarkdownZettelFormatter.format(parsed)
+
+        assert formatted.endswith("\n---\n\n" + "\n".join(lines) + "\n")
+        reparsed = MarkdownZettelFileParser.parse(formatted)
+        assert reparsed.reference == expected_reference
+        assert MarkdownZettelFormatter.format(reparsed) == formatted
+
+    @pytest.mark.parametrize(
+        ("reference", "lines"),
+        [
+            pytest.param({"us": []}, ["- us::"], id="empty-list"),
+            pytest.param({"us": ["A", None]}, ["- us:: A", "- us::"], id="none-item"),
+            pytest.param({"us": ["", "B"]}, ["- us::", "- us:: B"], id="empty-string-item"),
+            pytest.param({"one": ["solo"]}, ["- one:: solo"], id="one-item-list"),
+            pytest.param({"n": [3, 1, 2], "m": 7}, ["- n:: 3", "- n:: 1", "- n:: 2", "- m:: 7"], id="integer-items"),
+            pytest.param({"plain": None, "num": 7}, ["- plain::", "- num:: 7"], id="non-list-values"),
+        ],
+    )
+    def test_list_reference_values_write_every_item_and_empty_items_as_bare_key(
+        self, reference: dict[str, object], lines: list[str]
+    ) -> None:
+        formatted = MarkdownZettelFormatter.format(
+            ZettelData(metadata={"title": "P"}, sections=[], reference=reference)
+        )
+
+        assert formatted.endswith("\n---\n\n" + "\n".join(lines) + "\n")
 
 
 VAULT_STYLE_NOTE = """---

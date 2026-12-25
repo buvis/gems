@@ -1,6 +1,6 @@
 # Project Capsule: buvis-gems
 
-Generated: 2026-12-08 (catchup: feature/bim-naive-timezone, autopilot batch 202612080032)
+Generated: 2026-12-12 (catchup: feature/bim-source-links, autopilot batch 202612110007, PRD 00257)
 
 ## Key Invariants
 - Commands return `CommandResult`; only `cli.py`/adapters render via `console`. No print/click.echo/logging.
@@ -26,6 +26,40 @@ Generated: 2026-12-08 (catchup: feature/bim-naive-timezone, autopilot batch 2026
 - sysup step shape normalization (string/list/object -> argv + `label`) is a config-layer concern (`StepSpec`); `runner.py` only sees resolved argv, the child env and the label used for dry-run and the run log. The timeout ceiling above lives in the runner because that is where the spawn seam is.
 
 ## Active Work
+
+### feature/bim-source-links, batch 202612202151
+
+- [x] 00272-bim-serve-patch-input-errors-v1 (1 cycle, fast-track). Invalid patch fields, missing keys and invalid create backmatter now return HTTP 422. The [review](../reviews/00272-bim-serve-patch-input-errors-v1-review-1.md) records 11,442 passed, 16 skipped and 1 xfailed.
+- [x] 00273-bim-rust-parser-error-parity-and-pins-v1 (1 cycle, fast-track). Both parsers reject malformed backmatter. BIM checks formatted notes before writing. The [review](../reviews/00273-bim-rust-parser-error-parity-and-pins-v1-review-1.md) records both stops resolved, 128 Rust tests passed and 11,539 Python tests passed, 16 skipped and 1 xfailed.
+
+Open the pull request at step 26 of the [branch plan](../plans/next-feature-bim-source-links.md). After merge, run these PRDs from master by filename in order.
+
+- [ ] 00263-zettel-last-heading-without-newline-v1
+- [ ] 00268-bim-body-summary-file-errors-name-file-v1
+- [ ] 00270-bim-unreadable-note-guard-gaps-v1
+- [ ] 00271-bim-import-force-keeps-skipped-input-v1
+- [ ] 00274-bim-scanner-cache-refresh-counts-unparseable-v1
+
+The fast-track run has no batch convergence row. The [report](../autopilot/reports/202612202151-report.md) uses the build resume time from the dispatch ledger because the renderer treated the local batch ID as UTC.
+
+### feature/bim-source-links, batch 202612110007 (follow-ups, by explicit filename)
+- [x] 00256-bim-backmatter-operations-v1 (done 2026-12-12, 2 cycles, lane full, design skip, default_model opus): list values written one line per item in `format_reference` (`formatting/markdown_zettel_formatter/helpers.py:165`), `reference_extend`/`reference_delete` targets in `UpdateZettelUseCase`, `collect_pairs`/`build_backmatter_edits` in `edit_helpers`, `bim edit --backmatter-add/--backmatter-del`, one kind of change per call. Cycle 1 swept a HIGH (falsy `0`/`False` list items lost on save); cycle 2 tail-swept a medium (lone `0`/`False` scalar also preserved now, deviating from the PRD's "non-list value written exactly as today" for that one case, commit ab1c6590). Full gate green: 4759 passed, ruff/mypy clean. 1 item deferred (serve `patch` with `reference_extend` skips `check_backmatter`, pre-existing gap, owned by 00261). Branch pushed to origin 2026-12-11, no PR yet.
+- [x] 00257-bim-create-sections-and-resources-v1 (done 2026-12-13, 1 cycle, lane full, design skip): `bim create --section NAME=FILE`, `resources` key in the create JSON, documented `extends:` config-template recipe. Fitted into the shipped helper `_split_create_pairs` via `_parse_create_options` (`src/tools/bim/note_write_cli.py`). Review converged in cycle 1: 0 critical/high, 14 single-voice rows, 3 deferred (R1 project notes lose section indentation, R4 `--section` file errors: `RuntimeError` from `expanduser` and non-UTF-8 error lacks the file name, R13 docs say contact links cover the body only), all owned by backlog PRD 00262; 11 discarded.
+- [x] 00260-bim-unreadable-note-stops-batch-v1 (done 2026-12-13, 1 cycle, lane fast-track): an unreadable note is skipped in edit, archive, delete and show batches (commits d71306d9, 58b3dbd7). Review: 13 rows, none CRITICAL/HIGH; follow-ups filed as backlog PRDs 00264 (read sites, UnicodeError arm), 00265 (data loss: Rust parser rewrites a note with malformed front matter), 00266 (write/remove failures); R8 tracked by 00216.
+- [x] 00264-bim-unreadable-note-remaining-read-sites-v1 (done 2026-12-13, 1 cycle, lane full): the 00260 `except (OSError, UnicodeError)` guard repeated in `bim format`/`import`/`sync`, interactive import and the edit/query TUI read sites, plus pure-Python-parser tests for all seven commands. Review converged, no CRITICAL; one HIGH deferred (`bim import --force` can overwrite a skipped input), hold stub 00267, owned by plan step 14.
+- [x] 00261-bim-serve-patch-validates-backmatter-v1 (done 2026-12-13, 1 cycle, lane fast-track): serve `patch` runs `check_backmatter` / `_check_key` for the `reference`, `reference_extend` and `reference_delete` targets (commits 53c755ba tests, a165759b fix). Review converged, no CRITICAL or HIGH; LOW follow-ups (non-string `field` gives 500, missing tests, serve `create_note` 500 on null backmatter) go to a backlog PRD, plan step 18.
+- [x] 00265-bim-malformed-front-matter-note-rewritten-v1 (done 2026-12-17, 1 cycle, full lane, 8/8 tasks). BIM skips notes when front matter parsing fails. The gate at 3bb6f730 recorded 11,409 passed, 17 skipped and 0 failed. The manual review converged with Alice, Blake and Bob. Carl's model was unavailable. See the cycle 1 review for evidence because the batch report lacks a review_converged event. PRD 00267 owns the forced import overwrite risk. Plan step 19 tracks the other follow-ups.
+- [x] 00266-bim-unwritable-note-stops-batch-v1 (done 2026-12-18, manual PRD, build and fresh-session reviews). Edit, archive, undo and delete continue after per-note write or removal failures. Archive preserves existing destination notes and checks identity and content before removing its own copy during rollback. The review records the hard-link compatibility and concurrent source-edit follow-ups.
+- [x] 00262-bim-project-indentation-and-section-file-errors-v1 (done 2026-12-20, 1 cycle, lane full, 4/4 tasks). Both project fixers keep list indentation (`rstrip` / `trim_end`), `bim create --section` names the file on an unreadable or non-UTF-8 file, and the contact-link docs cover section texts. Review converged in cycle 1: 0 critical/high, 4 single-voice low discarded. `_core` rebuilt locally (the `.so` is untracked).
+
+Observations (2026-12-12): the branch is 69 ahead of and 6 behind origin/master. Master commit 6a4ec3f1 edited `prds/backlog/00256-…` (line citations, plus the instruction to change 00250's two-kind message assertions) after this branch built 00256 and moved it to `done/`; both acceptance greps that edit added already exit 1 here, so the content is met, but the next merge of origin/master meets a rename/modify on that file: keep the `done/` location and take master's text. A bare `autopilot select` picks 00160 (unrelated master backlog), so `autopilot/pause-requested` stays in place to stop any loop from draining onto this branch.
+
+### feature/bim-source-links (worktree `~/git/src/worktrees/gems/feature-bim-source-links`), batch 202612102115
+- [x] 00249-bim-skill-source-links-v1 (1 cycle, lane solo, design skip): docs-only — amends the `manage-bim` skill to require source links in note backmatter and to document that `bim format` prints unless `-o` is given; test pins the skill's source-link/format rules and `bim format`'s batch `-o` behaviour. Review converged (lane_reviewed), nothing deferred.
+- [x] 00250-bim-backmatter-flags-v1 (1 cycle, lane full): review converged, 26 findings (0 critical/high), 25 single-voice discarded, 1 medium swept via Tail sweep; nothing deferred.
+
+Observations: solo lane (docs/test-only PRD) ran one zero-context review pass per PRD 00205 routing; no production/security diff, so no escalation to the full gate. 00250 ran the full lane/cycle with a Tail sweep for the one swept medium finding.
+- [ ] Ship gate: follow-up PRDs 00256 (bim backmatter operations; eligibility waits for 00250 in done/), 00257 (bim create sections and resources; waits for 00256) and 00260 (an unreadable note stops a bim edit/archive/delete/show batch half done; 00250 review row R3, reproduced 2026-12-11; waits for 00250 in done/) and 00261 (the serve `patch` action checks backmatter like the CLI; 00256 review row R1, deferred 2026-12-11; waits for 00256 in done/) run on this branch by explicit filename before the PR opens. 00250 review row R16 (a repeated `--backmatter` key keeps the last value) is owned by 00256 Problem item 1.
 
 ### feature/bim-naive-timezone, batch 202612062238 (PR #334 closure)
 - [x] 00247-bim-date-range-errors-v1.md (done 2026-12-08, 1 cycle, lane full, design run; suite 10370 passed, 17 skipped at f0efcd21): closes PR 334 closure-audit R3. `to_naive_timezone` raises a contextual ValueError (date + zone) instead of a raw OverflowError when a UTC instant leaves the zone's year 1-9999 range; query returns a failed `CommandResult`, serve read routes raise `HTTPException(422)`, failed saves keep note bytes. Source: `reviews/pr-334-review-2026-12-06.md`.
@@ -139,6 +173,16 @@ Observations: Batch drained; all four tasks completed, including the cycle-2 Tai
 
 ## Related context
 
+2026-12-12: topic `bim source links / bim create: fill named sections and report the resources folder`. Repo and portfolio queries returned the PRD itself, indexed from the master checkout (`prds/backlog/00257-…:8-11`, `:124-181`, `:68-69`, `:48-49`, 0.0156-0.0164), plus:
+- `prds/done/00120-bim-create-vault-links-v1.md:81-105` — 0.0154, the PRD that added contact links and the daily log to `bim create`; `_link_contacts` and `vault_links.link_contacts` come from it.
+- one cellar transcript of a gems session (0.0164, portfolio only), not opened.
+Review harvest upserted the 00256 review files (134, 142) and audit (12); files without review frontmatter are rejected as before. Staleness (`engram status --scope portfolio`, exit 1): memory stale=14 dead=1; transcripts stale=8 dead=25031; prd stale=108 dead=977; code stale=261 dead=691, skipped=2638, excluded=6795.
+
+2026-12-11: topic `bim source links / bim: several backmatter values, add a value, delete a field`. Repo and portfolio queries returned the same hits, all PRD text indexed from the master checkout:
+- `prds/backlog/00256-bim-backmatter-operations-v1.md:8-11`, `:62-67`, `:54-59`, `:14-33` — 0.0154-0.0164, this PRD (title, add-a-value, repeat-a-key, problem statement).
+- `prds/backlog/00250-bim-backmatter-flags-v1.md:8-11` — 0.0156, the parent PRD (now in `done/` on this branch).
+Review harvest upserted the 00249 (22) and 00250 (145) review files. Staleness (`engram status --scope portfolio`, exit 1): memory stale=12; transcripts dead=24408; prd stale=98 dead=956; code stale=112 dead=690, skipped=2634, excluded=6762.
+
 2026-12-08: topic `bim naive timezone / bim: report the configured-zone date-range error on every remaining surface`. Engram query skipped (stat-only catchup, branch diff output 1.2 MB); no hits, no staleness stamp. Source evidence: PRD 00247 deferred items in `autopilot/deferred/202612062238-deferred.json` and `reviews/pr-334-review-2026-12-06.md`.
 
 2026-12-06: topic `bim naive timezone / BIM reports dates outside the configured zone's calendar range`. Engram query skipped (stat-only catchup on a 27-file, 2341-line branch diff); no hits, no staleness stamp. The source evidence is `reviews/pr-334-review-2026-12-06.md:149-278`.
@@ -180,6 +224,8 @@ Staleness (`engram status --scope portfolio`, exit 1): memory stale=5; transcrip
 Previous (2026-10-29): No topic this session: catchup ran on master with no `prds/wip/` directory, so no engram query was made. Review harvest ran: 13 review files upserted, the rest (audits, task logs, backlog reviews, `docs/dev/tmp` scratch) rejected for missing or incomplete frontmatter, which is expected for those formats. `engram status --scope portfolio` (exit 1, 2026-10-29): memory 192/stale 24/dead 1; prd 11485/dead 3063; discovery 554/dead 50; transcripts 17713/dead 17604; code 62674/stale 69/dead 1466, skipped 5840; findings 49747; decision 29. The dead rows are the staleness stamp any later portfolio hit should be read against.
 
 ## GitHub State
+- 2026-12-12 (00257 catchup): 4 open issues, unchanged (#349, #347, #327, #308). Open PRs: #354, #353, #352, #351 (Dependabot), #346, #336 (Renovate), #332 (draft, backup #327); none touches bim create. No PR for this branch yet (ship gate: 00257, 00260, 00261 first). 88 unreleased master commits since `gems-v0.21.0`. Master failures are four Dependabot updater runs (2026-12-11/12, the updater job, not the Test workflow) and the known Deploy Documentation race 48646260611. No failed runs on this branch.
+- 2026-12-11 (00256 catchup): 4 open issues (#349 engram tree-sitter-language-pack v2, blocks #336; #347 pre-commit ruff hook v0.16.3 vs lock 0.17.6; #327; #308). Open PRs: #346, #342 (walkdir 3), #340, #336, #322 (deps), #332 (draft, backup #327). No PR for this branch yet. 82 unreleased master commits since `gems-v0.21.0`. Latest master failure is Deploy Documentation 48646260611 (gh-pages push rejected, fetch first: a race, not a build failure); a master Test run is queued. No failed runs on this branch.
 - 2026-12-08 (00248 catchup): 2 open issues (#327, #308). Open PRs: #334 (this branch), #332 (draft), #336, #322, #340, #341 (deps). 54 unreleased master commits since `gems-v0.21.0`. Master Test 47938342735 (7b4949f0) failed with `TOOLS_RESULT: abandoned`, a runner cancel, not a test failure. No failures on this branch; a run is queued.
 - 2026-12-06 (00247 catchup): 2 open issues (#327 backup bracketed labels, #308 pre-existing bim tests). Open PRs: #334 (this branch), #332 (draft, backup #327), #336 and #322 (Renovate). 47 unreleased master commits since `gems-v0.21.0`. Branch CI green at a12c3763; a new run is queued after ae02ec50. Last master failure 46744752400 (2026-12-01) was `LIB_RESULT: abandoned`, a runner cancel, not a test failure.
 - 2026-12-05: 2 open issues (#325 sysup bracketed labels lost to Rich markup, #308 pre-existing bim tests). Open PRs: #313 (this branch, draft), #316 (engram settings), #322 (Renovate cryptography 51). 39 unreleased master commits since `gems-v0.21.0`. Latest master Test green; no failures on this branch.

@@ -12,6 +12,24 @@ from buvis.pybase.zettel.infrastructure.formatting.markdown_zettel_formatter.hel
     format_sections,
 )
 
+try:
+    from buvis.pybase.zettel import _core
+
+    _HAS_RUST = True
+except ImportError:
+    _HAS_RUST = False
+
+
+def _validate_reference(body: str) -> None:
+    if not _HAS_RUST:
+        from buvis.pybase.zettel.infrastructure.persistence.file_parsers.parsers.markdown import extract_reference
+
+        extract_reference(body)
+    elif hasattr(_core, "validate_reference"):
+        _core.validate_reference(body)
+    else:
+        raise ValueError("Rebuild the stale zettel _core extension before writing backmatter")
+
 
 class MarkdownZettelFormatter(ZettelFormatter):
     """
@@ -51,7 +69,12 @@ class MarkdownZettelFormatter(ZettelFormatter):
         reference_str: str = format_reference(zettel_data.reference)
         sections_str: str = format_sections(zettel_data.sections)
 
-        formatted = f"---\n{metadata_str}\n---\n{sections_str}"
+        body = f"\n{sections_str}"
         if reference_str:
-            formatted += f"\n\n---\n{reference_str}"
-        return formatted.rstrip("\n") + "\n"
+            body += f"\n\n---\n{reference_str}"
+        body = body.rstrip("\n") + "\n"
+        # A rule in the body can also start backmatter. Check exactly what a reader will see.
+        normalized = body.replace("\r\n", "\n").replace("\r", "\n")
+        if "\n---\n" in normalized:
+            _validate_reference(normalized)
+        return f"---\n{metadata_str}\n---{body}"

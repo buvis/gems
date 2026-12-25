@@ -55,7 +55,7 @@ pub fn load_all(directory: &str, extensions: &[String]) -> ScanResult {
         .par_iter()
         .map(|path| {
             let mut data = parser::parse_file(path, tz)
-                .map_err(|e| (path.to_string_lossy().to_string(), e))?;
+                .map_err(|e| (path.to_string_lossy().to_string(), e.to_string()))?;
             process_zettel(&mut data);
             Ok(data)
         })
@@ -87,7 +87,7 @@ pub fn load_filtered(
         .par_iter()
         .map(|path| {
             let mut data = parser::parse_file(path, tz)
-                .map_err(|e| (path.to_string_lossy().to_string(), e))?;
+                .map_err(|e| (path.to_string_lossy().to_string(), e.to_string()))?;
             process_zettel(&mut data);
             if metadata_matches(&data.metadata, conditions) {
                 Ok(Some(data))
@@ -210,7 +210,7 @@ pub fn load_cached(
         .par_iter()
         .map(|path| {
             let mut data = parser::parse_file(path, tz)
-                .map_err(|e| (path.to_string_lossy().to_string(), e))?;
+                .map_err(|e| (path.to_string_lossy().to_string(), e.to_string()))?;
             process_zettel(&mut data);
             Ok(data)
         })
@@ -243,7 +243,7 @@ fn load_cached_cold(
         .par_iter()
         .map(|path| {
             let mut data = parser::parse_file(path, tz)
-                .map_err(|e| (path.to_string_lossy().to_string(), e))?;
+                .map_err(|e| (path.to_string_lossy().to_string(), e.to_string()))?;
             process_zettel(&mut data);
             let key = path.to_string_lossy().to_string();
             let (secs, nanos) = get_mtime(path).unwrap_or((0, 0));
@@ -335,7 +335,7 @@ pub fn refresh_cache(
         .par_iter()
         .map(|path| {
             let mut data = parser::parse_file(path, tz)
-                .map_err(|e| (path.to_string_lossy().to_string(), e))?;
+                .map_err(|e| (path.to_string_lossy().to_string(), e.to_string()))?;
             process_zettel(&mut data);
             let key = path.to_string_lossy().to_string();
             let (secs, nanos) = get_mtime(path).unwrap_or((0, 0));
@@ -462,7 +462,7 @@ pub fn search(directory: &str, query: &str, extensions: &[String]) -> ScanResult
         .par_iter()
         .map(|path| {
             let mut data = parser::parse_file(path, tz)
-                .map_err(|e| (path.to_string_lossy().to_string(), e))?;
+                .map_err(|e| (path.to_string_lossy().to_string(), e.to_string()))?;
 
             // Search on raw parsed data (before expensive pipeline)
             if !matches_query(&data, &query_lower) {

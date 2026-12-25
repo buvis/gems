@@ -29,13 +29,9 @@ type: note
 Body text.
 """
 
-# Invalid UTF-8 bytes: used for the cross-backend fixture below because it is
-# a failure genuinely isolated by both the Rust and Python-fallback backends.
-# Malformed YAML frontmatter would not work here: the Rust backend silently
-# accepting it (parsing to empty metadata instead of erroring) is a
-# recorded, deliberately deferred gap for this PRD -- not an endorsed
-# permanent divergence -- tracked in
-# dev/local/reviews/00050-zettel-scanner-error-surfacing-v1-ledger.json.
+# Invalid UTF-8 bytes: the fixture for the cross-backend classes below.
+# Malformed YAML front matter has its own test, parametrized over both
+# backends, in TestFindAllBackendParseErrors.
 INVALID_UTF8_NOTE_BYTES = b"\xff\xfe---\ntitle: Bad\n---\n\n## Content\n\nBody.\n"
 
 
@@ -128,32 +124,6 @@ class TestFindAllPythonFallback:
         zettels = repo.find_all(str(tmp_path))
         assert zettels == []
 
-    @patch(
-        "buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.markdown_zettel_repository._HAS_RUST",
-        False,
-    )
-    @patch(
-        "buvis.pybase.adapters.console.console.console",
-    )
-    def test_find_all_skips_malformed_yaml_frontmatter_and_warns_once(
-        self, mock_console: MagicMock, tmp_path: Path
-    ) -> None:
-        good = tmp_path / "good.md"
-        good.write_text(MINIMAL_ZETTEL, encoding="utf-8")
-        bad = tmp_path / "bad.md"
-        bad.write_text(
-            "---\ntitle: [unclosed\ntype: note\n---\n\n## Content\n\nBody.\n",
-            encoding="utf-8",
-        )
-
-        repo = MarkdownZettelRepository()
-        zettels = repo.find_all(str(tmp_path))
-
-        assert len(zettels) == 1
-        assert zettels[0].get_data().metadata.get("title") == "Test"
-        mock_console.warning.assert_called_once()
-        assert "bad.md" in mock_console.warning.call_args[0][0]
-
 
 def _write_mixed_notes(tmp_path: Path) -> None:
     good = tmp_path / "good.md"
@@ -185,6 +155,48 @@ class TestFindAllBackendParseErrors:
         self, mock_console: MagicMock, use_rust: bool, tmp_path: Path
     ) -> None:
         _write_mixed_notes(tmp_path)
+
+        force_python_fallback = (
+            nullcontext()
+            if use_rust
+            else patch(
+                "buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.markdown_zettel_repository._HAS_RUST",
+                False,
+            )
+        )
+        with force_python_fallback:
+            repo = MarkdownZettelRepository()
+            zettels = repo.find_all(str(tmp_path))
+
+        assert len(zettels) == 1
+        assert zettels[0].get_data().metadata.get("title") == "Test"
+        mock_console.warning.assert_called_once()
+        assert "bad.md" in mock_console.warning.call_args[0][0]
+
+    @pytest.mark.parametrize(
+        "use_rust",
+        [
+            pytest.param(False, id="python-fallback"),
+            pytest.param(
+                True,
+                id="rust-backend",
+                marks=pytest.mark.skipif(not HAS_RUST, reason="Rust _core not available"),
+            ),
+        ],
+    )
+    @patch(
+        "buvis.pybase.adapters.console.console.console",
+    )
+    def test_find_all_skips_malformed_yaml_frontmatter_and_warns_once(
+        self, mock_console: MagicMock, use_rust: bool, tmp_path: Path
+    ) -> None:
+        good = tmp_path / "good.md"
+        good.write_text(MINIMAL_ZETTEL, encoding="utf-8")
+        bad = tmp_path / "bad.md"
+        bad.write_text(
+            "---\ntitle: [unclosed\ntype: note\n---\n\n## Content\n\nBody.\n",
+            encoding="utf-8",
+        )
 
         force_python_fallback = (
             nullcontext()

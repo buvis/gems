@@ -1,0 +1,114 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "`--section` text for a `project` note loses its indentation. `fix_lists_bullets` runs `line.strip()` on every section line (src/lib/buvis/pybase/zettel/domain/entities/project/fixers/fix_lists_bullets.py:33), so a nested checklist in `--section Plan=plan.md` is saved flat. The same happens to `--body-file`. This was there before the PRD, but it hits the main use case of the new option (a project's `## Description` and `## Plan`). The tests cover indentation only on a `note` template (tests/tools/bim/test_create_note_sections.py:80). Decide fix or backlog PRD (the plan's step 6 holds this decision). A backlog PRD must be done on this branch before the PR. If it is not fixed, SKILL.md and bim.rst should say that project notes drop section indentation.",
+    "file": "src/lib/buvis/pybase/zettel/domain/entities/project/fixers/fix_lists_bullets.py:33",
+    "reason": "Out of PRD 00257 scope: the loss predates this PRD (project fixer, Python and Rust) and the PRD's own code is as specified. The gate reproduced it. Deferred to backlog PRD 00262 (bim-project-indentation-and-section-file-errors), which runs on this branch before the pull request."
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "The section file error handler misses `RuntimeError` from `Path.expanduser()` when a home directory cannot be resolved. Catch it at the file read so `--json` returns the required error object. Include the file name in decoding errors as well.",
+    "file": "src/tools/bim/note_write_cli.py:202",
+    "reason": "The gate reproduced it (a traceback for a file under an unknown home). A single-voice medium row cannot become a rework task, so the fix goes to backlog PRD 00262, which runs on this branch before the pull request."
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "low",
+    "issue": "The JSON contract describes `linked_contacts` as links added to the body only. Update it to include links added to named sections.",
+    "file": "docs/source/tools/bim.rst:306",
+    "reason": "True: the reference docs, the agent skill and the option help all say the body only. Single-voice low; the doc correction goes to backlog PRD 00262."
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "A dry run can report `resources` when the template supplies a file link in its initial metadata. Omit the key on previews and test with a template that already has the link.",
+    "file": "src/tools/bim/commands/create_note/create_note.py:111",
+    "reason": "single-voice; it needs a custom template that sets a file link in its initial metadata, which no bundled template does; `_metadata` is the code the PRD prescribes, and a bundled-template dry run reports no `resources` (pinned by `test_dry_run_shows_section_text_without_resources`)"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The resources parser can return `.` for a file URI with no path, discard the host from a network file URI, or raise on a malformed authority during result construction. Validate the URI before converting it to a path and test that invalid links leave the key absent.",
+    "file": "src/tools/bim/commands/create_note/create_note.py:311",
+    "reason": "single-voice; `_parse_resources_dir` is the code the PRD prescribes, and its input is the `file://` link that bim itself writes for the resources folder"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "An article with an unknown section writes its archive before section validation. The rollback removes the archive file after the write. Validate section names before archiving and test that the archive writer is never called for an invalid section.",
+    "file": "src/tools/bim/commands/create_note/create_note.py:124",
+    "reason": "single-voice; the archive-first write with rollback is the documented article design (docs/source/tools/bim.rst: the archive is removed again when the note cannot be written), and the rollback leaves no file"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Repeated sections can put a contact link in the wrong section. The deduplicated mapping keeps a key’s first position when its value is replaced, so `Plan`, `Description`, `Plan` processes the final Plan before Description. Preserve the order of the surviving options and test this case with the same contact in both files.",
+    "file": "src/tools/bim/note_write_cli.py:202",
+    "reason": "single-voice; a repeated NAME is last-file-wins by the PRD, which defines no link order for that case; the first-given-section rule holds for distinct names (pinned by `test_first_given_section_gets_the_link_not_the_first_in_the_file`)"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The tests omit the explicit rule that a repeated template heading fills only its first occurrence. Add a template with two identical headings and assert that the second keeps its text.",
+    "file": "tests/lib/zettel/application/test_create_zettel_sections.py:36",
+    "reason": "single-voice; the PRD lists the repeated-heading behavior under Risks as accepted, not as a requirement, so a test would pin incidental behavior"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The exception tuple lists both `ValueError` and its subclass `UnicodeError`. Remove the redundant subclass from the tuple.",
+    "file": "src/tools/bim/note_write_cli.py:187",
+    "reason": "single-voice; the tuple is the text the PRD prescribes, redundant but harmless"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`test_same_name_config_template_extends_bundled_one` passes against the pre-change code (the context's fail-first replay). The PRD asks for this on purpose: it pins the documented recipe and no `src/` change is needed. No action beyond noting it.",
+    "file": "tests/lib/zettel/templates/test_discovery.py:64",
+    "reason": "single-voice plus the mechanical replay; task 2 is test-only by PRD design (the behavior exists today), so the test passes at base on purpose"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The context notes one open LOW on task 1's test file: `HEADING_OF` is a dict comprehension where `dict(zip(...))` does, and `_template_text_kept` repeats expected texts that some tests spell inline. Style only, no behavior change.",
+    "file": "tests/lib/zettel/application/test_create_zettel_sections.py:21",
+    "reason": "single-voice; style only, no behavior change"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "A `--section` file that is not valid UTF-8 fails with the bare `UnicodeDecodeError` text, which does not name the file. A missing file (`OSError`) does name the path. The PRD only requires that it fail with exit 1 and a JSON `error` before anything is written, and it does.",
+    "file": "src/tools/bim/note_write_cli.py:202",
+    "reason": "single-voice; the same spot and defect as the home-expansion row at this file and line, which is deferred to backlog PRD 00262 and not dropped"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The `--section` read happens before the `--list` and template checks in the parse step. A bad `--section` file therefore fails first, even when another input is also wrong. It still happens before any write. This is harmless and matches the spec's \"before anything is written\".",
+    "file": "src/tools/bim/note_write_cli.py:158",
+    "reason": "single-voice; the reviewer who raised it calls it harmless and within the spec"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Project notes flatten indented lists supplied through `--section`. The supplied build evidence traces this to the existing project formatter, which also affects `--body-file`. The worktree plan tracks it in step 6.",
+    "file": "docs/dev/project-management/plans/next-feature-bim-source-links.md:15",
+    "reason": "single-voice; the same defect as the indentation row at fix_lists_bullets.py:33, which is deferred to backlog PRD 00262 and not dropped"
+  }
+]

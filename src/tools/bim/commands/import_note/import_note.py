@@ -11,6 +11,7 @@ from buvis.pybase.zettel.application.use_cases.print_zettel_use_case import Prin
 from bim.params.import_note import ImportNoteParams
 
 if TYPE_CHECKING:
+    from buvis.pybase.zettel.domain.entities import Zettel
     from buvis.pybase.zettel.domain.interfaces.zettel_formatter import ZettelFormatter
     from buvis.pybase.zettel.domain.interfaces.zettel_repository import ZettelRepository
 
@@ -30,6 +31,14 @@ class CommandImportNote:
         self.repo = repo
         self.formatter = formatter
 
+    def _prepare(self, note: Zettel, path: Path) -> None:
+        """Set the project resources link and the requested tags on ``note`` in place."""
+        if note.type == "project":
+            note.data.metadata["resources"] = f"[project resources]({path.parent.resolve().as_uri()})"
+
+        if self.params.tags is not None:
+            note.tags = self.params.tags
+
     def execute(self) -> CommandResult:
         messages: list[str] = []
         warnings: list[str] = []
@@ -41,13 +50,13 @@ class CommandImportNote:
                 continue
 
             reader = ReadZettelUseCase(self.repo)
-            note = reader.execute(str(path))
+            try:
+                note = reader.execute(str(path))
+            except (OSError, ValueError) as exc:  # unreadable file or front matter, e.g. not UTF-8
+                warnings.append(f"{path.name}: {exc}")
+                continue
 
-            if note.type == "project":
-                note.data.metadata["resources"] = f"[project resources]({path.parent.resolve().as_uri()})"
-
-            if self.params.tags is not None:
-                note.tags = self.params.tags
+            self._prepare(note, path)
 
             if note.id is None:
                 warnings.append(f"Note at {path} has no ID, skipping")

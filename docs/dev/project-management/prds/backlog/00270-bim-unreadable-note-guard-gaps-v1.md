@@ -10,7 +10,7 @@ model_tier_rationale: transcription only - exact helper and exact replacement te
 # bim: a file that cannot be read or checked no longer stops a batch (migrate-layout and is_file)
 
 Source: `docs/dev/tmp/discovery-unreadable-note-guard-gaps.md` (PRD 00264 design doc, Risks section; 00260 and 00264 reviews)
-Scope: worktree feature/bim-source-links
+Scope: repo
 
 ## Problem
 

@@ -61,6 +61,33 @@ class TestDiscoverYamlTemplates:
         data = result["standup"].build_data({"title": "Daily"})
         assert data.metadata["type"] == "standup"
 
+    def test_same_name_config_template_extends_bundled_one(self, tmp_path, monkeypatch):
+        templates_dir = tmp_path / "templates"
+        templates_dir.mkdir()
+        (templates_dir / "project.yaml").write_text(
+            yaml.dump(
+                {
+                    "name": "project",
+                    "extends": "project",
+                    "reference": {"review": "", "release": ""},
+                },
+                sort_keys=False,
+            ),
+        )
+        monkeypatch.setenv("BUVIS_CONFIG_DIR", str(tmp_path))
+        monkeypatch.setenv("HOME", str(tmp_path / "fakehome"))
+
+        from buvis.pybase.zettel.domain.templates.project import ProjectTemplate
+
+        base = {"project": ProjectTemplate()}
+        result = discover_yaml_templates(base, python_eval)
+        data = result["project"].build_data({"title": "P", "deliverable": "fix"})
+        assert list(data.reference) == ["parent", "us", "psd", "review", "release"]
+        assert [hook.name for hook in result["project"].hooks()] == [
+            "set_parent_reference",
+            "create_project_dir",
+        ]
+
     def test_skips_invalid_yaml(self, tmp_path, monkeypatch):
         templates_dir = tmp_path / "templates"
         templates_dir.mkdir()

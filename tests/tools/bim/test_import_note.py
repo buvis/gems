@@ -13,6 +13,7 @@ from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.m
 from buvis.pybase.zettel.naive_timezone import set_naive_timezone
 
 from tests.tools.bim.date_range_cases import DATE_RANGE_THREE_ZONES, with_date
+from tests.tools.bim.unreadable_note_helpers import fail_on_b
 
 _IMPORT_MODULE = "bim.commands.import_note.import_note"
 
@@ -475,28 +476,28 @@ class TestCommandImportNoteDateRange:
         assert (a.read_bytes(), b.read_bytes()) == (a_bytes, b_bytes)
         assert list(zettelkasten_dir.iterdir()) == []
 
-    @pytest.mark.parametrize("count", [1, 2], ids=["single", "multi"])
-    def test_import_date_range_guard_lets_load_value_error_propagate(
-        self, tmp_path: Path, minimal_zettel: str, zettelkasten_dir: Path, count: int
+    @pytest.mark.parametrize("message", ["bad yaml", "Failed to parse metadata: bad id"])
+    def test_import_date_range_guard_skips_note_whose_load_raises_value_error_with_a_warning(
+        self, tmp_path: Path, minimal_zettel: str, zettelkasten_dir: Path, message: str
     ) -> None:
         inbox = tmp_path / "inbox"
-        paths = [
-            _write_dated_note(inbox / f"n{i}.md", minimal_zettel, f"Title {i}", "2024-01-15T10:30:00+00:00")
-            for i in range(count)
-        ]
-        before = [p.read_bytes() for p in paths]
-        bad_yaml = ValueError("bad yaml")
+        good = _write_dated_note(inbox / "a.md", minimal_zettel, "A Title", "2024-01-15T10:30:00+00:00")
+        note = _write_dated_note(inbox / "b.md", minimal_zettel, "B Title", "2024-01-16T10:30:00+00:00")
+        original = note.read_bytes()
 
-        with (
-            patch(f"{_IMPORT_MODULE}.ReadZettelUseCase") as mock_reader,
-            patch(f"{_IMPORT_MODULE}.atomic_write_text") as mock_write,
-            pytest.raises(ValueError) as excinfo,
-        ):
-            mock_reader.return_value.execute.side_effect = bad_yaml
-            _import(paths, zettelkasten_dir)
+        with patch.object(MarkdownZettelRepository, "find_by_location", fail_on_b(ValueError(message))):
+            alone = _import([note], zettelkasten_dir)
+            assert list(zettelkasten_dir.iterdir()) == []
+            mixed = _import([good, note], zettelkasten_dir)
 
-        assert excinfo.value is bad_yaml
-        mock_write.assert_not_called()
-        assert [p.read_bytes() for p in paths] == before
-        assert sorted(p.name for p in inbox.iterdir()) == [p.name for p in paths]
-        assert list(zettelkasten_dir.iterdir()) == []
+        assert alone.success is False
+        assert alone.error == f"b.md: {message}"
+        assert alone.warnings == [f"b.md: {message}"]
+        assert mixed.success is True
+        assert mixed.metadata == {"imported_count": 1}
+        assert mixed.warnings == [f"b.md: {message}"]
+        assert note.read_bytes() == original
+        assert sorted(p.name for p in inbox.iterdir()) == ["b.md"]
+        imported = list(zettelkasten_dir.iterdir())
+        assert len(imported) == 1
+        assert "A Title" in imported[0].read_text(encoding="utf-8")

@@ -40,24 +40,27 @@ class TestCreateEditRoundTrip:
         monkeypatch.setenv("BUVIS_CONFIG_DIR", str(tmp_path / "config"))
         projects = tmp_path / "projects"
         projects.mkdir()
+        templates = discover_templates(python_eval)
+        answers = {
+            "deliverable": "fix",
+            "location": "teams",
+            "web": "https://example.com",
+            "video": "dQw4w9WgXcQ",
+        }
+        asked = {question.key for question in templates[template_name].questions()}
         cmd = CommandCreateNote(
             params=CreateNoteParams(
                 zettel_type=template_name,
                 title="Probe",
                 daily_log=False,
-                extra_answers={
-                    "deliverable": "fix",
-                    "location": "teams",
-                    "web": "https://example.com",
-                    "video": "dQw4w9WgXcQ",
-                },
+                extra_answers={key: value for key, value in answers.items() if key in asked},
                 body="Original" if template_name == "article" else None,
                 summary="Facts" if template_name == "article" else None,
             ),
             path_zettelkasten=notes,
             repo=repo,
             formatter=formatter,
-            templates=discover_templates(python_eval),
+            templates=templates,
             hook_runner=lambda hooks, data, root: run_template_hooks(hooks, data, root, path_projects=projects),
             path_articles=tmp_path / "articles",
         )
