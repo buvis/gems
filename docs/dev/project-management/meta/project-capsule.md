@@ -27,6 +27,10 @@ Generated: 2026-12-12 (catchup: feature/bim-source-links, autopilot batch 202612
 
 ## Active Work
 
+### bugfix/backlog-small-fixes, batch 202612270031
+- [x] 00163-missing-input-stops-whole-batch-v1 (1 cycle, fast-track): a missing input path warns and the rest goes on (e480a92b). Suite 11820 passed, 16 skipped. Eve and Gemini did not report (quota). The [review](../reviews/00163-missing-input-stops-whole-batch-v1-review-1.md) lists 7 medium/low findings, none fixed.
+- [ ] 00164-terminal-escape-bytes-reach-terminal-v1 and the rest of backlog/.
+
 ### feature/bim-source-links, batch 202612202151
 
 - [x] 00272-bim-serve-patch-input-errors-v1 (1 cycle, fast-track). Invalid patch fields, missing keys and invalid create backmatter now return HTTP 422. The [review](../reviews/00272-bim-serve-patch-input-errors-v1-review-1.md) records 11,442 passed, 16 skipped and 1 xfailed.
