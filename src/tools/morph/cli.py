@@ -57,11 +57,6 @@ def deblank(files: tuple[str, ...]) -> None:
 @click.argument("files", nargs=-1, required=True, type=click.Path())
 @click.option("--dpi", default=200, show_default=True, help="Render resolution in DPI")
 def pdf2png(files: tuple[str, ...], dpi: int) -> None:
-    for f in files:
-        if not Path(f).is_file():
-            console.panic(f"file not found: {f}")
-            return
-
     try:
         from morph.commands.pdf2png.pdf2png import CommandPdf2Png
     except ImportError:

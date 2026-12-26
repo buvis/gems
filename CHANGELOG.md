@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **fren**, **morph**, **puc**: `fren slug`, `morph pdf2png` and `puc strip` warn about a missing input path and go on with the rest, instead of stopping before any file is processed. A run where every input failed still fails. `fren slug` reports a missing path through the console instead of Click's `Usage:` error.
 - **bim**: `bim import --force` no longer lets two inputs with the same id overwrite each other; the second is left unchanged, also with `--remove-original`
 - **bim**: interactive `bim import` writes the new id into the note after you accept an id change
 - **bim**: the query and kanban screens show square brackets in a file name as written after delete or format

@@ -26,6 +26,11 @@ class CommandPdf2Png:
 
         for file_name in self.files:
             path = Path(file_name)
+            if not path.is_file():
+                warnings.append(f"File not found: {file_name}")
+                failed += 1
+                continue
+
             out_path = path.with_suffix(".png")
 
             if out_path.exists():

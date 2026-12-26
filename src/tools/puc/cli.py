@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 import click
 from buvis.pybase.adapters import console
 from buvis.pybase.configuration import buvis_options, get_settings
@@ -22,11 +20,6 @@ def cli(ctx: click.Context) -> None:
 @click.pass_context
 def strip(ctx: click.Context, files: tuple[str, ...]) -> None:
     settings = get_settings(ctx, PucSettings)
-
-    for f in files:
-        if not Path(f).is_file():
-            console.panic(f"file not found: {f}")
-            return
 
     from puc.commands.strip.strip import CommandStrip
 
