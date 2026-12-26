@@ -1433,6 +1433,28 @@ class TestConsoleWarningBridge:
         assert rendered[1] == console_module.format_warning(escape("other [msg]"))
         assert all(call.kwargs.get("soft_wrap") is True for call in mock_print.call_args_list)
 
+    def test_warning_bridge_replaces_escape_bytes_before_printing(self) -> None:
+        """Control characters are replaced before the dedupe check, so two messages
+        that print the same line are printed once."""
+        from buvis.pybase.adapters import console as console_module
+
+        handler = _ConsoleWarningHandler()
+
+        def record(msg: str, *args: object) -> logging.LogRecord:
+            return logging.LogRecord("test.logger", logging.WARNING, __file__, 1, msg, args, None)
+
+        with patch.object(console_module.err_console, "print") as mock_print:
+            handler.emit(record("key '\x1b[2K\x1b[1ATRUDY-KEY'"))
+            handler.emit(record("key '\x07[2K\x9b[1ATRUDY-KEY'"))
+            handler.emit(record("path %s", "/tmp/\x1b[31mOTHER"))
+
+        rendered = [call.args[0] for call in mock_print.call_args_list]
+        assert all("\x1b" not in line for line in rendered)
+        assert rendered == [
+            console_module.format_warning(escape("key '?[2K?[1ATRUDY-KEY'")),
+            console_module.format_warning(escape("path /tmp/?[31mOTHER")),
+        ]
+
     def test_install_console_warning_bridge_is_idempotent(self) -> None:
         """Calling the installer twice attaches exactly one handler and leaves propagate True."""
         logger = logging.getLogger("buvis.pybase.configuration")

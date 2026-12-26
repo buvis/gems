@@ -17,6 +17,7 @@ from buvis.pybase.result import CommandResult
 from rich.columns import Columns
 from rich.console import Group, Text
 from rich.markdown import Markdown
+from rich.markup import escape
 from rich.status import Status
 
 
@@ -47,6 +48,82 @@ class TestConsoleAdapterFormatting:
             "Details:\n\n Failure details"
         )
         assert console_adapter.format_failure(message, details) == expected_with_details
+
+
+class TestControlCharReplacement:
+    def test_replace_control_chars_replaces_c0_del_and_c1_and_keeps_tab_and_newline(self) -> None:
+        from buvis.pybase.adapters.console.console import replace_control_chars
+
+        assert replace_control_chars("a\x1b[31mb\x00\x07\x7f\x9bc\td\ne") == "a?[31mb????c\td\ne"
+        assert replace_control_chars("") == ""
+        assert replace_control_chars("plain [bold] ? ~ \u00a0\u00e9\u2714") == "plain [bold] ? ~ \u00a0\u00e9\u2714"
+
+        replaced = {*range(0x00, 0x09), *range(0x0B, 0x20), *range(0x7F, 0xA0)}
+        every_char = "".join(map(chr, range(0x100)))
+        expected = "".join("?" if code in replaced else chr(code) for code in range(0x100))
+        assert replace_control_chars(every_char) == expected
+
+    @pytest.mark.parametrize(
+        ("method", "marker"),
+        [("success", "\u2714"), ("warning", "\u26a0"), ("failure", "\u2718"), ("info", "\u2714")],
+    )
+    def test_status_messages_never_print_escape_bytes(
+        self, capsys: Any, console_adapter: ConsoleAdapter, method: str, marker: str
+    ) -> None:
+        report = getattr(console_adapter, method)
+
+        report("\x1b]0;TITLE\x1b[31mRED\x1b[0m")
+        first = capsys.readouterr().out
+        report("one\x9b2J two\x7f")
+        second = capsys.readouterr().out
+
+        assert "\x1b" not in first
+        assert first.strip() == f"{marker} ?]0;TITLE?[31mRED?[0m"
+        assert second.strip() == f"{marker} one?2J two?"
+
+    def test_failure_details_never_hold_escape_bytes(self, console_adapter: ConsoleAdapter) -> None:
+        formatted = console_adapter.format_failure("m", "d\x1b[2K")
+        both = console_adapter.format_failure("head\x1b[1A", "line1\x9b\nline2\x1b")
+
+        assert "\x1b" not in formatted
+        assert formatted.endswith("Details:\n\n d?[2K")
+        assert "\x1b" not in both
+        assert "\x9b" not in both
+        assert "head?[1A" in both
+        assert both.endswith("line1?\nline2?")
+
+    def test_literal_report_result_never_prints_escape_bytes(
+        self, capsys: Any, console_adapter: ConsoleAdapter
+    ) -> None:
+        console_adapter.report_result(CommandResult(success=False, error="x\x1b[31my"), literal=True)
+        failed = capsys.readouterr().out
+        console_adapter.report_result(
+            CommandResult(success=True, info=["i\x1b[1A"], warnings=["[bold]\x9bw"], output="o\x7fk"),
+            literal=True,
+        )
+        succeeded = capsys.readouterr().out
+
+        assert "\x1b" not in failed
+        assert failed.strip() == "\u2718 x?[31my"
+        lines = [line.strip() for line in succeeded.splitlines() if line.strip()]
+        assert lines == ["\u2714 i?[1A", "\u26a0 [bold]?w", "\u2714 o?k"]
+
+    @pytest.mark.parametrize(
+        ("text", "printed"),
+        [("a[\x1b/b].txt", "a[?/b].txt"), ("c[\x00red]d.md", "c[?red]d.md")],
+    )
+    def test_control_char_inside_brackets_never_becomes_markup(
+        self, capsys: Any, console_adapter: ConsoleAdapter, text: str, printed: str
+    ) -> None:
+        console_adapter.failure(escape(text))
+
+        assert capsys.readouterr().out.strip() == f"\u2718 {printed}"
+
+    def test_formatted_message_keeps_tab_and_newline(self, console_adapter: ConsoleAdapter) -> None:
+        formatted = console_adapter.format_warning("col1\tcol2\nrow2\x1b")
+
+        assert "col1\tcol2\nrow2?" in formatted
+        assert formatted.startswith(" [bold orange3]\u26a0[/bold orange3] ")
 
 
 class TestConsoleAdapterOutput:
