@@ -2827,3 +2827,5 @@
 {"id":"68f22658","ended_at":1798329404,"elapsed_s":18,"outcome":"error","detail":"exit 1: copilot monthly quota exceeded"}
 {"id":"1c8c3867","ended_at":1798329404,"elapsed_s":17,"outcome":"error","detail":"exit 1: copilot monthly quota exceeded; kiro-cli blocked by warden"}
 {"kind":"handoff","site":"build","edge":"leave","at":1798329449,"phase":"done","prd":"00164-terminal-escape-bytes-reach-terminal-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798329463,"phase":"done","prd":"00164-terminal-escape-bytes-reach-terminal-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798329509,"phase":"build","prd":"00164-terminal-escape-bytes-reach-terminal-v1.md"}

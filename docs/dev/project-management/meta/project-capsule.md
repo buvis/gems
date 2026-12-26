@@ -29,7 +29,8 @@ Generated: 2026-12-12 (catchup: feature/bim-source-links, autopilot batch 202612
 
 ### bugfix/backlog-small-fixes, batch 202612270031
 - [x] 00163-missing-input-stops-whole-batch-v1 (1 cycle, fast-track): a missing input path warns and the rest goes on (e480a92b). Suite 11820 passed, 16 skipped. Eve and Gemini did not report (quota). The [review](../reviews/00163-missing-input-stops-whole-batch-v1-review-1.md) lists 7 medium/low findings, none fixed.
-- [ ] 00164-terminal-escape-bytes-reach-terminal-v1 and the rest of backlog/.
+- [x] 00164-terminal-escape-bytes-reach-terminal-v1 (1 cycle, fast-track): console status messages replace terminal control characters (cd863e2e). Eve and Carl did not report (quota). `console.confirm` and the status spinner still pass them; deferred in `autopilot/deferred/202612270031-deferred.json`, needs a backlog PRD after the loop ends.
+- [ ] The rest of backlog/, next 00167.
 
 ### feature/bim-source-links, batch 202612202151
 
