@@ -2785,3 +2785,23 @@
 {"id":"0dfc2173","ended_at":1798209337,"elapsed_s":85,"outcome":"ok","detail":"native-pat"}
 {"kind":"handoff","site":"review","edge":"leave","at":1798209471,"phase":"done","prd":"00210-archive-deletes-already-archived-note-v2.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798209472,"phase":"done","prd":"00210-archive-deletes-already-archived-note-v2.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798327874,"phase":"build","prd":"00163-missing-input-stops-whole-batch-v1.md"}
+{"id":"59cb4e51","kind":"fast-track:tess","task":"00163-missing-input-stops-whole-batch-v1-c1","queued_at":1798327920,"prompt_bytes":22987}
+{"id":"59cb4e51","ended_at":1798328010,"elapsed_s":90,"outcome":"ok","detail":null}
+{"id":"7691f3f3","kind":"fast-track:ivan","task":"00163-missing-input-stops-whole-batch-v1-c1","queued_at":1798328021,"prompt_bytes":41472}
+{"id":"7691f3f3","ended_at":1798328059,"elapsed_s":38,"outcome":"ok","detail":null}
+{"id":"85ac2a11","kind":"fast-track:fanout","task":"00163-missing-input-stops-whole-batch-v1-c1","queued_at":1798328317,"prompt_bytes":6263}
+{"id":"97cf1db5","kind":"fast-track:blake","task":"00163-missing-input-stops-whole-batch-v1-c1","queued_at":1798328318,"prompt_bytes":13119}
+{"id":"60a409b9","kind":"fast-track:eve","task":"00163-missing-input-stops-whole-batch-v1-c1","queued_at":1798328319,"prompt_bytes":16667}
+{"id":"357b0260","kind":"fast-track:bob","task":"00163-missing-input-stops-whole-batch-v1-c1","queued_at":1798328320,"prompt_bytes":8930}
+{"id":"f21becb0","kind":"fast-track:carl","task":"00163-missing-input-stops-whole-batch-v1-c1","queued_at":1798328321,"prompt_bytes":6619}
+{"id":"60a409b9","ended_at":1798328355,"elapsed_s":36,"outcome":"error","detail":"native Fable limit, HTTP 429, resets 10am Europe/Prague"}
+{"id":"92c48a45","kind":"fast-track:eve","task":"00163-missing-input-stops-whole-batch-v1-c1","queued_at":1798328371,"prompt_bytes":16667}
+{"id":"85ac2a11","ended_at":1798328379,"elapsed_s":62,"outcome":"ok","detail":null}
+{"id":"92c48a45","ended_at":1798328387,"elapsed_s":16,"outcome":"error","detail":"copilot claude-fable-5.2: monthly quota exceeded, exit 1; kiro-cli blocked by warden"}
+{"id":"f21becb0","ended_at":1798328388,"elapsed_s":67,"outcome":"error","detail":"exit 1 twice: gemini-3.8-flash unavailable, then gemini-4-carbon retry (copilot quota exhausted)"}
+{"id":"357b0260","ended_at":1798328424,"elapsed_s":104,"outcome":"ok","detail":null}
+{"id":"31b3ea31","kind":"fast-track:bob","task":"00163-missing-input-stops-whole-batch-v1-c1","queued_at":1798328430,"prompt_bytes":30645}
+{"id":"31b3ea31","ended_at":1798328487,"elapsed_s":57,"outcome":"ok","detail":null}
+{"id":"97cf1db5","ended_at":1798328487,"elapsed_s":169,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798328548,"phase":"done","prd":"00163-missing-input-stops-whole-batch-v1.md"}
