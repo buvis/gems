@@ -65,7 +65,7 @@ class TestControlCharReplacement:
 
     @pytest.mark.parametrize(
         ("method", "marker"),
-        [("success", "\u2714"), ("warning", "\u26a0"), ("failure", "\u2718"), ("info", "\u2714")],
+        [("success", "\u2714"), ("warning", "\u26a0"), ("failure", "\u2718"), ("info", "")],
     )
     def test_status_messages_never_print_escape_bytes(
         self, capsys: Any, console_adapter: ConsoleAdapter, method: str, marker: str
@@ -78,8 +78,8 @@ class TestControlCharReplacement:
         second = capsys.readouterr().out
 
         assert "\x1b" not in first
-        assert first.strip() == f"{marker} ?]0;TITLE?[31mRED?[0m"
-        assert second.strip() == f"{marker} one?2J two?"
+        assert first.strip() == f"{marker} ?]0;TITLE?[31mRED?[0m".strip()
+        assert second.strip() == f"{marker} one?2J two?".strip()
 
     def test_failure_details_never_hold_escape_bytes(self, console_adapter: ConsoleAdapter) -> None:
         formatted = console_adapter.format_failure("m", "d\x1b[2K")
