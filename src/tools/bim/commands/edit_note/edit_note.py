@@ -32,10 +32,14 @@ class CommandEditNote:
             if not path.is_file():
                 warnings.append(f"{path} doesn't exist")
                 continue
-            zettel = self.repo.find_by_location(str(path))
+            try:
+                zettel = self.repo.find_by_location(str(path))
+            except (OSError, ValueError) as exc:  # unreadable file or front matter, e.g. not UTF-8
+                warnings.append(f"{path.name}: {exc}")
+                continue
             try:
                 use_case.execute(zettel, self.params.changes, self.params.target)
-            except ValueError as exc:  # formatting or save failed, e.g. a date the zone cannot show
+            except (OSError, ValueError) as exc:
                 warnings.append(f"{path.name}: {exc}")
                 continue
             results.append(f"Updated {path.name}")

@@ -75,7 +75,7 @@ pub fn fix_lists_bullets(data: &mut ZettelData) {
                     if let Some(item) = line.strip_prefix("* ") {
                         format!("- {}", item.trim())
                     } else {
-                        line.trim().to_string()
+                        line.trim_end().to_string()
                     }
                 })
                 .collect::<Vec<_>>()
@@ -204,5 +204,16 @@ mod tests {
         assert!(data.sections[0].1.contains("- item1"));
         assert!(data.sections[0].1.contains("- item2"));
         assert!(data.sections[0].1.contains("- item3"));
+    }
+
+    #[test]
+    fn test_fix_lists_bullets_keeps_indentation() {
+        let mut data = ZettelData::new();
+        data.sections.push((
+            "## Plan".to_string(),
+            "- a\n  - b\n    detail  \n* c".to_string(),
+        ));
+        fix_lists_bullets(&mut data);
+        assert_eq!(data.sections[0].1, "- a\n  - b\n    detail\n- c");
     }
 }

@@ -1,0 +1,31 @@
+{
+  "batch_id": "202612202151",
+  "items": [
+    {
+      "type": "stall",
+      "site": "fast_track_blocked",
+      "detail": "fast-track/00273-bim-rust-parser-error-parity-and-pins-v1-c1: stopped: gate 4, two create --source regressions at ec58b0e5, see plan steps 26a and 26b",
+      "op_id": "86e790e15e91",
+      "prd": "00273-bim-rust-parser-error-parity-and-pins-v1.md",
+      "resolved": {
+        "date": "2026-12-22",
+        "choice": "Keep the review stop and repair the source import regressions under steps 26a and 26b.",
+        "reason": "32f5d8c7 preserves section rules, including an empty last heading. Both create tests that failed at ec58b0e5 passed on the repaired tree.",
+        "evidence": "../reviews/00273-bim-rust-parser-error-parity-and-pins-v1-review-1.md"
+      }
+    },
+    {
+      "type": "stall",
+      "site": "fast_track_blocked",
+      "detail": "fast-track/00273-bim-rust-parser-error-parity-and-pins-v1-c1: stopped: S1-S5 at 32f5d8c7, attended recovery under steps 26a to 26d",
+      "op_id": "72434ebd1693",
+      "prd": "00273-bim-rust-parser-error-parity-and-pins-v1.md",
+      "resolved": {
+        "date": "2026-12-22",
+        "choice": "Keep the review stop and resolve S1 through S5 under steps 26a to 26d.",
+        "reason": "213472bb checks formatted Markdown on every write and protects bare URLs, times and hashtags. The independent delta review confirmed all five cases.",
+        "evidence": "../reviews/00273-bim-rust-parser-error-parity-and-pins-v1-review-1.md"
+      }
+    }
+  ]
+}

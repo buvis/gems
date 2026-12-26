@@ -80,7 +80,9 @@ def format_note(
             console.success(f"Formatted {result.metadata['formatted_count']} files")
 
     result = cmd.execute()
-    console.report_result(result, on_success=_report_format_success, failure_msg="Format failed", exit_on_failure=True)
+    console.report_result(
+        result, on_success=_report_format_success, failure_msg="Format failed", literal=True, exit_on_failure=True
+    )
 
 
 @click.command("sync", help="Synchronize note(s) with external system")
@@ -128,7 +130,7 @@ def sync_note(
     except NotImplementedError:
         console.panic(f"Sync target '{target_system}' not supported")
         return
-    console.report_result(result, failure_msg="Sync failed", exit_on_failure=True)
+    console.report_result(result, failure_msg="Sync failed", literal=True, exit_on_failure=True)
 
 
 @click.command("query", help="Query zettels with YAML filter/sort/output spec")
@@ -252,5 +254,6 @@ def show_note(
         result,
         on_success=lambda r: console.print(r.output, mode="raw") if r.output else None,
         failure_msg="Show failed",
+        literal=True,
         exit_on_failure=True,
     )

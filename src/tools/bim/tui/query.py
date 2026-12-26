@@ -199,7 +199,7 @@ class QueryTuiApp(App[None]):
         notify_result(result, self.notify)
         if result.success:
             if result.metadata.get("deleted_count", 0):
-                self.notify(f"Deleted {Path(fp).name}")
+                self.notify(f"Deleted {Path(fp).name}", markup=False)
             self._rows = [r for r in self._rows if r.get("file_path") != fp]
             self._populate(self._rows)
 
@@ -228,7 +228,7 @@ class QueryTuiApp(App[None]):
         notify_result(result, self.notify)
         if not result.success:
             return
-        self.notify(f"Formatted {Path(fp).name}")
+        self.notify(f"Formatted {Path(fp).name}", markup=False)
 
     def action_edit(self) -> None:
         table = self.query_one(DataTable)
@@ -242,10 +242,12 @@ class QueryTuiApp(App[None]):
             return
         from bim.tui.edit_note import EditScreen
 
-        self.push_screen(
-            EditScreen(Path(fp)),
-            callback=self._on_edit_done,
-        )
+        try:
+            screen = EditScreen(Path(fp))
+        except (OSError, ValueError) as exc:  # unreadable file, e.g. not UTF-8
+            self.notify(f"{Path(fp).name}: {exc}", severity="error", markup=False)
+            return
+        self.push_screen(screen, callback=self._on_edit_done)
 
     def _on_edit_done(self, result: dict[str, Any] | None) -> None:
         if result is None:
@@ -255,7 +257,11 @@ class QueryTuiApp(App[None]):
             return
         # Re-read zettel from disk and update row columns that exist
         repo = get_repo()
-        meta = repo.find_by_location(fp).get_data().metadata
+        try:
+            meta = repo.find_by_location(fp).get_data().metadata
+        except (OSError, ValueError) as exc:  # unreadable file, e.g. not UTF-8
+            self.notify(f"{Path(fp).name}: {exc}", severity="error", markup=False)
+            return
         for row in self._rows:
             if str(row.get("file_path")) == fp:
                 for key in row:
@@ -475,7 +481,7 @@ class KanbanTuiApp(App[None]):
         notify_result(result, self.notify)
         if result.success:
             if result.metadata.get("deleted_count", 0):
-                self.notify(f"Deleted {Path(fp).name}")
+                self.notify(f"Deleted {Path(fp).name}", markup=False)
             self._rows = [r for r in self._rows if r.get("file_path") != fp]
             self._rebuild_lanes(self._rows)
 
@@ -501,7 +507,7 @@ class KanbanTuiApp(App[None]):
         notify_result(result, self.notify)
         if not result.success:
             return
-        self.notify(f"Formatted {Path(fp).name}")
+        self.notify(f"Formatted {Path(fp).name}", markup=False)
 
     def action_edit(self) -> None:
         row = self._focused_row()
@@ -512,10 +518,12 @@ class KanbanTuiApp(App[None]):
             return
         from bim.tui.edit_note import EditScreen
 
-        self.push_screen(
-            EditScreen(Path(fp)),
-            callback=self._on_edit_done,
-        )
+        try:
+            screen = EditScreen(Path(fp))
+        except (OSError, ValueError) as exc:  # unreadable file, e.g. not UTF-8
+            self.notify(f"{Path(fp).name}: {exc}", severity="error", markup=False)
+            return
+        self.push_screen(screen, callback=self._on_edit_done)
 
     def _on_edit_done(self, result: dict[str, Any] | None) -> None:
         if result is None:
@@ -524,7 +532,11 @@ class KanbanTuiApp(App[None]):
         if not fp:
             return
         repo = get_repo()
-        meta = repo.find_by_location(fp).get_data().metadata
+        try:
+            meta = repo.find_by_location(fp).get_data().metadata
+        except (OSError, ValueError) as exc:  # unreadable file, e.g. not UTF-8
+            self.notify(f"{Path(fp).name}: {exc}", severity="error", markup=False)
+            return
         for row in self._rows:
             if str(row.get("file_path")) == fp:
                 for key in row:

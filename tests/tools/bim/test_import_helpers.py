@@ -263,19 +263,19 @@ class TestInteractiveImportDateRange:
         assert list(inbox.iterdir()) == [path_note]
         assert path_note.read_bytes() == before
 
-    def test_date_range_guard_leaves_a_load_value_error_unhandled(
+    def test_load_value_error_is_reported_as_a_named_skip_and_writes_nothing(
         self, tmp_path: Path, mocker: MockerFixture, minimal_zettel: str
     ) -> None:
         inbox, zettels = _dirs(tmp_path)
         path_note = _write_note(inbox, with_date(minimal_zettel, "9999-12-31T23:59:59+00:00"))
+        before = path_note.read_bytes()
         console = mocker.patch("bim.shared.import_helpers.console")
         error = ValueError(PRAGUE_MESSAGE)
         mocker.patch("buvis.pybase.zettel.ReadZettelUseCase").return_value.execute.side_effect = error
 
-        with pytest.raises(ValueError) as excinfo:
-            interactive_import(path_note, zettels, NO_OLLAMA)
+        interactive_import(path_note, zettels, NO_OLLAMA)
 
-        assert excinfo.value is error
-        assert console.method_calls == []
+        assert console.method_calls == [call.failure(f"note.md: {PRAGUE_MESSAGE}")]
         assert list(zettels.iterdir()) == []
         assert list(inbox.iterdir()) == [path_note]
+        assert path_note.read_bytes() == before

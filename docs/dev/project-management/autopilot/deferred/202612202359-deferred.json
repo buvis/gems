@@ -1,0 +1,21 @@
+{
+  "batch_id": "202612202359",
+  "items": [
+    {
+      "type": "settled-deferral",
+      "issue": "bim import --force refuses a write when a listed path that does not exist equals the destination",
+      "severity": "medium",
+      "cycle": 3,
+      "reason": "deliberate fail-safe recorded in the assumptions ledger",
+      "prd": "00210-archive-deletes-already-archived-note-v2.md"
+    },
+    {
+      "type": "deferred_decision",
+      "issue": "A listed path that does not exist but equals another input's destination refuses that write",
+      "severity": "medium",
+      "cycle": 3,
+      "reason": "deliberate fail-safe, recorded in the assumptions ledger",
+      "prd": "00210-archive-deletes-already-archived-note-v2.md"
+    }
+  ]
+}

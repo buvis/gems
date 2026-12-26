@@ -181,7 +181,10 @@ async def get_zettel(file_path: str, request: Request) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail=f"File not found: {file_path}")
 
     repo = get_repo()
-    zettel = repo.find_by_location(str(fp))
+    try:
+        zettel = repo.find_by_location(str(fp))
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     data = zettel.get_data()
     try:
         metadata = _serialize_dict(data.metadata)
