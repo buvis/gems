@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **console**: status messages (success, warning, failure, info) and config warnings no longer pass terminal control characters from file names, query keys or config keys to the terminal; each such character is shown as `?`, and tab and newline are kept.
 - **fren**, **morph**, **puc**: `fren slug`, `morph pdf2png` and `puc strip` warn about a missing input path and go on with the rest, instead of stopping before any file is processed. A run where every input failed still fails. `fren slug` reports a missing path through the console instead of Click's `Usage:` error.
 - **bim**: `bim import --force` no longer lets two inputs with the same id overwrite each other; the second is left unchanged, also with `--remove-original`
 - **bim**: interactive `bim import` writes the new id into the note after you accept an id change

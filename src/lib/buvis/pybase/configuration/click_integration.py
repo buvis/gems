@@ -86,12 +86,14 @@ class _ConsoleWarningHandler(logging.Handler):
         self._seen: set[str] = set()
 
     def emit(self, record: logging.LogRecord) -> None:
-        message = record.getMessage()
+        from buvis.pybase.adapters import console
+        from buvis.pybase.adapters.console.console import replace_control_chars
+        from rich.markup import escape
+
+        message = replace_control_chars(record.getMessage())
         if message in self._seen:
             return
         self._seen.add(message)
-        from buvis.pybase.adapters import console
-        from rich.markup import escape
 
         # stderr: stdout may be a machine-read payload (dot filter, bim create --json).
         console.err_console.print(console.format_warning(escape(message)), soft_wrap=True)
