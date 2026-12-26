@@ -17,11 +17,24 @@ class TestCommandRunInit:
         import os
 
         assert os.environ["DOTFILES_ROOT"] == str(tmp_path.resolve())
+        root = str(tmp_path.resolve())
         shell.alias.assert_called_once_with(
             "cfg",
-            "git --git-dir=${DOTFILES_ROOT}/.buvis/ --work-tree=${DOTFILES_ROOT}",
+            f"git --git-dir={root}/.buvis/ --work-tree={root}",
         )
         assert cmd.args == ("log",)
+
+    def test_run_alias_quotes_a_root_with_a_space(self, tmp_path: Path, monkeypatch) -> None:
+        root = tmp_path / "u s" / "dots"
+        monkeypatch.setenv("DOTFILES_ROOT", str(root))
+        shell = MagicMock()
+
+        CommandRun(shell=shell, args=("log",))
+
+        shell.alias.assert_called_once_with(
+            "cfg",
+            f"git --git-dir='{root}/.buvis/' --work-tree='{root}'",
+        )
 
 
 class TestCommandRunExecute:

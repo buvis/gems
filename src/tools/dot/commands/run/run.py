@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -19,9 +20,10 @@ class CommandRun:
             path_dotfiles = Path.home()
             os.environ.setdefault("DOTFILES_ROOT", str(path_dotfiles.resolve()))
 
+        root = os.environ["DOTFILES_ROOT"]
         self.shell.alias(
             "cfg",
-            "git --git-dir=${DOTFILES_ROOT}/.buvis/ --work-tree=${DOTFILES_ROOT}",
+            f"git --git-dir={shlex.quote(root + '/.buvis/')} --work-tree={shlex.quote(root)}",
         )
 
     def execute(self: CommandRun) -> CommandResult:

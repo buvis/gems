@@ -14,14 +14,17 @@ MATERIALIZE_PATH = "dot.commands.setup.setup.CommandMaterialize"
 
 
 def scripted_shell(responses: dict[str, tuple[str, str]] | None = None) -> MagicMock:
-    """Build a shell whose exe() answers by command prefix, defaulting to success."""
+    """Build a shell whose exe() answers by command prefix, defaulting to success.
+
+    A successful ``git clone`` creates its target directory, as the real clone does.
+    """
     table = {"cfg rev-parse --abbrev-ref HEAD": ("", "master\n"), **(responses or {})}
 
     def exe(command: str, _cwd: Path | None = None) -> tuple[str, str]:
-        for prefix, reply in table.items():
-            if command.startswith(prefix):
-                return reply
-        return ("", "")
+        reply = next((r for prefix, r in table.items() if command.startswith(prefix)), ("", ""))
+        if command.startswith("git clone") and not reply[0]:
+            Path(shlex.split(command)[-1]).mkdir(parents=True)
+        return reply
 
     shell = MagicMock()
     shell.exe.side_effect = exe
