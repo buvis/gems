@@ -2807,3 +2807,23 @@
 {"kind":"handoff","site":"build","edge":"leave","at":1798328548,"phase":"done","prd":"00163-missing-input-stops-whole-batch-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798328563,"phase":"done","prd":"00163-missing-input-stops-whole-batch-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798328598,"phase":"build","prd":"00163-missing-input-stops-whole-batch-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798328604,"phase":"build","prd":"00164-terminal-escape-bytes-reach-terminal-v1.md"}
+{"id":"dcc7842b","kind":"fast-track:tess","task":"00164-terminal-escape-bytes-reach-terminal-v1-c1","queued_at":1798328654,"prompt_bytes":43419}
+{"id":"dcc7842b","ended_at":1798328713,"elapsed_s":59,"outcome":"ok","detail":null}
+{"id":"72977c7e","kind":"fast-track:ivan","task":"00164-terminal-escape-bytes-reach-terminal-v1-c1","queued_at":1798328721,"prompt_bytes":26723}
+{"id":"72977c7e","ended_at":1798328778,"elapsed_s":57,"outcome":"ok","detail":null}
+{"id":"eb1c0998","kind":"fast-track:fanout","task":"00164-terminal-escape-bytes-reach-terminal-v1-c1","queued_at":1798329230,"prompt_bytes":4051}
+{"id":"3ac93949","kind":"fast-track:blake","task":"00164-terminal-escape-bytes-reach-terminal-v1-c1","queued_at":1798329231,"prompt_bytes":8930}
+{"id":"0de85177","kind":"fast-track:eve","task":"00164-terminal-escape-bytes-reach-terminal-v1-c1","queued_at":1798329232,"prompt_bytes":7528}
+{"id":"69da07e4","kind":"fast-track:bob","task":"00164-terminal-escape-bytes-reach-terminal-v1-c1","queued_at":1798329233,"prompt_bytes":25431}
+{"id":"3d846a5c","kind":"fast-track:carl","task":"00164-terminal-escape-bytes-reach-terminal-v1-c1","queued_at":1798329234,"prompt_bytes":6629}
+{"id":"eb1c0998","ended_at":1798329383,"elapsed_s":153,"outcome":"ok","detail":null}
+{"id":"3ac93949","ended_at":1798329383,"elapsed_s":152,"outcome":"ok","detail":null}
+{"id":"69da07e4","ended_at":1798329384,"elapsed_s":151,"outcome":"ok","detail":null}
+{"id":"3d846a5c","ended_at":1798329384,"elapsed_s":150,"outcome":"error","detail":"exit 1: gemini-3.8-flash not available on copilot"}
+{"id":"0de85177","ended_at":1798329385,"elapsed_s":153,"outcome":"error","detail":"Fable limit on native route"}
+{"id":"68f22658","kind":"fast-track:carl","task":"00164-terminal-escape-bytes-reach-terminal-v1-c1","queued_at":1798329386,"prompt_bytes":6629}
+{"id":"1c8c3867","kind":"fast-track:eve","task":"00164-terminal-escape-bytes-reach-terminal-v1-c1","queued_at":1798329387,"prompt_bytes":7528}
+{"id":"68f22658","ended_at":1798329404,"elapsed_s":18,"outcome":"error","detail":"exit 1: copilot monthly quota exceeded"}
+{"id":"1c8c3867","ended_at":1798329404,"elapsed_s":17,"outcome":"error","detail":"exit 1: copilot monthly quota exceeded; kiro-cli blocked by warden"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798329449,"phase":"done","prd":"00164-terminal-escape-bytes-reach-terminal-v1.md"}
