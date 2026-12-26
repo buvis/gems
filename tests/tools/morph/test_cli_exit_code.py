@@ -57,3 +57,13 @@ class TestPdf2PngExitCode:
         mock_cmd_cls.return_value.execute.return_value = CommandResult(success=True, output="Wrote stacked PNG")
         result = runner.invoke(cli, ["pdf2png", str(pdf)])
         assert result.exit_code == 0
+
+    @patch("morph.commands.pdf2png.pdf2png.CommandPdf2Png")
+    def test_pdf2png_missing_file_reaches_the_command(self, mock_cmd_cls: MagicMock, runner, tmp_path) -> None:
+        pdf = tmp_path / "test.pdf"
+        pdf.write_bytes(b"%PDF-1.4")
+        missing = tmp_path / "nosuch.pdf"
+        mock_cmd_cls.return_value.execute.return_value = CommandResult(success=True, output="Wrote stacked PNG")
+        result = runner.invoke(cli, ["pdf2png", str(pdf), str(missing)])
+        assert result.exit_code == 0
+        assert mock_cmd_cls.call_args.kwargs["files"] == (str(pdf), str(missing))

@@ -35,6 +35,54 @@ class TestPdf2PngExecute:
         stacked_pages = mock_stack.call_args.args[0]
         assert [p.name for p in stacked_pages] == ["page-1.png", "page-2.png"]
 
+    def test_missing_input_is_a_warning_and_the_rest_is_converted(self, tmp_path) -> None:
+        missing = tmp_path / "nosuch.pdf"
+        pdf = tmp_path / "sample.pdf"
+        pdf.write_bytes(b"%PDF-1.4")
+
+        with (
+            patch("morph.commands.pdf2png.pdf2png.shutil.which", return_value="/usr/bin/pdftoppm"),
+            patch("morph.commands.pdf2png.pdf2png.subprocess.run") as mock_run,
+            patch("morph.commands.pdf2png.pdf2png.tempfile.TemporaryDirectory") as mock_tmpdir,
+            patch("morph.commands.pdf2png.pdf2png.CommandPdf2Png._stack"),
+        ):
+            mock_tmpdir.return_value.__enter__.return_value = str(tmp_path)
+            mock_run.return_value = subprocess.CompletedProcess(args=["pdftoppm"], returncode=0)
+            (tmp_path / "page-1.png").write_bytes(b"fake")
+
+            result = CommandPdf2Png(files=(str(missing), str(pdf))).execute()
+
+        assert result.success
+        assert result.output == "Processed 1 file(s)"
+        assert result.warnings == [f"File not found: {missing}"]
+        assert mock_run.call_count == 1
+        assert str(pdf) in mock_run.call_args.args[0]
+
+    def test_missing_input_fails_even_when_its_png_exists(self, tmp_path) -> None:
+        missing = tmp_path / "gone.pdf"
+        (tmp_path / "gone.png").write_bytes(b"existing")
+
+        with patch("morph.commands.pdf2png.pdf2png.shutil.which", return_value="/usr/bin/pdftoppm"):
+            result = CommandPdf2Png(files=(str(missing),)).execute()
+
+        assert not result.success
+        assert result.error == "No file could be converted"
+        assert result.warnings == [f"File not found: {missing}"]
+
+    def test_directory_input_is_reported_as_not_found(self, tmp_path) -> None:
+        folder = tmp_path / "folder.pdf"
+        folder.mkdir()
+
+        with (
+            patch("morph.commands.pdf2png.pdf2png.shutil.which", return_value="/usr/bin/pdftoppm"),
+            patch("morph.commands.pdf2png.pdf2png.subprocess.run") as mock_run,
+        ):
+            mock_run.return_value = subprocess.CompletedProcess(args=["pdftoppm"], returncode=1)
+            result = CommandPdf2Png(files=(str(folder),)).execute()
+
+        assert not result.success
+        assert result.warnings == [f"File not found: {folder}"]
+
     def test_output_already_exists(self, tmp_path) -> None:
         pdf = tmp_path / "sample.pdf"
         pdf.write_bytes(b"%PDF-1.4")
