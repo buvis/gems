@@ -159,10 +159,7 @@ class CommandArchiveNote:
                     vanished = f"source vanished during removal: {source}; kept copy at {dest}"
                     return vanished if rescue is None else f"{vanished}. {rescue}"
                 raise
-            rescue = None if handle is None else rescue_late_edit(handle, original.digest, source, dest)
-            if rescue is None and not is_gone(source):
-                return f"source changed during removal: {source} may hold a newer version, {dest} the earlier one"
-            return rescue
+            return _check_removed(handle, original.digest, source, dest)
         finally:
             if handle is not None:
                 with suppress(OSError):
@@ -202,6 +199,14 @@ class CommandArchiveNote:
         except OSError as exc:
             return None, str(exc)
         return saved, None
+
+
+def _check_removed(handle: FileIO | None, digest: bytes, source: Path, dest: Path) -> str | None:
+    """Return a warning if a late edit or a new file means two versions now exist."""
+    rescue = None if handle is None else rescue_late_edit(handle, digest, source, dest)
+    if rescue is None and not is_gone(source):
+        return f"source changed during removal: {source} may hold a newer version, {dest} the earlier one"
+    return rescue
 
 
 def _rollback_copy(saved: _FileSnapshot, dest: Path, removal_error: OSError) -> str:
