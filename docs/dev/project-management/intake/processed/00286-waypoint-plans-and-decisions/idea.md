@@ -1,6 +1,6 @@
 # Waypoint: worktree plans and decisions as a gems tool with a web view
 
-Status: intake, not yet specced. Recorded 2026-12-27.
+Status: processed, specced as PRD 00286, 00287, 00288, 00289, 00290, 00291, 00292, 00293. Recorded 2026-12-27.
 
 ## Idea (from the user)
 
