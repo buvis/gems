@@ -1,0 +1,846 @@
+{
+  "phase": "done",
+  "next_phase": "",
+  "schema_version": 1,
+  "batch": {
+    "id": "202612270031",
+    "mode": "autopilot",
+    "completed_prds": [
+      {
+        "filename": "00163-missing-input-stops-whole-batch-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 0,
+        "escalated_decisions": 0,
+        "tasks_completed": 1,
+        "tasks_total": 1,
+        "lane": "fast-track",
+        "lane_reason": "card_sized",
+        "lane_effective": "fast-track",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00164-terminal-escape-bytes-reach-terminal-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 0,
+        "escalated_decisions": 0,
+        "tasks_completed": 1,
+        "tasks_total": 1,
+        "lane": "fast-track",
+        "lane_reason": "card_sized",
+        "lane_effective": "fast-track",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00167-debug-flag-shows-no-tool-records-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 0,
+        "escalated_decisions": 0,
+        "tasks_completed": 1,
+        "tasks_total": 1,
+        "lane": "fast-track",
+        "lane_reason": "card_sized",
+        "lane_effective": "fast-track",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00168-log-record-path-hard-wrapped-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 0,
+        "escalated_decisions": 0,
+        "tasks_completed": 1,
+        "tasks_total": 1,
+        "lane": "fast-track",
+        "lane_reason": "card_sized",
+        "lane_effective": "fast-track",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00208-changelog-omits-nohup-sighup-change-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 0,
+        "escalated_decisions": 0,
+        "tasks_completed": 2,
+        "tasks_total": 2,
+        "lane": "solo",
+        "lane_reason": "no_production_code",
+        "lane_effective": "solo",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00209-bim-docs-stale-exit-rule-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 0,
+        "escalated_decisions": 0,
+        "tasks_completed": 4,
+        "tasks_total": 4,
+        "lane": "solo",
+        "lane_reason": "no_production_code",
+        "lane_effective": "solo",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00211-jira-sync-failure-dumps-traceback-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 0,
+        "escalated_decisions": 0,
+        "tasks_completed": 1,
+        "tasks_total": 1,
+        "lane": "fast-track",
+        "lane_reason": "card_sized",
+        "lane_effective": "fast-track",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00212-interactive-import-failure-exits-zero-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 0,
+        "escalated_decisions": 0,
+        "tasks_completed": 1,
+        "tasks_total": 1,
+        "lane": "fast-track",
+        "lane_reason": "card_sized",
+        "lane_effective": "fast-track",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00213-doc-rules-validate-mangled-error-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 0,
+        "escalated_decisions": 0,
+        "tasks_completed": 1,
+        "tasks_total": 1,
+        "lane": "fast-track",
+        "lane_reason": "card_sized",
+        "lane_effective": "fast-track",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00216-square-brackets-crash-failure-message-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 0,
+        "escalated_decisions": 0,
+        "tasks_completed": 1,
+        "tasks_total": 1,
+        "lane": "fast-track",
+        "lane_reason": "card_sized",
+        "lane_effective": "fast-track",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00236-full-suite-order-dependent-failures-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 0,
+        "escalated_decisions": 0,
+        "tasks_completed": 3,
+        "tasks_total": 3,
+        "lane": "solo",
+        "lane_reason": "no_production_code",
+        "lane_effective": "solo",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00268-bim-body-summary-file-errors-name-file-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 0,
+        "escalated_decisions": 0,
+        "tasks_completed": 1,
+        "tasks_total": 1,
+        "lane": "fast-track",
+        "lane_reason": "card_sized",
+        "lane_effective": "fast-track",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00270-bim-unreadable-note-guard-gaps-v1.md",
+        "cycles": 2,
+        "autonomous_decisions": 7,
+        "escalated_decisions": 0,
+        "tasks_completed": 5,
+        "tasks_total": 5,
+        "lane": "full",
+        "lane_reason": "uncardable",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00271-bim-import-force-keeps-skipped-input-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 3,
+        "escalated_decisions": 0,
+        "tasks_completed": 1,
+        "tasks_total": 1,
+        "lane": "fast-track",
+        "lane_reason": "uncardable",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00274-bim-scanner-cache-refresh-counts-unparseable-v1.md",
+        "cycles": 2,
+        "autonomous_decisions": 6,
+        "escalated_decisions": 0,
+        "tasks_completed": 3,
+        "tasks_total": 3,
+        "lane": "fast-track",
+        "lane_reason": "uncardable",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00279-ci-audit-covers-docs-group-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 0,
+        "escalated_decisions": 0,
+        "tasks_completed": 1,
+        "tasks_total": 1,
+        "lane": "fast-track",
+        "lane_reason": "card_sized",
+        "lane_effective": "fast-track",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00280-interactive-import-unreadable-note-exits-zero-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 0,
+        "escalated_decisions": 0,
+        "tasks_completed": 1,
+        "tasks_total": 1,
+        "lane": "fast-track",
+        "lane_reason": "card_sized",
+        "lane_effective": "fast-track",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00281-doc-rules-test-match-output-markup-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 0,
+        "escalated_decisions": 0,
+        "tasks_completed": 1,
+        "tasks_total": 1,
+        "lane": "fast-track",
+        "lane_reason": "card_sized",
+        "lane_effective": "fast-track",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00282-bim-create-error-output-markup-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 4,
+        "escalated_decisions": 0,
+        "tasks_completed": 3,
+        "tasks_total": 3,
+        "lane": "fast-track",
+        "lane_reason": "uncardable",
+        "lane_effective": "full",
+        "lane_escalated": null
+      }
+    ],
+    "plugin_versions": {
+      "aegis@buvis-plugins": "0.5.0",
+      "warden@buvis-plugins": "0.14.2"
+    },
+    "parks_consecutive": 0,
+    "skips": [
+      {
+        "prd": "00252-bim-tx-ingest-git-errors-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T09:42:30Z"
+      },
+      {
+        "prd": "00253-tests-isolate-host-git-config-v1.md",
+        "command": "rg -q GIT_CONFIG_KEY_0 tests/tools/dot/conftest.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T09:42:30Z"
+      },
+      {
+        "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T09:42:30Z"
+      },
+      {
+        "prd": "00255-bim-tx-recovery-refs-and-citations-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00254-bim-tx-ingest-recovery-hardening-v1.md && test -f docs/dev/project-management/prds/done/00252-bim-tx-ingest-git-errors-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T09:42:30Z"
+      },
+      {
+        "prd": "00252-bim-tx-ingest-git-errors-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T10:13:35Z"
+      },
+      {
+        "prd": "00253-tests-isolate-host-git-config-v1.md",
+        "command": "rg -q GIT_CONFIG_KEY_0 tests/tools/dot/conftest.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T10:13:35Z"
+      },
+      {
+        "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T10:13:35Z"
+      },
+      {
+        "prd": "00255-bim-tx-recovery-refs-and-citations-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00254-bim-tx-ingest-recovery-hardening-v1.md && test -f docs/dev/project-management/prds/done/00252-bim-tx-ingest-git-errors-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T10:13:35Z"
+      },
+      {
+        "prd": "00252-bim-tx-ingest-git-errors-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T10:13:51Z"
+      },
+      {
+        "prd": "00253-tests-isolate-host-git-config-v1.md",
+        "command": "rg -q GIT_CONFIG_KEY_0 tests/tools/dot/conftest.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T10:13:51Z"
+      },
+      {
+        "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T10:13:51Z"
+      },
+      {
+        "prd": "00255-bim-tx-recovery-refs-and-citations-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00254-bim-tx-ingest-recovery-hardening-v1.md && test -f docs/dev/project-management/prds/done/00252-bim-tx-ingest-git-errors-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T10:13:51Z"
+      },
+      {
+        "prd": "00252-bim-tx-ingest-git-errors-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T11:48:22Z"
+      },
+      {
+        "prd": "00253-tests-isolate-host-git-config-v1.md",
+        "command": "rg -q GIT_CONFIG_KEY_0 tests/tools/dot/conftest.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T11:48:22Z"
+      },
+      {
+        "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T11:48:22Z"
+      },
+      {
+        "prd": "00255-bim-tx-recovery-refs-and-citations-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00254-bim-tx-ingest-recovery-hardening-v1.md && test -f docs/dev/project-management/prds/done/00252-bim-tx-ingest-git-errors-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T11:48:22Z"
+      },
+      {
+        "prd": "00252-bim-tx-ingest-git-errors-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T12:17:13Z"
+      },
+      {
+        "prd": "00253-tests-isolate-host-git-config-v1.md",
+        "command": "rg -q GIT_CONFIG_KEY_0 tests/tools/dot/conftest.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T12:17:13Z"
+      },
+      {
+        "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T12:17:13Z"
+      },
+      {
+        "prd": "00255-bim-tx-recovery-refs-and-citations-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00254-bim-tx-ingest-recovery-hardening-v1.md && test -f docs/dev/project-management/prds/done/00252-bim-tx-ingest-git-errors-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T12:17:13Z"
+      },
+      {
+        "prd": "00252-bim-tx-ingest-git-errors-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T12:17:35Z"
+      },
+      {
+        "prd": "00253-tests-isolate-host-git-config-v1.md",
+        "command": "rg -q GIT_CONFIG_KEY_0 tests/tools/dot/conftest.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T12:17:35Z"
+      },
+      {
+        "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T12:17:35Z"
+      },
+      {
+        "prd": "00255-bim-tx-recovery-refs-and-citations-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00254-bim-tx-ingest-recovery-hardening-v1.md && test -f docs/dev/project-management/prds/done/00252-bim-tx-ingest-git-errors-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T12:17:35Z"
+      },
+      {
+        "prd": "00252-bim-tx-ingest-git-errors-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T12:34:29Z"
+      },
+      {
+        "prd": "00253-tests-isolate-host-git-config-v1.md",
+        "command": "rg -q GIT_CONFIG_KEY_0 tests/tools/dot/conftest.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T12:34:29Z"
+      },
+      {
+        "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T12:34:29Z"
+      },
+      {
+        "prd": "00255-bim-tx-recovery-refs-and-citations-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00254-bim-tx-ingest-recovery-hardening-v1.md && test -f docs/dev/project-management/prds/done/00252-bim-tx-ingest-git-errors-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T12:34:29Z"
+      },
+      {
+        "prd": "00252-bim-tx-ingest-git-errors-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T12:34:47Z"
+      },
+      {
+        "prd": "00253-tests-isolate-host-git-config-v1.md",
+        "command": "rg -q GIT_CONFIG_KEY_0 tests/tools/dot/conftest.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T12:34:47Z"
+      },
+      {
+        "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T12:34:47Z"
+      },
+      {
+        "prd": "00255-bim-tx-recovery-refs-and-citations-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00254-bim-tx-ingest-recovery-hardening-v1.md && test -f docs/dev/project-management/prds/done/00252-bim-tx-ingest-git-errors-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T12:34:47Z"
+      },
+      {
+        "prd": "00252-bim-tx-ingest-git-errors-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:11:32Z"
+      },
+      {
+        "prd": "00253-tests-isolate-host-git-config-v1.md",
+        "command": "rg -q GIT_CONFIG_KEY_0 tests/tools/dot/conftest.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:11:32Z"
+      },
+      {
+        "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:11:32Z"
+      },
+      {
+        "prd": "00255-bim-tx-recovery-refs-and-citations-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00254-bim-tx-ingest-recovery-hardening-v1.md && test -f docs/dev/project-management/prds/done/00252-bim-tx-ingest-git-errors-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:11:32Z"
+      },
+      {
+        "prd": "00252-bim-tx-ingest-git-errors-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:11:48Z"
+      },
+      {
+        "prd": "00253-tests-isolate-host-git-config-v1.md",
+        "command": "rg -q GIT_CONFIG_KEY_0 tests/tools/dot/conftest.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:11:48Z"
+      },
+      {
+        "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:11:48Z"
+      },
+      {
+        "prd": "00255-bim-tx-recovery-refs-and-citations-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00254-bim-tx-ingest-recovery-hardening-v1.md && test -f docs/dev/project-management/prds/done/00252-bim-tx-ingest-git-errors-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:11:48Z"
+      },
+      {
+        "prd": "00252-bim-tx-ingest-git-errors-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:27:24Z"
+      },
+      {
+        "prd": "00253-tests-isolate-host-git-config-v1.md",
+        "command": "rg -q GIT_CONFIG_KEY_0 tests/tools/dot/conftest.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:27:24Z"
+      },
+      {
+        "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:27:24Z"
+      },
+      {
+        "prd": "00255-bim-tx-recovery-refs-and-citations-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00254-bim-tx-ingest-recovery-hardening-v1.md && test -f docs/dev/project-management/prds/done/00252-bim-tx-ingest-git-errors-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:27:24Z"
+      },
+      {
+        "prd": "00252-bim-tx-ingest-git-errors-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:27:38Z"
+      },
+      {
+        "prd": "00253-tests-isolate-host-git-config-v1.md",
+        "command": "rg -q GIT_CONFIG_KEY_0 tests/tools/dot/conftest.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:27:38Z"
+      },
+      {
+        "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:27:38Z"
+      },
+      {
+        "prd": "00255-bim-tx-recovery-refs-and-citations-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00254-bim-tx-ingest-recovery-hardening-v1.md && test -f docs/dev/project-management/prds/done/00252-bim-tx-ingest-git-errors-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:27:38Z"
+      },
+      {
+        "prd": "00252-bim-tx-ingest-git-errors-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:50:15Z"
+      },
+      {
+        "prd": "00253-tests-isolate-host-git-config-v1.md",
+        "command": "rg -q GIT_CONFIG_KEY_0 tests/tools/dot/conftest.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:50:15Z"
+      },
+      {
+        "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:50:15Z"
+      },
+      {
+        "prd": "00255-bim-tx-recovery-refs-and-citations-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00254-bim-tx-ingest-recovery-hardening-v1.md && test -f docs/dev/project-management/prds/done/00252-bim-tx-ingest-git-errors-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:50:15Z"
+      },
+      {
+        "prd": "00252-bim-tx-ingest-git-errors-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:50:33Z"
+      },
+      {
+        "prd": "00253-tests-isolate-host-git-config-v1.md",
+        "command": "rg -q GIT_CONFIG_KEY_0 tests/tools/dot/conftest.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:50:33Z"
+      },
+      {
+        "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:50:33Z"
+      },
+      {
+        "prd": "00255-bim-tx-recovery-refs-and-citations-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00254-bim-tx-ingest-recovery-hardening-v1.md && test -f docs/dev/project-management/prds/done/00252-bim-tx-ingest-git-errors-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T13:50:33Z"
+      },
+      {
+        "prd": "00252-bim-tx-ingest-git-errors-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T14:08:19Z"
+      },
+      {
+        "prd": "00253-tests-isolate-host-git-config-v1.md",
+        "command": "rg -q GIT_CONFIG_KEY_0 tests/tools/dot/conftest.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T14:08:19Z"
+      },
+      {
+        "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T14:08:19Z"
+      },
+      {
+        "prd": "00255-bim-tx-recovery-refs-and-citations-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00254-bim-tx-ingest-recovery-hardening-v1.md && test -f docs/dev/project-management/prds/done/00252-bim-tx-ingest-git-errors-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T14:08:19Z"
+      },
+      {
+        "prd": "00252-bim-tx-ingest-git-errors-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T14:08:35Z"
+      },
+      {
+        "prd": "00253-tests-isolate-host-git-config-v1.md",
+        "command": "rg -q GIT_CONFIG_KEY_0 tests/tools/dot/conftest.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T14:08:35Z"
+      },
+      {
+        "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T14:08:35Z"
+      },
+      {
+        "prd": "00255-bim-tx-recovery-refs-and-citations-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00254-bim-tx-ingest-recovery-hardening-v1.md && test -f docs/dev/project-management/prds/done/00252-bim-tx-ingest-git-errors-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T14:08:35Z"
+      },
+      {
+        "prd": "00252-bim-tx-ingest-git-errors-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T14:35:58Z"
+      },
+      {
+        "prd": "00253-tests-isolate-host-git-config-v1.md",
+        "command": "rg -q GIT_CONFIG_KEY_0 tests/tools/dot/conftest.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T14:35:58Z"
+      },
+      {
+        "prd": "00254-bim-tx-ingest-recovery-hardening-v1.md",
+        "command": "test -f src/tools/bim/commands/tx/shared/staging.py",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T14:35:58Z"
+      },
+      {
+        "prd": "00255-bim-tx-recovery-refs-and-citations-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00254-bim-tx-ingest-recovery-hardening-v1.md && test -f docs/dev/project-management/prds/done/00252-bim-tx-ingest-git-errors-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T14:35:58Z"
+      }
+    ],
+    "minted_stubs": [
+      "00283-triage-rework-regression-that-loses-the-note-if-v1.md",
+      "00284-triage-the-vanished-claim-branch-rescues-the-ha-v1.md"
+    ],
+    "catchup_completed_at": "2026-12-27T14:09:48Z",
+    "catchup_head_sha": "59253a8dfeb530e28f294f6db25258b1b6e6b603"
+  },
+  "prd": "00282-bim-create-error-output-markup-v1.md",
+  "catchup_mode": "run",
+  "doubt_reviewer": "codex",
+  "consensus_engine": "legacy",
+  "session_model": "sonnet",
+  "rework_cap": 2,
+  "lane": "fast-track",
+  "lane_reason": "uncardable",
+  "lane_effective": "full",
+  "tasks_total": 0,
+  "tasks_completed": 0,
+  "phases_completed": [
+    "review"
+  ],
+  "cycle": 1,
+  "replan_count": 0,
+  "applied_review_batches": [
+    "/Users/bob/git/src/worktrees/gems/bugfix-backlog-small-fixes/docs/dev/project-management/reviews/00269-bim-archive-no-hardlink-and-source-edit-safe-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/bugfix-backlog-small-fixes/docs/dev/project-management/reviews/00270-bim-unreadable-note-guard-gaps-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/bugfix-backlog-small-fixes/docs/dev/project-management/reviews/00270-bim-unreadable-note-guard-gaps-v1-review-2.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/bugfix-backlog-small-fixes/docs/dev/project-management/reviews/00271-bim-import-force-keeps-skipped-input-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/bugfix-backlog-small-fixes/docs/dev/project-management/reviews/00274-bim-scanner-cache-refresh-counts-unparseable-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/bugfix-backlog-small-fixes/docs/dev/project-management/reviews/00274-bim-scanner-cache-refresh-counts-unparseable-v1-review-2.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/bugfix-backlog-small-fixes/docs/dev/project-management/reviews/00282-bim-create-error-output-markup-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/bugfix-backlog-small-fixes/docs/dev/project-management/reviews/00282-bim-create-error-output-markup-v1-review-1.md::tail-sweep"
+  ],
+  "prd_budget_since": "2026-12-27T14:08:35Z",
+  "design_mode": "skipped",
+  "loop_entry": {
+    "entered_by": "loop",
+    "prd": "00282-bim-create-error-output-markup-v1.md",
+    "result": {
+      "stop": "lane",
+      "detail": "lane: fast-track (card_sized)",
+      "prd": "00282-bim-create-error-output-markup-v1.md",
+      "source": "backlog",
+      "parked": null,
+      "custody_pending": 0,
+      "lane_effective": "fast-track",
+      "catchup": null,
+      "design": null,
+      "resume_target": "build: catchup then planning",
+      "batch": "open"
+    }
+  },
+  "catchup_probe": {
+    "batch_id": "202612270031",
+    "gh": "ok",
+    "engram": "ok",
+    "checked_at": "2026-12-27T14:09:02Z"
+  },
+  "tasks": [],
+  "work_start_sha": "59253a8dfeb530e28f294f6db25258b1b6e6b603",
+  "repo_root": "/Users/bob/git/src/worktrees/gems/bugfix-backlog-small-fixes",
+  "contract_card": "step: done (finalize 00282) | invariants: tail sweep done, tasks 2 and 3 completed at d35db0a3, full suite 12091 passed / 0 failed / 17 skipped; per-task reviews ran on native pat because sonnet-run.sh could not authenticate | next: Phase 9",
+  "review_lenses": {
+    "consensus": "done",
+    "blind": "done",
+    "doubt": "done",
+    "ui": "failed",
+    "fable": "lost"
+  },
+  "doubts_rubric_verdicts": [
+    {
+      "rule_id": "D1",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D2",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D3",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D4",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D5",
+      "verdict": "pass"
+    }
+  ],
+  "rework_task_ids": [
+    "2",
+    "3"
+  ],
+  "autonomous_decisions": [
+    {
+      "cycle": 1,
+      "issue": "Simplification: the two new tests are identical except for `args` (same chdir, four-path settings mock and asserts). Replace them with one test parametrized over the `--body-file` and `--section` argument lists; behavior is unchanged and there is still one case per site",
+      "severity": "medium",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "cycle": 1,
+      "issue": "Pre-existing and excluded by the task (\"Do not touch other console.panic calls\"): the unknown-answer panic still reads user text as markup. `bim create -t project -a 'k[/x]=1'` raises `MarkupError` (reproduced with mocked settings in a temp dir). The fix would be `escape(...)` on that message",
+      "severity": "medium",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "issue": "R3: escape() leaves Rich emoji codes active in a file name",
+      "severity": "low",
+      "cycle": 1,
+      "action": "discarded",
+      "reason": "single-voice; the PRD prescribes escape()"
+    },
+    {
+      "issue": "R1, R2: duplicate tests; unknown --answer key printed as markup",
+      "severity": "medium",
+      "cycle": 1,
+      "action": "queued in the tail sweep",
+      "reason": "two reviewers each; R2 makes the CHANGELOG claim false and crashes with MarkupError"
+    }
+  ]
+}
