@@ -33,8 +33,11 @@ class DotGitService(FilterDriverMixin):
         self.shell = shell
         self.dotfiles_root = dotfiles_root
         self.wd = Path(dotfiles_root)
-        self._git = f"git --git-dir={dotfiles_root}/.buvis/ --work-tree={dotfiles_root}"
+        git_dir = shlex.quote(f"{dotfiles_root}/.buvis/")
+        self._git = f"git --git-dir={git_dir} --work-tree={shlex.quote(dotfiles_root)}"
         self.shell.alias("cfg", self._git)
+        if not self.is_repository():
+            return
         self._ensure_fetch_refspec()
         self._ensure_hooks_path()
         self._ensure_filter_driver()

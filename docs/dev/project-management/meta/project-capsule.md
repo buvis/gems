@@ -27,6 +27,12 @@ Generated: 2026-12-12 (catchup: feature/bim-source-links, autopilot batch 202612
 
 ## Active Work
 
+### bugfix/dot-root-shell-quoting, batch 202612201530
+- [x] 00275-dot-run-root-unquoted-v1.md (done 2026-12-22, 1 cycle, fast-track lane): quotes the dotfiles root in the `dot run` alias so a path with spaces or shell metacharacters passes through unexpanded; follow-up 00276 covers the shell adapter's `CommandRun` path (now in backlog, see 00276).
+
+### bugfix/dot-root-shell-quoting, batch 202612202043
+- [x] 00160-dotfiles-root-runs-extra-commands-v1.md (done 2026-12-20, 1 cycle, fast-track lane): dot quotes the dotfiles root in shell commands and skips git setup outside a repository (7f438062, tests 51205b16).
+
 ### feature/bim-source-links, batch 202612202151
 
 - [x] 00272-bim-serve-patch-input-errors-v1 (1 cycle, fast-track). Invalid patch fields, missing keys and invalid create backmatter now return HTTP 422. The [review](../reviews/00272-bim-serve-patch-input-errors-v1-review-1.md) records 11,442 passed, 16 skipped and 1 xfailed.

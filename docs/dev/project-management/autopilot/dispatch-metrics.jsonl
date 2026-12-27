@@ -2785,3 +2785,42 @@
 {"id":"0dfc2173","ended_at":1798209337,"elapsed_s":85,"outcome":"ok","detail":"native-pat"}
 {"kind":"handoff","site":"review","edge":"leave","at":1798209471,"phase":"done","prd":"00210-archive-deletes-already-archived-note-v2.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798209472,"phase":"done","prd":"00210-archive-deletes-already-archived-note-v2.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797795819,"phase":"build","prd":"00160-dotfiles-root-runs-extra-commands-v1.md"}
+{"id":"79bc3d5a","kind":"fast-track:tess","task":"00160-dotfiles-root-runs-extra-commands-v1-c1","queued_at":1797795865,"prompt_bytes":136783}
+{"id":"79bc3d5a","ended_at":1797795942,"elapsed_s":77,"outcome":"ok","detail":null}
+{"id":"72f38f58","kind":"fast-track:ivan","task":"00160-dotfiles-root-runs-extra-commands-v1-c1","queued_at":1797795970,"prompt_bytes":21246}
+{"id":"72f38f58","ended_at":1797796391,"elapsed_s":421,"outcome":"ok","detail":null}
+{"id":"1d403d52","kind":"fast-track:alice","task":"00160-dotfiles-root-runs-extra-commands-v1-c1","queued_at":1797796541,"prompt_bytes":6575}
+{"id":"2aab3615","kind":"fast-track:blake","task":"00160-dotfiles-root-runs-extra-commands-v1-c1","queued_at":1797796542,"prompt_bytes":8911}
+{"id":"c678e3b7","kind":"fast-track:eve","task":"00160-dotfiles-root-runs-extra-commands-v1-c1","queued_at":1797796543,"prompt_bytes":4600}
+{"id":"16a8045b","kind":"fast-track:bob","task":"00160-dotfiles-root-runs-extra-commands-v1-c1","queued_at":1797796544,"prompt_bytes":9391}
+{"id":"6cab3758","kind":"fast-track:carl","task":"00160-dotfiles-root-runs-extra-commands-v1-c1","queued_at":1797796545,"prompt_bytes":6931}
+{"id":"6cab3758","ended_at":1797796571,"elapsed_s":26,"outcome":"error","detail":"exit 1: copilot model gemini-3.8-flash not available"}
+{"id":"1d403d52","ended_at":1797796589,"elapsed_s":48,"outcome":"ok","detail":null}
+{"id":"16a8045b","ended_at":1797796677,"elapsed_s":133,"outcome":"ok","detail":null}
+{"id":"2aab3615","ended_at":1797796686,"elapsed_s":144,"outcome":"ok","detail":null}
+{"id":"c678e3b7","ended_at":1797797604,"elapsed_s":1061,"outcome":"ok","detail":null}
+{"id":"c7a3245e","kind":"fast-track:victor","task":"00160-dotfiles-root-runs-extra-commands-v1-c1","queued_at":1797797627,"prompt_bytes":2251}
+{"id":"c7a3245e","ended_at":1797797649,"elapsed_s":22,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1797797886,"phase":"done","prd":"00160-dotfiles-root-runs-extra-commands-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1797798438,"phase":"done","prd":"00160-dotfiles-root-runs-extra-commands-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1797798482,"phase":"done","prd":"00160-dotfiles-root-runs-extra-commands-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797799970,"phase":"build","prd":"00275-dot-run-root-unquoted-v1.md"}
+{"id":"28931cb2","kind":"fast-track:tess","task":"00275-dot-run-root-unquoted-v1-c1","queued_at":1797800023,"prompt_bytes":12947}
+{"id":"28931cb2","ended_at":1797800072,"elapsed_s":49,"outcome":"ok","detail":null}
+{"id":"c52fb01a","kind":"fast-track:ivan","task":"00275-dot-run-root-unquoted-v1-c1","queued_at":1797800095,"prompt_bytes":23139}
+{"id":"c52fb01a","ended_at":1797800120,"elapsed_s":25,"outcome":"ok","detail":null}
+{"id":"ec4fe9cf","kind":"fast-track:alice","task":"00275-dot-run-root-unquoted-v1-c1","queued_at":1797800500,"prompt_bytes":6249}
+{"id":"9770a871","kind":"fast-track:blake","task":"00275-dot-run-root-unquoted-v1-c1","queued_at":1797800501,"prompt_bytes":8180}
+{"id":"339e8239","kind":"fast-track:eve","task":"00275-dot-run-root-unquoted-v1-c1","queued_at":1797800502,"prompt_bytes":4490}
+{"id":"437fd43a","kind":"fast-track:bob","task":"00275-dot-run-root-unquoted-v1-c1","queued_at":1797800503,"prompt_bytes":8774}
+{"id":"45535ef7","kind":"fast-track:carl","task":"00275-dot-run-root-unquoted-v1-c1","queued_at":1797800504,"prompt_bytes":6605}
+{"id":"45535ef7","ended_at":1797800533,"elapsed_s":29,"outcome":"error","detail":"exit 1: copilot model gemini-3.8-flash not available (retried once)"}
+{"id":"ec4fe9cf","ended_at":1797800537,"elapsed_s":37,"outcome":"ok","detail":null}
+{"id":"9770a871","ended_at":1797800546,"elapsed_s":45,"outcome":"ok","detail":null}
+{"id":"437fd43a","ended_at":1797800601,"elapsed_s":98,"outcome":"ok","detail":null}
+{"id":"34ceb4f0","kind":"fast-track:bob","task":"00275-dot-run-root-unquoted-v1-c1","queued_at":1797800606,"prompt_bytes":8774}
+{"id":"34ceb4f0","ended_at":1797800652,"elapsed_s":46,"outcome":"ok","detail":"substitute general-purpose after codex sandbox denied every read"}
+{"id":"339e8239","ended_at":1797801174,"elapsed_s":672,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1797801237,"phase":"done","prd":"00275-dot-run-root-unquoted-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797974096,"phase":"build","prd":"00275-dot-run-root-unquoted-v1.md"}
