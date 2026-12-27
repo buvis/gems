@@ -203,6 +203,37 @@ class TestMigrateLayoutUnreadable:
         assert bad.read_bytes() == bad_bytes
         assert not (base_dir / "eon" / "b.invoice.md").exists()
 
+    def test_unsearchable_legacy_note_is_skipped_and_other_files_move(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        vault_root = tmp_path / "Vault"
+        business_root = tmp_path / "Business"
+        base_dir = vault_root / _VAULT_SUBDIR
+        earlier = _legacy_zettel(base_dir, basename="a.invoice", issuer_slug="o2", business_root=business_root)
+        bad = _legacy_zettel(base_dir, basename="b.invoice", issuer_slug="eon", business_root=business_root)
+        later = _legacy_zettel(base_dir, basename="c.invoice", issuer_slug="cez-as", business_root=business_root)
+        bad_bytes = bad.read_bytes()
+        original = Path.is_file
+
+        def is_file(path: Path, *args: object, **kwargs: object) -> bool:
+            if path == bad:
+                raise PermissionError("denied")
+            return original(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "is_file", is_file)
+
+        cmd = CommandMigrateLayout(
+            services=_services(vault_root, (str(earlier), str(bad), str(later))),
+            dry_run=False,
+        )
+        result = cmd.execute()
+
+        assert result.metadata["migrated_count"] == 2
+        assert result.metadata["skipped"] == [{"source": str(bad), "reason": "could not read: b.invoice.md: denied"}]
+        assert bad.read_bytes() == bad_bytes
+        assert not earlier.exists()
+        assert not later.exists()
+
     def test_unsearchable_target_folder_is_skipped_and_later_files_move(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
