@@ -1,12 +1,17 @@
-# Assumptions ledger: PRD 00270 (bim unreadable note guard gaps)
+# Assumptions ledger: PRD 00274 (bim scanner cache refresh counts unparseable notes)
 
-## 1: bim: guard note checks with note_file_problem and skip non-UTF-8 legacy notes
+## 1: Count an unparseable note once in refresh_cache and bump the cache version to 7
 
 Tess:
-- The migrate test uses three notes (good, Latin-1, good) to show that earlier moves are kept and later files are processed.
-- The migrate reason's error is `str(UnicodeDecodeError)`; the warning's format is not asserted.
-- For `sync`, "processed" means the second note's "is not a project" warning follows the skip.
-- "One error" for the TUI launch means exit code 1, the text printed once, and the app not started.
-- Non-`OSError` exceptions from `is_file` and an empty path list are not tested.
+- A zero count is left out of the summary (2 good, 0 unparseable gives `2 new`).
+- "Unparseable" means one line of plain prose between two `---` lines.
+- A cached note that becomes unparseable gives `1 errors` on every later call, with no `deleted` count.
+- A regular file passed as the directory gives the same `Not a directory: ` error as a missing path.
 
-Ivan: none.
+Ivan:
+- A cached note that becomes unparseable keeps its old cache entry and old mtime, so it is parsed again on every refresh and counts as `modified` once fixed.
+- The CHANGELOG line sits after the `bim import --force` entries.
+
+Orchestrator:
+- Version-6 pins in existing Rust and Python tests were updated to 7; the PRD said no test hard-coded 6, which was not so.
+- The `cache_zone_tests` module moved to `scanner_cache_zone_tests.rs` to keep `scanner.rs` under 800 lines.

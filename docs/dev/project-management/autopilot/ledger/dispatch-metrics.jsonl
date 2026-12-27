@@ -3107,3 +3107,13 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1798374838,"phase":"done","prd":"00271-bim-import-force-keeps-skipped-input-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798374855,"phase":"done","prd":"00271-bim-import-force-keeps-skipped-input-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798374881,"phase":"build","prd":"00271-bim-import-force-keeps-skipped-input-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798374887,"phase":"build","prd":"00274-bim-scanner-cache-refresh-counts-unparseable-v1.md"}
+{"id":"2f7dc6c9","kind":"tess","task":"1","queued_at":1798374955,"prompt_bytes":9988}
+{"id":"2f7dc6c9","ended_at":1798375037,"elapsed_s":82,"outcome":"ok","detail":null}
+{"id":"793169ce","kind":"devon","task":"1","queued_at":1798375057,"prompt_bytes":2586}
+{"id":"793169ce","ended_at":1798375136,"elapsed_s":79,"outcome":"ok","detail":null}
+{"id":"8890b890","kind":"ivan","task":"1","queued_at":1798375226,"prompt_bytes":24880}
+{"id":"8890b890","ended_at":1798375279,"elapsed_s":53,"outcome":"ok","detail":null}
+{"id":"5aa329ff","kind":"pat","task":"1","queued_at":1798375553,"prompt_bytes":41885}
+{"id":"5aa329ff","ended_at":1798375577,"elapsed_s":24,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798375599,"phase":"review","prd":"00274-bim-scanner-cache-refresh-counts-unparseable-v1.md"}
