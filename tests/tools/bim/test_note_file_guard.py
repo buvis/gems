@@ -11,6 +11,7 @@ from bim.commands.archive_note.archive_note import CommandArchiveNote
 from bim.commands.delete_note.delete_note import CommandDeleteNote
 from bim.commands.edit_note.edit_note import CommandEditNote
 from bim.commands.format_note.format_note import CommandFormatNote
+from bim.commands.import_note.import_note import CommandImportNote
 from bim.commands.show_note.show_note import CommandShowNote
 from bim.commands.sync_note.sync_note import CommandSyncNote
 from bim.dependencies import get_formatter
@@ -18,6 +19,7 @@ from bim.params.archive_note import ArchiveNoteParams
 from bim.params.delete_note import DeleteNoteParams
 from bim.params.edit_note import EditNoteParams
 from bim.params.format_note import FormatNoteParams
+from bim.params.import_note import ImportNoteParams
 from bim.params.show_note import ShowNoteParams
 from bim.params.sync_note import SyncNoteParams
 from bim.shared.import_helpers import interactive_import
@@ -137,6 +139,14 @@ class _Vault:
         params = EditNoteParams(paths=paths, changes={"web": "https://example.com"}, target="reference")
         return CommandEditNote(params, repo=MarkdownZettelRepository())
 
+    def import_(self, paths: list[Path]) -> CommandImportNote:
+        return CommandImportNote(
+            ImportNoteParams(paths=paths),
+            path_zettelkasten=self.zk,
+            repo=MarkdownZettelRepository(),
+            formatter=get_formatter(),
+        )
+
     def sync(self, paths: list[Path]) -> CommandSyncNote:
         return CommandSyncNote(
             SyncNoteParams(paths=paths, target_system="jira"),
@@ -162,6 +172,9 @@ def _assert_second_note_processed(command: str, vault: _Vault, result: CommandRe
     elif command == "edit":
         assert "- web:: https://example.com" in vault.b.read_text(encoding="utf-8")
         assert result.metadata == {"updated_count": 1}
+    elif command == "import":
+        assert (vault.zk / "202401151045.md").is_file()
+        assert result.metadata == {"imported_count": 1}
     else:
         assert len(result.warnings) == 2
         assert "b.md" in result.warnings[1]
@@ -175,7 +188,7 @@ def jira() -> Iterator[MagicMock]:
 
 
 class TestCommandsSkipUnsearchableNote:
-    @pytest.mark.parametrize("command", ["show", "delete", "format", "archive", "edit", "sync"])
+    @pytest.mark.parametrize("command", ["show", "delete", "format", "archive", "edit", "import", "sync"])
     def test_batch_skips_a_note_whose_is_file_raises(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, jira: MagicMock, command: str
     ) -> None:
@@ -183,7 +196,9 @@ class TestCommandsSkipUnsearchableNote:
         before = vault.a.read_bytes()
         _deny_is_file(monkeypatch, vault.a, PermissionError("denied"))
 
-        result = getattr(vault, command)([vault.a, vault.b]).execute()
+        run = vault.import_ if command == "import" else getattr(vault, command)
+
+        result = run([vault.a, vault.b]).execute()
 
         assert result.success is True
         assert result.warnings[0] == "a.md: denied"
