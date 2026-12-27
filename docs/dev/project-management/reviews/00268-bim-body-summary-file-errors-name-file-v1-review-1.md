@@ -3,7 +3,7 @@ head_sha: ea59bda7019c369195d4aac3820f900c056b381b
 reviewers: fanout, blake, eve, bob
 ---
 
-## Alice
+## Fanout
 
 **00268-bim-body-summary-file-errors-name-file-v1-c1**
 [ALICE] 🟠 Change broke 4 existing tests in test_create_note_cli_wiring.py (resolved in ea59bda7) | File: tests/tools/bim/test_create_note_cli_wiring.py | Task: general
