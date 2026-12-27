@@ -34,7 +34,8 @@ Generated: 2026-12-12 (catchup: feature/bim-source-links, autopilot batch 202612
 - [x] 00168-log-record-path-hard-wrapped-v1 (1 cycle, fast-track): `--debug` log records stay on one line (20875aa5). Suite 11855 passed, 16 skipped. Eve and Gemini did not report. The [review](../reviews/00168-log-record-path-hard-wrapped-v1-review-1.md) lists 8 medium/low test and comment findings, none fixed.
 - [x] 00208-changelog-omits-nohup-sighup-change-v1 (1 cycle, solo lane): the `bim serve` SIGHUP changelog entry now says a server under `nohup` keeps running (e5e8852c).
 - [x] 00209-bim-docs-stale-exit-rule-v1 (1 cycle, solo lane): `bim.rst` now states the current exit rule for `doc ingest --strict` and `doc promote --strict` (e9b63510, f612c7b2).
-- [ ] The rest of backlog/, next 00211-jira-sync-failure-dumps-traceback-v1.
+- [x] 00211-jira-sync-failure-dumps-traceback-v1 (1 cycle, fast-track): jira sync failures are reported as a failed result, not a traceback (08cbc185, 067fff65).
+- [ ] The rest of backlog/, next 00212-interactive-import-failure-exits-zero-v1.
 
 ### feature/bim-source-links, batch 202612202151
 

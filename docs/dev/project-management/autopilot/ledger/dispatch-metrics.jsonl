@@ -2899,3 +2899,5 @@
 {"id":"a810bc52","kind":"fast-track:delta","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798340429,"prompt_bytes":3897}
 {"id":"a810bc52","ended_at":1798340561,"elapsed_s":132,"outcome":"ok","detail":"opus, fable quota exhausted"}
 {"kind":"handoff","site":"build","edge":"leave","at":1798341746,"phase":"done","prd":"00211-jira-sync-failure-dumps-traceback-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798342826,"phase":"done","prd":"00211-jira-sync-failure-dumps-traceback-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798342861,"phase":"build","prd":"00211-jira-sync-failure-dumps-traceback-v1.md"}
