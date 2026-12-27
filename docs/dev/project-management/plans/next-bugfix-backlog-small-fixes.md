@@ -2,17 +2,21 @@
 
 Scope: the small backlog PRDs that the `autoclaude` batch 202612270031 ran on this branch, the defects that the batch left on it, and the closeout to `master`. Work on other PRDs leaves this lane.
 
-State measured on 2026-12-27 at 15:30: the loop runs in this checkout, the branch was never pushed, and `origin/master` has 3 commits that the branch lacks. Last full suite: 12090 passed, 0 failed, 17 skipped (at 03cdac0b, from the 00282 review).
+State measured on 2026-12-27 at 16:45: the loop and its QA run are over, and the branch was never pushed. The batch report gives the last full suite: 12091 passed, 0 failed, 17 skipped (at d35db0a3).
 
->>> 1. Drain the gems backlog with autoclaude (waiting for the gems loop)
-   Wait check: `! rg -q worktrees/gems/bugfix-backlog-small-fixes /Users/bob/.claude/autopilot-loops`
-   Why: the loop finishes 00282, then runs a product QA run of up to one hour. 00252 to 00255 stay in the backlog: they need code that is not on this branch.
-   Do: nothing in this checkout while the loop runs. Space `bugfix-backlog-small-fixes`, tab `autoclaude`.
-   Check: the loop has no file in `~/.claude/autopilot-loops/`, and `git status --short` is empty. No leftover test shells of the QA run: `ps -Ao pid,ppid,pgid,etime,pcpu,command -r`.
-2. Undo the code of PRD 00269
-   Why: `bim archive` can lose a note. When the removal of the source and the check after it both fail with a disk error, the rollback deletes the archived copy too (critical, reproduced with injected EIO; PRD 00283, `_source_claim.py:78`, introduced by 6f450a67). Two rework designs ended with open blockers.
+Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/merge-klyreon-to-bim` is last. PR 382 (`bugfix/dot-quoting-followups`) is open and can merge before or after this lane.
+
+1. Drain the gems backlog with autoclaude DONE 2026-12-27.
+   Result: 19 PRDs done, 00251 and 00269 stalled. The QA run ended with 45 findings: 2 critical, 9 high, 20 medium, 14 low. Its leftover test processes are stopped.
+   Do not run 00252 to 00255 here: they are done on `feature/merge-klyreon-to-bim`.
+>>> 2. Undo the code of PRDs 00269 and 00271
+   Why 00271: PR 378 fixed its main problem on `master`, `master` dropped the PRD (af8bebd7), and PRD 00285 on `master` changes the same import function. The code here is a second solution of the same problem.
+   Do 00271: `git revert` these commits, newest first: d37a95e5 4e9e85d3 7525f4d6. Expect a conflict in `CHANGELOG.md` only. Delete `prds/done/00271-*`. If the undo loses a case that 00285 does not name, add that case to the details of step 6.
+   Check 00271: `git log --oneline -3 -- src/tools/bim/commands/import_note/import_note.py` shows the revert, and no `CHANGELOG.md` line describes 00271.
+   Why 00269: `bim archive` can lose a note. When the removal of the source and the check after it both fail with a disk error, the rollback deletes the archived copy too (critical, reproduced with injected EIO; PRD 00283, `_source_claim.py:78`, introduced by 6f450a67). Two rework designs ended with open blockers.
    Do: `git revert` these commits, newest first: 356a5795 c213289f efe2c998 6f450a67 a4442b18 8620ec0d 2336fb68 562c1089 be6f14b7 068b7592 5eba2aca. Remove the 00269 line from `CHANGELOG.md` when the revert leaves it.
    Do: copy the findings of 00283 and 00284 and the open blockers (`deferred/202612270031-deferred.json`) into PRD 00269 as constraints for a new design. Then delete the stubs 00283 and 00284. 00269 stays in `prds/hold/`.
+   A simulated undo of 00269 applied cleanly to the code. Only metrics files and `meta/assumptions.md` conflicted: keep their current lines.
    Check: `src/tools/bim/commands/archive_note/_source_claim.py` is gone, the note guard of 8fe66bc8 is still in `archive_note.py`, and `uv run pytest -m bim` passes.
    Decided: undo, not a third fix. Why: the design is not solved, and the old behavior fails only when a note changes during its archive or the disk has no hard links. Undo: revert the reverts.
 3. Run the missing Fable reviews of seven PRDs
@@ -21,20 +25,31 @@ State measured on 2026-12-27 at 15:30: the loop runs in this checkout, the branc
    Check: each of the seven review files has a result from Eve.
 4. Decide the QA findings and the deferred items of the batch
    Do: read `audit-results/agoge-2026-12-27.md` (git ignores it, only this worktree has it) and `deferred/202612270031-deferred.json`. Fix, write a PRD or drop each item.
+   Before each fix or PRD, search `origin/master` and the open gems branches for the same work.
+   Findings 1 and 2 (critical, note loss) are also in the released 0.21.0, so this batch did not cause them. Write one PRD for each, with high priority, outside this lane.
+   Finding 1: a filtered `bim query`, `archive -q` or `delete -q` on one folder can act on notes of another folder (`load_cached` in `src/rust/src/scanner.rs`).
+   Finding 2: a save drops the text above the first heading, and replaces a first heading that is not an H1. The branch of PRD 00263 (`fast-track/00263-*`) changes the same parser: build finding 2 after that branch is merged.
+   Finding 3: the batch import is quadratic. `master` has it for `--force`, and this branch makes `--tags` about three times slower. Measure again after step 2, because the undo of 00271 changes this function. Fix here what this branch still adds.
+   Use PRD numbers from 00294: the uncommitted intake in the worktree `intake-00286` holds 00286 to 00293.
+   Decided: do not run the restore commands of the QA report. Why: they move `master` and the dot branches back, and other sessions made those commits. Undo: the commands stay in the report.
    Deferred 00167: `dot setup` prints a remote URL with its token on stderr under `--debug`. This branch made the debug records visible, so fix it before the merge: mask the user part of the URL in `ShellAdapter._log_command`, with a test.
    Deferred 00164: `console.confirm` still passes escape bytes of a file name to the terminal, also in the delete prompt (`note_write_cli.py:547`).
    Check: each item has a disposition in `reviews/agoge-2026-12-27-triage.md`.
 5. Return the held PRDs: revert b1064e5d
    Why: that commit moved 13 PRDs to `prds/hold/` for this lane only. A merge without the revert hides them on `master`.
    Do: also delete PRD 00251. Its premise is false: pydantic-settings does not put the prefix before an alias, and no shipped settings class has an alias (see its Blocked section).
-   Check: `prds/backlog/` holds 00160, 00197 to 00199, 00214, 00215, 00217 to 00221, 00259 and 00263, unless `master` moved them.
+   Check: `prds/backlog/` holds 00160, 00197 to 00199, 00214, 00215, 00217 to 00221, 00259 and 00263. The merge of step 6 then moves 00160 to `prds/done/` (PR 366).
+   Do not build 00263 here: it is done on its own `fast-track/00263-*` branch.
 6. Merge `origin/master` into this branch
-   Do: expect one conflict in the PRD folders. `master` deleted 00271 (af8bebd7), and this branch finished it: keep the file in `prds/done/`.
-   Check: each PRD is in one folder only.
+   Do: run `git fetch origin` first. Expect conflicts in the metrics and ledger `.jsonl` files (keep both sides) and in `meta/project-capsule.md`.
+   When PR 382 is merged by then, expect one more in `tests/lib/pybase/adapters/test_shell_adapter.py`: keep the tests of both sides.
+   Check: each PRD is in one folder only, and 00271 is in none. The PRDs that this branch finished are not in `prds/backlog/`.
+   Check: no PRD number is used twice. 00280 is also `dot-git-service-apply-test-hygiene`, and 00281 is also `bim-tx-safety-followup` on the klyreon branch. Renumber the file that is not done yet.
 7. Run the full test suite on the merge commit
    Do: `uv run pytest`, then `uv run ruff check` and `uv run mypy src/tools/`.
    Check: 0 failed. Report the skipped count.
 8. Open the pull request and check CI
+   Do: the repository is public and this branch was never pushed. Before the first push, search `origin/master..HEAD` for secrets and private data that `master` does not have.
    Order: steps 2 to 7 change the branch, so they come first.
 9. Merge the pull request and clean up the lane
    Do: copy the QA report and its `.json` to `audit-results/` of the main checkout first. Then delete this plan, the branch and the worktree.
