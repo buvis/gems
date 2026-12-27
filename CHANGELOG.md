@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: `bim create --json` reports a project's resources folder as `resources`
 - **waypoint**: new tool; `waypoint decision` lets an agent ask the person a question, wait for the reply and add a follow-up, on the same store format as the Herdr decision inbox
 - **waypoint**: `state_dir` and `decision_store` in `buvis-waypoint.yaml` choose the state folder and the SQLite file of the decisions; both must be absolute paths
+- **waypoint**: a decision title is one line of at most 120 characters, and a question, follow-up or reply is plain text of at most 8000 characters, with the same limits as the Herdr decision inbox
 
 ### Changed
 
