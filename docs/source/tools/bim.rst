@@ -529,8 +529,7 @@ Mark zettel(s) as processed and move to archive directory.
 
 Archive and undo skip a note if its destination already exists. If source
 removal fails, the command removes the copy it made. If rollback also fails,
-the warning gives the affected path. The destination filesystem must support
-hard links. The batch continues after a warning.
+the warning gives the affected path. The batch continues after a warning.
 
 .. code-block:: bash
 
@@ -552,17 +551,25 @@ are checked before the note is loaded. A refused note stays unchanged; other
 notes in the batch can still move. The web UI uses the same protection.
 
 An occupied destination is never overwritten, including one created during
-publication. Archive and undo require filesystem hard-link support to publish
-the saved note exclusively. If hard links are unsupported, publication fails
-with a warning and the source remains in place. There is no copy fallback.
+publication. To publish a file without overwriting, bim uses a hard link, and
+where the filesystem has none, an exclusive rename. A filesystem that offers
+neither gives a warning, and the source remains in place.
 
-If source removal fails, bim attempts to remove its published destination.
+To remove the source, bim first renames it to a ``.bim-claim-*.tmp`` file in
+the same folder and checks that it is still the file it read. If removal fails,
+bim puts the source back and attempts to remove its published destination.
 Rollback preserves a destination that was replaced or changed. If rollback
-also fails, bim reports both errors. A replacement source detected before the
-final removal check is preserved.
+also fails, bim reports both errors.
 
-Replacement after the final check, and edits through an open file handle,
-require further coordination. Archive and undo do not provide an atomic move.
+An edit that reaches the source while it is being removed, for example through
+an open file handle, is restored to the source path (not on Windows). A file
+saved at the source path during removal is kept. In both cases the warning
+names the files that hold the two versions.
+
+A ``.bim-claim-*.tmp`` file that remains after a warning or a crash holds a
+version of the note. Compare it with the note and the archived copy, then
+rename or delete it by hand. A crash can also leave an empty folder at the
+source path. Archive and undo do not provide an atomic move.
 
 bim delete
 ~~~~~~~~~~
