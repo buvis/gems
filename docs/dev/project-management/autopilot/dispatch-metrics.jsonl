@@ -2901,3 +2901,19 @@
 {"kind":"handoff","site":"build","edge":"leave","at":1798341746,"phase":"done","prd":"00211-jira-sync-failure-dumps-traceback-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798342826,"phase":"done","prd":"00211-jira-sync-failure-dumps-traceback-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798342861,"phase":"build","prd":"00211-jira-sync-failure-dumps-traceback-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798342873,"phase":"build","prd":"00212-interactive-import-failure-exits-zero-v1.md"}
+{"id":"0b978f36","kind":"fast-track:tess","task":"00212-interactive-import-failure-exits-zero-v1-c1","queued_at":1798342980,"prompt_bytes":62642}
+{"id":"0b978f36","ended_at":1798343060,"elapsed_s":80,"outcome":"ok","detail":null}
+{"id":"4ae76dc9","kind":"fast-track:ivan","task":"00212-interactive-import-failure-exits-zero-v1-c1","queued_at":1798343143,"prompt_bytes":46940}
+{"id":"4ae76dc9","ended_at":1798343189,"elapsed_s":46,"outcome":"ok","detail":null}
+{"id":"ae207eee","kind":"fast-track:fanout","task":"00212-interactive-import-failure-exits-zero-v1-c1","queued_at":1798346696,"prompt_bytes":6275}
+{"id":"359c3de6","kind":"fast-track:blake","task":"00212-interactive-import-failure-exits-zero-v1-c1","queued_at":1798346698,"prompt_bytes":8538}
+{"id":"4d556909","kind":"fast-track:eve","task":"00212-interactive-import-failure-exits-zero-v1-c1","queued_at":1798346699,"prompt_bytes":12767}
+{"id":"7b647580","kind":"fast-track:bob","task":"00212-interactive-import-failure-exits-zero-v1-c1","queued_at":1798346700,"prompt_bytes":8954}
+{"id":"ef64c41c","kind":"fast-track:carl","task":"00212-interactive-import-failure-exits-zero-v1-c1","queued_at":1798346701,"prompt_bytes":6631}
+{"id":"4d556909","ended_at":1798346795,"elapsed_s":96,"outcome":"error","detail":"Fable unavailable: agent quota, CLI auth, copilot quota, kiro blocked; Eve missing"}
+{"id":"ef64c41c","ended_at":1798346796,"elapsed_s":95,"outcome":"error","detail":"exit 1 twice: gemini-3.8-flash not available on copilot"}
+{"id":"7b647580","ended_at":1798346797,"elapsed_s":97,"outcome":"ok","detail":null}
+{"id":"ae207eee","ended_at":1798346808,"elapsed_s":112,"outcome":"ok","detail":null}
+{"id":"359c3de6","ended_at":1798346809,"elapsed_s":111,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798347497,"phase":"done","prd":"00212-interactive-import-failure-exits-zero-v1.md"}
