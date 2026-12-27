@@ -391,6 +391,44 @@ class TestReportResult:
         )
         assert capsys.readouterr().out.count("Path not found: a") == 1
 
+    def test_square_brackets_in_a_failure_print_verbatim_and_do_not_raise(
+        self, capsys: Any, console_adapter: ConsoleAdapter
+    ) -> None:
+        console_adapter.report_result(CommandResult(success=False, error="a[/b] [live]", warnings=["a[/b] [live]"]))
+        assert capsys.readouterr().out.strip() == "\u2718 a[/b] [live]"
+
+        console_adapter.report_result(CommandResult(success=False, error="[red]c.md[/red]"))
+        assert capsys.readouterr().out.strip() == "\u2718 [red]c.md[/red]"
+
+        console_adapter.report_result(CommandResult(success=False), failure_msg="d[/e] [bold]")
+        assert capsys.readouterr().out.strip() == "\u2718 d[/e] [bold]"
+
+    def test_square_brackets_in_a_warning_print_verbatim(self, capsys: Any, console_adapter: ConsoleAdapter) -> None:
+        result = CommandResult(
+            success=False,
+            error="No file could be renamed",
+            warnings=["Album [live]/Song [remaster].txt", "x[/y].txt"],
+        )
+
+        console_adapter.report_result(result)
+
+        lines = [line.strip() for line in capsys.readouterr().out.splitlines() if line.strip()]
+        assert lines == [
+            "\u26a0 Album [live]/Song [remaster].txt",
+            "\u26a0 x[/y].txt",
+            "\u2718 No file could be renamed",
+        ]
+
+    def test_square_brackets_in_success_and_info_print_verbatim(
+        self, capsys: Any, console_adapter: ConsoleAdapter
+    ) -> None:
+        console_adapter.report_result(CommandResult(success=True, output="done a[/b]", info=["i [live]", "j[/k]"]))
+        lines = [line.strip() for line in capsys.readouterr().out.splitlines() if line.strip()]
+        assert lines == ["\u2714 i [live]", "\u2714 j[/k]", "\u2714 done a[/b]"]
+
+        console_adapter.report_result(CommandResult(success=True, output="unused"), success_msg="saved [draft]")
+        assert capsys.readouterr().out.strip() == "\u2714 saved [draft]"
+
     def test_on_success_callback(self, console_adapter: ConsoleAdapter) -> None:
         result = CommandResult(success=True, metadata={"count": 3})
         callback = Mock()
