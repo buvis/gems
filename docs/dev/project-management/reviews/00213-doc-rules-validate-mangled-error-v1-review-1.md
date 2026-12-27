@@ -3,7 +3,7 @@ head_sha: dd531d4b7e4577e5c4aad3092beeb5cc4730014d
 reviewers: fanout, blake, bob
 ---
 
-## Alice
+## Fanout
 
 **00213-doc-rules-validate-mangled-error-v1-c1**
 No issues found (review-fanout workflow). R1-R4 and R6-R13 pass.
