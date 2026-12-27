@@ -2863,3 +2863,5 @@
 {"id":"2ec51f2a","ended_at":1798335444,"elapsed_s":623,"outcome":"ok","detail":null}
 {"id":"e9ba4a85","ended_at":1798335444,"elapsed_s":622,"outcome":"error","detail":"exit 1: gemini-3.8-flash not available, retried once"}
 {"kind":"handoff","site":"build","edge":"leave","at":1798335499,"phase":"done","prd":"00168-log-record-path-hard-wrapped-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798335521,"phase":"done","prd":"00168-log-record-path-hard-wrapped-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798335576,"phase":"build","prd":"00168-log-record-path-hard-wrapped-v1.md"}
