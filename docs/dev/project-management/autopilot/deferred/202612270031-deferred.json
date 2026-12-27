@@ -21,6 +21,12 @@
       "detail": "fast-track/00251-env-alias-nested-overlay-v1-c1: stopped: premise false - pydantic-settings does not apply env_prefix to an alias (reads CONNS__..., not BUVIS_FOO_CONNS__...); no shipped settings class is aliased; no code changed; see the Blocked section in the PRD",
       "op_id": "bedf257991b7",
       "prd": "00251-env-alias-nested-overlay-v1.md"
+    },
+    {
+      "type": "follow-up",
+      "severity": "LOW",
+      "detail": "bim create plain-mode errors read brackets in a file name as Rich markup (name shown wrong; a[/x] raises MarkupError). Fix: escape() in _create_note_scripted.fail (src/tools/bim/note_write_cli.py:332) and at line 193, plus a test with notes [final].md.",
+      "prd": "00268-bim-body-summary-file-errors-name-file-v1.md"
     }
   ]
 }

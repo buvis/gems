@@ -2963,3 +2963,28 @@
 {"id":"35c76693","kind":"fast-track:tess","task":"00251-env-alias-nested-overlay-v1-c1","queued_at":1798364411,"prompt_bytes":54637}
 {"id":"35c76693","ended_at":1798364519,"elapsed_s":108,"outcome":"ok","detail":"blocked: card premise false"}
 {"kind":"handoff","site":"build","edge":"leave","at":1798364540,"phase":"build","prd":"00251-env-alias-nested-overlay-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798364550,"phase":"build","prd":"00268-bim-body-summary-file-errors-name-file-v1.md"}
+{"id":"affe91c4","kind":"fast-track:tess","task":"00268-bim-body-summary-file-errors-name-file-v1-c1","queued_at":1798364606,"prompt_bytes":47046}
+{"id":"affe91c4","ended_at":1798364638,"elapsed_s":32,"outcome":"ok","detail":null}
+{"id":"a1f7d77e","kind":"fast-track:ivan","task":"00268-bim-body-summary-file-errors-name-file-v1-c1","queued_at":1798364643,"prompt_bytes":40505}
+{"id":"a1f7d77e","ended_at":1798364675,"elapsed_s":32,"outcome":"ok","detail":null}
+{"id":"ede00c44","kind":"fast-track:fanout","task":"00268-bim-body-summary-file-errors-name-file-v1-c1","queued_at":1798364726,"prompt_bytes":6039}
+{"id":"89203c1c","kind":"fast-track:blake","task":"00268-bim-body-summary-file-errors-name-file-v1-c1","queued_at":1798364727,"prompt_bytes":7549}
+{"id":"3d079722","kind":"fast-track:eve","task":"00268-bim-body-summary-file-errors-name-file-v1-c1","queued_at":1798364728,"prompt_bytes":4578}
+{"id":"46884c3e","kind":"fast-track:bob","task":"00268-bim-body-summary-file-errors-name-file-v1-c1","queued_at":1798364729,"prompt_bytes":7551}
+{"id":"446cab69","kind":"fast-track:carl","task":"00268-bim-body-summary-file-errors-name-file-v1-c1","queued_at":1798364730,"prompt_bytes":6395}
+{"id":"ede00c44","ended_at":1798364871,"elapsed_s":145,"outcome":"ok","detail":null}
+{"id":"89203c1c","ended_at":1798364871,"elapsed_s":144,"outcome":"ok","detail":null}
+{"id":"46884c3e","ended_at":1798364872,"elapsed_s":143,"outcome":"ok","detail":null}
+{"id":"3d079722","ended_at":1798364885,"elapsed_s":157,"outcome":"error","detail":"sandbox denied all reads"}
+{"id":"446cab69","ended_at":1798364886,"elapsed_s":156,"outcome":"error","detail":"exit 1: model gemini-3.8-flash not available"}
+{"id":"59acc329","kind":"fast-track:bob","task":"00268-bim-body-summary-file-errors-name-file-v1-c1","queued_at":1798364887,"prompt_bytes":15359}
+{"id":"59acc329","ended_at":1798364908,"elapsed_s":21,"outcome":"ok","detail":null}
+{"id":"3d079722","ended_at":1798365115,"elapsed_s":387,"outcome":"error","detail":"sandbox denied all reads"}
+{"id":"3d079722","ended_at":1798365123,"elapsed_s":395,"outcome":"error","detail":"sandbox denied all reads"}
+{"id":"3d079722","ended_at":1798365136,"elapsed_s":408,"outcome":"ok","detail":"eve reported; earlier error rows on this id were meant for the first codex run"}
+{"id":"2e31737f","kind":"fast-track:ivan","task":"00268-bim-body-summary-file-errors-name-file-v1-c1","queued_at":1798365145,"prompt_bytes":22183}
+{"id":"2e31737f","ended_at":1798365174,"elapsed_s":29,"outcome":"ok","detail":null}
+{"id":"128f84ea","kind":"fast-track:delta","task":"00268-bim-body-summary-file-errors-name-file-v1-c1","queued_at":1798365239,"prompt_bytes":4659}
+{"id":"128f84ea","ended_at":1798365633,"elapsed_s":394,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798366359,"phase":"done","prd":"00268-bim-body-summary-file-errors-name-file-v1.md"}
