@@ -2935,3 +2935,5 @@
 {"id":"ea85592a","ended_at":1798349741,"elapsed_s":108,"outcome":"ok","detail":null}
 {"id":"8c1abe73","ended_at":1798349741,"elapsed_s":107,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1798349945,"phase":"done","prd":"00213-doc-rules-validate-mangled-error-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798349977,"phase":"done","prd":"00213-doc-rules-validate-mangled-error-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798350014,"phase":"build","prd":"00213-doc-rules-validate-mangled-error-v1.md"}
