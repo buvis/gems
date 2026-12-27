@@ -49,17 +49,6 @@ def unlink_claim(claim: Path) -> None:
         raise
 
 
-def is_gone(path: Path) -> bool:
-    """Return True only if path surely does not exist. A stat error does not mean it is gone."""
-    try:
-        path.lstat()
-    except FileNotFoundError:
-        return True
-    except OSError:
-        return False
-    return False
-
-
 def restore_source(first: BaseException, claim: Path, source: Path, *, held: bool) -> bool:
     """Put the claimed file back at source without replacing anything. Return False if the claim is gone.
 
@@ -70,12 +59,12 @@ def restore_source(first: BaseException, claim: Path, source: Path, *, held: boo
         # If the directory stays, publishing below fails and reports the claim.
         with suppress(OSError):
             source.rmdir()
-    if is_gone(claim):
+    if not os.path.lexists(claim):
         return False
     try:
         publish_exclusive(claim, source)
     except OSError as exc:
-        if is_gone(claim):
+        if not os.path.lexists(claim):
             return False
         problem = f"Source version retained at {claim}: {exc}"
     else:
@@ -104,14 +93,12 @@ def rescue_late_edit(handle: FileIO, digest: bytes, source: Path, dest: Path) ->
         return f"cannot tell whether source changed during removal: {source}: {exc}. Kept copy at {dest}"
 
     changed = f"source changed during removal: {source}"
-    rescued: Path | None = None
+    rescued = new_sibling(source)
     try:
-        rescued = new_sibling(source)
         _copy_open_file(handle, rescued)
     except OSError as exc:
-        if rescued is not None:
-            with suppress(OSError):
-                rescued.unlink(missing_ok=True)
+        with suppress(OSError):
+            rescued.unlink(missing_ok=True)
         return f"{changed}; the latest edit could not be saved: {exc}. {dest} holds the earlier version"
     try:
         publish_exclusive(rescued, source)
