@@ -815,8 +815,10 @@ whose sibling ``<basename>.pdf`` exists.
 
 Options:
 
-- ``--strict`` — exit 1 on promote failure (for scripting). Default exit
-  code is 0 on failure to match the rest of the bim CLI.
+- ``--strict`` — exit 1 on promote failure (for scripting). Without it, a
+  promote failure exits 0. A failure before the promote starts exits 1 with or
+  without this flag: a missing file, a missing ``doc`` config section, or a
+  failed dependency check.
 
 The proposal must have ``approved: true`` and a slug present in the issuer
 registry (or ``register_issuer: true`` to add a new issuer entry under flock).
