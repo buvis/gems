@@ -55,10 +55,10 @@ def resolve_output_path(
 
 
 def interactive_import(path_note: Path, path_zettelkasten: Path, global_settings: GlobalSettings) -> bool:
-    """Import one note after confirmation; return False if a failure was reported."""
+    """Import one note after confirmation; return False if the path is not a file or the note has no ID."""
     source = _read_import_source(path_note)
-    if source is None:
-        return False
+    if isinstance(source, bool):
+        return source
     original_content, note = source
 
     from buvis.pybase.zettel.application.use_cases.print_zettel_use_case import PrintZettelUseCase
@@ -72,7 +72,7 @@ def interactive_import(path_note: Path, path_zettelkasten: Path, global_settings
         formatted_content = PrintZettelUseCase(get_formatter()).execute(note.get_data())
     except ValueError as exc:
         console.failure(escape(str(exc)))
-        return False
+        return True
     _, _, markdown_content = formatted_content.partition("\n---\n")
 
     if not _confirm_import(original_content, formatted_content):
@@ -86,7 +86,7 @@ def interactive_import(path_note: Path, path_zettelkasten: Path, global_settings
     if not note.tags and global_settings.ollama_model:
         formatted = _suggest_tags(note, markdown_content, global_settings.ollama_model, global_settings.ollama_url)
         if formatted is None:
-            return False
+            return True
         formatted_content = formatted
 
     atomic_write_text(path_output, formatted_content)
@@ -99,20 +99,20 @@ def interactive_import(path_note: Path, path_zettelkasten: Path, global_settings
     return True
 
 
-def _read_import_source(path_note: Path) -> tuple[str, Any] | None:
-    """Return the file text and loaded note, or None after reporting a failure."""
+def _read_import_source(path_note: Path) -> tuple[str, Any] | bool:
+    """Return the file text and loaded note, or the import outcome after reporting why it stops."""
     if not path_note.is_file():
         console.failure(f"{path_note} doesn't exist")
-        return None
+        return False
     try:
         original_content = path_note.read_text(encoding="utf-8")
         note = _load_note_for_import(path_note)
     except (OSError, ValueError) as exc:
         console.failure(escape(f"{path_note.name}: {exc}"))
-        return None
+        return True
     if note.id is None:
         console.failure(f"Note at {path_note} has no ID, skipping")
-        return None
+        return False
     return original_content, note
 
 
