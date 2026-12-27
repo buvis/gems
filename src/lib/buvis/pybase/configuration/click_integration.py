@@ -453,6 +453,11 @@ def _create_buvis_options(settings_class: type[T], config_error_exit_code: int =
                 settings,
                 level_is_explicit=resolver.sources.get("log_level", ConfigSource.DEFAULT) is not ConfigSource.DEFAULT,
             )
+            # Logged here: records from the load itself precede the log handler.
+            for path, layer in resolver.files_read:
+                logger.debug("config file read: %s (layer: %s)", path, layer)
+            if not resolver.files_read:
+                logger.debug("no config file read")
 
             ctx.ensure_object(dict)
             ctx.obj[settings_class] = settings

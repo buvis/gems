@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: `bim edit --backmatter-add key=value` adds a value to a backmatter field without repeating one it holds, `bim edit --backmatter-del key` removes a field, and a repeated `--backmatter key=...` writes one line per value
 - **bim**: `bim create --section NAME=FILE` fills a named template section, for example a project's `## Description` and `## Plan`
 - **bim**: `bim create --json` reports a project's resources folder as `resources`
+- **config**: `--debug` now names each config file that was read and its layer (`explicit`, `override`, `local`, `shared`) on stderr, and tools that run commands through the shell adapter (`dot`) log each command and its working directory.
 
 ### Changed
 
