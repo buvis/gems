@@ -41,7 +41,7 @@ Generated: 2026-12-12 (catchup: feature/bim-source-links, autopilot batch 202612
 - [x] 00236-full-suite-order-dependent-failures-v1 (1 cycle, solo lane): diagnosis only, in `audit-results/00236-order-dependent-failures.md`.
 - [x] 00268-bim-body-summary-file-errors-name-file-v1 (1 cycle, fast-track): `bim create` body and summary file read errors name the file (f3082c18, ea59bda7). Follow-up PRD 00282 (brackets in the name).
 - [x] 00270-bim-unreadable-note-guard-gaps-v1 (2 cycles, full lane): unreadable or unsearchable notes are skipped with their error in import and migrate-layout. Review converged; single-voice medium/low rows discarded (see the batch report).
-- [x] 00271-bim-import-force-keeps-skipped-input-v1 (1 cycle, full lane): `bim import` without `--force` now also reports an input skipped as unreadable instead of `already exists` (d37a95e5). Review converged; single-voice medium rows discarded.
+- 00271-bim-import-force-keeps-skipped-input-v1: undone on 2026-12-27 and the PRD deleted. PR 378 fixed its main problem on `master`, and PRD 00285 changes the same function.
 - [x] 00274-bim-scanner-cache-refresh-counts-unparseable-v1 (2 cycles, full lane): the cache refresh counts an unparseable note once, as an error, and no longer rewrites the cache each run; cache version 7. Gate at c9fa76b2: 12085 passed, 0 failed, 17 skipped.
 - [x] 00279-ci-audit-covers-docs-group-v1 (1 cycle, fast-track): the CI dependency audit now covers the docs group; docutils upgraded (187323bc). Gate at 187323bc: 12086 passed, 0 failed, 17 skipped.
 - [x] 00280-interactive-import-unreadable-note-exits-zero-v1 (1 cycle, fast-track): an interactive import that cannot read or format a note exits 1 (83c2e6e4, 2ec9a8a5). Gate at 2ec9a8a5: 12086 passed, 0 failed, 17 skipped.
@@ -50,7 +50,7 @@ Generated: 2026-12-12 (catchup: feature/bim-source-links, autopilot batch 202612
 - 2026-12-27 catchup: open issues #349, #347, #308; no PR for this branch; 109 unreleased master commits since `gems-v0.21.0`; last master Test failure 51883662244 was `TOOLS_RESULT: abandoned` (runner), no failures on this branch. Engram topic `bim create error output square brackets markup` (repo scope only): bracket tests in `test_interactive_import_unreadable.py:370-403`.
 - [ ] 00252-00255 (wait on `eligibility:`)
 
-Observations: this branch carries a CRITICAL from 00269 (`bim archive` can delete the last copy when the claim cannot be statted, 6f450a67; hold stubs 00283, 00284). No PR until it is resolved.
+Observations: the 00269 code was undone on 2026-12-27, because it could delete the last copy of a note. The PRD is in `prds/hold/` with constraints for a new design; it owns the findings of the deleted stubs 00283 and 00284. The older archive code on `master` (PR 374, not in 0.21.0) also loses the note when the source unlink takes effect and then raises: `_rollback_copy` does not check the source.
 
 ### feature/bim-source-links, batch 202612202151
 

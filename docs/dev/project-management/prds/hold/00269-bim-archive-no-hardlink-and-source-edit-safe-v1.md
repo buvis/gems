@@ -11,6 +11,8 @@ model_tier_rationale: invented concurrency and data-loss contract (exclusive pub
 
 Source: `docs/dev/project-management/reviews/00266-bim-unwritable-note-stops-batch-v1-review.md`, draft `docs/dev/tmp/discovery-bim-archive-portability-and-source-edits.md`
 Scope: repo
+Owns hold stubs: 00283 (ledger_key: 87d56e22acff) and 00284 (ledger_key: 19b6d7f41eb4), ledger: deferred/202612270031-deferred.json. The stubs are removed, because this PRD now owns both findings.
+Status: on hold. The first build was undone on 2026-12-27. A new design must first meet "Constraints from the first build".
 
 ## Problem
 
@@ -36,6 +38,26 @@ Keep the staged copy and the exclusive publication, and add a publication step f
 ### Nice to have
 
 - None.
+
+## Constraints from the first build
+
+The first build renamed the source to a claim file (`.bim-claim-*.tmp`), checked it, and then unlinked it. Review 2 found a critical note loss in it, and two rework designs ended with open blockers. The code was reverted on `bugfix/backlog-small-fixes` (commits 5eba2aca to 356a5795). Write a new design. Do not continue the old ones, but read them for the fault cases:
+
+- `docs/dev/project-management/designs/00269-bim-archive-no-hardlink-and-source-edit-safe-v1-design.md`
+- `docs/dev/project-management/designs/00269-bim-archive-no-hardlink-and-source-edit-safe-v1-rework-2-design.md`
+- `docs/dev/project-management/reviews/00269-bim-archive-no-hardlink-and-source-edit-safe-v1-review-2.md`
+
+The new design must answer each point, and each point has a test:
+
+1. Roll the archived copy back only when the note is confirmed to be in the source folder. An unknown state (a stat that fails with anything but `FileNotFoundError`) keeps the archived copy, and the warning names both paths. Finding (critical, ledger_key 87d56e22acff): the claim unlink removed the file and raised, `lstat` kept failing with `EIO`, the code read that as "still there" and rolled back. Both folders were empty, and the warning named a claim file that did not exist. Test it with a stat error that persists.
+2. The code before the first build has the same loss, with one fault. `_rollback_copy` never checks the source: when the source unlink takes effect and then raises `EIO`, the rollback deletes the only copy, for archive and for undo (reproduced on 2026-12-27 after the undo; on `master` since PR 374, not in 0.21.0). Point 1 covers it.
+3. Rescue a late edit only through a file handle that was verified to be the claimed file. Finding (high, ledger_key 19b6d7f41eb4): a replacement between the open and the rename of the source leaves the handle on a different file, and the vanished-claim branch rescued that file.
+4. Check the source path for a new file on every path that ends with the source removed. Finding (medium): the vanished-claim branch skipped that check, so a recreated source gave only a misleading `source vanished` warning.
+5. Open blocker: a restored claim need not contain the original note. Another process can replace the source with a directory between the open and the rename. That directory is then restored, and the archived copy is rolled back.
+6. Open blocker: restoration can discard both copies after a successful publication. When another process removes the source between the restoring hard link and the claim unlink, the unlink removes the last link, and the archived copy is rolled back.
+7. Open blocker: an interrupt during the digest after the unlink, or during the restoration, can lose a late edit that only the open handle holds. Close it, or state it as an accepted limit in the design.
+
+Proposed for points 1, 2, 5 and 6, not reviewed: decide the rollback once, after all restoration work. Roll back only if `lstat` confirms that the source or the claim is a file or a symlink, not a directory.
 
 ## Implementation
 
