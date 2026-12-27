@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import errno
+import os
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from bim.commands.archive_note import _exclusive_publish
 from bim.commands.archive_note.archive_note import CommandArchiveNote
 from bim.params.archive_note import ArchiveNoteParams
 from buvis.pybase.result import CommandResult
@@ -135,8 +137,84 @@ def test_source_remove_failure_rolls_back_only_the_unchanged_published_copy(
 
 
 @pytest.mark.parametrize("undo", [False, True])
+@pytest.mark.parametrize("rollback", ["remove", "replacement", "changed"])
+def test_rollback_without_hard_links_loses_no_version(
+    tmp_path: Path, minimal_zettel: str, undo: bool, rollback: str
+) -> None:
+    source, destination = _paths(tmp_path, undo, minimal_zettel)
+    original = source.read_bytes()
+    unlink = Path.unlink
+    survivor = b""
+
+    def fail_remove(path, *args, **kwargs):
+        nonlocal survivor
+        if path == source:
+            survivor = b"!" + destination.read_bytes()[1:]
+            if rollback == "replacement":
+                replacement = tmp_path / "replacement.md"
+                replacement.write_bytes(survivor)
+                replacement.replace(destination)
+            elif rollback == "changed":
+                destination.write_bytes(survivor)
+            raise OSError("source locked")
+        return unlink(path, *args, **kwargs)
+
+    unsupported = OSError(errno.ENOTSUP, "hard links unavailable")
+    with patch.object(os, "link", side_effect=unsupported), patch.object(Path, "unlink", new=fail_remove):
+        result = _move(tmp_path, [source], undo, MarkdownZettelRepository())
+
+    assert result.success is False
+    (warning,) = result.warnings
+    assert warning.startswith(f"{source.name}: source locked")
+    assert source.read_bytes() == original
+    left = [path for path in destination.parent.rglob("*") if path.is_file()]
+    if rollback == "remove":
+        assert warning == f"{source.name}: source locked"
+        assert list(destination.parent.iterdir()) == []
+    else:
+        reported = [path for path in left if path == destination or str(path) in warning]
+        assert survivor in [path.read_bytes() for path in reported]
+
+
+@pytest.mark.parametrize("name", ["note.md", "Žluťoučký kůň.md"])
+def test_fallback_renames_the_staged_file_without_an_overwriting_rename(tmp_path: Path, name: str) -> None:
+    staged = tmp_path / "staging" / "note.tmp"
+    destination = tmp_path / "archive" / name
+    staged.parent.mkdir()
+    destination.parent.mkdir()
+    content = f"Complete note {name}".encode()
+    staged.write_bytes(content)
+    inode = staged.stat().st_ino
+    competitor = b"Created just before the rename."
+    overwritten: list[str] = []
+
+    def race(real):
+        def rename(src, dst, *args, **kwargs):
+            if Path(dst) == destination:
+                destination.write_bytes(competitor)
+            real(src, dst, *args, **kwargs)
+            if Path(dst) == destination and destination.read_bytes() != competitor:
+                overwritten.append(real.__name__)
+
+        return rename
+
+    with (
+        patch.object(os, "link", side_effect=OSError(errno.ENOTSUP, "hard links unavailable")),
+        patch.object(os, "rename", new=race(os.rename)),
+        patch.object(os, "replace", new=race(os.replace)),
+    ):
+        _exclusive_publish.publish_exclusive(staged, destination)
+
+    assert overwritten == []
+    assert destination.stat().st_ino == inode
+    assert destination.read_bytes() == content
+    assert not staged.exists()
+
+
+@pytest.mark.parametrize("undo", [False, True])
+@pytest.mark.parametrize("in_place", [False, True], ids=["new-inode", "same-inode"])
 def test_replacement_source_survives_a_successful_destination_save(
-    tmp_path: Path, minimal_zettel: str, undo: bool
+    tmp_path: Path, minimal_zettel: str, undo: bool, in_place: bool
 ) -> None:
     source, destination = _paths(tmp_path, undo, minimal_zettel)
     repo = MarkdownZettelRepository()
@@ -145,6 +223,9 @@ def test_replacement_source_survives_a_successful_destination_save(
 
     def replace_source(zettel, *args, **kwargs):
         result = save(zettel, *args, **kwargs)
+        if in_place:
+            source.write_bytes(survivor)
+            return result
         replacement = tmp_path / "replacement.md"
         replacement.write_bytes(survivor)
         replacement.replace(source)
