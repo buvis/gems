@@ -244,6 +244,24 @@ class TestLogSettingsTakeEffect:
         assert "debug-probe-7c1e" in result.stderr
         assert result.stderr.count("twice-probe-4d2a") == 1
 
+    def test_debug_record_with_a_long_path_is_not_hard_wrapped(
+        self, runner: CliRunner, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("COLUMNS", raising=False)
+        path = "/tmp/" + 285 * "a" + "/bad.yaml/"
+        assert len(path) == 300
+
+        @click.command()
+        @buvis_options
+        def cmd() -> None:
+            logging.getLogger("probe.tool").debug("template %s", path)
+
+        result = runner.invoke(cmd, ["--debug"])
+
+        assert result.exit_code == 0
+        assert f"DEBUG    probe.tool: template {path}" in result.stderr.splitlines()
+        assert path not in result.stdout
+
     @staticmethod
     def _isolate_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         for name in list(os.environ):
