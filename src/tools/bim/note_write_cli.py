@@ -204,12 +204,12 @@ def _parse_create_options(
     return split_pairs(answer, "--answer"), collect_pairs(backmatter, "--backmatter"), sections
 
 
-def _read_section_file(file: str) -> str:
-    """Read one --section file as UTF-8; a bad home or encoding names the file."""
+def _read_section_file(file: str, option: str = "--section file") -> str:
+    """Read one option file as UTF-8; a bad home or encoding names the option and the file."""
     try:
         return Path(file).expanduser().read_text(encoding="utf-8")
     except (RuntimeError, UnicodeError) as exc:
-        msg = f"cannot read --section file {file}: {exc}"
+        msg = f"cannot read {option} {file}: {exc}"
         raise ValueError(msg) from exc
 
 
@@ -338,8 +338,8 @@ def _create_note_scripted(
         fail("--summary-file is only for the article template")
         return
     try:
-        params.body = _read_create_input(body_file, stdin=True)
-        params.summary = _read_create_input(summary_file)
+        params.body = _read_create_input(body_file, stdin=True, option="--body-file")
+        params.summary = _read_create_input(summary_file, option="--summary-file")
         if params.source is not None:
             params.source = params.source.expanduser()
         cmd = CommandCreateNote(
@@ -352,16 +352,18 @@ def _create_note_scripted(
             path_daily=path_daily,
             path_articles=path_articles,
         )
-    except (OSError, UnicodeError, RuntimeError) as exc:
+    except (OSError, ValueError, RuntimeError) as exc:
         fail(str(exc))
         return
     _render_create_result(ctx, cmd.execute(), as_json=as_json)
 
 
-def _read_create_input(path: str | None, *, stdin: bool = False) -> str | None:
+def _read_create_input(path: str | None, *, stdin: bool = False, option: str = "--body-file") -> str | None:
+    if path is None:
+        return None
     if stdin and path == "-":
         return sys.stdin.read()
-    return Path(path).expanduser().read_text(encoding="utf-8") if path is not None else None
+    return _read_section_file(path, option)
 
 
 def _render_create_result(ctx: click.Context, result: Any, *, as_json: bool) -> None:
