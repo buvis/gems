@@ -3043,3 +3043,13 @@
 {"id":"f94c6bc9","ended_at":1798370918,"elapsed_s":130,"outcome":"ok","detail":null}
 {"id":"6b75a21a","ended_at":1798370920,"elapsed_s":8,"outcome":"error","detail":"retry: exit 1"}
 {"kind":"handoff","site":"review","edge":"leave","at":1798372092,"phase":"build","prd":"00269-bim-archive-no-hardlink-and-source-edit-safe-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798372102,"phase":"build","prd":"00270-bim-unreadable-note-guard-gaps-v1.md"}
+{"id":"5f118fc2","kind":"tess","task":"1","queued_at":1798372179,"prompt_bytes":19006}
+{"id":"5f118fc2","ended_at":1798372279,"elapsed_s":100,"outcome":"ok","detail":null}
+{"id":"5b0bc6bd","kind":"ivan","task":"1","queued_at":1798372306,"prompt_bytes":15441}
+{"id":"5b0bc6bd","ended_at":1798372384,"elapsed_s":78,"outcome":"ok","detail":null}
+{"id":"188632da","kind":"deslop","task":"1","queued_at":1798372406,"prompt_bytes":2176}
+{"id":"188632da","ended_at":1798372420,"elapsed_s":14,"outcome":"ok","detail":null}
+{"id":"9e3a5be4","kind":"pat","task":"1","queued_at":1798372434,"prompt_bytes":27107}
+{"id":"9e3a5be4","ended_at":1798372475,"elapsed_s":41,"outcome":"ok","detail":"native autopilot:pat, external lane had no auth"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798372742,"phase":"review","prd":"00270-bim-unreadable-note-guard-gaps-v1.md"}
