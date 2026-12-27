@@ -46,5 +46,21 @@
     "issue": "cache_with_old_version_is_discarded is in scanner_cache_zone_tests.rs, not in scanner_tests.rs as the PRD's test module section says. It runs and passes there, and load_cache is private to scanner, so there is no behaviour impact",
     "file": "src/rust/src/scanner_cache_zone_tests.rs:204",
     "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Six scanner tests repeat the same lock acquisition and poison recovery. Add a test-only `lock_naive_timezone()` helper returning `MutexGuard<'static, ()>` and keep the mutex private. Retain each guard for the full test.",
+    "file": "src/rust/src/types.rs:216",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The docs say the run that rebuilds the cache lists an unparseable note, but the cold rebuild does not follow symlinks (src/rust/src/scanner.rs:240). Probed with a bad note behind a symlinked folder: cold filtered run 0 errors, background refresh \"1 errors\" (count only), unfiltered read 1 error. The walk behaviour predates this spec; only the sentence overstates it.",
+    "file": "docs/source/tools/bim.rst:143",
+    "reason": "single-voice"
   }
 ]
