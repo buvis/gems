@@ -224,6 +224,51 @@ def test_file_saved_while_the_source_is_restored_is_never_overwritten(
     assert list(destination.parent.iterdir()) == []
 
 
+@pytest.mark.parametrize("undo", [False, True])
+def test_file_saved_just_before_the_claim_unlink_is_reported(tmp_path: Path, minimal_zettel: str, undo: bool) -> None:
+    source, destination = _paths(tmp_path, undo, minimal_zettel)
+    newer = b"Saved after the hold was removed."
+
+    with _at_claim_unlink(source, lambda: source.write_bytes(newer)):
+        result = _move(tmp_path, [source], undo, MarkdownZettelRepository())
+
+    assert result.success is False
+    (warning,) = result.warnings
+    assert f"source changed during removal: {source} may hold a newer version, {destination}" in warning
+    assert source.read_bytes() == newer
+    assert b"Some body text." in destination.read_bytes()
+
+
+@pytest.mark.parametrize("undo", [False, True])
+def test_edit_is_rescued_when_the_removed_claim_cannot_be_statted_at_first(
+    tmp_path: Path, minimal_zettel: str, undo: bool
+) -> None:
+    source, destination = _paths(tmp_path, undo, minimal_zettel)
+    latest = _same_size_edit(source.read_bytes())
+    lstat = Path.lstat
+    failures: list[OSError] = []
+
+    def flaky_lstat(path):
+        if failures and _is_claim(path, source):
+            raise failures.pop()
+        return lstat(path)
+
+    def lose_connection() -> None:
+        failures.append(OSError(errno.EIO, "stat failed"))
+        raise OSError(errno.EIO, "connection lost after the removal")
+
+    with _edited_before_the_claim_unlink(source, latest, lose_connection), patch.object(Path, "lstat", new=flaky_lstat):
+        result = _move(tmp_path, [source], undo, MarkdownZettelRepository())
+
+    assert failures == []
+    assert result.success is False
+    (warning,) = result.warnings
+    assert "source vanished during removal" in warning
+    assert f"source changed during removal: {source} holds the latest version" in warning
+    assert source.read_bytes() == latest
+    assert list(destination.parent.iterdir()) == [destination]
+
+
 def test_restore_names_the_claim_that_cannot_be_statted(tmp_path: Path) -> None:
     claim = tmp_path / ".bim-claim-x.tmp"
     claim.write_text("note")

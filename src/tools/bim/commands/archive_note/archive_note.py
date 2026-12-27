@@ -15,6 +15,7 @@ from buvis.pybase.zettel.application.use_cases.update_zettel_use_case import Upd
 
 from bim.commands.archive_note._exclusive_publish import publish_exclusive
 from bim.commands.archive_note._source_claim import (
+    is_gone,
     new_sibling,
     probe_source_folder,
     rescue_late_edit,
@@ -153,9 +154,15 @@ class CommandArchiveNote:
             except BaseException as first:
                 present = restore_source(first, claim, source, held=held)
                 if claimed and not present and isinstance(first, OSError):
-                    return f"source vanished during removal: {source}; kept copy at {dest}"
+                    # The handle may be all that is left of a late edit.
+                    rescue = None if handle is None else rescue_late_edit(handle, original.digest, source, dest)
+                    vanished = f"source vanished during removal: {source}; kept copy at {dest}"
+                    return vanished if rescue is None else f"{vanished}. {rescue}"
                 raise
-            return None if handle is None else rescue_late_edit(handle, original.digest, source, dest)
+            rescue = None if handle is None else rescue_late_edit(handle, original.digest, source, dest)
+            if rescue is None and not is_gone(source):
+                return f"source changed during removal: {source} may hold a newer version, {dest} the earlier one"
+            return rescue
         finally:
             if handle is not None:
                 with suppress(OSError):
