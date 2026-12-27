@@ -587,12 +587,12 @@ mod cache_zone_tests {
     }
 
     #[test]
-    fn saved_cache_starts_with_version_six_and_records_the_zone_name() {
+    fn saved_cache_starts_with_version_seven_and_records_the_zone_name() {
         let path = temp_cache_path();
         save_cache(&path, &two_entry_cache(), chrono_tz::America::Chicago);
         let bytes = std::fs::read(&path).expect("cache file is written");
         let _ = std::fs::remove_file(&path);
-        assert_eq!(bytes[0], 6);
+        assert_eq!(bytes[0], 7);
         let has = |needle: &[u8]| bytes.windows(needle.len()).any(|w| w == needle);
         assert!(has(b"America/Chicago"));
         assert!(!has(b"Europe/Prague"));
@@ -673,15 +673,15 @@ mod cache_zone_tests {
         let bytes = std::fs::read(&path).expect("cache file is written");
         let _ = std::fs::remove_file(&path);
         assert!(loaded.is_empty());
-        assert_eq!(bytes[0], 6);
+        assert_eq!(bytes[0], 7);
     }
 
     #[test]
-    fn cache_file_with_a_header_other_than_six_is_empty() {
+    fn cache_file_with_a_header_other_than_seven_is_empty() {
         let path = temp_cache_path();
         save_cache(&path, &two_entry_cache(), chrono_tz::Europe::Prague);
         let valid = std::fs::read(&path).expect("cache file is written");
-        for header in [0u8, 4, 5, 7, 255] {
+        for header in [0u8, 4, 5, 6, 255] {
             let mut bytes = valid.clone();
             bytes[0] = header;
             std::fs::write(&path, &bytes).expect("rewrite header");
@@ -708,15 +708,40 @@ mod cache_zone_tests {
     }
 
     #[test]
-    fn version_six_header_with_garbage_body_is_empty() {
+    fn current_header_with_garbage_body_is_empty() {
         let path = temp_cache_path();
-        std::fs::write(&path, [6u8, 0xc1, 0xff, 0x00, 0x13, 0x37]).expect("write garbage");
+        std::fs::write(&path, [CACHE_VERSION, 0xc1, 0xff, 0x00, 0x13, 0x37])
+            .expect("write garbage");
         let garbage = load_cache(&path, chrono_tz::Europe::Prague);
-        std::fs::write(&path, [6u8]).expect("write header only");
+        std::fs::write(&path, [CACHE_VERSION]).expect("write header only");
         let header_only = load_cache(&path, chrono_tz::Europe::Prague);
         let _ = std::fs::remove_file(&path);
         assert!(garbage.is_empty());
         assert!(header_only.is_empty());
+    }
+
+    #[test]
+    fn cache_with_old_version_is_discarded() {
+        let path = temp_cache_path();
+        let cache = two_entry_cache();
+        let body = rmp_serde::to_vec(&CacheFileRef {
+            zone: "Europe/Prague",
+            tzdb: chrono_tz::IANA_TZDB_VERSION,
+            entries: &cache,
+        })
+        .expect("encode cache body");
+        let load_with_version = |version: u8| {
+            let mut bytes = vec![version];
+            bytes.extend(&body);
+            std::fs::write(&path, bytes).expect("write cache file");
+            load_cache(&path, chrono_tz::Europe::Prague)
+        };
+        let old = load_with_version(6);
+        let current = load_with_version(CACHE_VERSION);
+        let _ = std::fs::remove_file(&path);
+        // The same body loads under the current version, so only the 6 rejects it.
+        assert_two_entries(&current);
+        assert!(old.is_empty(), "a version 6 cache must load as empty");
     }
 
     #[test]
