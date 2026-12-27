@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import errno
 import os
+import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from bim.commands.archive_note import _source_claim
 from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.markdown_zettel_repository import (
     MarkdownZettelRepository,
 )
@@ -220,6 +222,36 @@ def test_file_saved_while_the_source_is_restored_is_never_overwritten(
     (warning,) = result.warnings
     assert warning.startswith(f"{source.name}: source locked. Source version retained at {claim}: ")
     assert list(destination.parent.iterdir()) == []
+
+
+def test_restore_names_the_claim_that_cannot_be_statted(tmp_path: Path) -> None:
+    claim = tmp_path / ".bim-claim-x.tmp"
+    claim.write_text("note")
+    failure = OSError(errno.EIO, "read error")
+
+    with (
+        patch("os.lstat", side_effect=failure),
+        patch.object(Path, "lstat", side_effect=failure),
+        patch.object(_source_claim, "publish_exclusive", side_effect=failure),
+        pytest.raises(OSError, match=re.escape(f"Source version retained at {claim}")),
+    ):
+        _source_claim.restore_source(OSError("first"), claim, tmp_path / "note.md", held=False)
+
+
+def test_rescue_reports_a_failed_name_generation_instead_of_raising(tmp_path: Path) -> None:
+    source, dest = tmp_path / "note.md", tmp_path / "archived.md"
+    saved = tmp_path / "claim"
+    saved.write_text("latest")
+
+    with (
+        saved.open("rb", buffering=0) as handle,
+        patch.object(_source_claim, "new_sibling", side_effect=OSError("no entropy")),
+    ):
+        warning = _source_claim.rescue_late_edit(handle, b"digest of the earlier version", source, dest)
+
+    assert warning is not None
+    assert "the latest edit could not be saved: no entropy" in warning
+    assert str(dest) in warning
 
 
 @pytest.mark.parametrize("undo", [False, True])
