@@ -36,7 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **bim**: `bim doc rules test` prints a matching rule's regexes in full, instead of a traceback or missing bracketed text
-- **bim**: `bim create` errors show bracketed text such as file names in full, instead of dropping it
+- **bim**: `bim create` errors show bracketed text such as file names and unknown `-a` keys in full, instead of dropping it or crashing
 - **bim**: `bim doc migrate-layout` skips a legacy note that is not UTF-8, and `bim show`, `delete`, `format`, `archive`, `edit`, `import` and `sync` skip a note whose folder cannot be searched, with a warning instead of a traceback
 - **bim**: `bim doc migrate-layout` skips a note whose per-issuer target folder cannot be searched, instead of stopping the run with a traceback
 - **console**: a failure, warning or success message that holds square brackets (a file name such as `a[/b].txt` or `Album [live]`) prints as written, instead of a traceback or a message with the bracketed part missing. This covers every command that reports through the shared result printer (`fren`, `puc`, `morph`, `bim` and others).

@@ -275,10 +275,11 @@ def _check_interactive_answers(params: CreateNoteParams) -> bool:
     declared = {question.key for question in template.questions()}
     for key in params.extra_answers:
         if key not in declared:
-            console.panic(
+            message = (
                 f"template '{params.zettel_type}' has no question '{key}'; "
                 f"use --backmatter {key}=... for a backmatter link"
             )
+            console.panic(escape(message))
             return False
     return True
 

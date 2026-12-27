@@ -304,3 +304,21 @@ class TestCreatePlainErrorsPrintBracketsLiterally:
 
         assert result.exit_code == 1
         assert "notes [final].md" in " ".join(result.output.split())
+
+    def test_unknown_answer_key_error_names_the_bracketed_key_in_full(
+        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.chdir(tmp_path)
+        args = ["-t", "project", "-a", "k[/x]=1"]
+        with patch("bim.note_write_cli.get_settings", autospec=True) as settings:
+            settings.return_value = MagicMock(
+                path_zettelkasten=str(tmp_path),
+                path_projects=str(tmp_path),
+                path_daily=str(tmp_path),
+                path_articles=str(tmp_path),
+            )
+            result = runner.invoke(create_note, args, catch_exceptions=False)
+
+        assert result.exit_code == 1
+        assert "has no question 'k[/x]'" in " ".join(result.output.split())
+        assert "--backmatter k[/x]=..." in " ".join(result.output.split())
