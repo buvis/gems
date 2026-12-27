@@ -70,6 +70,9 @@ WHOLE_NUMBERS = [
     ("0O7", 7),
     ("0b101", 5),
     ("0B11", 3),
+    # The nearest JavaScript number is exactly 1.
+    ("1.0000000000000000001", 1),
+    *[(f"{character}5{character}", 5) for character in JS_WHITESPACE],
 ]
 REFUSED_NUMBERS = [
     "",
@@ -92,6 +95,11 @@ REFUSED_NUMBERS = [
     "0xg",
     "0o8",
     "0b2",
+    "0x+1",
+    "0x 5",
+    "0x0x5",
+    "0o+7",
+    "0b0b1",
     "Infinity",
     "inf",
     "NaN",
@@ -108,6 +116,9 @@ REFUSED_NUMBERS = [
     -1,
     True,
     1.0,
+    None,
+    [],
+    b"5",
 ]
 LONG_NUMBERS = [
     pytest.param("1" * 4301, id="decimal"),
@@ -125,6 +136,10 @@ def code_point(character):
 
 def text_refusal(label, limit):
     return f"{label} must contain 1 to {limit} characters of plain text."
+
+
+def forms_of(number):
+    return [number, str(number), f"{number}.0", hex(number), oct(number), bin(number)]
 
 
 def refusal_of(rule, *arguments):
@@ -197,12 +212,21 @@ class TestTrim:
 
         assert require_text(f" {text} ", "Reply", 8000) == text
 
+    def test_keeps_invisible_characters_inside_the_text(self):
+        text = "\U0001f468\u200d\U0001f469 \u2764\ufe0f"
+
+        assert require_text(text, "Reply", 8000) == text
+
 
 class TestControlCharacters:
     @pytest.mark.parametrize("character", CONTROL_CHARACTERS, ids=code_point)
     def test_refuses_control_characters(self, character):
         for label, limit in LABELS_AND_LIMITS:
             assert refusal_of(require_text, f"one{character}two", label, limit) == text_refusal(label, limit)
+
+    @pytest.mark.parametrize(("label", "limit"), LABELS_AND_LIMITS)
+    def test_refuses_a_windows_line_end_inside_the_text(self, label, limit):
+        assert refusal_of(require_text, "one\r\ntwo", label, limit) == text_refusal(label, limit)
 
     def test_refuses_a_control_character_after_the_first_line(self):
         assert refusal_of(require_text, "one\ntwo\nthr\x1bee", "Question", 8000) == text_refusal("Question", 8000)
@@ -276,6 +300,7 @@ class TestRevision:
             ("1e3", 1000),
             (MAX_REVISION, MAX_REVISION),
             ("9007199254740991", MAX_REVISION),
+            ("9007199254740991.4", MAX_REVISION),
             ("0x1fffffffffffff", MAX_REVISION),
         ],
         ids=ascii,
@@ -285,6 +310,11 @@ class TestRevision:
 
         assert revision == expected
         assert type(revision) is int
+
+    def test_reads_every_form_of_a_number_in_the_range(self):
+        for number in [*range(1, 121), *[10**exponent + 7 for exponent in range(3, 16)]]:
+            for value in forms_of(number):
+                assert require_revision(value) == number
 
     @pytest.mark.parametrize(
         "value",
@@ -306,6 +336,11 @@ class TestWaitSeconds:
 
         assert seconds == expected
         assert type(seconds) is int
+
+    def test_reads_every_form_of_a_number_in_the_range(self):
+        for number in range(1, 121):
+            for value in forms_of(number):
+                assert require_wait_seconds(value) == number
 
     @pytest.mark.parametrize("value", [*REFUSED_NUMBERS, 121, "121", "120.5", "0x79", "1e3"], ids=ascii)
     def test_refuses_all_other_values(self, value):
@@ -359,8 +394,21 @@ class TestRequest:
         ("project", None),
         ("answered", None),
     )
+    # Many messages, and empty values that are not None.
+    EMPTY_VALUES = (
+        ("id", "request-c"),
+        ("terminal", ""),
+        ("title", "Third title"),
+        ("messages", ["Third question", "Follow-up 1", "Follow-up 2", "Follow-up 3"]),
+        ("created", 0),
+        ("revision", 4),
+        ("state", "state-c"),
+        ("reply", ""),
+        ("project", ""),
+        ("answered", 0),
+    )
 
-    @pytest.mark.parametrize("fields", [FULL, SPARSE], ids=["full", "sparse"])
+    @pytest.mark.parametrize("fields", [FULL, SPARSE, EMPTY_VALUES], ids=["full", "sparse", "empty values"])
     def test_to_dict_gives_the_ten_keys_in_the_order_of_the_fields(self, fields):
         assert list(Request(**dict(fields)).to_dict().items()) == list(fields)
         assert list(Request(*[value for _, value in fields]).to_dict().items()) == list(fields)
