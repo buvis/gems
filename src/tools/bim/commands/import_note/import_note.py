@@ -58,8 +58,10 @@ class CommandImportNote:
         )
 
     def _scan_unreadable_inputs(self) -> set[Path]:
-        """Find inputs a batch cannot read, before anything is written."""
+        """Find inputs a forced batch cannot read, before anything is written."""
         unreadable_paths: set[Path] = set()
+        if not self.params.force:
+            return unreadable_paths
         reader = ReadZettelUseCase(self.repo)
         for path in self.params.paths:
             if not isfile(path):
@@ -132,12 +134,21 @@ class CommandImportNote:
             is_written = self._is_any_of(resolved_output, output_stat, written_paths)
             protected = self._is_any_of(resolved_output, output_stat, unreadable_paths)
             is_input = self._is_any_of(resolved_output, output_stat, listed_paths)
+            # Without force nothing is pre-read, so an existing destination that is an input is read below.
+            is_unforced_input = not self.params.force and self._is_any_of(
+                resolved_output, output_stat, set(self.params.paths)
+            )
         except (OSError, RuntimeError) as exc:
             return f"{path.name}: {exc}"
         if same_file:
             return f"{path.name} is already at its import destination and is left unchanged"
         if is_written:
             return f"{path_output.name} was already written by this import; not overwritten by {path.name}"
+        if is_unforced_input and path_output.is_file():
+            try:
+                ReadZettelUseCase(self.repo).execute(str(path_output))
+            except (OSError, ValueError):
+                protected = True
         if protected or is_input:
             reason = "was skipped as unreadable" if protected else "is an input of this import"
             return f"{path_output.name} {reason} and is left unchanged; not overwritten by {path.name}"
