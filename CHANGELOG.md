@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: `bim create --section NAME=FILE` fills a named template section, for example a project's `## Description` and `## Plan`
 - **bim**: `bim create --json` reports a project's resources folder as `resources`
 - **waypoint**: new tool; `waypoint decision` lets an agent ask the person a question, wait for the reply and add a follow-up, on the same store format as the Herdr decision inbox
+- **waypoint**: `state_dir` and `decision_store` in `buvis-waypoint.yaml` choose the state folder and the SQLite file of the decisions; both must be absolute paths
 
 ### Changed
 
