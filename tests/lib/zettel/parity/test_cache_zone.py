@@ -77,22 +77,22 @@ def test_version_five_cache_file_is_rebuilt_cold(tmp_path: Path):
     note.write_text(_note("a", "note", "2026-11-17 09:37:39"), encoding="utf-8")
     os.utime(note, ns=(stat.st_atime_ns, stat.st_mtime_ns))
     new_id = 20261117083739
-    assert _ids(vault, cache, {"id": new_id}) == []  # a valid v6 cache is reused
+    assert _ids(vault, cache, {"id": new_id}) == []  # a valid v7 cache is reused
 
     cache.write_bytes(b"\x05" + cache.read_bytes()[1:])
     assert _ids(vault, cache, {"id": new_id}) == [new_id]
     assert _ids(vault, cache, {"id": PRAGUE_A}) == []
-    assert cache.read_bytes()[0] == 6
+    assert cache.read_bytes()[0] == 7
 
 
-def test_version_five_garbage_file_is_replaced_by_version_six(tmp_path: Path):
+def test_version_five_garbage_file_is_replaced_by_version_seven(tmp_path: Path):
     vault = _make_vault(tmp_path)
     cache = tmp_path / "meta.bin"
     cache.write_bytes(b"\x05\x81\xa4junk\xc0")
 
     assert _ids(vault, cache) == PRAGUE_IDS
     content = cache.read_bytes()
-    assert content[0] == 6
+    assert content[0] == 7
     assert b"Europe/Prague" in content
 
 
@@ -116,21 +116,21 @@ def test_cache_file_header_records_version_and_zone_of_the_build(tmp_path: Path)
 
     assert _ids(vault, cache) == PRAGUE_IDS
     prague_content = cache.read_bytes()
-    assert prague_content[0] == 6
+    assert prague_content[0] == 7
     assert b"Europe/Prague" in prague_content
     assert b"America/Chicago" not in prague_content
 
     set_naive_timezone("America/Chicago")
     assert _ids(vault, cache) == CHICAGO_IDS
     chicago_content = cache.read_bytes()
-    assert chicago_content[0] == 6
+    assert chicago_content[0] == 7
     assert b"America/Chicago" in chicago_content
     assert b"Europe/Prague" not in chicago_content
 
     set_naive_timezone("Europe/Prague")
     refresh_cache(str(vault), str(cache))
     refreshed = cache.read_bytes()
-    assert refreshed[0] == 6
+    assert refreshed[0] == 7
     assert b"Europe/Prague" in refreshed
     assert b"America/Chicago" not in refreshed
 
