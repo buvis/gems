@@ -140,7 +140,10 @@ prints formatted Markdown. Use spaces and align all top-level list items.
 The batch commands (``edit``, ``archive``, ``delete``, ``show``, ``format``, ``import``, ``sync``) warn
 ``<file>: <error>`` and go on with the other notes, and the file stays
 unchanged. Per-file commands show the YAML error. Bulk reads such as ``query``
-list only the skipped paths. To remove such a note, fix or delete it outside bim.
+list only the skipped paths. A warm filtered query reads the metadata cache and
+can leave out a note that fails to parse, while ``bim`` reads with no filter and
+the first run after a cache rebuild list it. To remove such a note, fix or
+delete it outside bim.
 
 bim create
 ~~~~~~~~~~

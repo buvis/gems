@@ -112,7 +112,7 @@ pub fn load_filtered(
 
 // ── Metadata cache ──────────────────────────────────────────────────────
 
-const CACHE_VERSION: u8 = 6;
+const CACHE_VERSION: u8 = 7;
 
 #[derive(Serialize, Deserialize)]
 struct CacheEntry {
@@ -282,7 +282,7 @@ fn load_cached_cold(
 }
 
 /// Background cache refresh: walk directory, compare with existing cache, update.
-/// Returns a summary string (empty if no changes).
+/// Returns a summary string (empty if no changes and no errors).
 pub fn refresh_cache(
     directory: &str,
     extensions: &[String],
@@ -299,11 +299,6 @@ pub fn refresh_cache(
         .map(|p| p.to_string_lossy().to_string())
         .collect();
 
-    // Count new and deleted files
-    let n_new = new_keys
-        .iter()
-        .filter(|k| !old_keys.contains(k.as_str()))
-        .count();
     let n_deleted = old_keys.iter().filter(|k| !new_keys.contains(**k)).count();
 
     // Find stale files (mtime changed)
@@ -323,12 +318,6 @@ pub fn refresh_cache(
             }
         })
         .collect();
-
-    let n_modified = stale_or_new.len().saturating_sub(n_new);
-
-    if n_new == 0 && n_deleted == 0 && n_modified == 0 {
-        return Ok(String::new());
-    }
 
     // Parse new/stale files in parallel
     let new_entries: Vec<Result<(String, CacheEntry), (String, String)>> = stale_or_new
@@ -352,18 +341,22 @@ pub fn refresh_cache(
         .collect();
 
     let mut cache = old_cache;
-    let mut n_errors = 0usize;
+    let (mut n_new, mut n_modified, mut n_errors) = (0usize, 0usize, 0usize);
     for item in new_entries {
         match item {
-            Ok((key, entry)) => {
-                cache.insert(key, entry);
-            }
+            Ok((key, entry)) => match cache.insert(key, entry) {
+                None => n_new += 1,
+                Some(_) => n_modified += 1,
+            },
             Err(_) => n_errors += 1,
         }
     }
-    // Remove deleted
-    cache.retain(|k, _| new_keys.contains(k));
-    save_cache(cp, &cache, tz);
+    // A failed parse changes nothing in the cache, so errors alone do not save it
+    if n_new + n_modified + n_deleted > 0 {
+        // Remove deleted
+        cache.retain(|k, _| new_keys.contains(k));
+        save_cache(cp, &cache, tz);
+    }
 
     // Build summary
     let mut parts = Vec::new();

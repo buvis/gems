@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **fren**, **morph**, **puc**: `fren slug`, `morph pdf2png` and `puc strip` warn about a missing input path and go on with the rest, instead of stopping before any file is processed. A run where every input failed still fails. `fren slug` reports a missing path through the console instead of Click's `Usage:` error.
 - **bim**: `bim import --force` no longer lets two inputs with the same id overwrite each other; the second is left unchanged, also with `--remove-original`
 - **bim**: `bim import --force` no longer overwrites an input it skipped as unreadable when a later note has the same id
+- **bim**: the metadata cache refresh counts a note that fails to parse once, as an error, and no longer rewrites the cache each run; the cache is rebuilt once after the upgrade
 - **bim**: interactive `bim import` writes the new id into the note after you accept an id change
 - **bim**: the query and kanban screens show square brackets in a file name as written after delete or format
 - **bim**: archive and undo batches report destination symlink loops and continue with other notes on Python 3.11 and 3.12.
