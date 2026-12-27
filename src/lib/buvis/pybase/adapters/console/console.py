@@ -19,6 +19,7 @@ from buvis.pybase.adapters.console.capturing_rich_handler import CapturingRichHa
 from rich.columns import Columns
 from rich.console import Console, Group, RenderableType
 from rich.markdown import Markdown
+from rich.markup import escape
 from rich.panel import Panel
 from rich.prompt import Confirm, Prompt
 from rich.text import Text
@@ -317,7 +318,7 @@ class ConsoleAdapter:
             if literal:
                 self.render(Text.from_markup(f" {marker} ").append(replace_control_chars(message), style=style))
             else:
-                reporter(message)
+                reporter(escape(message))
 
         warnings = result.warnings
         failures = [result.error or failure_msg]
