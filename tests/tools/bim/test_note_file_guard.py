@@ -20,6 +20,7 @@ from bim.params.edit_note import EditNoteParams
 from bim.params.format_note import FormatNoteParams
 from bim.params.show_note import ShowNoteParams
 from bim.params.sync_note import SyncNoteParams
+from bim.shared.import_helpers import interactive_import
 from buvis.pybase.result import CommandResult
 from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.markdown_zettel_repository import (
     MarkdownZettelRepository,
@@ -191,6 +192,18 @@ class TestCommandsSkipUnsearchableNote:
             assert result.warnings == ["a.md: denied"]
         assert vault.a.read_bytes() == before
         _assert_second_note_processed(command, vault, result)
+
+    def test_interactive_import_fails_on_an_unsearchable_note(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        vault = _Vault(tmp_path)
+        _deny_is_file(monkeypatch, vault.a, PermissionError("denied"))
+
+        with patch("bim.shared.import_helpers.console.failure") as failure:
+            imported = interactive_import(vault.a, vault.zk, MagicMock())
+
+        assert imported is False
+        failure.assert_called_once_with("a.md: denied")
 
     def test_single_format_and_edit_tui_fail_with_the_same_text(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, runner

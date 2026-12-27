@@ -8,6 +8,8 @@ from buvis.pybase.configuration import GlobalSettings
 from buvis.pybase.filesystem import atomic_write_text
 from rich.markup import escape
 
+from bim.shared.note_files import note_file_problem
+
 
 def resolve_output_path(
     note: Any,
@@ -101,8 +103,8 @@ def interactive_import(path_note: Path, path_zettelkasten: Path, global_settings
 
 def _read_import_source(path_note: Path) -> tuple[str, Any] | bool:
     """Return the file text and loaded note, or the import outcome after reporting why it stops."""
-    if not path_note.is_file():
-        console.failure(f"{path_note} doesn't exist")
+    if (problem := note_file_problem(path_note)) is not None:
+        console.failure(escape(problem))
         return False
     try:
         original_content = path_note.read_text(encoding="utf-8")
