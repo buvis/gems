@@ -56,13 +56,13 @@ def notify_result(result: CommandResult, notify: Callable[..., None]) -> None:
 
     Args:
         result: Command result to report.
-        notify: Callable accepting ``(message, *, severity)``, e.g. Textual's
+        notify: Callable accepting ``(message, *, severity, markup)``, e.g. Textual's
             ``App.notify``.
     """
     for warning in result.warnings:
-        notify(warning, severity="warning")
+        notify(warning, severity="warning", markup=False)
     if result.success:
         if result.output:
-            notify(result.output, severity="information")
+            notify(result.output, severity="information", markup=False)
     else:
-        notify(result.error or "Failed", severity="error")
+        notify(result.error or "Failed", severity="error", markup=False)

@@ -118,6 +118,22 @@ class TestEditExitCode:
 
 
 class TestArchiveExitCode:
+    def test_archive_of_note_already_in_the_archive_exits_nonzero_and_keeps_the_file(
+        self, runner: CliRunner, tmp_path: Path, minimal_zettel: str
+    ) -> None:
+        archive = tmp_path / "archive"
+        archive.mkdir()
+        note = archive / "20261116120003.md"
+        note.write_text(minimal_zettel, encoding="utf-8")
+        original = note.read_bytes()
+
+        with patch("bim.note_write_cli.get_settings", return_value=_settings(tmp_path)):
+            result = runner.invoke(cli, ["archive", str(note)], catch_exceptions=False)
+
+        assert result.exit_code == 1
+        assert "is already in the archive" in " ".join(result.output.split())
+        assert note.read_bytes() == original
+
     def test_exits_nonzero_when_result_fails(self, runner: CliRunner, tmp_path: Path, minimal_zettel: str) -> None:
         note = tmp_path / "note.md"
         note.write_text(minimal_zettel)

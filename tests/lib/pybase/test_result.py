@@ -2,17 +2,22 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from pathlib import Path
+from typing import Literal
 
+import pytest
 from buvis.pybase.result import CommandResult, _json_safe, notify_result
+from textual.app import App
 
 
 def _notify_stub() -> tuple[list[tuple[str, str]], Callable[..., None]]:
     """Build a list-collecting stand-in for Textual's `notify` callable."""
     calls: list[tuple[str, str]] = []
 
-    def notify(message: str, *, severity: str = "information") -> None:
+    def notify(message: str, *, severity: str = "information", markup: bool = True) -> None:
+        assert markup is False
         calls.append((message, severity))
 
     return calls, notify
@@ -143,3 +148,47 @@ class TestNotifyResult:
             ("first warning", "warning"),
             ("second warning", "warning"),
         ]
+
+    @pytest.mark.parametrize(
+        ("success", "output", "error", "expected"),
+        [
+            (True, "Created [draft].md [bold]note[/bold]", None, "Created [draft].md [bold]note[/bold]"),
+            (True, "Created [unclosed", None, "Created [unclosed"),
+            (False, None, "Invalid YAML: [unclosed", "Invalid YAML: [unclosed"),
+            (False, None, "Invalid [draft].md [/bold]", "Invalid [draft].md [/bold]"),
+            (False, None, None, "Failed"),
+        ],
+    )
+    def test_real_textual_notifications_preserve_literal_messages_and_order(
+        self, success: bool, output: str | None, error: str | None, expected: str
+    ) -> None:
+        async def exercise() -> None:
+            app: App[None] = App()
+            calls: list[tuple[str, str, bool]] = []
+
+            def notify(
+                message: str,
+                *,
+                severity: Literal["information", "warning", "error"] = "information",
+                markup: bool = True,
+            ) -> None:
+                calls.append((message, severity, markup))
+                app.notify(message, severity=severity, markup=markup)
+
+            result = CommandResult(
+                success=success,
+                output=output,
+                error=error,
+                warnings=["Check [draft].md [bold]note[/bold]", "Check [draft].md [unclosed"],
+            )
+            async with app.run_test() as pilot:
+                notify_result(result, notify)
+                await pilot.pause()
+
+            assert calls == [
+                ("Check [draft].md [bold]note[/bold]", "warning", False),
+                ("Check [draft].md [unclosed", "warning", False),
+                (expected, "information" if success else "error", False),
+            ]
+
+        asyncio.run(exercise())

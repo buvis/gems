@@ -1,0 +1,5 @@
+# Used only through GIT_CONFIG_GLOBAL in the verification subprocess.
+[init]
+    defaultBranch = master
+[commit]
+    gpgSign = false

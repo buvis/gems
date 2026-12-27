@@ -60,6 +60,10 @@ Observations (2026-12-12): the branch is 69 ahead of and 6 behind origin/master.
 
 Observations: solo lane (docs/test-only PRD) ran one zero-context review pass per PRD 00205 routing; no production/security diff, so no escalation to the full gate. 00250 ran the full lane/cycle with a Tail sweep for the one swept medium finding.
 - [ ] Ship gate: follow-up PRDs 00256 (bim backmatter operations; eligibility waits for 00250 in done/), 00257 (bim create sections and resources; waits for 00256) and 00260 (an unreadable note stops a bim edit/archive/delete/show batch half done; 00250 review row R3, reproduced 2026-12-11; waits for 00250 in done/) and 00261 (the serve `patch` action checks backmatter like the CLI; 00256 review row R1, deferred 2026-12-11; waits for 00256 in done/) run on this branch by explicit filename before the PR opens. 00250 review row R16 (a repeated `--backmatter` key keeps the last value) is owned by 00256 Problem item 1.
+### bugfix/bim-note-safety, batch 202612202359
+- [x] 00210-archive-deletes-already-archived-note-v2.md (done 2026-12-25, 4 review cycles; full suite 11347 passed, 17 skipped at e0788d79): `bim archive`, `--undo` and `bim import` no longer delete or overwrite a note that is its own destination or another listed input. Cargo tests, parity and `pre-commit --all-files` were not rerun at finalize.
+
+Observations: Carl (Gemini) failed in cycles 3 and 4 (copilot reports `gemini-3.8-flash` not available). `sonnet-run.sh` cannot refresh OAuth in the sandbox; the native `autopilot:pat` agent worked.
 
 ### feature/bim-naive-timezone, batch 202612062238 (PR #334 closure)
 - [x] 00247-bim-date-range-errors-v1.md (done 2026-12-08, 1 cycle, lane full, design run; suite 10370 passed, 17 skipped at f0efcd21): closes PR 334 closure-audit R3. `to_naive_timezone` raises a contextual ValueError (date + zone) instead of a raw OverflowError when a UTC instant leaves the zone's year 1-9999 range; query returns a failed `CommandResult`, serve read routes raise `HTTPException(422)`, failed saves keep note bytes. Source: `reviews/pr-334-review-2026-12-06.md`.
