@@ -126,5 +126,53 @@
     "issue": "Cannot statically verify the lint and type-check acceptance criteria. Run `uv run ruff check src/tools/bim/commands/archive_note/ tests/tools/bim/test_archive_note*.py` and `uv run mypy src/tools/`.",
     "file": "N/A",
     "reason": "single-voice; settled: ruff and mypy ran clean in the review session"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Simplification: `is_gone` has a redundant `except OSError: return False` before an identical `return False`, and `unlink_claim` repeats the same \"only FileNotFoundError means gone\" logic inline. Reduce `is_gone` to one `return False` after `except OSError: pass`, and write the `unlink_claim` handler as `if not is_gone(claim): raise`.",
+    "file": "src/tools/bim/commands/archive_note/_source_claim.py:38",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "When a late edit is rescued but a newer file already occupies the source path, the warning calls the rescued file \"the latest version\". It gives the source only as \"could not be restored\", not as holding a third and newer version, so a user who trusts the label can overwrite the newest text",
+    "file": "src/tools/bim/commands/archive_note/_source_claim.py:119",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`_check_removed` reports a source change when `source.lstat()` fails with `EIO` or `EACCES`. Preserve the inspection error and report that the source could not be checked. Add a test that confirms the destination survives.",
+    "file": "src/tools/bim/commands/archive_note/archive_note.py:207",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The revised documentation promises restoration to the source path and warnings naming two versions. An occupied source can leave the rescued edit in a sibling, and an early conflict can roll back the destination. Describe these outcomes separately.",
+    "file": "docs/source/tools/bim.rst:565",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The delete call unlinks whatever is at the source path without a check and is only expected to fail on the holding directory. If another process (for example a sync client) removes that empty directory and writes a file there between mkdir and the call, the new file is deleted and success is reported (narrow window, found by reading the code)",
+    "file": "src/tools/bim/commands/archive_note/archive_note.py:148",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The publication tests fake os.link failure on the test host's own filesystem, so the exclusive-rename fallback is not shown to work on any real filesystem without hard links (exFAT, FAT, SMB). I could not check it either: creating a disk image was blocked by the warden hook",
+    "file": "tests/tools/bim/test_archive_note_publication.py:74",
+    "reason": "single-voice"
   }
 ]

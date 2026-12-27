@@ -27,6 +27,46 @@
       "severity": "LOW",
       "issue": "bim create plain-mode errors read brackets in a file name as Rich markup (name shown wrong; a[/x] raises MarkupError). Fix: escape() in _create_note_scripted.fail (src/tools/bim/note_write_cli.py:332) and at line 193, plus a test with notes [final].md.",
       "prd": "00268-bim-body-summary-file-errors-name-file-v1.md"
+    },
+    {
+      "type": "stall",
+      "site": "design_rework",
+      "detail": "docs/dev/project-management/designs/00269-bim-archive-no-hardlink-and-source-edit-safe-v1-rework-2-design.md; open blockers: a restored claim need not contain the original note; restoration can discard both copies after a successful publication; an interrupt during post-unlink recovery can still lose the late edit. The code on the branch still has the CRITICAL (review-2 R1, introduced by 6f450a67)",
+      "op_id": "66c336f2969c",
+      "prd": "00269-bim-archive-no-hardlink-and-source-edit-safe-v1.md"
+    },
+    {
+      "cycle": 2,
+      "type": "design-rework",
+      "issue": "Rework regression that loses the note. If `claim.unlink()` removes the file and raises, and `claim.lstat()` keeps failing with a non-FileNotFoundError, `is_gone` returns False both times in `restore_source`. It raises OSError and `_move_note` rolls back the archived copy, leaving both source and archive folders empty while the warning says \"Source version retained at .bim-claim-*.tmp\". Reproduced in a temp dir with injected EIO; with the previous `lexists` check the archived copy survived. Roll back only when the claim is confirmed present; when its presence is unknown, keep `dest` and name both paths, and add a regression test for the persistent stat failure.",
+      "severity": "critical",
+      "consensus": "2/3",
+      "file": "src/tools/bim/commands/archive_note/_source_claim.py:78",
+      "action": "deferred",
+      "reason": "rework design ended with open blockers, no fix task was created",
+      "prd": "00269-bim-archive-no-hardlink-and-source-edit-safe-v1.md"
+    },
+    {
+      "cycle": 2,
+      "type": "design-rework",
+      "issue": "The vanished-claim branch bypasses `_check_removed`. Combining a recreated source with the transient unlink and stat failures produces a misleading `source vanished` warning. Reuse `_check_removed` for verified removals and test both faults together.",
+      "severity": "medium",
+      "consensus": "2/3",
+      "file": "src/tools/bim/commands/archive_note/archive_note.py:158",
+      "action": "deferred",
+      "reason": "rework design ended with open blockers, no fix task was created",
+      "prd": "00269-bim-archive-no-hardlink-and-source-edit-safe-v1.md"
+    },
+    {
+      "cycle": 2,
+      "type": "design-rework",
+      "issue": "The vanished-claim branch rescues the handle even when `_is_unchanged` never verified its identity. A replacement between opening and renaming the source can leave the handle bound to a different file. Track successful verification and restrict late-edit rescue to the verified handle.",
+      "severity": "high",
+      "consensus": "1/3",
+      "file": "src/tools/bim/commands/archive_note/archive_note.py:158",
+      "action": "deferred",
+      "reason": "rework design ended with open blockers, no fix task was created",
+      "prd": "00269-bim-archive-no-hardlink-and-source-edit-safe-v1.md"
     }
   ]
 }
