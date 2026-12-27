@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -242,6 +243,83 @@ class TestLogSettingsTakeEffect:
 
         assert "debug-probe-7c1e" in result.stderr
         assert result.stderr.count("twice-probe-4d2a") == 1
+
+    @staticmethod
+    def _isolate_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+        for name in list(os.environ):
+            if name.upper().startswith("BUVIS_"):
+                monkeypatch.delenv(name)
+        home = tmp_path / "home"
+        home.mkdir()
+        monkeypatch.setenv("HOME", str(home))
+        monkeypatch.chdir(tmp_path)
+        return home
+
+    @staticmethod
+    def _squash(text: str) -> str:
+        # The log handler hard-wraps long records at the console width.
+        return "".join(text.split())
+
+    @pytest.mark.parametrize("flags", [["--debug"], ["--log-level", "debug"]])
+    def test_debug_names_each_config_file_and_its_layer_on_stderr(
+        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, flags: list[str]
+    ) -> None:
+        home = self._isolate_config(tmp_path, monkeypatch)
+        shared = home / ".config" / "buvis" / "config.yaml"
+        shared.parent.mkdir(parents=True)
+        shared.write_text("debug: false\n")
+        override = tmp_path / "override" / "config.yaml"
+        override.parent.mkdir()
+        override.write_text("debug: false\n")
+
+        result = self._invoke(runner, [*flags, "--config-dir", str(override.parent)])
+
+        assert result.exit_code == 0
+        stderr = self._squash(result.stderr)
+        first = self._squash(f"config file read: {shared} (layer: shared)")
+        second = self._squash(f"config file read: {override} (layer: override)")
+        assert "buvis.pybase.configuration.click_integration:" in stderr
+        assert stderr.count("configfileread:") == 2
+        assert stderr.index(first) < stderr.index(second)
+        assert "noconfigfileread" not in stderr
+        assert "configfileread" not in self._squash(result.stdout)
+
+    def test_debug_says_when_no_config_file_was_read(
+        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._isolate_config(tmp_path, monkeypatch)
+
+        result = self._invoke(runner, ["--debug"])
+
+        assert result.exit_code == 0
+        assert "noconfigfileread" in self._squash(result.stderr)
+        assert "configfileread:" not in self._squash(result.stderr)
+        assert "noconfigfileread" not in self._squash(result.stdout)
+
+    @pytest.mark.parametrize("has_file", [True, False])
+    def test_config_file_records_are_silent_without_debug(
+        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, has_file: bool
+    ) -> None:
+        self._isolate_config(tmp_path, monkeypatch)
+        if has_file:
+            (tmp_path / "config.yaml").write_text("debug: false\n")
+
+        result = self._invoke(runner, ["--config-dir", str(tmp_path)])
+
+        assert result.exit_code == 0
+        assert "configfileread" not in self._squash(result.stdout + result.stderr)
+
+    def test_config_file_records_hold_no_config_values(
+        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._isolate_config(tmp_path, monkeypatch)
+        (tmp_path / "config.yaml").write_text("adapters: {jira: {token: s3cret-7c1e}}\n")
+
+        result = self._invoke(runner, ["--debug", "--config-dir", str(tmp_path)])
+
+        assert result.exit_code == 0
+        assert "configfileread:" in self._squash(result.stderr)
+        assert "s3cret-7c1e" not in self._squash(result.stdout + result.stderr)
 
 
 class TestBuvisOptionsParameterized:
