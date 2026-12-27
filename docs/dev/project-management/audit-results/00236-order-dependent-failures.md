@@ -2,7 +2,7 @@
 
 Measured 2026-12-27 at d3e31104 (macOS, Seatbelt agent session).
 
-**Result:** neither failure is order-dependent on this checkout. The dot errors come from commit signing through 1Password, which fails intermittently. The engram failures did not occur.
+**Result:** the dot errors are not order-dependent: they come from commit signing through 1Password, which fails intermittently. The engram failures were not reproduced in three runs, so their order dependence is undetermined. Engram code and tests changed after the 2026-11-29 observation at 24cf33fc (`edc2ab97`, `8464768c`), so that leak may be fixed or only hidden.
 
 Environment of every command: `CARGO_HOME=<scratch>/cargo-home BUVIS_SKIP_FRONTEND=1 BUVIS_DEV_MODE=1`, `GIT_AUTHOR_*`/`GIT_COMMITTER_*` unset, `XDG_STATE_HOME` scratch, `BUVIS_CONFIG_DIR` scratch holding `buvis-postup.yaml` with `roots: []`. Also `DOTFILES_ROOT` unset (it points at the real dotfiles). The session's `GIT_CONFIG_*` entries (SSH signing with `ssh-keygen`) stay set.
 
