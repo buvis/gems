@@ -1,0 +1,10 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`escape()` does not stop Rich emoji substitution, so a missing `--body-file` named `n :x: [final].md` prints as `n ❌ [final].md` (probed). This follows the PRD's prescribed `escape` fix and only affects names with `:code:` text. The same applies to the parse-error site at line 194",
+    "file": "src/tools/bim/note_write_cli.py:333",
+    "reason": "single-voice"
+  }
+]
