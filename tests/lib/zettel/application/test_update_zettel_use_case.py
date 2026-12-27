@@ -36,6 +36,14 @@ class TestUpdateZettelUseCase:
         assert zettel.get_data().sections == [("# Title", "new body")]
         writer.save.assert_called_once_with(zettel)
 
+    def test_changes_only_the_first_of_repeated_sections(self, make_zettel) -> None:
+        writer = MagicMock(spec=ZettelWriter)
+        zettel = make_zettel(sections=[("## Log", "first"), ("## Log", "second")])
+
+        UpdateZettelUseCase(writer).execute(zettel, {"## Log": "edited"}, "section")
+
+        assert zettel.get_data().sections == [("## Log", "edited"), ("## Log", "second")]
+
     def test_appends_missing_section(self, make_zettel) -> None:
         writer = MagicMock(spec=ZettelWriter)
         zettel = make_zettel(sections=[("# Existing", "body")])
