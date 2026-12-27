@@ -2873,3 +2873,29 @@
 {"kind":"handoff","site":"build","edge":"leave","at":1798338212,"phase":"done","prd":"00209-bim-docs-stale-exit-rule-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798338235,"phase":"done","prd":"00209-bim-docs-stale-exit-rule-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798338273,"phase":"build","prd":"00209-bim-docs-stale-exit-rule-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798338280,"phase":"build","prd":"00211-jira-sync-failure-dumps-traceback-v1.md"}
+{"id":"efbf0319","kind":"fast-track:tess","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798338355,"prompt_bytes":42483}
+{"id":"efbf0319","ended_at":1798338581,"elapsed_s":226,"outcome":"ok","detail":null}
+{"id":"0c4466bd","kind":"fast-track:ivan","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798338593,"prompt_bytes":32372}
+{"id":"0c4466bd","ended_at":1798338640,"elapsed_s":47,"outcome":"ok","detail":null}
+{"id":"e4d622d2","kind":"fast-track:fanout","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798339326,"prompt_bytes":6029}
+{"id":"2d78ab71","kind":"fast-track:blake","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798339328,"prompt_bytes":12179}
+{"id":"e2f38a44","kind":"fast-track:eve","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798339330,"prompt_bytes":11704}
+{"id":"73da92fd","kind":"fast-track:bob","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798339332,"prompt_bytes":38521}
+{"id":"c75b10bb","kind":"fast-track:carl","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798339334,"prompt_bytes":6385}
+{"id":"e2f38a44","ended_at":1798339381,"elapsed_s":51,"outcome":"error","detail":"native fable quota exhausted until 10:00; rerouted to copilot claude-fable-5.2"}
+{"id":"46b25867","kind":"fast-track:eve","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798339383,"prompt_bytes":11704}
+{"id":"e4d622d2","ended_at":1798340150,"elapsed_s":824,"outcome":"ok","detail":null}
+{"id":"2d78ab71","ended_at":1798340151,"elapsed_s":823,"outcome":"ok","detail":null}
+{"id":"73da92fd","ended_at":1798340151,"elapsed_s":819,"outcome":"ok","detail":null}
+{"id":"c75b10bb","ended_at":1798340152,"elapsed_s":818,"outcome":"error","detail":"exit 1: copilot gemini model unavailable, retry hit monthly quota"}
+{"id":"46b25867","ended_at":1798340153,"elapsed_s":770,"outcome":"error","detail":"exit 1: copilot monthly quota; rerun native on opus"}
+{"id":"9e151562","kind":"fast-track:eve","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798340155,"prompt_bytes":11704}
+{"id":"9e151562","ended_at":1798340326,"elapsed_s":171,"outcome":"ok","detail":"opus, fable quota exhausted"}
+{"id":"da731039","kind":"fast-track:victor","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798340337,"prompt_bytes":1047}
+{"id":"da731039","ended_at":1798340351,"elapsed_s":14,"outcome":"ok","detail":null}
+{"id":"0fa932ba","kind":"fast-track:ivan","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798340359,"prompt_bytes":24041}
+{"id":"0fa932ba","ended_at":1798340405,"elapsed_s":46,"outcome":"ok","detail":null}
+{"id":"a810bc52","kind":"fast-track:delta","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798340429,"prompt_bytes":3897}
+{"id":"a810bc52","ended_at":1798340561,"elapsed_s":132,"outcome":"ok","detail":"opus, fable quota exhausted"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798341746,"phase":"done","prd":"00211-jira-sync-failure-dumps-traceback-v1.md"}
