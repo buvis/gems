@@ -41,6 +41,7 @@ def _rename_exclusive(source: Path, dest: Path) -> None:
 
     old, new = os.fsencode(source), os.fsencode(dest)
     libc = ctypes.CDLL(None, use_errno=True)
+    status: int
     try:
         if sys.platform == "darwin":
             status = libc.renamex_np(old, new, _RENAME_EXCL)
