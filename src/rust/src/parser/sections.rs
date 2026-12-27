@@ -88,6 +88,17 @@ mod tests {
                 ("## Solution".to_string(), "".to_string())
             ]
         );
+    }
+
+    #[test]
+    fn test_split_lone_last_line_subheading_leaves_first_section_for_title() {
+        assert_eq!(
+            split_into_sections("### Only"),
+            vec![
+                ("".to_string(), "".to_string()),
+                ("### Only".to_string(), "".to_string())
+            ]
+        );
         assert_eq!(
             split_into_sections("\n## Solution"),
             vec![

@@ -39,7 +39,10 @@ def normalize_sections_order(zettel_data: ZettelData) -> None:
             reordered_sections[0] = (title, content)
         elif title in order_map:
             index = order_map[title]
-            reordered_sections[index] = (title, content)
+            if not reordered_sections[index][1].strip():
+                reordered_sections[index] = (title, content)
+            elif content.strip():  # both hold text: keep both
+                other_sections.append((title, content))
         else:
             other_sections.append((title, content))
 

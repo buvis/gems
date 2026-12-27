@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from buvis.pybase.zettel.domain.entities.project.project import ProjectZettel
 from buvis.pybase.zettel.domain.entities.zettel.zettel import Zettel
 from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
 from buvis.pybase.zettel.infrastructure.formatting.markdown_zettel_formatter.markdown_zettel_formatter import (
@@ -31,7 +32,7 @@ def _sections_from_both(note: Path, content: str) -> tuple[list, list]:
     py_zettel.migrate()
     py_zettel.ensure_consistency()
     rust_sections = parse_file(str(note))["sections"]
-    return [(h, c) for h, c in py_zettel.get_data().sections], [(h, c) for h, c in rust_sections]
+    return py_zettel.get_data().sections, rust_sections
 
 
 def test_last_heading_without_newline_parses_alike_in_python_and_rust(tmp_path: Path):
@@ -73,7 +74,21 @@ def test_lone_last_line_subheading_survives_a_save(tmp_path: Path, marks: str, t
     py_sections, rust_sections = _sections_from_both(tmp_path / "note.md", note)
 
     assert [heading for heading, _ in py_sections] == ["# P", line]
-    assert [(h, c.strip()) for h, c in rust_sections] == [(h, c.strip()) for h, c in py_sections]
+    assert rust_sections == py_sections
     for sections in (py_sections, rust_sections):
         saved = MarkdownZettelFormatter.format(ZettelData(metadata={"title": "P"}, sections=sections))
         assert f"\n# P\n\n{line}" in saved
+
+
+@pytest.mark.parametrize("heading", ["## Description", "## Log", "## Actions buffer"])
+def test_empty_repeated_last_heading_keeps_the_first_text_in_a_project(tmp_path: Path, heading: str):
+    note = tmp_path / "note.md"
+    note.write_text(
+        f"---\ntitle: P\ntype: project\n---\n\n# P\n\n{heading}\n\nKeep me.\n\n{heading}\n\n---\n\n- us:: A\n",
+        encoding="utf-8",
+    )
+    py_zettel = ProjectZettel(ZettelFileParser.from_file(note))
+    py_zettel.ensure_consistency()
+
+    for sections in (py_zettel.get_data().sections, parse_file(str(note))["sections"]):
+        assert [(h, c.strip()) for h, c in sections] == [("# P", ""), (heading, "Keep me.")]
