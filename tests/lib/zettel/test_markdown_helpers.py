@@ -168,7 +168,7 @@ class TestSplitContentIntoSections:
             ("# Title", "body\n"),
             ("## Solution", ""),
         ]
-        assert split_content_into_sections("### Only") == [("### Only", "")]
+        assert split_content_into_sections("# Only") == [("# Only", "")]
         assert split_content_into_sections("# Title\nbody\n##Solution") == [("# Title", "body\n##Solution")]
 
     def test_text_before_only_last_line_heading_is_kept(self):
@@ -176,7 +176,11 @@ class TestSplitContentIntoSections:
             ("", "Intro text.\n\n"),
             ("## Solution", ""),
         ]
-        assert split_content_into_sections("\n## Solution") == [("## Solution", "")]
+
+    def test_lone_last_line_subheading_leaves_the_first_section_for_the_title(self):
+        # The consistency step overwrites the first heading with the title.
+        assert split_content_into_sections("### Only") == [("", ""), ("### Only", "")]
+        assert split_content_into_sections("\n## Solution") == [("", "\n"), ("## Solution", "")]
 
     def test_mid_line_hash_on_last_line_is_body_text(self):
         assert split_content_into_sections("I like C# very much") == [("", "I like C# very much")]

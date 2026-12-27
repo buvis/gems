@@ -6,6 +6,10 @@ from pathlib import Path
 
 import pytest
 from buvis.pybase.zettel.domain.entities.zettel.zettel import Zettel
+from buvis.pybase.zettel.domain.value_objects.zettel_data import ZettelData
+from buvis.pybase.zettel.infrastructure.formatting.markdown_zettel_formatter.markdown_zettel_formatter import (
+    MarkdownZettelFormatter,
+)
 from buvis.pybase.zettel.infrastructure.persistence.file_parsers.zettel_file_parser import (
     ZettelFileParser,
 )
@@ -58,3 +62,18 @@ def test_text_before_last_line_heading_and_mid_line_hash_parse_alike(tmp_path: P
     assert py_mid_line == rust_mid_line
     assert [heading for heading, _ in rust_mid_line] == ["# P"]
     assert rust_mid_line[0][1].strip() == "Written in C# and Go."
+
+
+@pytest.mark.parametrize("marks", ["##", "###", "######"])
+@pytest.mark.parametrize("tail", ["", "\n\n---\n\n- us:: A\n"], ids=["no-final-newline", "backmatter"])
+def test_lone_last_line_subheading_survives_a_save(tmp_path: Path, marks: str, tail: str):
+    line = f"{marks} Call Bob about the invoice"
+    note = f"---\ntitle: P\n---\n\n{line}{tail}"
+
+    py_sections, rust_sections = _sections_from_both(tmp_path / "note.md", note)
+
+    assert [heading for heading, _ in py_sections] == ["# P", line]
+    assert [(h, c.strip()) for h, c in rust_sections] == [(h, c.strip()) for h, c in py_sections]
+    for sections in (py_sections, rust_sections):
+        saved = MarkdownZettelFormatter.format(ZettelData(metadata={"title": "P"}, sections=sections))
+        assert f"\n# P\n\n{line}" in saved

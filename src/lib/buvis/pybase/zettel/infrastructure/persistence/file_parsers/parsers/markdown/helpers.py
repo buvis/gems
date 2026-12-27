@@ -228,7 +228,8 @@ def split_content_into_sections(content: str) -> list[tuple[str, str]]:
     sections = [(parts[i], parts[i + 1]) for i in range(1, len(parts), 2)]
 
     if last:
-        if not sections and head.strip():
+        # The first section takes the title, so a lone subheading must not be the first.
+        if not sections and (head.strip() or not last.group().startswith("# ")):
             sections.append(("", head))
         sections.append((last.group(), ""))
 

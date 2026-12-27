@@ -24,7 +24,8 @@ pub fn split_into_sections(content: &str) -> Vec<(String, String)> {
         .collect();
 
     if let Some(last) = last {
-        if sections.is_empty() && !head.trim().is_empty() {
+        // The first section takes the title, so a lone subheading must not be the first.
+        if sections.is_empty() && (!head.trim().is_empty() || !last.as_str().starts_with("# ")) {
             sections.push(("".to_string(), head.to_string()));
         }
         sections.push((last.as_str().to_string(), "".to_string()));
@@ -89,7 +90,14 @@ mod tests {
         );
         assert_eq!(
             split_into_sections("\n## Solution"),
-            vec![("## Solution".to_string(), "".to_string())]
+            vec![
+                ("".to_string(), "\n".to_string()),
+                ("## Solution".to_string(), "".to_string())
+            ]
+        );
+        assert_eq!(
+            split_into_sections("# Only"),
+            vec![("# Only".to_string(), "".to_string())]
         );
     }
 
