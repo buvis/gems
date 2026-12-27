@@ -191,7 +191,7 @@ def _split_create_pairs(
         if as_json:
             _fail_json(ctx, str(exc))
         else:
-            console.panic(str(exc))
+            console.panic(escape(str(exc)))
         return None
 
 
@@ -330,7 +330,7 @@ def _create_note_scripted(
     def fail(message: str) -> None:
         if as_json:
             _fail_json(ctx, message)
-        console.panic(message)
+        console.panic(escape(message))
 
     if body_file is not None and params.source is not None:
         fail("--body-file and --source are mutually exclusive")
