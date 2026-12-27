@@ -3,10 +3,10 @@ default_model: opus
 model_tier_rationale: equivalence obligation - the store and each command must behave as the JavaScript reference does
 ---
 
-# Waypoint 1 of 8: decisions
+# Waypoint 1 of 11: decisions
 
 Source: docs/dev/project-management/intake/processed/00286-waypoint-plans-and-decisions/discovery.md
-(requirements D1 to D5). This is the first of eight PRDs (00286 to 00293). It builds no server and
+(requirements D1 to D5). This is the first of eleven PRDs (00286 to 00296). It builds no server and
 no plan logic.
 
 ## Overview
@@ -15,14 +15,14 @@ no plan logic.
 
 Agents put questions to the person into a decision inbox, and wait for the reply. The inbox is a
 Node script inside the Herdr app home (`bin/decision-inbox.mjs`), so only Herdr can show and
-answer the questions. A web view for the phone (PRDs 00287 and 00288) needs the same store and
+answer the questions. A web view for the phone (PRDs 00287 to 00290) needs the same store and
 the same rules in gems, with no change for Herdr.
 
 ### Target Users
 
 - Coding agents, which call `ask`, `append`, `read` and `wait`.
 - The person, whose clients call `pending`, `reply` and `dismiss`.
-- PRD 00287, which serves the store over HTTP.
+- PRD 00288, which serves the store over HTTP.
 
 ### Success Metrics
 
@@ -38,7 +38,7 @@ The new gems tool waypoint, with a CLI only for now.
 
 #### Feature: Scaffold and registration
 - **Description**: The tool exists, is installed as the command "waypoint", and is wired as each gems tool is.
-- **Inputs**: `tools/lib/scaffold.py --name waypoint --multi-interface`.
+- **Inputs**: `tools/lib/scaffold.py --name waypoint --description "Worktree plans and agent decisions" --multi-interface`.
 - **Outputs**: The tool folder, the test folder, and the lines in `pyproject.toml` (script, `buvis.config_settings` entry point, hatch package, pytest marker "waypoint").
 - **Behavior**: `waypoint --help` and `waypoint --version` exit 0. `manifest.toml` says `cli = true` and no other interface. `tools/lib/check_tool_wiring.py` passes.
 
@@ -76,10 +76,10 @@ One SQLite file that this tool and the reference script both use.
   - An unknown id: `Request not found.` A store that does not exist: `pending` gives `[]`, `ask` makes it, each other command says `Request not found.`
 
 #### Feature: Project of a folder
-- **Description**: The checkout that holds the working folder of `ask`.
+- **Description**: The project that holds the working folder of `ask`. Each later PRD of this chain uses this one rule for the root of a project.
 - **Inputs**: A folder.
-- **Outputs**: The real path of the Git top level, or the real path of the folder when it is in no Git work tree.
-- **Behavior**: One `git rev-parse --show-toplevel` with fixed arguments, `GIT_OPTIONAL_LOCKS=0` and a limit of 5 seconds. A failure or a missing `git` gives the folder itself.
+- **Outputs**: The real path of the project root, and which of the three cases gave it. The first that fits: the Git top level; the nearest folder at or above the folder that holds a `docs/dev/project-management` folder (the case of a tree that is part of a bare repository); the folder itself.
+- **Behavior**: One `git rev-parse --show-toplevel` with fixed arguments, `GIT_OPTIONAL_LOCKS=0` and a limit of 5 seconds. A failure or a missing `git` is the case "in no Git work tree". The search above goes to the root of the file system, as the reference's `locate` does (`mods/tab-notes/plan.js` of the Herdr home).
 
 ### Capability: CLI
 
@@ -165,8 +165,8 @@ tests/tools/waypoint/
 - **Maps to capability**: Decision store
 - **Responsibility**: Git with fixed arguments.
 - **Exports**:
-  - `top_level(folder)` - the checkout root or the folder
-- **New symbols**: `top_level`
+  - `project_root(folder)` - a `Root` with the path and the case (git, tree or folder)
+- **New symbols**: `project_root`, `Root`
 
 ### Module: commands.decision
 - **Location**: `src/tools/waypoint/commands/decision/decision.py`, `src/tools/waypoint/params/decision.py`, `src/tools/waypoint/dependencies.py`
@@ -218,7 +218,7 @@ No dependencies - built first.
 
 **Tasks**:
 - [ ] Write `DecisionStore` (depends on: Phase 0) - Acceptance: `uv run pytest tests/tools/waypoint/adapters/test_store.py` passes, with tests named "ask_creates_private_store", "adds_new_columns_to_reference_store", "reads_store_without_new_columns", "refuses_reply_for_old_revision", "refuses_append_after_answer", "pending_is_oldest_first".
-- [ ] Write `top_level` (depends on: Phase 0) - Acceptance: `uv run pytest tests/tools/waypoint/adapters/test_gitrepo.py` passes, with tests named "gives_worktree_root", "gives_folder_outside_git", "gives_folder_when_git_is_missing".
+- [ ] Write `project_root` (depends on: Phase 0) - Acceptance: `uv run pytest tests/tools/waypoint/adapters/test_gitrepo.py` passes, with tests named "gives_worktree_root", "gives_folder_with_project_tree_above_outside_git", "two_folders_below_one_tree_give_one_root", "gives_folder_itself_without_git_and_tree", "missing_git_is_the_case_outside_git".
 - [ ] Write the seven command classes, their params and `get_decision_store` (depends on: the two tasks above) - Acceptance: `uv run pytest tests/tools/waypoint/commands/test_decision.py` passes, with tests named "wait_returns_when_answered", "wait_returns_pending_at_deadline", "ask_records_project_and_terminal".
 
 **Exit Criteria**: A request can be asked, appended to, answered and read through the command classes.
@@ -228,10 +228,10 @@ No dependencies - built first.
 
 **Tasks**:
 - [ ] Wire `waypoint decision` in `adapters/cli.py` (depends on: Phase 1) - Acceptance: `uv run pytest tests/tools/waypoint/adapters/test_cli_decision.py` passes, with tests named "prints_one_json_line", "rule_error_exits_1_on_stderr", "pending_without_store_prints_empty_list".
-- [ ] Copy the reference script to `tests/tools/waypoint/fixtures/reference/decision-inbox.mjs` under one comment line that names its source, and write `test_store_reference.py` (depends on: the task above). Premise: `~/.config/herdr-app/bin/decision-inbox.mjs` exists and is the reference. Check it when the task starts; when it is missing, skip this task and report it, and write no stand-in. The test sets `XDG_STATE_HOME` to a temporary folder, points `decision_store` at `<tmp>/herdr-app/decisions.sqlite`, and is skipped when `node` is missing or older than 22.5 - Acceptance: `uv run pytest tests/tools/waypoint/adapters/test_store_reference.py` passes, with tests named "waypoint_answers_request_of_reference", "reference_answers_request_of_waypoint", "reference_reads_store_after_waypoint_added_columns".
+- [ ] Copy the reference script to `tests/tools/waypoint/fixtures/reference/decision-inbox.mjs` under one comment line that names its source, and write `test_store_reference.py` (depends on: the task above). Premise: `~/.config/herdr-app/bin/decision-inbox.mjs` exists and is the reference. Check it when the task starts; when it is missing, skip this task and report it, and write no stand-in. The test sets `XDG_STATE_HOME` to a temporary folder and points `decision_store` at `<tmp>/herdr-app/decisions.sqlite`. Without `node` of version 22.5 or later the tests are skipped, but with the environment variable WAYPOINT_REFERENCE=1 they fail in that case, so that this task cannot pass by a skip. The two tests of the Herdr home's `tests/decision-inbox.test.mjs` ("an agent retrieves its reply by ID after the user acts", "a follow-up keeps the thread and prevents resolving a stale view") each get a pytest in this file that runs the same steps on waypoint, with the reference's test name as its docstring - Acceptance: `WAYPOINT_REFERENCE=1 uv run pytest tests/tools/waypoint/adapters/test_store_reference.py` passes, with tests named "waypoint_answers_request_of_reference", "reference_answers_request_of_waypoint", "reference_reads_store_after_waypoint_added_columns", "agent_retrieves_its_reply_by_id", "follow_up_prevents_resolving_a_stale_view".
 - [ ] Write `docs/source/tools/waypoint.rst`, add the tool to `docs/source/tools.rst`, `README.md` and `AGENTS.md`, and add the `CHANGELOG.md` entry (depends on: the first task of this phase) - Acceptance: `rg -n "waypoint" docs/source/tools.rst README.md AGENTS.md CHANGELOG.md` finds each file.
 
-**Exit Criteria**: `uv run pytest -m waypoint`, `uv run mypy src/tools/waypoint` and `uv run ruff check src/tools/waypoint tests/tools/waypoint` pass.
+**Exit Criteria**: `uv run pytest -m waypoint`, `uv run mypy src/tools/waypoint`, `uv run ruff check src/tools/waypoint tests/tools/waypoint` and `uv run ruff format --check src/tools/waypoint tests/tools/waypoint` pass.
 
 ## Test Strategy
 

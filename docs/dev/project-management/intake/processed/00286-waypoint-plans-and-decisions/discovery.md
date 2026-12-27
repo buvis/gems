@@ -217,7 +217,7 @@ find one's place, and no jumps between unrelated sessions.
 - Access from the public internet, more than one user, and TLS in the tool itself.
 - The change of the Herdr programs (panel, pager, `plan.mjs`, `pocket.mjs`, the decision dialog,
   the runner) into clients of this tool, and the service that keeps the server running on the
-  person's Mac. Both are intake item 00020 of the Herdr app home.
+  person's Mac. Both are intake item 00022 of the Herdr app home.
 - Protection against an agent that answers its own question. The store is a file that agents
   can write, today and after this work.
 
@@ -306,21 +306,26 @@ Faults of the two existing servers that this tool must not copy (found by a prob
   (Click, FastAPI, a static Svelte app). The JavaScript files are the reference for the port of
   the plan format: a script runs them once over the corpus of F4 and writes the expected outputs
   as fixtures, and the Python code must match them. The rule tests of the JavaScript suite are
-  written again in pytest under the same rule names. The work is eight PRDs in this order, each
-  of a size for one autopilot run. The first three make the answer path, which is the person's
+  written again in pytest under the same rule names. The work is eleven PRDs in this order
+  (00286 to 00296), each of a size for one autopilot run. The backlog review of 2026-12-27 split
+  three of the first eight for size. The first five make the answer path, which is the person's
   first need, and can be released alone:
   1. **Decisions**: the tool scaffold and its registration, the settings, and D1 to D5 with
      the project of a folder (the part of C1 that D4 needs).
-  2. **Server core**: `serve` with S2 to S9 and S11, the decisions and the inbox of decisions
-     over the API, the change events, and a plain placeholder page. Tested with `TestClient`.
-  3. **Web app, inbox and decisions**: the frontend and its build in the wheel, W1, W2, W4,
-     W6 to W9 and W14 to W16 for decisions.
-  4. **Plan format**: F1 to F6, C1, and the commands that only read (`show`, `check`, the JSON
+  2. **Server and its access rules**: `serve` with S2 to S9 and S11 and a plain placeholder
+     page, with no data route yet. Tested with `TestClient`.
+  3. **Decisions over HTTP**: the decisions part of S1: the inbox of decisions, one decision,
+     its two answers, and the change events.
+  4. **Web app shell and login**: the frontend and its build in the wheel, W1, W2, the device
+     side of S3, and the measured base of W15 and W16.
+  5. **Web app, inbox and decisions**: W4, W6 to W9 and W14 to W16 for decisions.
+  6. **Plan format library**: F1 to F6.
+  7. **Read-only plan commands**: C1 and the commands that only read (`show`, `check`, the JSON
      view, the rules).
-  5. **Plan edits and checks**: C2 to C7 and L1 to L3.
-  6. **Projects and inbox**: O1 to O8.
-  7. **Server, projects and plans**: the rest of S1, and S10.
-  8. **Web app, projects and plans**: W3, W5, W10 to W13, and the other inbox kinds in W4.
+  8. **Plan edits and checks**: C2 to C7 and L1 to L3.
+  9. **Projects and inbox**: O1 to O8.
+  10. **Server, projects and plans**: the rest of S1, and S10.
+  11. **Web app, projects and plans**: W3, W5, W10 to W13, and the other inbox kinds in W4.
 - **Why**:
   - The person asked for a CLI in gems and a Svelte web view. gems has the conventions, the
     release path and two frontends of this kind.
@@ -477,8 +482,9 @@ reference, see "Approach" with its rejected alternatives.
 
 ### Q8: One PRD or several?
 
-**Answer** (decided by the agent): eight in sequence, see "Approach". The Herdr cutover and the
-service on the Mac are intake item 00020 of the Herdr home.
+**Answer** (decided by the agent): eleven in sequence (eight at first; three were split for size
+in the backlog review), see "Approach". The Herdr cutover and the service on the Mac are intake
+item 00022 of the Herdr home.
 
 ### Q9: What could go wrong?
 
@@ -585,3 +591,14 @@ stays still while it is read; two tabs are the whole navigation. The home screen
 - The runner adapter had no seam for its named successor: one adapter behind one interface
   (O4). Decided by the reviewer. Why: OVCAQ PRD 00071 replaces the interim runner. Other
   options: a constraint for the design; nothing until 00071 exists.
+
+### Backlog review 2026-12-27
+
+- Eight PRDs became eleven: the server PRD, the first web PRD and the plan format PRD were each
+  split in two. Decided by the reviewer. Why: the planner stalls a PRD above 15 planned tasks,
+  and these three had 11 to 13 task lines before expansion. No requirement moved out. The full
+  record is `docs/dev/project-management/audit-results/backlog-review-2026-12-27.md`.
+- A question of the plan runner is no inbox kind of its own (O6): the runner asks through the
+  decision store, so its question is a decision item. The runner item is for held steps and a
+  pause. Decided by the reviewer. Why: `lib/plan-runner/engine.mjs` of the Herdr home calls the
+  decision inbox for each question (read 2026-12-27).

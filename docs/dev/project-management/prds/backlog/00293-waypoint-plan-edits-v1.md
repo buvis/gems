@@ -1,14 +1,14 @@
 ---
 default_model: opus
 model_tier_rationale: equivalence obligation and a destructive path - plan writes, a commit, and commands that agents wrote and that must run in the sandbox only
-eligibility: test -e docs/dev/project-management/prds/done/00289-waypoint-plan-format-v1.md
+eligibility: test -e docs/dev/project-management/prds/done/00292-waypoint-plan-read-v1.md
 ---
 
-# Waypoint 5 of 8: plan edits, safe writes and wait checks
+# Waypoint 8 of 11: plan edits, safe writes and wait checks
 
 Source: docs/dev/project-management/intake/processed/00286-waypoint-plans-and-decisions/discovery.md
-(requirements C2 to C7 and L1 to L3). Builds on PRD 00289 (the format library, `locate`, the
-read-only commands).
+(requirements C2 to C7 and L1 to L3). Builds on PRD 00287 (the sandbox rule), PRD 00291 (the
+format library) and PRD 00292 (`locate`, the read with a sum, the read-only commands).
 
 ## Overview
 
@@ -17,12 +17,12 @@ read-only commands).
 Agents change their worktree plan with `node ~/.config/herdr-app/bin/plan.mjs`, and the Herdr
 panel writes and commits plans with code of its own. Both live in the Herdr app home. This PRD
 gives gems the same commands and the same safe write, commit and wait check, so that the web app
-(PRDs 00292 and 00293) can edit a plan while agents edit it too.
+(PRDs 00295 and 00296) can edit a plan while agents edit it too.
 
 ### Target Users
 
 - Coding agents, which call `done`, `point`, `add`, `wait`, `waits` and `fix`.
-- PRD 00292, which uses the write, the commit and the check from the server.
+- PRD 00295, which uses the write, the commit and the check from the server.
 
 ### Success Metrics
 
@@ -52,7 +52,7 @@ gives gems the same commands and the same safe write, commit and wait check, so 
 - **Description**: One commit with the plan file and nothing else (C5).
 - **Inputs**: The plan (root, branch, file).
 - **Outputs**: A commit `docs(plan): update worktree plan`, or nothing when the file has no change, or an error.
-- **Behavior**: As `COMMIT` of the reference (`mods/tab-notes/main.js`, lines 44 to 47): only in Git and on a branch; the error `the checkout is on another branch now, so the plan is not committed` when the branch is not the plan's; `git add` of the one path, then `git commit --no-verify` with the one path, so that what an agent staged stays staged. No CLI command of this PRD calls it: the server of PRD 00292 does.
+- **Behavior**: As `COMMIT` of the reference (`mods/tab-notes/main.js`, lines 44 to 47): only in Git and on a branch; the error `the checkout is on another branch now, so the plan is not committed` when the branch is not the plan's; `git add` of the one path, then `git commit --no-verify` with the one path, so that what an agent staged stays staged. No CLI command of this PRD calls it: the server of PRD 00295 does.
 
 ### Capability: Wait checks
 
@@ -61,9 +61,9 @@ gives gems the same commands and the same safe write, commit and wait check, so 
 - **Inputs**: The root of the checkout, the command, and the answer of `route` in `src/tools/waypoint/adapters/sandbox.py` (PRD 00287).
 - **Outputs**: `{"over", "text"}` from `verdict` of the library.
 - **Behavior**: As `probe` of the reference (`plan.js`, lines 599 to 639):
-  - Nothing runs for a check that the library's rule for an unfit check (PRD 00289) refuses, with no launcher and outside the sandbox, or through a launcher whose path is not absolute or holds `=`. The text then says `still waiting (not run: <reason>)`.
+  - Nothing runs for a check that the library's rule for an unfit check (PRD 00291) refuses, with no launcher and outside the sandbox, or through a launcher whose path is not absolute or holds `=`. The text then says `still waiting (not run: <reason>)`.
   - Direct (in the sandbox): `/bin/sh -c <RUN> sh <root> <command>` with the root as the working folder.
-  - Through the launcher: `/usr/bin/env GIT_DIR=/dev/null <launcher> /bin/sh -c <RUN> sh <root> <command>` with `/var/empty` as the working folder.
+  - Through the launcher: `/usr/bin/env GIT_DIR=/dev/null <launcher> /bin/sh -c <RUN> sh <root> <command>`. The working folder is `/var/empty` as in the reference where that folder exists (macOS), else `/` (Linux has no such folder, and the tests run on both).
   - `RUN` is the reference's script, copied as one constant: it goes to the root, refuses with exit 126 when a terminal device opens, keeps only the variables of the reference's `KEEP` list, and runs the check with `sh -c`.
   - The child starts in a session of its own (`start_new_session=True`) and gets 30 seconds. After the limit the child's process group is ended.
   - The root and the command are arguments. No shell reads them as code before the sandbox.
@@ -163,7 +163,7 @@ No dependencies - built first.
 - **adapters.gitrepo**: freshness and commit
 
 ### Core Layer (Phase 1)
-- **adapters.checks**: Depends on [the sandbox route of PRD 00287, the library of PRD 00289]
+- **adapters.checks**: Depends on [the sandbox route of PRD 00287, the library of PRD 00291]
 - **commands.plan.edit**: Depends on [adapters.planfile, adapters.checks]
 
 ### Integration Layer (Phase 2)
@@ -184,7 +184,7 @@ No dependencies - built first.
 **Goal**: Checks run by the sandbox rule, and each command works as a class.
 
 **Tasks**:
-- [ ] Write `run_check` with `RUN` and `KEEP` copied from the reference (depends on: Phase 0). Premise: `~/.config/herdr-app/mods/tab-notes/plan.js` holds `const KEEP` and `const RUN`; when it does not, stop this task and report it - Acceptance: `uv run pytest tests/tools/waypoint/adapters/test_checks.py` passes, with tests named "exit_0_ends_the_wait", "other_exit_code_keeps_waiting_with_its_text", "no_launcher_means_no_run", "runs_through_launcher_outside_sandbox", "launcher_path_with_equals_sign_is_refused", "unfit_check_never_runs", "check_sees_only_kept_variables", "check_cannot_open_a_terminal", "check_is_ended_after_the_time_limit". The tests give each run its own time limit and use a stand-in launcher script; a test that needs a terminal makes one with `script` and reads its input from the null device.
+- [ ] Write `run_check` with `RUN` and `KEEP` copied from the reference (depends on: Phase 0). Premise: `~/.config/herdr-app/mods/tab-notes/plan.js` holds `const KEEP` and `const RUN`; when it does not, stop this task and report it - Acceptance: `uv run pytest tests/tools/waypoint/adapters/test_checks.py` passes, with tests named "exit_0_ends_the_wait", "other_exit_code_keeps_waiting_with_its_text", "no_launcher_means_no_run", "runs_through_launcher_outside_sandbox", "launcher_path_with_equals_sign_is_refused", "unfit_check_never_runs", "check_sees_only_kept_variables", "check_cannot_open_a_terminal", "check_is_ended_after_the_time_limit". The tests give each run its own time limit and use a stand-in launcher script; the test that needs a controlling terminal starts a helper process with the pty module of the standard library (the same code on macOS and Linux), with its input from the null device.
 - [ ] Write the six command classes with the sum rule (depends on: Phase 0 and the task above) - Acceptance: `uv run pytest tests/tools/waypoint/commands/test_plan_edit.py` passes, with tests named "label_of_two_steps_changes_nothing", "done_moves_the_pointer", "add_before_moves_later_labels", "wait_end_removes_wait_and_check_line", "given_old_sum_is_refused", "never_creates_a_plan".
 
 **Exit Criteria**: The two test files pass.
@@ -194,11 +194,11 @@ No dependencies - built first.
 
 **Tasks**:
 - [ ] Wire the six commands and `--sum` in `adapters/cli.py`, and port each test of the reference file `bin/plan.test.mjs` to `test_cli_plan_edit.py` with the reference's test name as its docstring (depends on: Phase 1) - Acceptance: `uv run pytest tests/tools/waypoint/adapters/test_cli_plan_edit.py` passes.
-- [ ] Add the names of `bin/plan.test.mjs` and of `edit.test.mjs`, `save.test.mjs` and `run.test.mjs` (in `mods/tab-notes` of the Herdr home) to the generator's names file, and give each a row in `rule_table.json`: a pytest of this PRD or of PRD 00289, or "left out" with a reason of one line (a rule about the Herdr view). No row keeps the value "later: 00290" (depends on: the task above). Premise: the four reference files exist; when one is missing, stop this task and report it - Acceptance: `uv run pytest tests/tools/waypoint/domain/plan/test_rule_table.py` passes, with a test named "no_row_is_later".
+- [ ] Add the names of `bin/plan.test.mjs` and of `edit.test.mjs`, `save.test.mjs` and `run.test.mjs` (in `mods/tab-notes` of the Herdr home) to the generator's names file, and give each a row in `rule_table.json`: a pytest of this PRD or of PRD 00291 or 00292, or "left out" with a reason of one line (a rule about the Herdr view). No row keeps the value "later: 00293" (depends on: the task above). Premise: the four reference files exist; when one is missing, stop this task and report it - Acceptance: `uv run pytest tests/tools/waypoint/domain/plan/test_rule_table.py` passes, with a test named "no_row_is_later".
 - [ ] Write `test_cli_start_time.py` (depends on: the first task of this phase) - Acceptance: `uv run pytest tests/tools/waypoint/adapters/test_cli_start_time.py` passes on a machine without the variable CI, with a test named "view_adds_at_most_150_ms_to_version".
-- [ ] In `src/tools/waypoint/spec/worktree-plan.md`, replace each command `node ~/.config/herdr-app/bin/plan.mjs <x>` by `waypoint <x>` and change nothing else; document the commands in `docs/source/tools/waypoint.rst`; add the tool's plan commands to `AGENTS.md`; add the `CHANGELOG.md` entry (depends on: the first task of this phase) - Acceptance: `rg -c "plan.mjs" src/tools/waypoint/spec/worktree-plan.md` finds nothing, and `uv run pytest tests/tools/waypoint/test_spec_examples.py` still passes.
+- [ ] In `src/tools/waypoint/spec/worktree-plan.md`, replace each `node ~/.config/herdr-app/bin/plan.mjs` and each bare `plan.mjs` (as in "`plan.mjs wait` writes") by the word "waypoint", and change nothing else; document the commands in `docs/source/tools/waypoint.rst`; add the tool's plan commands to `AGENTS.md`; add the `CHANGELOG.md` entry (depends on: the first task of this phase) - Acceptance: `rg -c "plan.mjs" src/tools/waypoint/spec/worktree-plan.md` finds nothing, and `uv run pytest tests/tools/waypoint/test_spec_examples.py` still passes.
 
-**Exit Criteria**: `uv run pytest -m waypoint`, `uv run mypy src/tools/waypoint` and `uv run ruff check src/tools/waypoint tests/tools/waypoint` pass.
+**Exit Criteria**: `uv run pytest -m waypoint`, `uv run mypy src/tools/waypoint`, `uv run ruff check src/tools/waypoint tests/tools/waypoint` and `uv run ruff format --check src/tools/waypoint tests/tools/waypoint` pass.
 
 ## Test Strategy
 

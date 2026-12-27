@@ -1,21 +1,22 @@
 ---
 default_model: opus
 model_tier_rationale: invented behavior - the project view of a manager and its flow rules have no source expression, and the interface quality is the deliverable
-eligibility: test -e docs/dev/project-management/prds/done/00292-waypoint-serve-projects-v1.md
+eligibility: test -e docs/dev/project-management/prds/done/00295-waypoint-serve-projects-v1.md
 ---
 
-# Waypoint 8 of 8: web app, projects and plans on an iPhone
+# Waypoint 11 of 11: web app, projects and plans on an iPhone
 
 Source: docs/dev/project-management/intake/processed/00286-waypoint-plans-and-decisions/discovery.md
 (requirements W3, W5, W10 to W13, and the other inbox kinds of W4; Discovery Log Q14 holds the
-person's direction). Builds on PRD 00288 (the app, its rules for a still list and for the flow
-inside one project) and on PRD 00292 (the API).
+person's direction). Builds on PRD 00289 (the app shell, its header and its tap rule), PRD 00290
+(the inbox, and the rules for a still list and for the flow inside one project) and PRD 00295
+(the API).
 
 ## Overview
 
 ### Problem Statement
 
-After PRD 00288 the person answers decisions on the phone, and sees nothing else: not where a
+After PRD 00290 the person answers decisions on the phone, and sees nothing else: not where a
 project stands, not a blocked session, not a wait that only the person can end, not the steps
 that a plan runner holds. The person wants the view of a project manager over many projects: what
 needs me, and where does each project stand, with no jump between unrelated projects.
@@ -29,7 +30,6 @@ The person, on an iPhone in Safari or as a home screen app. A desktop browser is
 - `npm test` in `src/tools/waypoint/adapters/web/frontend` passes.
 - The layout test passes in CI in WebKit at 375 px and 430 px for the two new pages.
 - A project page has no link to another project (test "project_page_links_to_no_other_project").
-- The person's check, not part of the unattended run: on the iPhone, accept the held steps of a runner from the inbox, and tick a step on a project page.
 
 ## Functional Decomposition
 
@@ -45,13 +45,13 @@ The person, on an iPhone in Safari or as a home screen app. A desktop browser is
 
 #### Feature: Items with their action in the list
 - **Description**: A short action needs no other page (W5).
-- **Inputs**: The inbox of PRD 00292 with the kinds `decision`, `runner`, `session` and `wait`.
+- **Inputs**: The inbox of PRD 00295 with the kinds `decision`, `runner`, `session` and `wait`.
 - **Outputs**:
-  - `runner` with held steps: the steps as text, and Accept. With a question that is in the session (the runner's in-session mark of PRD 00291): the question and the words "Answer it in that session." and no button.
-  - `wait`: the step, who it waits for, and End wait. With a check that can run: also Check, which shows what the check says.
-  - `session`: the program, the session's name and "blocked", with a link to its project page. No action: the terminal is not part of this app.
-  - `decision`: as PRD 00288.
-- **Behavior**: After an action the item is marked as done in its place, by the still-list rule of PRD 00288. The flow rule of PRD 00288 holds for each kind. Each action shows that it runs, and a failure shows its reason on the item.
+  - `runner` with held steps: the steps as text, and Accept (the action "runner_order" with the order `accept`). A paused runner: the reason, and Resume (the order `resume`). The item's key `runner` of PRD 00294 holds both.
+  - `wait`: the step, who it waits for, and End wait (the action "wait_end" with the index and the sum of the item's key `wait`). These are waits that only a person ends, so the item has no Check control; a check that can run is on the project page.
+  - `session`: the program, the session's name and "blocked", the words "Answer it in that session.", and a link to its project page. No action: the terminal is not part of this app.
+  - `decision`: as PRD 00290.
+- **Behavior**: After an action the item is marked as done in its place, by the still-list rule of PRD 00290. The flow rule of PRD 00290 holds for each kind. Each action shows that it runs, and a failure shows its reason on the item. On `the plan changed` for End wait, the app reads the inbox again and says "The plan changed. Try again."
 
 ### Capability: Projects
 
@@ -59,12 +59,12 @@ The person, on an iPhone in Safari or as a home screen app. A desktop browser is
 - **Description**: Where each project stands, one line each (W10).
 - **Inputs**: `GET /api/projects`.
 - **Outputs**: Repository headings. For each project one line: the status word, the branch, steps done of all (`3/7`), the current step, and its number of inbox items.
-- **Behavior**: The order is the server's. Projects with the status `no plan` and no session are folded under "No plan" at the end of their repository. The still-list rule holds here too: a status changes in its place, and the order changes at the next visit. The status word is text with a color, never a color alone.
+- **Behavior**: The order is the server's. Projects with the status `no plan` and no session are folded under "No plan" at the end of their repository. On the event `change` with the topic `projects` the page reads the list again. The still-list rule holds here too: a status changes in its place, and the order changes at the next visit. The status word is text with a color, never a color alone.
 
 #### Feature: Project page
 - **Description**: All of one project on one page (W11).
 - **Inputs**: `GET /api/projects/<id>`.
-- **Outputs**: From the top: repository and branch in the header position of PRD 00288; the status word; this project's inbox items with their actions; the plan; the sessions (program, name, status); the runner part.
+- **Outputs**: From the top: repository and branch in the header of PRD 00289; the status word; this project's inbox items with their actions; the plan; the sessions (program, name, status); the runner part.
 - **Behavior**: The page holds no link to another project. A change event for this project reads it again; an open editor keeps its text.
 
 ### Capability: Plan
@@ -72,7 +72,7 @@ The person, on an iPhone in Safari or as a home screen app. A desktop browser is
 #### Feature: Steps
 - **Description**: The plan as the Herdr panel shows it (W12).
 - **Inputs**: The view of the project.
-- **Outputs**: For each step: its box (a ticked step is dimmed), its label, a mark on the current step, its text, and a control that opens its details. A step that waits shows "waiting for <who>", its check as text, and the controls End wait and Check. The faults of the plan are listed above the steps; when the plan has a fault that the action "plan_fix" repairs, the control "Fix" is there.
+- **Outputs**: For each step: its box (a ticked step is dimmed), its label, a mark on the current step, its text, and a control that opens its details. A step that waits shows "waiting for <who>", its check as text, the control End wait and, when the wait can be checked (its key "can_check" of PRD 00295), the control Check, which shows what the check says. The faults of the plan are listed above the steps; when `fixable` of the view is true, the control "Fix" (the action "plan_fix") is there.
 - **Behavior**: The page opens scrolled to the current step. Details are closed at first, except those of the current step.
 
 #### Feature: Step actions
@@ -86,7 +86,7 @@ The person, on an iPhone in Safari or as a home screen app. A desktop browser is
 #### Feature: Runner part
 - **Description**: What the plan runner of the project does, and its orders (W13).
 - **Inputs**: The `runner` of the project.
-- **Outputs**: Its state in words, the session of the current step (agent, model, effort, and why), one line for each locked route ("Locked: <route> until <time>", with the provider's notice as text), the steps that it holds with Accept, its last five log entries, and the orders Pause or Resume, Stop, and Stop session.
+- **Outputs**: Its state in words (`status` and `line` of the runner view of PRD 00294), the step that it works on from `active` (label, title, agent, model, effort, and why; absent when `active` is null), the pause reason when it is paused, one line for each locked route ("Locked: <route> until <time>", with the provider's notice as text), the steps that it holds with Accept, its last five log entries, and the orders Pause or Resume, Stop, and Stop session.
 - **Behavior**: A locked route is an agent that stopped at a usage limit; the server gives only the locks whose reset is still to come, and the time is shown in the phone's time zone. Stop and Stop session ask first. The part is absent when the project has no runner, and says "The runner state cannot be read." for the error value. No control starts a runner.
 
 ### Capability: Decision page, more context
@@ -147,13 +147,13 @@ src/tools/waypoint/adapters/web/frontend/
   - `foldProjects(projects)` - the repository groups with the folded part
   - `reconcileProjects(shown, live)` - the still-list rule for the project list
   - `planAction(project, sum, name, args)` - sends an action; gives the new view, or the changed-plan case, or the failure
-  - `stepsDone(view)` - the text `3/7`
+  - `stepsDone(plan)` - the text `3/7` from `done` and `total` of a project's plan facts in the list
 - **New symbols**: `foldProjects`, `reconcileProjects`, `planAction`, `stepsDone`
 
 ### Module: components and routes
 - **Location**: the ten component files and the routes that the tree names, each below `src/tools/waypoint/adapters/web/frontend/src/`
 - **Maps to capability**: Navigation, Inbox, Projects, Plan, Runner
-- **Responsibility**: Markup and wiring. A page calls the functions of the lib module and holds no rule of its own. Each control has the class "tap" of PRD 00288.
+- **Responsibility**: Markup and wiring. A page calls the functions of the lib module and holds no rule of its own. Each control has the class "tap" of PRD 00289.
 - **Exports**:
   - `TabBar`, `StatusWord`, `ProjectLine`, `PlanStep`, `StepSheet`, `StepEditor`, `WaitLine`, `RunnerPanel`, `SessionList`
 - **New symbols**: `TabBar`, `StatusWord`, `ProjectLine`, `PlanStep`, `StepSheet`, `StepEditor`, `WaitLine`, `RunnerPanel`, `SessionList`
@@ -188,7 +188,7 @@ No dependencies - built first.
 
 **Tasks**:
 - [ ] Write `TabBar` and put it into `+layout.svelte` (depends on: Phase 0) - Acceptance: `npx vitest run src/routes/page.svelte.test.ts` passes, with tests named "tab_bar_shows_inbox_count", "login_page_has_no_tab_bar".
-- [ ] Extend the inbox item component and the inbox page with the kinds `runner`, `session` and `wait` and their actions (depends on: the task above) - Acceptance: `npx vitest run src/routes/page.svelte.test.ts` passes, with tests named "accept_marks_runner_item_done_in_place", "question_in_session_has_no_button", "check_shows_what_the_check_says", "end_wait_stays_in_project", "blocked_session_links_to_its_project_only", "failed_action_shows_reason_on_item".
+- [ ] Extend the inbox item component and the inbox page with the kinds `runner`, `session` and `wait` and their actions (depends on: the task above) - Acceptance: `npx vitest run src/routes/page.svelte.test.ts` passes, with tests named "accept_marks_runner_item_done_in_place", "paused_runner_has_resume", "end_wait_sends_index_and_sum_of_the_item", "changed_plan_on_end_wait_reads_inbox_again", "end_wait_stays_in_project", "blocked_session_has_no_action_and_links_to_its_project_only", "failed_action_shows_reason_on_item".
 - [ ] Show the current step on the decision page (depends on: Phase 0) - Acceptance: `npx vitest run "src/routes/decision/[id]/page.svelte.test.ts"` passes, with tests named "shows_current_step_of_its_project", "no_plan_shows_no_step_line".
 
 **Exit Criteria**: `npx vitest run src/routes` passes for the two pages above.
@@ -197,12 +197,12 @@ No dependencies - built first.
 **Goal**: The two project pages, measured on a phone width.
 
 **Tasks**:
-- [ ] Write `StatusWord`, `ProjectLine` and the Projects page (depends on: Phase 1) - Acceptance: `npx vitest run src/routes/projects/page.svelte.test.ts` passes, with tests named "one_line_for_each_project_under_repository", "status_is_text_not_color_alone", "new_status_does_not_reorder_the_list".
-- [ ] Write `PlanStep`, `WaitLine`, `StepSheet`, `StepEditor`, `SessionList`, `RunnerPanel` and the project page (depends on: Phase 1) - Acceptance: `npx vitest run "src/routes/project/[id]/page.svelte.test.ts"` passes, with tests named "project_page_links_to_no_other_project", "opens_at_current_step", "box_tap_sends_toggle_with_sum", "changed_plan_keeps_editor_text_and_says_so", "delete_asks_first", "stop_asks_first", "locked_route_shows_its_reset_time", "unfit_check_has_no_check_control", "no_control_starts_a_runner", "event_for_this_project_reads_again_and_keeps_editor", "plan_text_with_script_is_shown_as_text".
+- [ ] Write `StatusWord`, `ProjectLine` and the Projects page (depends on: Phase 1) - Acceptance: `npx vitest run src/routes/projects/page.svelte.test.ts` passes, with tests named "one_line_for_each_project_under_repository", "status_is_text_not_color_alone", "change_event_reads_projects_again", "new_status_does_not_reorder_the_list".
+- [ ] Write `PlanStep`, `WaitLine`, `StepSheet`, `StepEditor`, `SessionList`, `RunnerPanel` and the project page (depends on: Phase 1) - Acceptance: `npx vitest run "src/routes/project/[id]/page.svelte.test.ts"` passes, with tests named "project_page_links_to_no_other_project", "opens_at_current_step", "box_tap_sends_toggle_with_sum", "changed_plan_keeps_editor_text_and_says_so", "delete_asks_first", "stop_asks_first", "locked_route_shows_its_reset_time", "runner_part_shows_the_active_step", "unfit_check_has_no_check_control", "check_shows_what_the_check_says", "fix_control_only_when_fixable", "no_control_starts_a_runner", "event_for_this_project_reads_again_and_keeps_editor", "plan_text_with_script_is_shown_as_text".
 - [ ] Add the Projects page and a project page (a plan of 12 steps with details, a wait, a runner with held steps, long step texts) to `e2e/layout.spec.ts`, and keep `lib/touch-targets.test.ts` passing for the new files (depends on: the two tasks above) - Acceptance: `npx vitest run src/lib/touch-targets.test.ts` passes, and `npx playwright test --list` lists the two new pages at both widths. The run itself happens in CI.
-- [ ] Document the pages in `docs/source/tools/waypoint.rst`, and add the `CHANGELOG.md` entry (depends on: the first two tasks of this phase) - Acceptance: `rg -n "Projects" docs/source/tools/waypoint.rst` finds a line.
+- [ ] Document the pages in `docs/source/tools/waypoint.rst`, and add the `CHANGELOG.md` entry (depends on: the first two tasks of this phase) - Acceptance: `rg -n -i "step sheet" docs/source/tools/waypoint.rst` finds a line.
 
-**Exit Criteria**: `npm test` and `npm run build` in the frontend folder pass, and `uv run pytest -m waypoint` and `uv run pytest tests/dev/test_hatch_build.py` pass.
+**Exit Criteria**: `npm test` and `npm run build` in the frontend folder pass, and `uv run --extra waypoint-web pytest -m waypoint` and `uv run pytest tests/dev/test_hatch_build.py` pass.
 
 ## Test Strategy
 
@@ -211,12 +211,13 @@ No dependencies - built first.
 - **Happy path**: on a project page the person ticks the current step → Expected: the action carries the sum, the step is ticked, the pointer is on the next step, and the page stays on this project.
 - **Edge case**: an agent changes the plan while the person edits a step → Expected: the save is refused once, the page shows the new plan and the notice, and the typed text is still in the editor.
 - **Edge case**: the status of three projects changes while the person reads the Projects page → Expected: the three words change in place, and no line moves.
-- **Error case**: the check of a wait cannot run (no sandbox route) → Expected: the item shows the server's text (`still waiting (not run: ...)`), and the wait is unchanged.
+- **Error case**: the check of a wait cannot run (no sandbox route) → Expected: the step on the project page shows the server's text (`still waiting (not run: ...)`), and the wait is unchanged.
 - **Error case**: a step text that holds a script tag → Expected: it is shown as text.
 
 ## Risks
 
 - **Too many controls for a phone**: one sheet for the step actions, short actions in the list, and the layout test at 375 px.
 - **A tap by mistake changes a plan**: a tick is one tap and can be undone by a second tap; Delete, Stop and Stop session ask first.
-- **The runner part shows a format of another program**: the server gives a small normalized view (PRD 00291), and the page shows the error value in words.
+- **The runner part shows a format of another program**: the server gives a small normalized view (PRD 00294), and the page shows the error value in words.
 - **The app grows past what one person can check by eye**: the rules are functions with tests; the pages hold no rule.
+- **The check on a real iPhone is outside this PRD**: no test here has a device; the Herdr home intake item for the cutover holds the person's run on the phone (accept the held steps of a runner, tick a step).
