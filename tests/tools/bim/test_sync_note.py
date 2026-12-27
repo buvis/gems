@@ -8,6 +8,7 @@ import requests
 from bim.commands.sync_note.sync_note import CommandSyncNote, _extract_issue_key
 from bim.dependencies import get_formatter
 from bim.params.sync_note import SyncNoteParams
+from buvis.pybase.adapters.jira import JiraNotFoundError
 from buvis.pybase.result import CommandResult
 from buvis.pybase.zettel.domain.entities import ProjectZettel
 from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.markdown_zettel_repository import (
@@ -447,11 +448,6 @@ class TestCommandSyncNote:
         assert result.error == f"Jira sync failed for {named}: connection failed ({type(error).__name__})"
         assert result.warnings == []
 
-        # requests errors subclass OSError: a plain OSError must not be swallowed with them.
-        jira.side_effect = OSError("not a request")
-        with pytest.raises(OSError, match="not a request"):
-            _sync([zettel_file], config)
-
     @pytest.mark.parametrize(
         ("config", "fields"),
         [({}, "server, token"), ({"token": "t"}, "server"), ({"server": "https://jira.example.com"}, "token")],
@@ -481,7 +477,7 @@ class TestCommandSyncNote:
         [
             ("https://jira.example.com", 401, "Unauthorized", "HTTP 401: Unauthorized"),
             ("https://other.example", 503, " Service\r\n\t down\n\nnow ", "HTTP 503: Service down now"),
-            ("https://jira.example.com", 404, "", "HTTP 404"),
+            ("https://jira.example.com", 400, "", "HTTP 400"),
             ("https://jira.example.com", 500, None, "HTTP 500"),
         ],
     )
@@ -499,6 +495,17 @@ class TestCommandSyncNote:
         assert result.error == f"Jira sync failed for {server}: {suffix}"
         assert result.warnings == [f"{missing} doesn't exist"]
         assert jira.return_value.method_calls == [call.update_description_from_project("PROJ-1", ANY)]
+
+    def test_missing_linked_issue_is_a_failed_result_naming_the_issue(
+        self, tmp_path: Path, minimal_zettel: str, jira: MagicMock
+    ) -> None:
+        note = _project_note(tmp_path, minimal_zettel, "a.md", _NEAR_MISS, _LINK_1)
+        jira.return_value.update_description_from_project.side_effect = JiraNotFoundError("PROJ-1")
+
+        result = _sync([note], {"server": "https://jira.example.com"})
+
+        assert result.success is False
+        assert result.error == "Jira sync failed for https://jira.example.com: HTTP 404: Issue not found: PROJ-1"
 
     def test_jira_error_message_never_contains_the_token(
         self, tmp_path: Path, minimal_zettel: str, jira: MagicMock

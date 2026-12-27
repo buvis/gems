@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 import tzlocal
+from buvis.pybase.adapters.jira import JiraNotFoundError
 from buvis.pybase.filesystem import atomic_write_text
 from buvis.pybase.result import CommandResult
 from buvis.pybase.zettel import ReadZettelUseCase
@@ -79,6 +80,9 @@ class CommandSyncNote:
         except JIRAError as exc:
             text = " ".join((exc.text or "").split())
             error = f"Jira sync failed for {server}: HTTP {exc.status_code}" + (f": {text}" if text else "")
+            return CommandResult(success=False, error=error, warnings=warnings)
+        except JiraNotFoundError as exc:
+            error = f"Jira sync failed for {server}: HTTP 404: Issue not found: {exc.issue_key}"
             return CommandResult(success=False, error=error, warnings=warnings)
 
         return CommandResult(
