@@ -42,7 +42,8 @@ Generated: 2026-12-12 (catchup: feature/bim-source-links, autopilot batch 202612
 - [x] 00268-bim-body-summary-file-errors-name-file-v1 (1 cycle, fast-track): `bim create` body and summary file read errors name the file (f3082c18, ea59bda7). Follow-up PRD 00282 (brackets in the name).
 - [x] 00270-bim-unreadable-note-guard-gaps-v1 (2 cycles, full lane): unreadable or unsearchable notes are skipped with their error in import and migrate-layout. Review converged; single-voice medium/low rows discarded (see the batch report).
 - [x] 00271-bim-import-force-keeps-skipped-input-v1 (1 cycle, full lane): `bim import` without `--force` now also reports an input skipped as unreadable instead of `already exists` (d37a95e5). Review converged; single-voice medium rows discarded.
-- [ ] 00274-bim-scanner-cache-refresh-counts-unparseable-v1 (next), then the rest of backlog/.
+- [x] 00274-bim-scanner-cache-refresh-counts-unparseable-v1 (2 cycles, full lane): the cache refresh counts an unparseable note once, as an error, and no longer rewrites the cache each run; cache version 7. Gate at c9fa76b2: 12085 passed, 0 failed, 17 skipped.
+- [ ] 00279-ci-audit-covers-docs-group-v1 (next), then the eligible rest of backlog/ (00252-00255 wait on `eligibility:`).
 
 Observations: this branch carries a CRITICAL from 00269 (`bim archive` can delete the last copy when the claim cannot be statted, 6f450a67; hold stubs 00283, 00284). No PR until it is resolved.
 
