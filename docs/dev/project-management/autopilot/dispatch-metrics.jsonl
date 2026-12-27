@@ -3085,3 +3085,13 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1798373796,"phase":"done","prd":"00270-bim-unreadable-note-guard-gaps-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798373818,"phase":"done","prd":"00270-bim-unreadable-note-guard-gaps-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798373849,"phase":"build","prd":"00270-bim-unreadable-note-guard-gaps-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798373856,"phase":"build","prd":"00271-bim-import-force-keeps-skipped-input-v1.md"}
+{"id":"84dc727f","kind":"tess","task":"1","queued_at":1798373932,"prompt_bytes":17720}
+{"id":"84dc727f","ended_at":1798374002,"elapsed_s":70,"outcome":"ok","detail":null}
+{"id":"d7778158","kind":"ivan","task":"1","queued_at":1798374014,"prompt_bytes":9112}
+{"id":"d7778158","ended_at":1798374043,"elapsed_s":29,"outcome":"ok","detail":null}
+{"id":"e6c74057","kind":"pat","task":"1","queued_at":1798374061,"prompt_bytes":12019}
+{"id":"e6c74057","ended_at":1798374087,"elapsed_s":26,"outcome":"ok","detail":"native fallback: sonnet-run OAuth refresh failed"}
+{"id":"a0ab9376","kind":"ivan","task":"1","queued_at":1798374192,"prompt_bytes":5696}
+{"id":"a0ab9376","ended_at":1798374248,"elapsed_s":56,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798374499,"phase":"review","prd":"00271-bim-import-force-keeps-skipped-input-v1.md"}
