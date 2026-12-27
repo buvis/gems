@@ -41,11 +41,14 @@ class TestCreateNoteCli:
             )
             result = runner.invoke(create_note, args, catch_exceptions=False)
 
+        message = "Could not determine home directory."
+        if option in ("--body-file", "--summary-file"):
+            message = f"cannot read {option} ~missing/input.md: {message}"
         assert result.exit_code == 1
         if as_json:
-            assert json.loads(result.output) == {"error": "Could not determine home directory."}
+            assert json.loads(result.output) == {"error": message}
         else:
-            assert "Could not determine home directory." in result.output
+            assert message in " ".join(result.output.split())
             assert "Traceback" not in result.output
         assert list(tmp_path.iterdir()) == []
 
