@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import os
+import pwd
 from pathlib import Path
 from typing import ClassVar
+from uuid import uuid4
 
 import pytest
 from buvis.pybase.configuration import ConfigResolver, ConfigurationError
@@ -50,6 +53,19 @@ class TestDefaults:
         assert default_state_dir() == expected
         assert WaypointSettings().state_dir == expected
 
+    def test_refuses_a_relative_xdg_state_home(self, monkeypatch):
+        monkeypatch.setenv("XDG_STATE_HOME", "relative/state")
+
+        with pytest.raises(ValidationError) as caught:
+            WaypointSettings()
+        with pytest.raises(ConfigurationError) as caught_by_resolver:
+            ConfigResolver().resolve(WaypointSettings)
+
+        errors = caught.value.errors()
+        assert [error["loc"] for error in errors] == [("state_dir",)]
+        assert refusal("state_dir", "relative/state/waypoint") in errors[0]["msg"]
+        assert refusal("state_dir", "relative/state/waypoint") in str(caught_by_resolver.value)
+
     def test_unset_store_stays_none_and_its_path_is_in_the_state_dir(self, tmp_path):
         settings = WaypointSettings()
 
@@ -57,8 +73,30 @@ class TestDefaults:
         assert settings.decision_store_path == tmp_path / "state" / "waypoint" / "decisions.sqlite"
 
 
+class TestLoadingHasNoSideEffects:
+    def test_creates_no_folder_and_no_store(self, tmp_path):
+        before = sorted(tmp_path.rglob("*"))
+
+        default = ConfigResolver().resolve(WaypointSettings)
+        given = WaypointSettings(state_dir=tmp_path / "given", decision_store=tmp_path / "stores" / "mine.sqlite")
+
+        assert default.decision_store_path == tmp_path / "state" / "waypoint" / "decisions.sqlite"
+        assert given.decision_store_path == tmp_path / "stores" / "mine.sqlite"
+        assert sorted(tmp_path.rglob("*")) == before
+
+    def test_keeps_the_content_of_an_existing_store(self, tmp_path):
+        store = tmp_path / "state" / "waypoint" / "decisions.sqlite"
+        store.parent.mkdir()
+        store.write_bytes(b"existing decisions")
+
+        settings = ConfigResolver().resolve(WaypointSettings)
+
+        assert settings.decision_store_path == store
+        assert store.read_bytes() == b"existing decisions"
+
+
 class TestPaths:
-    @pytest.mark.parametrize("state_dir", ["/data/one", "/data/two/deep"])
+    @pytest.mark.parametrize("state_dir", ["/data/one", "/data/two/deep", "/data/My Files/State One"])
     def test_store_path_follows_the_given_state_dir(self, state_dir):
         settings = WaypointSettings(state_dir=state_dir)
 
@@ -66,7 +104,7 @@ class TestPaths:
         assert settings.decision_store is None
         assert settings.decision_store_path == Path(state_dir) / "decisions.sqlite"
 
-    @pytest.mark.parametrize("store", ["/data/one.sqlite", "/other/two.db"])
+    @pytest.mark.parametrize("store", ["/data/one.sqlite", "/other/two.db", "/data/My Files/Store One.sqlite"])
     def test_given_store_wins_over_the_state_dir(self, store):
         settings = WaypointSettings(state_dir="/data/state", decision_store=store)
 
@@ -74,15 +112,34 @@ class TestPaths:
         assert settings.decision_store == Path(store)
         assert settings.decision_store_path == Path(store)
 
+    @pytest.mark.parametrize("kind", [str, Path])
     @pytest.mark.parametrize("home", ["home-a", "home-b"])
-    def test_expands_leading_tilde_in_both_paths(self, tmp_path, monkeypatch, home):
+    def test_expands_leading_tilde_in_both_paths(self, tmp_path, monkeypatch, home, kind):
         monkeypatch.setenv("HOME", str(tmp_path / home))
 
-        settings = WaypointSettings(state_dir="~/state", decision_store="~/stores/mine.sqlite")
+        settings = WaypointSettings(state_dir=kind("~/state"), decision_store=kind("~/stores/mine.sqlite"))
 
         assert settings.state_dir == tmp_path / home / "state"
         assert settings.decision_store == tmp_path / home / "stores" / "mine.sqlite"
         assert settings.decision_store_path == tmp_path / home / "stores" / "mine.sqlite"
+
+    @pytest.mark.parametrize("kind", [str, Path])
+    def test_expands_a_lone_tilde_in_both_paths(self, tmp_path, kind):
+        settings = WaypointSettings(state_dir=kind("~"), decision_store=kind("~"))
+
+        assert settings.state_dir == tmp_path / "home"
+        assert settings.decision_store == tmp_path / "home"
+
+    @pytest.mark.parametrize("kind", [str, Path])
+    def test_expands_the_name_of_an_existing_user_in_both_paths(self, kind):
+        user = pwd.getpwuid(os.getuid())
+
+        settings = WaypointSettings(
+            state_dir=kind(f"~{user.pw_name}/state"), decision_store=kind(f"~{user.pw_name}/mine.sqlite")
+        )
+
+        assert settings.state_dir == Path(user.pw_dir) / "state"
+        assert settings.decision_store == Path(user.pw_dir) / "mine.sqlite"
 
     def test_keeps_tilde_inside_an_absolute_path(self):
         settings = WaypointSettings(state_dir="/data/~/state", decision_store="/data/~backup/mine.sqlite")
@@ -90,23 +147,35 @@ class TestPaths:
         assert settings.state_dir == Path("/data/~/state")
         assert settings.decision_store == Path("/data/~backup/mine.sqlite")
 
+    @pytest.mark.parametrize("kind", [str, Path])
     @pytest.mark.parametrize("value", RELATIVE_PATHS)
-    def test_refuses_relative_store_path(self, value):
+    def test_refuses_relative_store_path(self, value, kind):
         with pytest.raises(ValidationError) as caught:
-            WaypointSettings(state_dir="/data/state", decision_store=value)
+            WaypointSettings(state_dir="/data/state", decision_store=kind(value))
 
         errors = caught.value.errors()
         assert [error["loc"] for error in errors] == [("decision_store",)]
         assert refusal("decision_store", value) in errors[0]["msg"]
 
+    @pytest.mark.parametrize("kind", [str, Path])
     @pytest.mark.parametrize("value", RELATIVE_PATHS)
-    def test_refuses_relative_state_dir(self, value):
+    def test_refuses_relative_state_dir(self, value, kind):
         with pytest.raises(ValidationError) as caught:
-            WaypointSettings(state_dir=value, decision_store="/data/mine.sqlite")
+            WaypointSettings(state_dir=kind(value), decision_store="/data/mine.sqlite")
 
         errors = caught.value.errors()
         assert [error["loc"] for error in errors] == [("state_dir",)]
         assert refusal("state_dir", value) in errors[0]["msg"]
+
+    @pytest.mark.parametrize("kind", [str, Path])
+    def test_refuses_both_paths_when_both_are_relative(self, kind):
+        with pytest.raises(ValidationError) as caught:
+            WaypointSettings(state_dir=kind("some/state"), decision_store=kind("other/mine.sqlite"))
+
+        errors = caught.value.errors()
+        assert [error["loc"] for error in errors] == [("state_dir",), ("decision_store",)]
+        assert refusal("state_dir", "some/state") in errors[0]["msg"]
+        assert refusal("decision_store", "other/mine.sqlite") in errors[1]["msg"]
 
 
 class TestModel:
@@ -127,9 +196,17 @@ class TestModel:
 
         assert [(error["loc"], error["type"]) for error in caught.value.errors()] == [((field,), "extra_forbidden")]
 
+    def test_refuses_an_unknown_field_with_an_arbitrary_name(self):
+        field = f"field_{uuid4().hex}"
+
+        with pytest.raises(ValidationError) as caught:
+            WaypointSettings(**{field: "/data/x"})
+
+        assert [(error["loc"], error["type"]) for error in caught.value.errors()] == [((field,), "extra_forbidden")]
+
 
 class TestConfigLayering:
-    @pytest.mark.parametrize("state_dir", ["/yaml/one", "/yaml/two"])
+    @pytest.mark.parametrize("state_dir", ["/yaml/one", "/yaml/two", "/yaml/My Files/State One"])
     def test_store_follows_a_state_dir_from_yaml(self, tmp_path, state_dir):
         config = write_config(tmp_path, f"state_dir: {state_dir}\n")
 
@@ -176,6 +253,23 @@ class TestConfigLayering:
             ConfigResolver().resolve(WaypointSettings, config_path=config)
 
         assert refusal(field, "some/folder") in str(caught.value)
+
+    @pytest.mark.parametrize("field", ["state_dir", "decision_store"])
+    def test_relative_path_from_the_environment_is_a_configuration_error(self, monkeypatch, field):
+        monkeypatch.setenv(f"BUVIS_WAYPOINT_{field.upper()}", "some/folder")
+
+        with pytest.raises(ConfigurationError) as caught:
+            ConfigResolver().resolve(WaypointSettings)
+
+        assert refusal(field, "some/folder") in str(caught.value)
+
+    @pytest.mark.parametrize("field", ["state_dir", "decision_store"])
+    def test_expands_leading_tilde_from_the_environment(self, tmp_path, monkeypatch, field):
+        monkeypatch.setenv(f"BUVIS_WAYPOINT_{field.upper()}", "~/x")
+
+        settings = ConfigResolver().resolve(WaypointSettings)
+
+        assert getattr(settings, field) == tmp_path / "home" / "x"
 
     def test_ignores_a_config_file_in_the_current_folder(self, tmp_path, monkeypatch):
         class ReadsCurrentFolder(WaypointSettings):
