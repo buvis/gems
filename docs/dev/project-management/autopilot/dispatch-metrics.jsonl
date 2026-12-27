@@ -3200,3 +3200,12 @@
 {"kind":"handoff","site":"build","edge":"leave","at":1798380469,"phase":"done","prd":"00281-doc-rules-test-match-output-markup-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798380483,"phase":"done","prd":"00281-doc-rules-test-match-output-markup-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798380509,"phase":"build","prd":"00281-doc-rules-test-match-output-markup-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798380515,"phase":"build","prd":"00282-bim-create-error-output-markup-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798380524,"phase":"build","prd":"00282-bim-create-error-output-markup-v1.md"}
+{"id":"58d983d5","kind":"tess","task":"1","queued_at":1798380637,"prompt_bytes":37667}
+{"id":"58d983d5","ended_at":1798380677,"elapsed_s":40,"outcome":"ok","detail":null}
+{"id":"268d0f5c","kind":"ivan","task":"1","queued_at":1798380692,"prompt_bytes":36575}
+{"id":"268d0f5c","ended_at":1798380727,"elapsed_s":35,"outcome":"ok","detail":null}
+{"id":"9c7b0d1b","kind":"pat","task":"1","queued_at":1798380744,"prompt_bytes":8967}
+{"id":"9c7b0d1b","ended_at":1798380764,"elapsed_s":20,"outcome":"ok","detail":"native pat route: sonnet-run.sh OAuth refresh failed"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798381025,"phase":"review","prd":"00282-bim-create-error-output-markup-v1.md"}
