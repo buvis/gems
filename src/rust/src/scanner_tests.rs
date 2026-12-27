@@ -1,5 +1,5 @@
 use crate::scanner::{load_all, refresh_cache};
-use crate::types::YamlValue;
+use crate::types::{YamlValue, TEST_LOCK};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime};
@@ -88,6 +88,7 @@ fn mtime(path: &Path) -> SystemTime {
 
 #[test]
 fn refresh_counts_an_unparseable_note_once() {
+    let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     for (good, bad, first, second) in [
         (1, 1, "1 new, 1 errors", "1 errors"),
         (2, 3, "2 new, 3 errors", "3 errors"),
@@ -118,6 +119,7 @@ fn refresh_counts_an_unparseable_note_once() {
 
 #[test]
 fn refresh_leaves_the_cache_file_alone_when_only_a_note_fails() {
+    let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     for (bad, past_secs) in [(1, 1_000_000_000), (2, 1_200_000_000)] {
         let dir = temp_vault();
         let cache = dir.join("cache.bin");
@@ -145,6 +147,7 @@ fn refresh_leaves_the_cache_file_alone_when_only_a_note_fails() {
 
 #[test]
 fn refresh_counts_a_cached_note_that_becomes_unparseable_as_an_error_only() {
+    let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     for (broken, expected) in [(1, "1 errors"), (2, "2 errors")] {
         let dir = temp_vault();
         for n in 0..3 {
@@ -166,6 +169,7 @@ fn refresh_counts_a_cached_note_that_becomes_unparseable_as_an_error_only() {
 
 #[test]
 fn refresh_reports_a_deletion_once_with_or_without_a_failing_note() {
+    let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     for (deleted, bad, first, second) in [
         (1, 0, "1 deleted", ""),
         (1, 1, "1 deleted, 1 errors", "1 errors"),
@@ -195,6 +199,7 @@ fn refresh_reports_a_deletion_once_with_or_without_a_failing_note() {
 
 #[test]
 fn refresh_reports_a_modified_note_once_with_or_without_a_failing_note() {
+    let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     for (modified, bad, first, second) in [
         (1, 0, "1 modified", ""),
         (2, 1, "2 modified, 1 errors", "1 errors"),

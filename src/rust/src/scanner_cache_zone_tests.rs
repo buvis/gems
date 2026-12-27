@@ -227,6 +227,7 @@ fn cache_with_old_version_is_discarded() {
 #[test]
 fn refresh_saves_parsed_titles_for_readers_in_the_naive_zone() {
     use crate::scanner_tests::{refresh, rewrite_note, temp_vault};
+    let _g = crate::types::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let dir = temp_vault();
     rewrite_note(&dir, "a.md", "Alpha", 1_000_000_000);
     let titles = [("Beta", 1_000_000_000), ("Gamma", 1_200_000_000)].map(|(title, secs)| {
