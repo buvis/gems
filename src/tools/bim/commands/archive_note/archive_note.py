@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import errno
 import os
 import sys
-from contextlib import ExitStack
+from contextlib import ExitStack, suppress
 from hashlib import file_digest
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
@@ -13,9 +14,18 @@ from buvis.pybase.zettel.application.use_cases.delete_zettel_use_case import Del
 from buvis.pybase.zettel.application.use_cases.update_zettel_use_case import UpdateZettelUseCase
 
 from bim.commands.archive_note._exclusive_publish import publish_exclusive
+from bim.commands.archive_note._source_claim import (
+    new_sibling,
+    probe_source_folder,
+    rescue_late_edit,
+    restore_source,
+    unlink_claim,
+)
 from bim.params.archive_note import ArchiveNoteParams
 
 if TYPE_CHECKING:
+    from io import FileIO
+
     from buvis.pybase.zettel.domain.entities.zettel.zettel import Zettel
     from buvis.pybase.zettel.domain.interfaces.zettel_repository import ZettelRepository
 
@@ -57,7 +67,7 @@ class CommandArchiveNote:
                 warnings.append(f"{path.name}: {exc}")
                 continue
             try:
-                original = _FileSnapshot(path.stat(), _digest(path))
+                original = _FileSnapshot(path.lstat(), _digest(path))
                 zettel = self.repo.find_by_location(str(path))
             except (OSError, ValueError) as exc:
                 warnings.append(f"{path.name}: {exc}")
@@ -96,17 +106,69 @@ class CommandArchiveNote:
                 saved, warning = self._publish_copy(zettel, changes, staged, dest, held)
                 if saved is not None:
                     try:
-                        # Recheck before unlinking; a later writer still needs external coordination.
-                        if not os.path.samestat(source.stat(), original.identity) or _digest(source) != original.digest:
-                            raise OSError("source changed before removal")
-                        DeleteZettelUseCase(self.repo).execute(zettel)
+                        warning = self._remove_source(zettel, source, original, dest)
                     except OSError as exc:
                         warning = _rollback_copy(saved, dest, exc)
                     else:
-                        moved = True
+                        moved = warning is None
         except OSError as exc:
             warning = str(exc) if warning is None else f"{warning}. Staging cleanup failed: {exc}"
         return moved, warning
+
+    def _remove_source(self, zettel: Zettel, source: Path, original: _FileSnapshot, dest: Path) -> str | None:
+        """Remove source only while it is the file that was read.
+
+        Returns:
+            None if source is gone, or a warning if the copy at dest must be kept.
+
+        Raises:
+            OSError: If nothing was removed, so the copy at dest can be rolled back.
+        """
+        probe_source_folder(source)
+        claim = new_sibling(source)
+        handle: FileIO | None = None
+        claimed = held = False
+        try:
+            try:
+                try:
+                    if sys.platform != "win32":
+                        # Unbuffered, so a later read sees every write to the file.
+                        handle = source.open("rb", buffering=0)
+                    source.rename(claim)
+                except OSError as exc:
+                    raise OSError(f"cannot remove {source}: {exc}") from exc
+                claimed = True
+                # A directory holds the path, so a save by path fails and the delete call removes no new file.
+                try:
+                    source.mkdir()
+                except FileExistsError as exc:
+                    raise OSError(f"source changed before removal: {source}") from exc
+                held = True
+                self._delete_held_path(zettel, source)
+                if not _is_unchanged(claim, handle, original):
+                    raise OSError(f"source changed before removal: {source}")
+                if source.is_dir() and not source.is_symlink():
+                    source.rmdir()
+                unlink_claim(claim)
+            except BaseException as first:
+                present = restore_source(first, claim, source, held=held)
+                if claimed and not present and isinstance(first, OSError):
+                    return f"source vanished during removal: {source}; kept copy at {dest}"
+                raise
+            return None if handle is None else rescue_late_edit(handle, original.digest, source, dest)
+        finally:
+            if handle is not None:
+                with suppress(OSError):
+                    handle.close()
+
+    def _delete_held_path(self, zettel: Zettel, source: Path) -> None:
+        zettel.get_data().file_path = str(source)
+        try:
+            DeleteZettelUseCase(self.repo).execute(zettel)
+        except OSError as exc:
+            # The expected refusal to unlink a directory.
+            if exc.errno not in (errno.EISDIR, errno.EPERM, errno.EACCES):
+                raise
 
     def _publish_copy(
         self, zettel: Zettel, changes: dict[str, object], staged: Path, dest: Path, held: ExitStack
@@ -175,6 +237,15 @@ def _remove_published_copy(saved: _FileSnapshot, dest: Path) -> bool:
         raise OSError(f"{exc}. File retained at {recovered}") from exc
     recovery_dir.rmdir()
     return changed
+
+
+def _is_unchanged(claim: Path, handle: FileIO | None, original: _FileSnapshot) -> bool:
+    return (
+        os.path.samestat(claim.lstat(), original.identity)
+        # The rescue reads through the handle, so it must be bound to the claimed file.
+        and (handle is None or os.path.samestat(os.fstat(handle.fileno()), claim.stat()))
+        and _digest(claim) == original.digest
+    )
 
 
 def _digest(path: Path) -> bytes:
