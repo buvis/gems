@@ -132,7 +132,7 @@ def _apply_log_settings(ctx: click.Context, settings: BaseModel, *, level_is_exp
     from buvis.pybase.adapters import console
     from buvis.pybase.adapters.console.capturing_rich_handler import CapturingRichHandler
 
-    handler = CapturingRichHandler(console=console.err_console, show_time=False, show_path=False)
+    handler = CapturingRichHandler(console=console.err_console, show_time=False, show_path=False, soft_wrap=True)
     handler.setFormatter(logging.Formatter("%(name)s: %(message)s"))
     handler.addFilter(_not_already_bridged)
     root = logging.getLogger()
