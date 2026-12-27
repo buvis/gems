@@ -3184,3 +3184,17 @@
 {"kind":"handoff","site":"build","edge":"leave","at":1798379376,"phase":"done","prd":"00280-interactive-import-unreadable-note-exits-zero-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798379399,"phase":"done","prd":"00280-interactive-import-unreadable-note-exits-zero-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798379426,"phase":"build","prd":"00280-interactive-import-unreadable-note-exits-zero-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798379433,"phase":"build","prd":"00281-doc-rules-test-match-output-markup-v1.md"}
+{"id":"94936048","kind":"fast-track:tess","task":"00281-doc-rules-test-match-output-markup-v1-c1","queued_at":1798379481,"prompt_bytes":22193}
+{"id":"94936048","ended_at":1798379507,"elapsed_s":26,"outcome":"ok","detail":null}
+{"id":"9e498186","kind":"fast-track:ivan","task":"00281-doc-rules-test-match-output-markup-v1-c1","queued_at":1798379516,"prompt_bytes":29851}
+{"id":"9e498186","ended_at":1798379545,"elapsed_s":29,"outcome":"ok","detail":null}
+{"id":"4d69bb3f","kind":"fast-track:fanout","task":"00281-doc-rules-test-match-output-markup-v1-c1","queued_at":1798380086,"prompt_bytes":6424}
+{"id":"b921b13b","kind":"fast-track:blake","task":"00281-doc-rules-test-match-output-markup-v1-c1","queued_at":1798380087,"prompt_bytes":7008}
+{"id":"a4e29b55","kind":"fast-track:eve","task":"00281-doc-rules-test-match-output-markup-v1-c1","queued_at":1798380088,"prompt_bytes":5972}
+{"id":"efafe669","kind":"fast-track:bob","task":"00281-doc-rules-test-match-output-markup-v1-c1","queued_at":1798380089,"prompt_bytes":14250}
+{"id":"4d69bb3f","ended_at":1798380134,"elapsed_s":48,"outcome":"ok","detail":null}
+{"id":"efafe669","ended_at":1798380141,"elapsed_s":52,"outcome":"ok","detail":null}
+{"id":"b921b13b","ended_at":1798380151,"elapsed_s":64,"outcome":"ok","detail":null}
+{"id":"a4e29b55","ended_at":1798380435,"elapsed_s":347,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798380469,"phase":"done","prd":"00281-doc-rules-test-match-output-markup-v1.md"}
