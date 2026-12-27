@@ -82,3 +82,11 @@ Fail-first: run the first test against the current code and paste the failing ou
 ## Open questions
 
 - None. YAML keeps field names (decided in this PRD). Accepting alias keys in YAML is a separate change and is out of scope.
+
+## Blocked 2026-12-27: the premise is false
+
+Probed with pydantic-settings 2.16.4. `env_prefix` does not apply to an alias (default `env_prefix_target="variable"`). For field `adapters` with alias `conns`, it reads `CONNS__JIRA__SERVER`. It does not read `BUVIS_FOO_CONNS__JIRA__SERVER`. The Problem section and the tests above are wrong for such a class. Implementing rules 1-2 as written would drop YAML values when `BUVIS_FOO_CONNS...` is set.
+
+No shipped settings class declares an alias (every aliased field is on a plain `BaseModel`), so no user is affected today.
+
+To rescope, pick one: (a) `_env_name` returns the full variable name pydantic-settings reads, honouring `env_prefix_target`; (b) drop this PRD.

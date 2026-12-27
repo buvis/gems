@@ -2959,3 +2959,7 @@
 {"kind":"handoff","site":"build","edge":"leave","at":1798360415,"phase":"done","prd":"00236-full-suite-order-dependent-failures-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798364323,"phase":"done","prd":"00236-full-suite-order-dependent-failures-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798364349,"phase":"build","prd":"00236-full-suite-order-dependent-failures-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798364355,"phase":"build","prd":"00251-env-alias-nested-overlay-v1.md"}
+{"id":"35c76693","kind":"fast-track:tess","task":"00251-env-alias-nested-overlay-v1-c1","queued_at":1798364411,"prompt_bytes":54637}
+{"id":"35c76693","ended_at":1798364519,"elapsed_s":108,"outcome":"ok","detail":"blocked: card premise false"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798364540,"phase":"build","prd":"00251-env-alias-nested-overlay-v1.md"}
