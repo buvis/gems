@@ -57,7 +57,7 @@ def resolve_output_path(
 
 
 def interactive_import(path_note: Path, path_zettelkasten: Path, global_settings: GlobalSettings) -> bool:
-    """Import one note after confirmation; return False if the path is not a file or the note has no ID."""
+    """Import one note after confirmation; return False after reporting a failure."""
     source = _read_import_source(path_note)
     if isinstance(source, bool):
         return source
@@ -74,7 +74,7 @@ def interactive_import(path_note: Path, path_zettelkasten: Path, global_settings
         formatted_content = PrintZettelUseCase(get_formatter()).execute(note.get_data())
     except ValueError as exc:
         console.failure(escape(str(exc)))
-        return True
+        return False
     _, _, markdown_content = formatted_content.partition("\n---\n")
 
     if not _confirm_import(original_content, formatted_content):
@@ -88,7 +88,7 @@ def interactive_import(path_note: Path, path_zettelkasten: Path, global_settings
     if not note.tags and global_settings.ollama_model:
         formatted = _suggest_tags(note, markdown_content, global_settings.ollama_model, global_settings.ollama_url)
         if formatted is None:
-            return True
+            return False
         formatted_content = formatted
 
     atomic_write_text(path_output, formatted_content)
@@ -111,7 +111,7 @@ def _read_import_source(path_note: Path) -> tuple[str, Any] | bool:
         note = _load_note_for_import(path_note)
     except (OSError, ValueError) as exc:
         console.failure(escape(f"{path_note.name}: {exc}"))
-        return True
+        return False
     if note.id is None:
         console.failure(f"Note at {path_note} has no ID, skipping")
         return False
