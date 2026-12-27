@@ -7,6 +7,13 @@
       "issue": "console.confirm still passes ESC bytes from file names to the terminal, including the bim delete prompt (src/tools/bim/note_write_cli.py:547); ConsoleAdapter.status spinner text likewise. PRD 00164 excluded both on purpose.",
       "closes_when": "a PRD applies replace_control_chars to confirm and status prompt text",
       "prd": "00164-terminal-escape-bytes-reach-terminal-v1.md"
+    },
+    {
+      "type": "follow-up",
+      "severity": "medium",
+      "issue": "dot setup logs remote_url under --debug, so a URL with an embedded token prints on stderr; mask URL userinfo in ShellAdapter._log_command",
+      "file": "src/lib/buvis/pybase/adapters/shell/shell.py",
+      "prd": "00167-debug-flag-shows-no-tool-records-v1.md"
     }
   ]
 }
