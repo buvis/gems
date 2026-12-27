@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import itertools
 import json
 import os
+import shlex
 import subprocess
 from pathlib import Path
 
 import pytest
+import tomllib
 import yaml
 
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/test.yml"
@@ -172,6 +175,20 @@ class TestRustUnitTests:
             for step in job.get("steps", [])
         ]
         assert not any("cargo fmt" in run for run in runs), "scanner.rs, fixers.rs, migration have fmt drift"
+
+
+class TestDependencyAudit:
+    def test_lint_job_installs_every_dependency_group_before_the_audit(self):
+        pyproject = tomllib.loads((WORKFLOW.parents[2] / "pyproject.toml").read_text())
+        declared = set(pyproject["dependency-groups"])
+        steps = yaml.safe_load(WORKFLOW.read_text())["jobs"]["lint"]["steps"]
+        names = [step.get("name") for step in steps]
+        install = names.index("Install dependencies")
+        tokens = shlex.split(steps[install]["run"], comments=True)
+        installed = {value for flag, value in itertools.pairwise(tokens) if flag == "--group"}
+        assert declared, "pyproject.toml declares no dependency groups"
+        assert not declared - installed, f"never audited: {sorted(declared - installed)}"
+        assert install < names.index("Audit dependencies")
 
 
 class TestFrontendJob:
