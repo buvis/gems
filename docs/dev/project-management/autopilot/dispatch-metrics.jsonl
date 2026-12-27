@@ -3148,3 +3148,19 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1798377060,"phase":"done","prd":"00274-bim-scanner-cache-refresh-counts-unparseable-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798377081,"phase":"done","prd":"00274-bim-scanner-cache-refresh-counts-unparseable-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798377103,"phase":"build","prd":"00274-bim-scanner-cache-refresh-counts-unparseable-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798377108,"phase":"build","prd":"00279-ci-audit-covers-docs-group-v1.md"}
+{"id":"f163ee65","kind":"fast-track:tess","task":"00279-ci-audit-covers-docs-group-v1-c1","queued_at":1798377153,"prompt_bytes":17136}
+{"id":"f163ee65","ended_at":1798377186,"elapsed_s":33,"outcome":"ok","detail":null}
+{"id":"28c40abb","kind":"fast-track:ivan","task":"00279-ci-audit-covers-docs-group-v1-c1","queued_at":1798377201,"prompt_bytes":22918}
+{"id":"28c40abb","ended_at":1798377235,"elapsed_s":34,"outcome":"ok","detail":null}
+{"id":"e1f2ed21","kind":"fast-track:fanout","task":"00279-ci-audit-covers-docs-group-v1-c1","queued_at":1798377306,"prompt_bytes":6015}
+{"id":"67ce5b21","kind":"fast-track:blake","task":"00279-ci-audit-covers-docs-group-v1-c1","queued_at":1798377307,"prompt_bytes":7300}
+{"id":"bd47ccb4","kind":"fast-track:eve","task":"00279-ci-audit-covers-docs-group-v1-c1","queued_at":1798377308,"prompt_bytes":5946}
+{"id":"32cf947d","kind":"fast-track:bob","task":"00279-ci-audit-covers-docs-group-v1-c1","queued_at":1798377309,"prompt_bytes":22810}
+{"id":"918197e8","kind":"fast-track:carl","task":"00279-ci-audit-covers-docs-group-v1-c1","queued_at":1798377310,"prompt_bytes":20617}
+{"id":"67ce5b21","ended_at":1798377432,"elapsed_s":125,"outcome":"ok","detail":null}
+{"id":"e1f2ed21","ended_at":1798377432,"elapsed_s":126,"outcome":"ok","detail":null}
+{"id":"32cf947d","ended_at":1798377433,"elapsed_s":124,"outcome":"ok","detail":null}
+{"id":"918197e8","ended_at":1798377450,"elapsed_s":140,"outcome":"error","detail":"exit 1: gemini-3.8-flash unavailable; retry gemini-4-carbon over Copilot monthly quota"}
+{"id":"bd47ccb4","ended_at":1798377712,"elapsed_s":404,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798378009,"phase":"done","prd":"00279-ci-audit-covers-docs-group-v1.md"}
