@@ -44,7 +44,7 @@ Generated: 2026-12-12 (catchup: feature/bim-source-links, autopilot batch 202612
 - [x] 00271-bim-import-force-keeps-skipped-input-v1 (1 cycle, full lane): `bim import` without `--force` now also reports an input skipped as unreadable instead of `already exists` (d37a95e5). Review converged; single-voice medium rows discarded.
 - [x] 00274-bim-scanner-cache-refresh-counts-unparseable-v1 (2 cycles, full lane): the cache refresh counts an unparseable note once, as an error, and no longer rewrites the cache each run; cache version 7. Gate at c9fa76b2: 12085 passed, 0 failed, 17 skipped.
 - [x] 00279-ci-audit-covers-docs-group-v1 (1 cycle, fast-track): the CI dependency audit now covers the docs group; docutils upgraded (187323bc). Gate at 187323bc: 12086 passed, 0 failed, 17 skipped.
-- [ ] 00280-interactive-import-unreadable-note-exits-zero-v1
+- [x] 00280-interactive-import-unreadable-note-exits-zero-v1 (1 cycle, fast-track): an interactive import that cannot read or format a note exits 1 (83c2e6e4, 2ec9a8a5). Gate at 2ec9a8a5: 12086 passed, 0 failed, 17 skipped.
 - [ ] 00281-doc-rules-test-match-output-markup-v1
 - [ ] 00282-bim-create-error-output-markup-v1
 - [ ] 00252-00255 (wait on `eligibility:`)

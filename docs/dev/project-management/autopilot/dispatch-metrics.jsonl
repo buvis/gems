@@ -3182,3 +3182,5 @@
 {"id":"aa3366c5","ended_at":1798378758,"elapsed_s":55,"outcome":"ok","detail":null}
 {"id":"6f1536c1","ended_at":1798379337,"elapsed_s":800,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1798379376,"phase":"done","prd":"00280-interactive-import-unreadable-note-exits-zero-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798379399,"phase":"done","prd":"00280-interactive-import-unreadable-note-exits-zero-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798379426,"phase":"build","prd":"00280-interactive-import-unreadable-note-exits-zero-v1.md"}
