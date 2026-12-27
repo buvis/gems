@@ -8,6 +8,7 @@ from pathlib import Path
 import click
 from buvis.pybase.adapters import console
 from buvis.pybase.configuration import get_settings
+from rich.markup import escape
 
 from bim.settings import BimSettings
 
@@ -71,7 +72,7 @@ def doc_rules_validate(ctx: click.Context) -> None:
         return
     result = CommandRulesValidate().run(issuers_file)
     if not result.success:
-        console.panic(result.error or "validate failed")
+        console.panic(escape(result.error or "validate failed"))
         return
     console.success(result.output or "OK")
 
@@ -107,7 +108,7 @@ def doc_rules_test(ctx: click.Context, rule_id: str, pdf_path: Path) -> None:
         # prints the failure body (clause-by-clause result, "Result: NO MATCH")
         # and exits 1 - same styling as console.failure plus the required
         # non-zero exit code.
-        console.panic(result.error or "rule test failed")
+        console.panic(escape(result.error or "rule test failed"))
         return
     console.info(result.output or "")
     console.success("MATCH")

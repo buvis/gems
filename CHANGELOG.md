@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **bim**: `bim doc rules validate` and `bim doc rules test` now print an error that contains square brackets in full. Before, the bracketed part of a YAML error for a malformed `issuers.yml` was dropped.
 - **bim**: interactive `bim import` (no `--tags`, `--force` or `--remove-original`) now exits 1 when the path does not exist or the note has no ID. Before, it printed the failure and exited 0. A cancelled import still exits 0.
 - **bim**: `bim sync -t jira` now prints one error line and exits 1 when Jira is unreachable, answers an HTTP error, or the Jira adapter config is incomplete, instead of a stack trace. The web UI's sync action returns a failed result instead of a 500. The message names the server and the cause and never the token.
 - **config**: a log record printed under `--debug` or `log_level` is no longer hard-wrapped at the terminal width, so a long path stays in one piece.
