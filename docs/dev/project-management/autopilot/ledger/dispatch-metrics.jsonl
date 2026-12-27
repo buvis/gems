@@ -2988,3 +2988,5 @@
 {"id":"128f84ea","kind":"fast-track:delta","task":"00268-bim-body-summary-file-errors-name-file-v1-c1","queued_at":1798365239,"prompt_bytes":4659}
 {"id":"128f84ea","ended_at":1798365633,"elapsed_s":394,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1798366359,"phase":"done","prd":"00268-bim-body-summary-file-errors-name-file-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798366382,"phase":"done","prd":"00268-bim-body-summary-file-errors-name-file-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798366427,"phase":"build","prd":"00268-bim-body-summary-file-errors-name-file-v1.md"}

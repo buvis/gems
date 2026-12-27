@@ -39,6 +39,7 @@ Generated: 2026-12-12 (catchup: feature/bim-source-links, autopilot batch 202612
 - [x] 00213-doc-rules-validate-mangled-error-v1 (1 cycle, fast-track): doc rules errors with square brackets print in full (dd531d4b). Eve and Carl did not report. Follow-up PRD 00281.
 - [x] 00216-square-brackets-crash-failure-message-v1 (1 cycle, fast-track): square brackets in result messages print as written (57376a92). Suite 11890 passed, 16 skipped. Eve and Gemini did not report.
 - [x] 00236-full-suite-order-dependent-failures-v1 (1 cycle, solo lane): diagnosis only, in `audit-results/00236-order-dependent-failures.md`.
+- [x] 00268-bim-body-summary-file-errors-name-file-v1 (1 cycle, fast-track): `bim create` body and summary file read errors name the file (f3082c18, ea59bda7). Follow-up PRD 00282 (brackets in the name).
 - [ ] The rest of backlog/.
 
 ### feature/bim-source-links, batch 202612202151

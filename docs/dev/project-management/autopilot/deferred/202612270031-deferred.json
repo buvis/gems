@@ -25,7 +25,7 @@
     {
       "type": "follow-up",
       "severity": "LOW",
-      "detail": "bim create plain-mode errors read brackets in a file name as Rich markup (name shown wrong; a[/x] raises MarkupError). Fix: escape() in _create_note_scripted.fail (src/tools/bim/note_write_cli.py:332) and at line 193, plus a test with notes [final].md.",
+      "issue": "bim create plain-mode errors read brackets in a file name as Rich markup (name shown wrong; a[/x] raises MarkupError). Fix: escape() in _create_note_scripted.fail (src/tools/bim/note_write_cli.py:332) and at line 193, plus a test with notes [final].md.",
       "prd": "00268-bim-body-summary-file-errors-name-file-v1.md"
     }
   ]
