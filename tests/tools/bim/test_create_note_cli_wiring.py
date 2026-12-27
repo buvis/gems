@@ -268,3 +268,39 @@ class TestCreateJsonStdoutContract:
         assert proc.returncode == 1, proc.stdout + proc.stderr
         assert proc.stdout == b""
         assert b"YAML syntax error" in proc.stderr
+
+
+class TestCreatePlainErrorsPrintBracketsLiterally:
+    def test_missing_body_file_error_names_the_bracketed_file_in_full(
+        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.chdir(tmp_path)
+        args = ["-t", "note", "--title", "T", "--body-file", "notes [final].md"]
+        with patch("bim.note_write_cli.get_settings", autospec=True) as settings:
+            settings.return_value = MagicMock(
+                path_zettelkasten=str(tmp_path),
+                path_projects=str(tmp_path),
+                path_daily=str(tmp_path),
+                path_articles=str(tmp_path),
+            )
+            result = runner.invoke(create_note, args, catch_exceptions=False)
+
+        assert result.exit_code == 1
+        assert "notes [final].md" in " ".join(result.output.split())
+
+    def test_missing_section_file_error_names_the_bracketed_file_in_full(
+        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.chdir(tmp_path)
+        args = ["-t", "project", "--title", "P", "--section", "Plan=notes [final].md"]
+        with patch("bim.note_write_cli.get_settings", autospec=True) as settings:
+            settings.return_value = MagicMock(
+                path_zettelkasten=str(tmp_path),
+                path_projects=str(tmp_path),
+                path_daily=str(tmp_path),
+                path_articles=str(tmp_path),
+            )
+            result = runner.invoke(create_note, args, catch_exceptions=False)
+
+        assert result.exit_code == 1
+        assert "notes [final].md" in " ".join(result.output.split())
