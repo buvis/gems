@@ -54,34 +54,29 @@ def resolve_output_path(
     return path_output
 
 
-def interactive_import(path_note: Path, path_zettelkasten: Path, global_settings: GlobalSettings) -> None:
-    if not path_note.is_file():
-        console.failure(f"{path_note} doesn't exist")
-        return
+def interactive_import(path_note: Path, path_zettelkasten: Path, global_settings: GlobalSettings) -> bool:
+    """Import one note after confirmation; return False if a failure was reported."""
+    source = _read_import_source(path_note)
+    if source is None:
+        return False
+    original_content, note = source
 
     from buvis.pybase.zettel.application.use_cases.print_zettel_use_case import PrintZettelUseCase
 
     from bim.dependencies import get_formatter
 
-    try:
-        original_content = path_note.read_text(encoding="utf-8")
-        note = _load_note_for_import(path_note)
-    except (OSError, ValueError) as exc:
-        console.failure(escape(f"{path_note.name}: {exc}"))
-        return
-
     path_output = _resolve_import_destination(path_note, path_zettelkasten, note)
     if path_output is None:
-        return
+        return True
     try:
         formatted_content = PrintZettelUseCase(get_formatter()).execute(note.get_data())
     except ValueError as exc:
         console.failure(escape(str(exc)))
-        return
+        return False
     _, _, markdown_content = formatted_content.partition("\n---\n")
 
     if not _confirm_import(original_content, formatted_content):
-        return
+        return True
 
     requested_output = path_output
     path_output = resolve_output_path(note, path_output, path_note, path_zettelkasten)
@@ -91,7 +86,7 @@ def interactive_import(path_note: Path, path_zettelkasten: Path, global_settings
     if not note.tags and global_settings.ollama_model:
         formatted = _suggest_tags(note, markdown_content, global_settings.ollama_model, global_settings.ollama_url)
         if formatted is None:
-            return
+            return False
         formatted_content = formatted
 
     atomic_write_text(path_output, formatted_content)
@@ -101,12 +96,27 @@ def interactive_import(path_note: Path, path_zettelkasten: Path, global_settings
     if remove_file:
         path_note.unlink()
         console.success(f"{path_note} was removed")
+    return True
 
 
-def _resolve_import_destination(path_note: Path, path_zettelkasten: Path, note: Any) -> Path | None:
+def _read_import_source(path_note: Path) -> tuple[str, Any] | None:
+    """Return the file text and loaded note, or None after reporting a failure."""
+    if not path_note.is_file():
+        console.failure(f"{path_note} doesn't exist")
+        return None
+    try:
+        original_content = path_note.read_text(encoding="utf-8")
+        note = _load_note_for_import(path_note)
+    except (OSError, ValueError) as exc:
+        console.failure(escape(f"{path_note.name}: {exc}"))
+        return None
     if note.id is None:
         console.failure(f"Note at {path_note} has no ID, skipping")
         return None
+    return original_content, note
+
+
+def _resolve_import_destination(path_note: Path, path_zettelkasten: Path, note: Any) -> Path | None:
     path_output = path_zettelkasten / f"{note.id}.md"
     try:
         same_path = path_note.resolve() == path_output.resolve()

@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **bim**: interactive `bim import` (no `--tags`, `--force` or `--remove-original`) now exits 1 when the import fails, for example when the path does not exist, the note has no ID or the note cannot be read. Before, it printed the failure and exited 0. A cancelled import still exits 0.
 - **bim**: `bim sync -t jira` now prints one error line and exits 1 when Jira is unreachable, answers an HTTP error, or the Jira adapter config is incomplete, instead of a stack trace. The web UI's sync action returns a failed result instead of a 500. The message names the server and the cause and never the token.
 - **config**: a log record printed under `--debug` or `log_level` is no longer hard-wrapped at the terminal width, so a long path stays in one piece.
 - **console**: status messages (success, warning, failure, info) and config warnings no longer pass terminal control characters from file names, query keys or config keys to the terminal; each such character is shown as `?`, and tab and newline are kept.

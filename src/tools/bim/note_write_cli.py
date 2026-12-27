@@ -59,7 +59,8 @@ def import_note(
         bim_settings = get_settings(ctx, BimSettings)
         from bim.shared.import_helpers import interactive_import
 
-        interactive_import(Path(paths[0]), path_zettelkasten, bim_settings)
+        if not interactive_import(Path(paths[0]), path_zettelkasten, bim_settings):
+            ctx.exit(1)
         return
 
     from bim.commands.import_note.import_note import CommandImportNote
