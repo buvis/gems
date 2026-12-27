@@ -1,0 +1,111 @@
+{
+  "phase": "done",
+  "next_phase": "",
+  "schema_version": 1,
+  "batch": {
+    "id": "202612250142",
+    "mode": "autopilot",
+    "completed_prds": [
+      {
+        "filename": "00278-alias-expansion-docs-and-root-quoting-tests-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 2,
+        "escalated_decisions": 0,
+        "tasks_completed": 4,
+        "tasks_total": 4,
+        "lane": "fast-track",
+        "lane_reason": "uncardable",
+        "lane_effective": "full",
+        "lane_escalated": null
+      }
+    ],
+    "plugin_versions": {
+      "aegis@buvis-plugins": "0.5.0",
+      "warden@buvis-plugins": "0.14.2"
+    },
+    "parks_consecutive": 0,
+    "catchup_completed_at": "2026-12-25T00:45:00Z",
+    "catchup_head_sha": "07df4729e44c487dd1de16490ab0daa8e09eb5aa"
+  },
+  "prd": "00278-alias-expansion-docs-and-root-quoting-tests-v1.md",
+  "catchup_mode": "run",
+  "doubt_reviewer": "codex",
+  "consensus_engine": "legacy",
+  "session_model": "sonnet",
+  "rework_cap": 2,
+  "lane": "fast-track",
+  "lane_reason": "uncardable",
+  "lane_effective": "full",
+  "tasks_total": 0,
+  "tasks_completed": 0,
+  "phases_completed": [
+    "review"
+  ],
+  "cycle": 1,
+  "replan_count": 0,
+  "prd_budget_since": "2026-12-25T00:42:59Z",
+  "design_mode": "skipped",
+  "work_start_sha": "07df4729e44c487dd1de16490ab0daa8e09eb5aa",
+  "repo_root": "/Users/bob/git/src/worktrees/gems/bugfix-dot-root-shell-quoting",
+  "tasks": [],
+  "catchup_probe": {
+    "batch_id": "202612250142",
+    "gh": "ok",
+    "engram": "ok",
+    "checked_at": "2026-12-25T00:43:40Z"
+  },
+  "contract_card": "step: review converged (cycle 1, tail sweep done, suite 10586 passed 17 skipped at c53a65f0) | invariants: DO NOT PUSH while PR 366 is open (also in the done gate); report id = batch.id | next: done gate (references/phase-done.md) for PRD 00278",
+  "review_lenses": {
+    "consensus": "done",
+    "blind": "done",
+    "doubt": "done",
+    "ui": "skipped",
+    "fable": "lost"
+  },
+  "doubts_rubric_verdicts": [
+    {
+      "rule_id": "D1",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D2",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D3",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D4",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D5",
+      "verdict": "pass"
+    }
+  ],
+  "applied_review_batches": [
+    "/Users/bob/git/src/worktrees/gems/bugfix-dot-root-shell-quoting/docs/dev/project-management/reviews/00278-alias-expansion-docs-and-root-quoting-tests-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/bugfix-dot-root-shell-quoting/docs/dev/project-management/reviews/00278-alias-expansion-docs-and-root-quoting-tests-v1-review-1.md::tail-sweep"
+  ],
+  "rework_task_ids": [
+    "3",
+    "4"
+  ],
+  "autonomous_decisions": [
+    {
+      "cycle": 1,
+      "issue": "`test_expand_env_var_nonexistent` hedges with `or`, so either outcome satisfies it (pre-existing, not changed by this diff); assert `result == \"echo $NONEXISTENT_VAR\"`",
+      "severity": "medium",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "cycle": 1,
+      "issue": "The new `expand_env` text says the shell \"still expands unquoted variables\", but the shell also expands variables inside double quotes; \"unquoted and double-quoted variables\" would be complete (the current text is the PRD's own wording)",
+      "severity": "low",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    }
+  ]
+}

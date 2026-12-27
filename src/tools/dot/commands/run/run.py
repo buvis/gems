@@ -24,6 +24,7 @@ class CommandRun:
         self.shell.alias(
             "cfg",
             f"git --git-dir={shlex.quote(root + '/.buvis/')} --work-tree={shlex.quote(root)}",
+            expand_env=False,
         )
 
     def execute(self: CommandRun) -> CommandResult:

@@ -27,6 +27,15 @@ Generated: 2026-12-12 (catchup: feature/bim-source-links, autopilot batch 202612
 
 ## Active Work
 
+### bugfix/dot-root-shell-quoting, batch 202612250142
+- [x] 00278-alias-expansion-docs-and-root-quoting-tests-v1.md (done 2026-12-25, 1 cycle, full lane: the fast-track card dropped the PRD requirements). Docstrings and tests only; suite 10586 passed, 17 skipped. Batch ended on this PRD. Do not push while PR 366 is open.
+
+### bugfix/dot-root-shell-quoting, batch 202612222228
+- [x] 00276-shell-adapter-expands-env-inside-alias-quotes-v1.md (done 2026-12-23, 1 cycle, fast-track lane): the shell adapter no longer expands a `$` inside the dot git alias (e5fc4bf3, tests d5b3d5b5); suite 10581 passed, 16 skipped.
+- [x] 00277-dot-git-service-unquoted-branch-and-temp-path-v1.md (done 2026-12-24, 1 cycle, fast-track lane): dot git service quotes the branch range and temp path (a8229c15); suite 10585 passed, 16 skipped. Carl (gemini) lane missing: copilot has no pinned model. Batch ended on this PRD so the loop does not drain unrelated backlog onto this branch.
+- [x] 00278-alias-expansion-docs-and-root-quoting-tests-v1.md (done 2026-12-25 in batch 202612250142)
+- Ship 00276-00278 in a later PR, after PR 366 merges. Do not push before that. Run each by explicit filename.
+
 ### bugfix/dot-root-shell-quoting, batch 202612201530
 - [x] 00275-dot-run-root-unquoted-v1.md (done 2026-12-22, 1 cycle, fast-track lane): quotes the dotfiles root in the `dot run` alias so a path with spaces or shell metacharacters passes through unexpanded; follow-up 00276 covers the shell adapter's `CommandRun` path (now in backlog, see 00276).
 
@@ -182,6 +191,8 @@ Observations: batch 202611131903 drained (4 PRDs done: 00136, 00138, 00139, 0014
 Observations: Batch drained; all four tasks completed, including the cycle-2 Tail sweep. Both provider rosters and the original and companion implementation audits passed the host evidence gate. Final isolated suite: 6654 passed, 16 skipped, 1 xfailed; backup ruff and mypy passed. Earlier host-dependent test isolation failures remain in the deferred ledger. Evidence: `autopilot/reports/202611040755-report.md` and `autopilot/reports/00117-tail-sweep-work.md`.
 
 ## Related context
+
+2026-12-25: PRD 00278. Engram query skipped (the PRD names its own source review, `reviews/00276-shell-adapter-expands-env-inside-alias-quotes-v1-review-1.md`); no hits, no staleness stamp. GitHub: 3 open issues (#349, #347, #308); PR #374 open, none touches this work.
 
 2026-12-12: topic `bim source links / bim create: fill named sections and report the resources folder`. Repo and portfolio queries returned the PRD itself, indexed from the master checkout (`prds/backlog/00257-…:8-11`, `:124-181`, `:68-69`, `:48-49`, 0.0156-0.0164), plus:
 - `prds/done/00120-bim-create-vault-links-v1.md:81-105` — 0.0154, the PRD that added contact links and the daily log to `bim create`; `_link_contacts` and `vault_links.link_contacts` come from it.

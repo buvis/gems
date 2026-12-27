@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, call
 
@@ -596,6 +597,27 @@ class TestDotGitServiceBranchInfo:
 
         assert result.secret_count == 0
 
+    @pytest.mark.parametrize(
+        ("branch", "expected"),
+        [
+            ("master", "cfg rev-list --count --left-right origin/master...HEAD"),
+            ("a;b", "cfg rev-list --count --left-right 'origin/a;b...HEAD'"),
+        ],
+    )
+    def test_branch_fallback_quotes_the_branch_name(
+        self, git_service: DotGitService, shell: MagicMock, branch: str, expected: str
+    ) -> None:
+        shell.is_command_available.return_value = False
+        shell.exe.side_effect = [
+            ("", f"{branch}\n"),  # rev-parse ok
+            ("fatal: no upstream", ""),  # rev-list @{u} fails
+            ("", "0\t0\n"),  # fallback ok
+        ]
+
+        git_service.branch_info()
+
+        assert shell.exe.call_args_list[2][0][0] == expected
+
     def test_returns_branch_info_dataclass(self, git_service: DotGitService, shell: MagicMock) -> None:
         shell.is_command_available.return_value = False
         shell.exe.side_effect = [
@@ -1020,6 +1042,21 @@ class TestDotGitServiceApplyPatch:
         assert result.success is True
         cmd = shell.exe.call_args[0][0]
         assert "cfg apply --cached" in cmd
+
+    def test_patch_apply_quotes_the_temp_path(
+        self, git_service: DotGitService, shell: MagicMock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        spaced = tmp_path / "temp dir"
+        spaced.mkdir()
+        real_mkstemp = tempfile.mkstemp
+        monkeypatch.setattr(tempfile, "mkstemp", lambda **kwargs: real_mkstemp(dir=spaced, **kwargs))
+        shell.exe.return_value = ("", "")
+
+        git_service.apply_patch("diff content")
+
+        cmd = shell.exe.call_args[0][0]
+        assert cmd.startswith(f"cfg apply --cached '{spaced}{os.sep}")
+        assert cmd.endswith(".patch'")
 
     def test_failure(self, git_service: DotGitService, shell: MagicMock) -> None:
         shell.exe.return_value = ("error: patch does not apply", "")

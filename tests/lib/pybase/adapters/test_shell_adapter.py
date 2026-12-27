@@ -106,11 +106,11 @@ class TestShellAdapterExpandEnvironmentVariables:
         result = shell_adapter._expand_environment_variables("cd ${HOME}/documents")
         assert result == "cd /home/user/documents"
 
+    @patch.dict(os.environ, {}, clear=True)
     def test_expand_env_var_nonexistent(self, shell_adapter: ShellAdapter) -> None:
-        """Test expanding non-existent environment variables."""
+        """An unset variable stays in the command as written."""
         result = shell_adapter._expand_environment_variables("echo $NONEXISTENT_VAR")
-        # Should leave the variable unexpanded or empty based on os.path.expandvars behavior
-        assert "$NONEXISTENT_VAR" in result or result == "echo "
+        assert result == "echo $NONEXISTENT_VAR"
 
     def test_expand_env_var_no_variables(self, shell_adapter: ShellAdapter) -> None:
         """Test command with no environment variables."""
@@ -273,9 +273,8 @@ class TestShellAdapterExe:
     ) -> None:
         """Env vars in the ALIAS BODY still expand; caller text after it does not.
 
-        This is the one legitimate use of expansion (e.g. dot's ``cfg`` alias whose
-        body carries ``${DOTFILES_ROOT}``). The alias body expands; a ``$OTHER`` in
-        the caller-supplied remainder is left literal.
+        This is the one legitimate use of expansion. The alias body expands; a
+        ``$OTHER`` in the caller-supplied remainder is left literal.
         """
         mock_result = Mock()
         mock_result.stdout = ""
@@ -585,3 +584,39 @@ class TestShellAdapterQuotingHolds:
             err, out = shell_adapter_no_logging.exe("cfg", None)
         assert err == ""
         assert out == "/tmp/dotfiles"
+
+    def test_alias_without_expansion_keeps_dollar_names_literal(
+        self,
+        shell_adapter_no_logging: ShellAdapter,
+        tmp_path: Path,
+    ) -> None:
+        """``expand_env=False`` makes the body final text, for that alias only."""
+        adapter = shell_adapter_no_logging
+        out_file = tmp_path / "interact.txt"
+        body = "printf '%s|' '$TEST_INJECT' '${TEST_INJECT}'"
+        adapter.alias("final", body, expand_env=False)
+        adapter.alias("open", body)
+
+        with patch.dict(os.environ, {"TEST_INJECT": "PWNED"}):
+            final = adapter.exe("final '$TEST_INJECT'", None)
+            expanded = adapter.exe("open", None)
+            adapter.interact(f"final > {shlex.quote(str(out_file))}", None)
+
+        assert final == ("", "$TEST_INJECT|${TEST_INJECT}|$TEST_INJECT|")
+        assert expanded == ("", "PWNED|PWNED|")
+        assert out_file.read_text() == "$TEST_INJECT|${TEST_INJECT}|"
+
+    def test_alias_registered_again_without_the_flag_expands_again(
+        self,
+        shell_adapter_no_logging: ShellAdapter,
+    ) -> None:
+        """Registering an alias again drops its earlier ``expand_env=False``."""
+        adapter = shell_adapter_no_logging
+        body = "printf '%s|' '$TEST_INJECT' '${TEST_INJECT}'"
+        adapter.alias("final", body, expand_env=False)
+        adapter.alias("final", body)
+
+        with patch.dict(os.environ, {"TEST_INJECT": "PWNED"}):
+            redefined = adapter.exe("final", None)
+
+        assert redefined == ("", "PWNED|PWNED|")
