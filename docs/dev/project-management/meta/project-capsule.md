@@ -32,7 +32,8 @@ Generated: 2026-12-12 (catchup: feature/bim-source-links, autopilot batch 202612
 - [x] 00164-terminal-escape-bytes-reach-terminal-v1 (1 cycle, fast-track): console status messages replace terminal control characters (cd863e2e). Eve and Carl did not report (quota). `console.confirm` and the status spinner still pass them; deferred in `autopilot/deferred/202612270031-deferred.json`, needs a backlog PRD after the loop ends.
 - [x] 00167-debug-flag-shows-no-tool-records-v1 (1 cycle, fast-track): `--debug` logs config files read and shell commands (c7a20511). Eve and Gemini did not run. A URL with a token can print under `--debug`; deferred in the same JSON.
 - [x] 00168-log-record-path-hard-wrapped-v1 (1 cycle, fast-track): `--debug` log records stay on one line (20875aa5). Suite 11855 passed, 16 skipped. Eve and Gemini did not report. The [review](../reviews/00168-log-record-path-hard-wrapped-v1-review-1.md) lists 8 medium/low test and comment findings, none fixed.
-- [ ] The rest of backlog/, next 00208-changelog-omits-nohup-sighup-change-v1.
+- [x] 00208-changelog-omits-nohup-sighup-change-v1 (1 cycle, solo lane): the `bim serve` SIGHUP changelog entry now says a server under `nohup` keeps running (e5e8852c).
+- [ ] The rest of backlog/, next 00209-bim-docs-stale-exit-rule-v1.
 
 ### feature/bim-source-links, batch 202612202151
 

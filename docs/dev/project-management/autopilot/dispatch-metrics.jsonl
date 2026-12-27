@@ -2867,3 +2867,5 @@
 {"kind":"handoff","site":"done","edge":"leave","at":1798335576,"phase":"build","prd":"00168-log-record-path-hard-wrapped-v1.md"}
 {"kind":"handoff","site":"build","edge":"resume","at":1798335589,"phase":"build","prd":"00208-changelog-omits-nohup-sighup-change-v1.md"}
 {"kind":"handoff","site":"build","edge":"leave","at":1798336920,"phase":"done","prd":"00208-changelog-omits-nohup-sighup-change-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798336946,"phase":"done","prd":"00208-changelog-omits-nohup-sighup-change-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798336976,"phase":"build","prd":"00208-changelog-omits-nohup-sighup-change-v1.md"}
