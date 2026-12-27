@@ -9,7 +9,7 @@ Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/mer
 1. Drain the gems backlog with autoclaude DONE 2026-12-27.
    Result: 19 PRDs done, 00251 and 00269 stalled. The QA run ended with 45 findings: 2 critical, 9 high, 20 medium, 14 low. Its leftover test processes are stopped.
    Do not run 00252 to 00255 here: they are done on `feature/merge-klyreon-to-bim`.
->>> 2. Undo the code of PRDs 00269 and 00271
+2. Undo the code of PRDs 00269 and 00271 DONE 2026-12-27.
    Why 00271: PR 378 fixed its main problem on `master`, `master` dropped the PRD (af8bebd7), and PRD 00285 on `master` changes the same import function. The code here is a second solution of the same problem.
    Do 00271: `git revert` these commits, newest first: d37a95e5 4e9e85d3 7525f4d6. Expect a conflict in `CHANGELOG.md` only. Delete `prds/done/00271-*`. If the undo loses a case that 00285 does not name, add that case to the details of step 6.
    Check 00271: `git log --oneline -3 -- src/tools/bim/commands/import_note/import_note.py` shows the revert, and no `CHANGELOG.md` line describes 00271.
@@ -19,7 +19,9 @@ Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/mer
    A simulated undo of 00269 applied cleanly to the code. Only metrics files and `meta/assumptions.md` conflicted: keep their current lines.
    Check: `src/tools/bim/commands/archive_note/_source_claim.py` is gone, the note guard of 8fe66bc8 is still in `archive_note.py`, and `uv run pytest -m bim` passes.
    Decided: undo, not a third fix. Why: the design is not solved, and the old behavior fails only when a note changes during its archive or the disk has no hard links. Undo: revert the reverts.
-3. Run the missing Fable reviews of seven PRDs
+   Result 2026-12-27: both PRDs are undone (1e8408ce to 9e880eb5). `pytest -m bim`: 3098 passed, 0 failed.
+   Correction: the old code has a third failure. When the source unlink takes effect and then raises, `_rollback_copy` deletes the only copy. The undo does not cause it: `master` has it since PR 374. Step 4 handles it.
+>>> 3. Run the missing Fable reviews of seven PRDs
    Why: the Fable limit was used up in the night, so the doubt lens of Eve did not run on 00163, 00164, 00167, 00168, 00212, 00213 and 00216 (`reviews/<PRD>-review-1.md`). The user's rules require each lens.
    Do: dispatch `autopilot:eve` once per PRD on its commits. Fix what survives verification, with a test.
    Check: each of the seven review files has a result from Eve.
@@ -30,6 +32,7 @@ Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/mer
    Finding 1: a filtered `bim query`, `archive -q` or `delete -q` on one folder can act on notes of another folder (`load_cached` in `src/rust/src/scanner.rs`).
    Finding 2: a save drops the text above the first heading, and replaces a first heading that is not an H1. The branch of PRD 00263 (`fast-track/00263-*`) changes the same parser: build finding 2 after that branch is merged.
    Finding 3: the batch import is quadratic. `master` has it for `--force`, and this branch makes `--tags` about three times slower. Measure again after step 2, because the undo of 00271 changes this function. Fix here what this branch still adds.
+   Finding of step 2 (critical, note loss, on `master` since PR 374, not in 0.21.0): `bim archive` deletes the only copy when the source unlink takes effect and then raises `EIO`. Reproduced with an injected error, for archive and undo. Write one PRD with high priority, outside this lane, for the next release: `_rollback_copy` in `archive_note.py` rolls back only when `lstat` confirms the source, else it keeps the archived copy and names both paths. PRD 00269 holds the same rule as constraint 2, but it is on hold.
    Use PRD numbers from 00294: the uncommitted intake in the worktree `intake-00286` holds 00286 to 00293.
    Decided: do not run the restore commands of the QA report. Why: they move `master` and the dot branches back, and other sessions made those commits. Undo: the commands stay in the report.
    Deferred 00167: `dot setup` prints a remote URL with its token on stderr under `--debug`. This branch made the debug records visible, so fix it before the merge: mask the user part of the URL in `ShellAdapter._log_command`, with a test.
@@ -43,6 +46,7 @@ Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/mer
 6. Merge `origin/master` into this branch
    Do: run `git fetch origin` first. Expect conflicts in the metrics and ledger `.jsonl` files (keep both sides) and in `meta/project-capsule.md`.
    When PR 382 is merged by then, expect one more in `tests/lib/pybase/adapters/test_shell_adapter.py`: keep the tests of both sides.
+   Lost with the undo of 00271, and not named in 00285: without `--force`, a note whose destination is an unreadable input of the same run gets the warning `<path> already exists`, not `was skipped as unreadable`. No file is lost. After the merge, add this case to PRD 00285 (tests: 7525f4d6).
    Check: each PRD is in one folder only, and 00271 is in none. The PRDs that this branch finished are not in `prds/backlog/`.
    Check: no PRD number is used twice. 00280 is also `dot-git-service-apply-test-hygiene`, and 00281 is also `bim-tx-safety-followup` on the klyreon branch. Renumber the file that is not done yet.
 7. Run the full test suite on the merge commit
