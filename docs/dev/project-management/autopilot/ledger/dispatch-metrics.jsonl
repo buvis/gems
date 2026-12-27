@@ -3225,3 +3225,5 @@
 {"id":"5a0ecf1d","kind":"pat","task":"3","queued_at":1798381882,"prompt_bytes":6242}
 {"id":"5a0ecf1d","ended_at":1798381892,"elapsed_s":10,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1798382129,"phase":"done","prd":"00282-bim-create-error-output-markup-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798382143,"phase":"done","prd":"00282-bim-create-error-output-markup-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798382170,"phase":"done","prd":"00282-bim-create-error-output-markup-v1.md"}
