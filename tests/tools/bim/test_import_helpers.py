@@ -75,6 +75,88 @@ class TestInteractiveImport:
 
         assert output_path.read_text(encoding="utf-8") == "old content"
 
+    def test_cancelled_import_is_not_a_failure(self, tmp_path: Path, mocker: MockerFixture) -> None:
+        path_note = tmp_path / "source.md"
+        path_note.write_text("# Original", encoding="utf-8")
+        path_zettelkasten = tmp_path / "zettelkasten"
+        path_zettelkasten.mkdir()
+
+        mock_console = mocker.patch("bim.shared.import_helpers.console")
+        mock_console.confirm.return_value = False
+        mock_reader_cls = mocker.patch("buvis.pybase.zettel.ReadZettelUseCase")
+        mock_reader_cls.return_value.execute.return_value = _make_note()
+        mock_printer_cls = mocker.patch(
+            "buvis.pybase.zettel.application.use_cases.print_zettel_use_case.PrintZettelUseCase"
+        )
+        mock_printer_cls.return_value.execute.return_value = "formatted content"
+        mocker.patch("bim.dependencies.get_repo")
+        mocker.patch("bim.dependencies.get_formatter")
+
+        assert interactive_import(path_note, path_zettelkasten, NO_OLLAMA) is True
+        assert list(path_zettelkasten.iterdir()) == []
+        assert path_note.read_text(encoding="utf-8") == "# Original"
+
+
+class TestInteractiveImportOutcome:
+    @pytest.mark.parametrize("name", ["missing.md", "inbox"], ids=["missing", "directory"])
+    def test_path_that_is_not_a_file_is_a_failure(self, tmp_path: Path, mocker: MockerFixture, name: str) -> None:
+        _, zettels = _dirs(tmp_path)
+        console = mocker.patch("bim.shared.import_helpers.console")
+
+        assert interactive_import(tmp_path / name, zettels, NO_OLLAMA) is False
+        assert console.method_calls == [call.failure(f"{tmp_path / name} doesn't exist")]
+
+    def test_note_that_is_not_utf8_is_a_failure(self, tmp_path: Path, mocker: MockerFixture) -> None:
+        inbox, zettels = _dirs(tmp_path)
+        path_note = inbox / "note.md"
+        path_note.write_bytes(b"\xff\xfe\xfa")
+        console = mocker.patch("bim.shared.import_helpers.console")
+
+        assert interactive_import(path_note, zettels, NO_OLLAMA) is False
+        console.failure.assert_called_once()
+        assert console.failure.call_args.args[0].startswith("note.md: ")
+        assert list(zettels.iterdir()) == []
+
+    def test_note_without_id_is_a_failure(self, tmp_path: Path, mocker: MockerFixture) -> None:
+        inbox, zettels = _dirs(tmp_path)
+        path_note = _write_note(inbox, "# Test")
+        console = mocker.patch("bim.shared.import_helpers.console")
+        mocker.patch("bim.shared.import_helpers._load_note_for_import", return_value=MagicMock(id=None))
+
+        assert interactive_import(path_note, zettels, NO_OLLAMA) is False
+        assert console.method_calls == [call.failure(f"Note at {path_note} has no ID, skipping")]
+        assert list(zettels.iterdir()) == []
+
+    def test_note_already_at_its_destination_is_not_a_failure(
+        self, tmp_path: Path, mocker: MockerFixture, minimal_zettel: str
+    ) -> None:
+        inbox, zettels = _dirs(tmp_path)
+        loaded = ReadZettelUseCase(get_repo()).execute(str(_write_note(inbox, minimal_zettel)))
+        path_note = zettels / f"{loaded.id}.md"
+        path_note.write_text(minimal_zettel, encoding="utf-8")
+        console = mocker.patch("bim.shared.import_helpers.console")
+
+        assert interactive_import(path_note, zettels, NO_OLLAMA) is True
+        console.warning.assert_called_once()
+        console.failure.assert_not_called()
+        assert path_note.read_text(encoding="utf-8") == minimal_zettel
+
+    def test_unresolvable_destination_is_not_a_failure(
+        self, tmp_path: Path, mocker: MockerFixture, minimal_zettel: str
+    ) -> None:
+        inbox, zettels = _dirs(tmp_path)
+        path_note = _write_note(inbox, minimal_zettel)
+        loaded = ReadZettelUseCase(get_repo()).execute(str(path_note))
+        destination = zettels / f"{loaded.id}.md"
+        destination.symlink_to(destination)
+        console = mocker.patch("bim.shared.import_helpers.console")
+
+        assert interactive_import(path_note, zettels, NO_OLLAMA) is True
+        console.warning.assert_called_once()
+        console.failure.assert_not_called()
+        assert destination.is_symlink()
+        assert path_note.read_text(encoding="utf-8") == minimal_zettel
+
 
 def _dirs(tmp_path: Path) -> tuple[Path, Path]:
     inbox = tmp_path / "inbox"
@@ -104,7 +186,7 @@ class TestInteractiveImportDateRange:
         console = mocker.patch("bim.shared.import_helpers.console")
         console.confirm.return_value = True
 
-        interactive_import(path_note, zettels, NO_OLLAMA)
+        assert interactive_import(path_note, zettels, NO_OLLAMA) is False
 
         assert console.method_calls == [call.failure(PRAGUE_MESSAGE)]
         assert list(zettels.iterdir()) == []
@@ -126,7 +208,7 @@ class TestInteractiveImportDateRange:
         console = mocker.patch("bim.shared.import_helpers.console")
         console.confirm.side_effect = [True, remove]
 
-        interactive_import(path_note, zettels, NO_OLLAMA)
+        assert interactive_import(path_note, zettels, NO_OLLAMA) is True
 
         console.failure.assert_not_called()
         console.panic.assert_not_called()
@@ -156,7 +238,7 @@ class TestInteractiveImportDateRange:
         console.confirm.return_value = True
 
         set_naive_timezone(zone)
-        interactive_import(path_note, zettels, NO_OLLAMA)
+        assert interactive_import(path_note, zettels, NO_OLLAMA) is False
 
         assert console.method_calls == [call.failure(message)]
         assert list(zettels.iterdir()) == []
@@ -165,7 +247,7 @@ class TestInteractiveImportDateRange:
 
         console.reset_mock()
         set_naive_timezone(other_zone)
-        interactive_import(path_note, zettels, NO_OLLAMA)
+        assert interactive_import(path_note, zettels, NO_OLLAMA) is True
 
         console.failure.assert_not_called()
         written = list(zettels.iterdir())
@@ -184,7 +266,7 @@ class TestInteractiveImportDateRange:
         mocker.patch(PRINT_EXECUTE, side_effect=["---\ntitle: Formatted\n---\n", ValueError(PRAGUE_MESSAGE)])
         settings = SimpleNamespace(ollama_model="llama3", ollama_url="http://localhost:11434")
 
-        interactive_import(path_note, zettels, settings)
+        assert interactive_import(path_note, zettels, settings) is False
 
         suggest.assert_called_once()
         questions = [c.args[0] for c in console.confirm.call_args_list]
@@ -273,7 +355,7 @@ class TestInteractiveImportDateRange:
         error = ValueError(PRAGUE_MESSAGE)
         mocker.patch("buvis.pybase.zettel.ReadZettelUseCase").return_value.execute.side_effect = error
 
-        interactive_import(path_note, zettels, NO_OLLAMA)
+        assert interactive_import(path_note, zettels, NO_OLLAMA) is False
 
         assert console.method_calls == [call.failure(f"note.md: {PRAGUE_MESSAGE}")]
         assert list(zettels.iterdir()) == []

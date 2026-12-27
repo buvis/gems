@@ -50,6 +50,44 @@ class TestImportExitCode:
 
         assert result.exit_code == 0
 
+    def test_import_of_missing_path_exits_nonzero_without_flags(self, runner: CliRunner, tmp_path: Path) -> None:
+        with patch("bim.note_write_cli.get_settings", return_value=_settings(tmp_path)):
+            result = runner.invoke(cli, ["import", str(tmp_path / "missing.md")], catch_exceptions=False)
+
+        assert result.exit_code == 1
+        assert "doesn't exist" in " ".join(result.output.split())
+
+    def test_import_of_note_without_id_exits_nonzero_without_flags(self, runner: CliRunner, tmp_path: Path) -> None:
+        note = tmp_path / "note.md"
+        note.write_text("# Test")
+
+        with (
+            patch("bim.note_write_cli.get_settings", return_value=_settings(tmp_path)),
+            patch("bim.shared.import_helpers._load_note_for_import", return_value=MagicMock(id=None)),
+        ):
+            result = runner.invoke(cli, ["import", str(note)], catch_exceptions=False)
+
+        assert result.exit_code == 1
+        assert "has no ID, skipping" in result.output.replace("\n", "")
+
+    def test_declined_import_exits_zero_without_flags(
+        self, runner: CliRunner, tmp_path: Path, minimal_zettel: str
+    ) -> None:
+        inbox = tmp_path / "inbox"
+        inbox.mkdir()
+        note = inbox / "note.md"
+        note.write_text(minimal_zettel, encoding="utf-8")
+
+        with (
+            patch("bim.note_write_cli.get_settings", return_value=_settings(tmp_path)),
+            patch("bim.shared.import_helpers.console.confirm", return_value=False),
+        ):
+            result = runner.invoke(cli, ["import", str(note)], catch_exceptions=False)
+
+        assert result.exit_code == 0
+        assert "Import cancelled by user" in " ".join(result.output.split())
+        assert list(tmp_path.glob("*.md")) == []
+
 
 class TestCreateExitCode:
     def test_exits_nonzero_when_result_fails(self, runner: CliRunner, tmp_path: Path) -> None:
