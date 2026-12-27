@@ -45,7 +45,7 @@ Generated: 2026-12-12 (catchup: feature/bim-source-links, autopilot batch 202612
 - [x] 00274-bim-scanner-cache-refresh-counts-unparseable-v1 (2 cycles, full lane): the cache refresh counts an unparseable note once, as an error, and no longer rewrites the cache each run; cache version 7. Gate at c9fa76b2: 12085 passed, 0 failed, 17 skipped.
 - [x] 00279-ci-audit-covers-docs-group-v1 (1 cycle, fast-track): the CI dependency audit now covers the docs group; docutils upgraded (187323bc). Gate at 187323bc: 12086 passed, 0 failed, 17 skipped.
 - [x] 00280-interactive-import-unreadable-note-exits-zero-v1 (1 cycle, fast-track): an interactive import that cannot read or format a note exits 1 (83c2e6e4, 2ec9a8a5). Gate at 2ec9a8a5: 12086 passed, 0 failed, 17 skipped.
-- [ ] 00281-doc-rules-test-match-output-markup-v1
+- [x] 00281-doc-rules-test-match-output-markup-v1 (1 cycle, fast-track): `bim doc rules test` prints match output literally (c7e67edc). Gate at c7e67edc: 12088 passed, 0 failed, 17 skipped. Medium/low review rows not fixed.
 - [ ] 00282-bim-create-error-output-markup-v1
 - [ ] 00252-00255 (wait on `eligibility:`)
 
