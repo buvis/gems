@@ -203,6 +203,32 @@ class TestMigrateLayoutUnreadable:
         assert bad.read_bytes() == bad_bytes
         assert not (base_dir / "eon" / "b.invoice.md").exists()
 
+    def test_unsearchable_target_folder_is_skipped_and_later_files_move(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        vault_root = tmp_path / "Vault"
+        business_root = tmp_path / "Business"
+        base_dir = vault_root / _VAULT_SUBDIR
+        bad = _legacy_zettel(base_dir, basename="b.invoice", issuer_slug="eon", business_root=business_root)
+        later = _legacy_zettel(base_dir, basename="c.invoice", issuer_slug="cez-as", business_root=business_root)
+        denied = base_dir / "eon" / bad.name
+        original = Path.exists
+
+        def exists(path: Path, *args: object, **kwargs: object) -> bool:
+            if path == denied:
+                raise PermissionError("denied")
+            return original(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "exists", exists)
+
+        cmd = CommandMigrateLayout(services=_services(vault_root, (str(bad), str(later))), dry_run=False)
+        result = cmd.execute()
+
+        assert result.metadata["migrated_count"] == 1
+        assert result.metadata["skipped"][0]["reason"] == "could not check per-issuer target: denied"
+        assert bad.is_file()
+        assert (base_dir / "cez-as" / "c.invoice.md").is_file()
+
 
 class TestMigrateLayoutMixed:
     def test_mixed_batch_migrates_valid_and_skips_divergent(self, tmp_path: Path) -> None:

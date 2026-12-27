@@ -169,9 +169,11 @@ class CommandMigrateLayout:
         """Return a skip reason if the per-issuer target is unusable, else ``None``."""
         if target == source:
             return "already at the per-issuer path"
-        if target.exists():
-            return f"per-issuer target already exists: {target}"
-        return None
+        try:
+            exists = target.exists()
+        except OSError as exc:
+            return f"could not check per-issuer target: {exc}"
+        return f"per-issuer target already exists: {target}" if exists else None
 
     @staticmethod
     def _derive_issuer_slug(file_path_value: str) -> str | None:

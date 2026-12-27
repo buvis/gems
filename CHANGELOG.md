@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **bim**: `bim doc migrate-layout` skips a legacy note that is not UTF-8, and `bim show`, `delete`, `format`, `archive`, `edit`, `import` and `sync` skip a note whose folder cannot be searched, with a warning instead of a traceback
+- **bim**: `bim doc migrate-layout` skips a note whose per-issuer target folder cannot be searched, instead of stopping the run with a traceback
 - **console**: a failure, warning or success message that holds square brackets (a file name such as `a[/b].txt` or `Album [live]`) prints as written, instead of a traceback or a message with the bracketed part missing. This covers every command that reports through the shared result printer (`fren`, `puc`, `morph`, `bim` and others).
 - **bim**: `bim doc rules validate` and `bim doc rules test` now print an error that contains square brackets in full. Before, the bracketed part of a YAML error for a malformed `issuers.yml` was dropped.
 - **bim**: interactive `bim import` (no `--tags`, `--force` or `--remove-original`) now exits 1 when the path does not exist or the note has no ID. Before, it printed the failure and exited 0. A cancelled import still exits 0.
