@@ -9,6 +9,9 @@ from buvis.pybase.result import CommandResult
 from buvis.pybase.zettel import ReadZettelUseCase
 from buvis.pybase.zettel.application.use_cases.print_zettel_use_case import PrintZettelUseCase
 from buvis.pybase.zettel.domain.entities import ProjectZettel
+from jira.exceptions import JIRAError
+from pydantic import ValidationError
+from requests.exceptions import RequestException
 
 from bim.integrations.jira_adapter import ZettelJiraAdapter
 from bim.params.sync_note import SyncNoteParams
@@ -46,23 +49,37 @@ class CommandSyncNote:
         self.formatter = formatter
 
     def execute(self) -> CommandResult:
-        match self.params.target_system:
-            case "jira":
-                target = ZettelJiraAdapter(self.jira_adapter_config)
-            case _:
-                return CommandResult(
-                    success=False,
-                    error=f"Target system '{self.params.target_system}' not supported",
-                )
         messages: list[str] = []
         warnings: list[str] = []
         synced_count = 0
+        server = self.jira_adapter_config.get("server") or "unknown server"
 
-        for path in self.params.paths:
-            msgs, warns, count = self._sync_path(path, target)
-            messages.extend(msgs)
-            warnings.extend(warns)
-            synced_count += count
+        # Never put str(exc) into these messages: it can carry the Jira token.
+        try:
+            match self.params.target_system:
+                case "jira":
+                    target = ZettelJiraAdapter(self.jira_adapter_config)
+                case _:
+                    return CommandResult(
+                        success=False,
+                        error=f"Target system '{self.params.target_system}' not supported",
+                    )
+
+            for path in self.params.paths:
+                msgs, warns, count = self._sync_path(path, target)
+                messages.extend(msgs)
+                warnings.extend(warns)
+                synced_count += count
+        except ValidationError as exc:
+            fields = ", ".join(".".join(str(part) for part in error["loc"]) for error in exc.errors())
+            return CommandResult(success=False, error=f"Jira adapter config is invalid: {fields}", warnings=warnings)
+        except RequestException as exc:
+            error = f"Jira sync failed for {server}: connection failed ({type(exc).__name__})"
+            return CommandResult(success=False, error=error, warnings=warnings)
+        except JIRAError as exc:
+            text = " ".join((exc.text or "").split())
+            error = f"Jira sync failed for {server}: HTTP {exc.status_code}" + (f": {text}" if text else "")
+            return CommandResult(success=False, error=error, warnings=warnings)
 
         return CommandResult(
             success=True,
