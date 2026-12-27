@@ -2919,3 +2919,19 @@
 {"kind":"handoff","site":"build","edge":"leave","at":1798347497,"phase":"done","prd":"00212-interactive-import-failure-exits-zero-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798347522,"phase":"done","prd":"00212-interactive-import-failure-exits-zero-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798347560,"phase":"build","prd":""}
+{"kind":"handoff","site":"build","edge":"resume","at":1798347567,"phase":"build","prd":"00213-doc-rules-validate-mangled-error-v1.md"}
+{"id":"875ccad0","kind":"fast-track:tess","task":"00213-doc-rules-validate-mangled-error-v1-c1","queued_at":1798347623,"prompt_bytes":21348}
+{"id":"875ccad0","ended_at":1798347671,"elapsed_s":48,"outcome":"ok","detail":null}
+{"id":"9998bd68","kind":"fast-track:ivan","task":"00213-doc-rules-validate-mangled-error-v1-c1","queued_at":1798347686,"prompt_bytes":28943}
+{"id":"9998bd68","ended_at":1798347728,"elapsed_s":42,"outcome":"ok","detail":null}
+{"id":"787a45c7","kind":"fast-track:fanout","task":"00213-doc-rules-validate-mangled-error-v1-c1","queued_at":1798349632,"prompt_bytes":6265}
+{"id":"ea85592a","kind":"fast-track:blake","task":"00213-doc-rules-validate-mangled-error-v1-c1","queued_at":1798349633,"prompt_bytes":7452}
+{"id":"4135463f","kind":"fast-track:eve","task":"00213-doc-rules-validate-mangled-error-v1-c1","queued_at":1798349634,"prompt_bytes":6013}
+{"id":"8c1abe73","kind":"fast-track:bob","task":"00213-doc-rules-validate-mangled-error-v1-c1","queued_at":1798349634,"prompt_bytes":8934}
+{"id":"cbf5b93b","kind":"fast-track:carl","task":"00213-doc-rules-validate-mangled-error-v1-c1","queued_at":1798349634,"prompt_bytes":6621}
+{"id":"4135463f","ended_at":1798349671,"elapsed_s":37,"outcome":"error","detail":"fable limit; copilot quota spent"}
+{"id":"cbf5b93b","ended_at":1798349691,"elapsed_s":57,"outcome":"error","detail":"exit 1: model not available"}
+{"id":"787a45c7","ended_at":1798349740,"elapsed_s":108,"outcome":"ok","detail":null}
+{"id":"ea85592a","ended_at":1798349741,"elapsed_s":108,"outcome":"ok","detail":null}
+{"id":"8c1abe73","ended_at":1798349741,"elapsed_s":107,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798349945,"phase":"done","prd":"00213-doc-rules-validate-mangled-error-v1.md"}
