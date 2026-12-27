@@ -718,10 +718,11 @@ Options:
   ``scan``, ``download``, ``issuer-inbox``, ``backfill-canonical``,
   ``backfill-noncanonical``. Default: ``download``.
 - ``--issuer`` — pre-pin an issuer slug. Honoured when ``--source issuer-inbox``.
-- ``--strict`` — exit 1 on pipeline failure (for scripting). Default exit
-  code is 0 even on ``success=False``, matching the rest of the bim CLI.
-  Triaged and duplicate outcomes are not failures and remain exit 0
-  regardless of this flag.
+- ``--strict`` — exit 1 on pipeline failure (for scripting). Without it, a
+  pipeline failure exits 0. A failure before the pipeline starts exits 1 with
+  or without this flag: a missing file, a missing ``doc`` config section, an
+  unreachable model server, or a bad ``issuers.yml``. Triaged and duplicate
+  outcomes are not failures and remain exit 0 regardless of this flag.
 
 Outcomes (printed to console and recorded in ``state.db``):
 
