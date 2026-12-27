@@ -58,8 +58,10 @@ class CommandImportNote:
         )
 
     def _scan_unreadable_inputs(self) -> set[Path]:
-        """Find inputs a batch cannot read, before anything is written."""
+        """Find inputs a forced batch cannot read, before anything is written."""
         unreadable_paths: set[Path] = set()
+        if not self.params.force:
+            return unreadable_paths
         reader = ReadZettelUseCase(self.repo)
         for path in self.params.paths:
             if not isfile(path):
