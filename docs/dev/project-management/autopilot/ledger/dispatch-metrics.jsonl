@@ -3073,3 +3073,13 @@
 {"id":"e59d1733","kind":"pat","task":"5","queued_at":1798373285,"prompt_bytes":6440}
 {"id":"e59d1733","ended_at":1798373298,"elapsed_s":13,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1798373523,"phase":"review","prd":"00270-bim-unreadable-note-guard-gaps-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798373541,"phase":"review","prd":"00270-bim-unreadable-note-guard-gaps-v1.md"}
+{"id":"a73a1308","kind":"bob","task":"review-00270c2","queued_at":1798373579,"prompt_bytes":25499}
+{"id":"65c3d87b","kind":"carl","task":"review-00270c2","queued_at":1798373579,"prompt_bytes":18612}
+{"id":"65c3d87b","ended_at":1798373719,"elapsed_s":140,"outcome":"error","detail":"exit 1"}
+{"id":"a73a1308","ended_at":1798373720,"elapsed_s":141,"outcome":"ok","detail":null}
+{"id":"4b835ffb","kind":"carl","task":"review-00270c2","queued_at":1798373721,"detail":"retry of 65c3d87b"}
+{"id":"4b835ffb","ended_at":1798373729,"elapsed_s":8,"outcome":"error","detail":"retry: exit 1"}
+{"id":"a73a1308","ended_at":1798373782,"elapsed_s":203,"outcome":"ok","detail":null}
+{"id":"4b835ffb","ended_at":1798373782,"elapsed_s":61,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798373796,"phase":"done","prd":"00270-bim-unreadable-note-guard-gaps-v1.md"}

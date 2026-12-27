@@ -38,5 +38,61 @@
     "issue": "Cannot statically verify the lint and type-check gates. Confirm zero exit codes from `uv run ruff check src/tools/bim tests/tools/bim` and `uv run mypy src/tools/`",
     "file": "N/A",
     "reason": "single-voice; ruff and mypy both ran clean in the review session"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "CHANGELOG says `bim doc migrate-layout` skips a note whose per-issuer target folder cannot be searched, but the CLI never gets that far. The audit that builds the legacy list calls `per_issuer.is_file()` unguarded, so `CommandAudit` returns `audit failed: denied` (probed with a monkeypatched `PermissionError`). Nothing moves, and by reading `doc_cli.py:245-247` the command exits 0. The PRD limits its requirement to `_read_frontmatter`'s own check, so this is outside the required behaviour",
+    "file": "src/tools/bim/commands/doc/audit/pdf_checks.py:132",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The source-permission test checks the migration count and disappearance of both valid sources, but does not check their destinations. Assert that `o2/a.invoice.md` and `cez-as/c.invoice.md` exist, as the adjacent decoding test does.",
+    "file": "tests/tools/bim/doc/test_migrate_layout.py:234",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The new migration test duplicates `_deny_is_file` from `test_note_file_guard.py:47`. Move that helper into `tests/tools/bim/unreadable_note_helpers.py` and reuse it in both files.",
+    "file": "tests/tools/bim/doc/test_migrate_layout.py:216",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The interactive import test uses plain text, so removing `escape(problem)` would leave it green. Add a case with `PermissionError(\"[denied]\")` and assert that the console receives escaped markup.",
+    "file": "tests/tools/bim/test_note_file_guard.py:211",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The replay shows `test_unsearchable_legacy_note_is_skipped_and_other_files_move` passes against the incremental base. Task 5 adds coverage for a guard already implemented in cycle 1, so failure against this base is outside the task's purpose.",
+    "file": "tests/tools/bim/doc/test_migrate_layout.py:206",
+    "reason": "single-voice; the test pins a guard fixed in cycle 1, so passing at the cycle 2 base is by design"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Six existing batch parameters pass against the incremental base. Their implementations were fixed in cycle 1. Only the new import parameter exercises this cycle's production change, and it failed against the base.",
+    "file": "tests/tools/bim/test_note_file_guard.py:192",
+    "reason": "single-voice; six of the seven parameters pin guards fixed in cycle 1, passing at this base is by design"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The interactive import test stops at the helper. The supplied CLI caller example discards its return value. Invoke `runner.invoke(cli, [\"import\", str(vault.a)])` under the same permission patch and confirm exit 1, one diagnostic and no traceback.",
+    "file": "tests/tools/bim/test_note_file_guard.py:217",
+    "reason": "single-voice"
   }
 ]
