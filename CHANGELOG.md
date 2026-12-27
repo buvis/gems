@@ -152,7 +152,7 @@ Scripts that ran a failed command now see a non-zero exit code.
 - **sysup**: preserve literal `[run]` and `[use:...]` kind labels in `--list` output by escaping them before console markup rendering (audit finding 13).
 - **bim docs**: document saved-query lookup and listing precedence, including `~/.local/.config/buvis/queries/` and direct file paths (audit finding 12).
 - **config docs**: describe the actual directory and filename merge order, per-key precedence, and list directives instead of claiming the first discovered file wins (audit finding 11).
-- **bim serve**: remove the private token file when the server stops on SIGTERM or SIGHUP, not only on Ctrl-C; SIGHUP shuts down gracefully like SIGTERM, without a traceback, on loopback binds too.
+- **bim serve**: remove the private token file when the server stops on SIGTERM or SIGHUP, not only on Ctrl-C; SIGHUP shuts down gracefully like SIGTERM, without a traceback, on loopback binds too. A server started under `nohup` (SIGHUP ignored) keeps running on SIGHUP.
 - **config**: a config path that exists but cannot be read (an entry in an unreadable directory, a dangling symlink, a directory) stops the tool with `<path>: cannot read config` instead of being skipped silently.
 - **config**: a missing, directory or unreadable `--config FILE`, and an empty, missing or non-directory `--config-dir`, are reported through the console with the tool's config-error exit code instead of Click's `Usage:` error.
 - **config docs**: say that a discovered config file linked to a target outside the search directories is skipped with a warning, and that linking the whole directory works.
