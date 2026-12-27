@@ -16,6 +16,7 @@ from requests.exceptions import RequestException
 
 from bim.integrations.jira_adapter import ZettelJiraAdapter
 from bim.params.sync_note import SyncNoteParams
+from bim.shared.note_files import note_file_problem
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -98,8 +99,8 @@ class CommandSyncNote:
         target: ZettelJiraAdapter,
     ) -> tuple[list[str], list[str], int]:
         """Return (messages, warnings, synced_count) for the given path."""
-        if not path.is_file():
-            return [], [f"{path} doesn't exist"], 0
+        if (problem := note_file_problem(path)) is not None:
+            return [], [problem], 0
 
         try:
             note = ReadZettelUseCase(self.repo).execute(str(path))

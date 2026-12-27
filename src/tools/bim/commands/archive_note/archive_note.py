@@ -23,6 +23,7 @@ from bim.commands.archive_note._source_claim import (
     unlink_claim,
 )
 from bim.params.archive_note import ArchiveNoteParams
+from bim.shared.note_files import note_file_problem
 
 if TYPE_CHECKING:
     from io import FileIO
@@ -56,8 +57,8 @@ class CommandArchiveNote:
         destination = self.path_archive if archive else self.path_zettelkasten
 
         for path in self.params.paths:
-            if not path.is_file():
-                warnings.append(f"{path} doesn't exist")
+            if (problem := note_file_problem(path)) is not None:
+                warnings.append(problem)
                 continue
             try:
                 if path.resolve() == (destination / path.name).resolve():

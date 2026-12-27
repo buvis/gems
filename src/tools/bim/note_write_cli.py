@@ -14,6 +14,7 @@ from bim.params.archive_note import ArchiveNoteParams
 from bim.params.delete_note import DeleteNoteParams
 from bim.params.edit_note import EditNoteParams
 from bim.settings import BimSettings
+from bim.shared.note_files import note_file_problem
 from bim.shared.query_paths import resolve_paths
 
 if TYPE_CHECKING:
@@ -448,8 +449,8 @@ def _run_edit_tui(ctx: click.Context, resolved: list[Path]) -> None:
         ctx.exit(1)
         return
     path = resolved[0]
-    if not path.is_file():
-        console.failure(f"{path} doesn't exist")
+    if (problem := note_file_problem(path)) is not None:
+        console.failure(escape(problem))
         ctx.exit(1)
         return
     from bim.tui.edit_note import EditNoteApp
