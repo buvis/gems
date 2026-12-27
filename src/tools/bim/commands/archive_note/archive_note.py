@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import os
+import sys
+from contextlib import ExitStack
 from hashlib import file_digest
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
@@ -10,6 +12,7 @@ from buvis.pybase.result import CommandResult
 from buvis.pybase.zettel.application.use_cases.delete_zettel_use_case import DeleteZettelUseCase
 from buvis.pybase.zettel.application.use_cases.update_zettel_use_case import UpdateZettelUseCase
 
+from bim.commands.archive_note._exclusive_publish import publish_exclusive
 from bim.params.archive_note import ArchiveNoteParams
 
 if TYPE_CHECKING:
@@ -88,9 +91,9 @@ class CommandArchiveNote:
         try:
             if archive:
                 dest.parent.mkdir(parents=True, exist_ok=True)
-            with TemporaryDirectory(prefix=".bim-archive-", dir=dest.parent) as temp:
+            with TemporaryDirectory(prefix=".bim-archive-", dir=dest.parent) as temp, ExitStack() as held:
                 staged = Path(temp) / "note.tmp"
-                saved, warning = self._publish_copy(zettel, changes, staged, dest)
+                saved, warning = self._publish_copy(zettel, changes, staged, dest, held)
                 if saved is not None:
                     try:
                         # Recheck before unlinking; a later writer still needs external coordination.
@@ -106,7 +109,7 @@ class CommandArchiveNote:
         return moved, warning
 
     def _publish_copy(
-        self, zettel: Zettel, changes: dict[str, object], staged: Path, dest: Path
+        self, zettel: Zettel, changes: dict[str, object], staged: Path, dest: Path, held: ExitStack
     ) -> tuple[_FileSnapshot | None, str | None]:
         data = zettel.get_data()
         source = data.file_path
@@ -120,8 +123,11 @@ class CommandArchiveNote:
 
         # Publish the full note without replacing another move's copy.
         try:
+            if sys.platform != "win32":
+                # Keep the inode in use until rollback is done, so no other file can reuse its number.
+                held.enter_context(staged.open("rb"))
             saved = _FileSnapshot(staged.stat(), _digest(staged))
-            os.link(staged, dest)
+            publish_exclusive(staged, dest)
         except FileExistsError:
             return None, f"destination already exists: {dest}"
         except OSError as exc:
@@ -163,8 +169,8 @@ def _remove_published_copy(saved: _FileSnapshot, dest: Path) -> bool:
         same_copy = os.path.samestat(current, saved.identity)
         changed = same_copy and _digest(recovered) != saved.digest
         if not same_copy or changed:
-            os.link(recovered, dest, follow_symlinks=False)
-        recovered.unlink()
+            publish_exclusive(recovered, dest)
+        recovered.unlink(missing_ok=True)
     except OSError as exc:
         raise OSError(f"{exc}. File retained at {recovered}") from exc
     recovery_dir.rmdir()

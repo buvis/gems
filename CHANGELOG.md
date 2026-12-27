@@ -29,7 +29,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **bim**: archive and undo require filesystem hard-link support; unsupported filesystems report an error and keep the source note.
 - **sysup**: a pipx or uv tool that fails to move to a new python is skipped with a warning for 7 days, then retried, instead of failing every run
 - **bim**: note ids are the UTC digits of the note `date`, so they no longer depend on the time zone (this reverses the local-time ids of 0.20.0), and a note without a frontmatter `date` reads its file-name digits as UTC; notes created in the same UTC second get seconds `60` to `99`, and `bim create` never waits for a free id
 - **sysup**: the bundled `brew` entry upgrades formulae and casks in separate steps, and only the cask step runs on the terminal for its sudo prompt; formula output now goes to the run log
@@ -50,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: imports preserve sources already at their destination, including through hard links or case aliases, also when another input in the same batch has the same id, in either order; forced imports never write over another file listed in the same command, preserve unreadable batch inputs, skip destinations whose file identity cannot be checked, and report destination symlink loops while continuing with other notes.
 - **bim**: `bim archive` on a note that is already in the archive, and `bim archive --undo` on a note that is already in the zettelkasten, now fails with an error and leaves the note in place. Before, both reported success and deleted the note. The web UI's archive action is covered too.
 - **bim**: archive and undo keep the source note when it changes before removal, and rollback keeps a destination that changed.
+- **bim**: `bim archive` and its undo work on destinations without hard links
 - **bim**: show backmatter errors with brackets as plain text during create and interactive import
 - **bim**: format, import, sync and create previews now check that BIM can read the backmatter they produce before any write or source removal
 - **bim**: keep indented source lists and refuse to erase bare URL bullets, times or comment-only text after a final rule
@@ -59,7 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: a project note keeps the indentation of nested list items and code blocks; saving it no longer moves every line to the left margin
 - **bim**: `bim create --section` reports a file under an unknown home or in a wrong encoding as one error that names the file, instead of a traceback
 - **bim**: `bim create --body-file` and `--summary-file` report a file under an unknown home or in a wrong encoding as one error that names the file
-- **bim**: `edit`, `archive` and `delete` warn when a note cannot be saved or removed and continue the batch. Archive and undo preserve existing destination notes and roll back a new copy if source removal fails. The destination filesystem must support hard links.
+- **bim**: `edit`, `archive` and `delete` warn when a note cannot be saved or removed and continue the batch. Archive and undo preserve existing destination notes and roll back a new copy if source removal fails.
 - **bim**: the serve `patch` action rejects an empty, multi-line or badly keyed backmatter value, as `bim edit` does, instead of writing it into the note
 - **bim**: `bim edit`, `bim archive`, `bim delete` and `bim show` skip a note they cannot read (for example one that is not UTF-8) with a warning and go on with the other notes, instead of stopping with a traceback after the earlier notes were already changed
 - **bim**: `bim format`, `bim import` (scripted and interactive), `bim sync` and the edit and query TUIs report a note they cannot read instead of stopping with a traceback; the batch commands skip it with a warning and go on with the other notes, and the unreadable file is left unchanged
