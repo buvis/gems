@@ -2955,3 +2955,5 @@
 {"kind":"handoff","site":"build","edge":"leave","at":1798355995,"phase":"done","prd":"00216-square-brackets-crash-failure-message-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798356017,"phase":"done","prd":"00216-square-brackets-crash-failure-message-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798356055,"phase":"build","prd":"00216-square-brackets-crash-failure-message-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798356064,"phase":"build","prd":"00236-full-suite-order-dependent-failures-v1.md"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798360415,"phase":"done","prd":"00236-full-suite-order-dependent-failures-v1.md"}
