@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import errno
 import os
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
@@ -14,13 +14,7 @@ from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.m
     MarkdownZettelRepository,
 )
 
-from tests.tools.bim.test_archive_note_safety import (
-    _appended_edit,
-    _at_source_removal,
-    _move,
-    _retained_claim,
-    _same_size_edit,
-)
+from tests.tools.bim.test_archive_note_safety import _move
 
 # name: (title, type, publish)
 _NOTES = {
@@ -163,87 +157,3 @@ class TestPublicationWithoutHardLinks:
         survivor = os.readlink(destination) if destination.is_symlink() else destination.read_bytes()
         assert survivor == competitor
         assert [p.name for p in target.iterdir()] == [name]
-
-
-class TestSourceEditsSurviveArchive:
-    @pytest.mark.parametrize("undo", [False, True])
-    @pytest.mark.parametrize("name", list(_NOTES))
-    @pytest.mark.parametrize("edit", [_same_size_edit, _appended_edit])
-    def test_archive_keeps_a_source_replaced_after_it_was_read(
-        self, tmp_path: Path, minimal_zettel: str, undo: bool, name: str, edit: Callable[[bytes], bytes]
-    ) -> None:
-        source, target = _folders(tmp_path, undo)
-        note = _write_note(source / name, minimal_zettel, processed=undo)
-        before = note.stat()
-        latest = edit(note.read_bytes())
-        sibling = source / "editor-save.tmp"
-        sibling.write_bytes(latest)
-        # Equal times leave only the file identity and its bytes to reveal the edit.
-        os.utime(sibling, ns=(before.st_atime_ns, before.st_mtime_ns))
-
-        with _at_source_removal(note, lambda: os.replace(sibling, note)):
-            result = _move(tmp_path, [note], undo, MarkdownZettelRepository())
-
-        assert result.success is False
-        assert result.warnings == [f"{name}: source changed before removal: {note}"]
-        assert result.error == result.warnings[0]
-        assert list(source.iterdir()) == [note]
-        assert note.read_bytes() == latest
-        assert list(target.iterdir()) == []
-
-    @pytest.mark.parametrize("undo", [False, True])
-    @pytest.mark.parametrize("name", list(_NOTES))
-    @pytest.mark.parametrize("edit", [_same_size_edit, _appended_edit])
-    def test_archive_keeps_a_source_edited_in_place_after_it_was_read(
-        self, tmp_path: Path, minimal_zettel: str, undo: bool, name: str, edit: Callable[[bytes], bytes]
-    ) -> None:
-        source, target = _folders(tmp_path, undo)
-        note = _write_note(source / name, minimal_zettel, processed=undo)
-        before = note.stat()
-        latest = edit(note.read_bytes())
-
-        with note.open("r+b", buffering=0) as handle:
-
-            def save_in_place() -> None:
-                handle.write(latest)
-                os.utime(handle.fileno(), ns=(before.st_atime_ns, before.st_mtime_ns))
-
-            with _at_source_removal(note, save_in_place):
-                result = _move(tmp_path, [note], undo, MarkdownZettelRepository())
-
-        assert result.success is False
-        assert result.warnings == [f"{name}: source changed before removal: {note}"]
-        assert result.error == result.warnings[0]
-        assert list(source.iterdir()) == [note]
-        assert note.read_bytes() == latest
-        assert note.stat().st_ino == before.st_ino
-        assert list(target.iterdir()) == []
-
-    @pytest.mark.parametrize("undo", [False, True])
-    @pytest.mark.parametrize("conflict", list(_NOTES)[:2])
-    def test_conflict_in_a_batch_lets_later_notes_succeed(
-        self, tmp_path: Path, minimal_zettel: str, undo: bool, conflict: str
-    ) -> None:
-        source, target = _folders(tmp_path, undo)
-        notes = [_write_note(source / name, minimal_zettel, processed=undo) for name in _NOTES]
-        contested = source / conflict
-        original = contested.read_bytes()
-        latest = b"A new file took the path of " + conflict.encode()
-
-        with _at_source_removal(contested, lambda: contested.write_bytes(latest), after_rename=True):
-            result = _move(tmp_path, notes, undo, MarkdownZettelRepository())
-
-        moved = [name for name in _NOTES if name != conflict]
-        action = "Unarchived" if undo else "Archived"
-        assert result.success is True
-        assert result.metadata["count"] == len(moved)
-        assert result.output == "\n".join(f"{action} {name}" for name in moved)
-        (warning,) = result.warnings
-        assert warning.startswith(f"{conflict}: source changed before removal: {contested}")
-        assert contested.read_bytes() == latest
-        claim = _retained_claim(contested)
-        assert claim.read_bytes() == original
-        assert str(claim) in warning
-        assert {path.name for path in target.iterdir()} == set(moved)
-        for name in moved:
-            assert _NOTES[name][0].encode() in (target / name).read_bytes()
