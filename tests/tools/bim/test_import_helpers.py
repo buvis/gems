@@ -175,7 +175,7 @@ class TestInteractiveImportDateRange:
         console = mocker.patch("bim.shared.import_helpers.console")
         console.confirm.return_value = True
 
-        assert interactive_import(path_note, zettels, NO_OLLAMA) is True
+        assert interactive_import(path_note, zettels, NO_OLLAMA) is False
 
         assert console.method_calls == [call.failure(PRAGUE_MESSAGE)]
         assert list(zettels.iterdir()) == []
@@ -227,7 +227,7 @@ class TestInteractiveImportDateRange:
         console.confirm.return_value = True
 
         set_naive_timezone(zone)
-        assert interactive_import(path_note, zettels, NO_OLLAMA) is True
+        assert interactive_import(path_note, zettels, NO_OLLAMA) is False
 
         assert console.method_calls == [call.failure(message)]
         assert list(zettels.iterdir()) == []
@@ -255,7 +255,7 @@ class TestInteractiveImportDateRange:
         mocker.patch(PRINT_EXECUTE, side_effect=["---\ntitle: Formatted\n---\n", ValueError(PRAGUE_MESSAGE)])
         settings = SimpleNamespace(ollama_model="llama3", ollama_url="http://localhost:11434")
 
-        assert interactive_import(path_note, zettels, settings) is True
+        assert interactive_import(path_note, zettels, settings) is False
 
         suggest.assert_called_once()
         questions = [c.args[0] for c in console.confirm.call_args_list]
@@ -344,7 +344,7 @@ class TestInteractiveImportDateRange:
         error = ValueError(PRAGUE_MESSAGE)
         mocker.patch("buvis.pybase.zettel.ReadZettelUseCase").return_value.execute.side_effect = error
 
-        assert interactive_import(path_note, zettels, NO_OLLAMA) is True
+        assert interactive_import(path_note, zettels, NO_OLLAMA) is False
 
         assert console.method_calls == [call.failure(f"note.md: {PRAGUE_MESSAGE}")]
         assert list(zettels.iterdir()) == []
