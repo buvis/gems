@@ -368,7 +368,9 @@ Exit codes
 Every note command (``create``, ``import``, ``edit``, ``archive``,
 ``delete``, ``format``, ``sync``, ``show``, and ``query`` without a spec)
 exits 1 when it fails. Earlier releases exited 0 and only printed the ``✘``
-line.
+line. Interactive ``bim import`` exits 1 for a missing path or a note with no
+ID. It still exits 0 when you cancel, and when the note cannot be read or
+formatted.
 
 bim query
 ~~~~~~~~~
