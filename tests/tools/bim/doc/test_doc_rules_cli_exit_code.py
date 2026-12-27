@@ -163,6 +163,40 @@ class TestDocRulesPanicTextIsLiteral:
         assert output.count("✘") == 1
 
 
+class TestDocRulesMatchTextIsLiteral:
+    """A matching rule's regexes are text to show, not console markup."""
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            r"regex \d{2}[/.-]\d{2} ref [a-z0-9]+",
+            "clause [bold]iban[/bold] matched\nstray [/total] tag",
+        ],
+        ids=["regexes", "tags-on-two-lines"],
+    )
+    def test_rules_test_match_exits_zero_and_prints_the_output_in_full(
+        self, runner: CliRunner, tmp_path: Path, text: str
+    ) -> None:
+        settings = _bim_settings_with_doc(tmp_path)
+        pdf = tmp_path / "input.pdf"
+        pdf.write_bytes(b"%PDF-1.4")
+        fake_result = CommandResult(success=True, output=text)
+
+        with (
+            patch("bim.doc_rules_cli.get_settings", return_value=settings),
+            patch("bim.dependencies.get_issuer_registry", return_value=MagicMock(registry=MagicMock())),
+            patch("bim.dependencies.get_ocr_runner", return_value=MagicMock()),
+            patch(
+                "bim.commands.doc.rules.test.CommandRulesTest",
+                return_value=SimpleNamespace(run=lambda *_a, **_k: fake_result),
+            ),
+        ):
+            result = runner.invoke(cli, ["doc", "rules", "test", "probe", "--pdf", str(pdf)])
+
+        assert result.exit_code == 0, repr(result.exception)
+        assert text.replace("\n", "") in result.output.replace("\n", "")
+
+
 class TestUnusableIssuersFile:
     """A missing, malformed or empty issuers.yml is a console error, never a traceback."""
 
