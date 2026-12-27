@@ -2953,3 +2953,5 @@
 {"id":"cc274e15","ended_at":1798355724,"elapsed_s":612,"outcome":"ok","detail":null}
 {"id":"88fb0099","ended_at":1798355742,"elapsed_s":629,"outcome":"error","detail":"exit 1: gemini-3.8-flash not available on copilot, two attempts"}
 {"kind":"handoff","site":"build","edge":"leave","at":1798355995,"phase":"done","prd":"00216-square-brackets-crash-failure-message-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798356017,"phase":"done","prd":"00216-square-brackets-crash-failure-message-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798356055,"phase":"build","prd":"00216-square-brackets-crash-failure-message-v1.md"}

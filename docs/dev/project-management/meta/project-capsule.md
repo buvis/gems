@@ -37,7 +37,8 @@ Generated: 2026-12-12 (catchup: feature/bim-source-links, autopilot batch 202612
 - [x] 00211-jira-sync-failure-dumps-traceback-v1 (1 cycle, fast-track): jira sync failures are reported as a failed result, not a traceback (08cbc185, 067fff65).
 - [x] 00212-interactive-import-failure-exits-zero-v1 (1 cycle, fast-track): a failed interactive import exits 1 (a232159b, 77053b21, 22fe11e3). The unreadable-note case is follow-up PRD 00280.
 - [x] 00213-doc-rules-validate-mangled-error-v1 (1 cycle, fast-track): doc rules errors with square brackets print in full (dd531d4b). Eve and Carl did not report. Follow-up PRD 00281.
-- [ ] The rest of backlog/, next 00216-square-brackets-crash-failure-message-v1.
+- [x] 00216-square-brackets-crash-failure-message-v1 (1 cycle, fast-track): square brackets in result messages print as written (57376a92). Suite 11890 passed, 16 skipped. Eve and Gemini did not report.
+- [ ] The rest of backlog/.
 
 ### feature/bim-source-links, batch 202612202151
 
