@@ -3095,3 +3095,13 @@
 {"id":"a0ab9376","kind":"ivan","task":"1","queued_at":1798374192,"prompt_bytes":5696}
 {"id":"a0ab9376","ended_at":1798374248,"elapsed_s":56,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1798374499,"phase":"review","prd":"00271-bim-import-force-keeps-skipped-input-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798374514,"phase":"review","prd":"00271-bim-import-force-keeps-skipped-input-v1.md"}
+{"id":"91f70d41","kind":"bob","task":"review-00271c1","queued_at":1798374560,"prompt_bytes":13347}
+{"id":"098da3ac","kind":"carl","task":"review-00271c1","queued_at":1798374560,"prompt_bytes":6633}
+{"id":"098da3ac","ended_at":1798374650,"elapsed_s":90,"outcome":"error","detail":"exit 1"}
+{"id":"e7dab98e","kind":"carl","task":"review-00271c1","queued_at":1798374650,"detail":"retry of 098da3ac"}
+{"id":"91f70d41","ended_at":1798374656,"elapsed_s":96,"outcome":"ok","detail":null}
+{"id":"e7dab98e","ended_at":1798374660,"elapsed_s":10,"outcome":"error","detail":"retry: exit 1"}
+{"id":"91f70d41","ended_at":1798374823,"elapsed_s":263,"outcome":"ok","detail":null}
+{"id":"e7dab98e","ended_at":1798374823,"elapsed_s":173,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798374838,"phase":"done","prd":"00271-bim-import-force-keeps-skipped-input-v1.md"}
