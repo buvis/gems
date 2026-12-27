@@ -2990,3 +2990,15 @@
 {"kind":"handoff","site":"build","edge":"leave","at":1798366359,"phase":"done","prd":"00268-bim-body-summary-file-errors-name-file-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798366382,"phase":"done","prd":"00268-bim-body-summary-file-errors-name-file-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798366427,"phase":"build","prd":"00268-bim-body-summary-file-errors-name-file-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798366431,"phase":"build","prd":"00269-bim-archive-no-hardlink-and-source-edit-safe-v1.md"}
+{"id":"4196d35b","kind":"tess","task":"1","queued_at":1798367511,"prompt_bytes":14718}
+{"id":"4196d35b","ended_at":1798367645,"elapsed_s":134,"outcome":"ok","detail":null}
+{"id":"c247126c","kind":"devon","task":"1","queued_at":1798367660,"prompt_bytes":14933}
+{"id":"c247126c","ended_at":1798367814,"elapsed_s":154,"outcome":"ok","detail":null}
+{"id":"904cbbb6","kind":"ivan","task":"1","queued_at":1798368003,"prompt_bytes":23936}
+{"id":"904cbbb6","ended_at":1798368092,"elapsed_s":89,"outcome":"ok","detail":null}
+{"id":"873f86a3","kind":"deslop","task":"1","queued_at":1798368138,"prompt_bytes":19536}
+{"id":"873f86a3","ended_at":1798368164,"elapsed_s":26,"outcome":"ok","detail":null}
+{"id":"97c4969d","kind":"pat","task":"1","queued_at":1798368183,"prompt_bytes":38322}
+{"id":"97c4969d","ended_at":1798368239,"elapsed_s":56,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798368272,"phase":"build","prd":"00269-bim-archive-no-hardlink-and-source-edit-safe-v1.md"}

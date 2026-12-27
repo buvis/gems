@@ -1,3 +1,19 @@
+# Assumptions ledger: PRD 00269 (bim archive without hard links, source edits)
+
+## 1: bim archive: publish without hard links
+
+Tess:
+- The warning is `<name>: destination already exists: <dest>`.
+- `publish_exclusive` passes the destination as the second positional argument of `os.link`, and the fallback goes through `_rename_exclusive`.
+- "Complete note" means byte equality with what the hard-link move writes.
+- Tests assume POSIX with symlinks and exclusive rename.
+
+Ivan:
+- The held staged handle is opened inside `_publish_copy`, on a stack that `_move_note` owns.
+- A failure to open the staged file for that hold counts as a publication failure; the source is kept.
+
+Orchestrator: two older unreleased CHANGELOG claims that archive needs hard links were removed, because this change makes them false. Pat ran as a native Sonnet agent (the Sonnet runner could not refresh OAuth) and left two LOWs for the PRD-level review, both in `test_archive_note_safety.py`: a misleading `os.link` patch target and dead `race` wrappers.
+
 # Assumptions ledger: PRD 00264 (bim unreadable note, remaining read sites)
 
 ## 1: Skip an unreadable note in bim format, scripted import and sync
