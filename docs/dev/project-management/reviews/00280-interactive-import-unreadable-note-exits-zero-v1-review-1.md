@@ -3,7 +3,7 @@ head_sha: 2ec9a8a565d6d4fcf85521819a6c171240bec361
 reviewers: fanout, blake, eve, bob
 ---
 
-## Alice
+## Fanout
 
 **00280-interactive-import-unreadable-note-exits-zero-v1-c1**
 [ALICE] 🟡 `_read_import_source`'s bool outcome is now always False, a vestigial pass-through branch | File: src/tools/bim/shared/import_helpers.py | Task: 1
