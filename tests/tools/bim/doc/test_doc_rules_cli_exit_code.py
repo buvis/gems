@@ -1,7 +1,7 @@
 """Exit-code contract for ``bim doc rules``'s terminal ``console.report_result``
 calls: ``list`` (~line 43) and ``backtest`` (~line 151). ``validate`` and
-``test`` are out of scope: their failure paths call ``console.panic``
-directly, never ``console.report_result``.
+``test`` call ``console.panic`` directly, never ``console.report_result``;
+for them the contract is that the error text is printed literally.
 """
 
 from __future__ import annotations
@@ -106,6 +106,61 @@ class TestDocRulesBacktestExitCode:
             result = runner.invoke(cli, ["doc", "rules", "backtest"], catch_exceptions=False)
 
         assert result.exit_code == 0
+
+
+class TestDocRulesPanicTextIsLiteral:
+    """Square brackets in an error are text to show, not console markup."""
+
+    @pytest.mark.parametrize("token", ["[unclosed", "[dangling"])
+    def test_validate_shows_the_bracketed_part_of_a_yaml_error(
+        self, runner: CliRunner, tmp_path: Path, token: str
+    ) -> None:
+        settings = _bim_settings_with_doc(tmp_path)
+        (tmp_path / "issuers.yml").write_text(f"issuers: {token}")
+
+        with patch("bim.doc_rules_cli.get_settings", return_value=settings):
+            result = runner.invoke(cli, ["doc", "rules", "validate"], catch_exceptions=False)
+
+        output = result.output.replace("\n", "")
+        assert result.exit_code == 1
+        assert token in output
+        assert "']'" in output
+        assert output.count("✘") == 1
+
+    @pytest.mark.parametrize(
+        ("error", "expected"),
+        [
+            ("clause [amount] did not match", "clause [amount] did not match"),
+            ("[bold]iban[/bold] and [date] failed", "[bold]iban[/bold] and [date] failed"),
+            ("stray [/total] tag", "stray [/total] tag"),
+            (None, "rule test failed"),
+            ("", "rule test failed"),
+        ],
+        ids=["one-bracket", "several-tags", "closing-tag", "no-error", "empty-error"],
+    )
+    def test_rules_test_shows_square_brackets_in_the_failure_body(
+        self, runner: CliRunner, tmp_path: Path, error: str | None, expected: str
+    ) -> None:
+        settings = _bim_settings_with_doc(tmp_path)
+        pdf = tmp_path / "input.pdf"
+        pdf.write_bytes(b"%PDF-1.4")
+        fake_result = CommandResult(success=False, error=error)
+
+        with (
+            patch("bim.doc_rules_cli.get_settings", return_value=settings),
+            patch("bim.dependencies.get_issuer_registry", return_value=MagicMock(registry=MagicMock())),
+            patch("bim.dependencies.get_ocr_runner", return_value=MagicMock()),
+            patch(
+                "bim.commands.doc.rules.test.CommandRulesTest",
+                return_value=SimpleNamespace(run=lambda *_a, **_k: fake_result),
+            ),
+        ):
+            result = runner.invoke(cli, ["doc", "rules", "test", "probe", "--pdf", str(pdf)], catch_exceptions=False)
+
+        output = result.output.replace("\n", "")
+        assert result.exit_code == 1
+        assert expected in output
+        assert output.count("✘") == 1
 
 
 class TestUnusableIssuersFile:
