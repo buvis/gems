@@ -1,0 +1,42 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The Phase 1 check `rg -c \"migrate-layout skips a legacy note\" CHANGELOG.md` prints nothing, not 1. The PRD's own changelog text puts a backtick after `migrate-layout`, and the implementation copied that text exactly. The defect is in the PRD check; the entry itself is correct",
+    "file": "CHANGELOG.md:38",
+    "reason": "the PRD's own check command is wrong; the changelog entry matches the PRD text, so no file needs a change"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`_read_frontmatter` catches only `yaml.YAMLError` around `safe_load`. Frontmatter with an impossible date (`d: 2024-13-45`) raises ValueError, which escapes and stops an --apply run after earlier moves. Reproduced. It is outside the PRD's listed requirements, in the same function",
+    "file": "src/tools/bim/commands/doc/migrate/migrate_layout.py:160",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The Jira fixture patches all six command cases and yields a mock that no test reads. Replace it with a conditional `monkeypatch.setattr` for the sync case and remove the unused fixture and `Iterator` import",
+    "file": "tests/tools/bim/test_note_file_guard.py:171",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "`_Vault` repeats the `show`, `delete`, `edit` and `archive` command builders of `_Batch` in tests/tools/bim/test_unreadable_note_batch.py:47; a shared helper would remove the second copy",
+    "file": "tests/tools/bim/test_note_file_guard.py:106",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Cannot statically verify the lint and type-check gates. Confirm zero exit codes from `uv run ruff check src/tools/bim tests/tools/bim` and `uv run mypy src/tools/`",
+    "file": "N/A",
+    "reason": "single-voice; ruff and mypy both ran clean in the review session"
+  }
+]
