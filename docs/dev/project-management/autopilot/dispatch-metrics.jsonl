@@ -2937,3 +2937,19 @@
 {"kind":"handoff","site":"build","edge":"leave","at":1798349945,"phase":"done","prd":"00213-doc-rules-validate-mangled-error-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798349977,"phase":"done","prd":"00213-doc-rules-validate-mangled-error-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798350014,"phase":"build","prd":"00213-doc-rules-validate-mangled-error-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798350027,"phase":"build","prd":"00216-square-brackets-crash-failure-message-v1.md"}
+{"id":"1fc8a57b","kind":"fast-track:tess","task":"00216-square-brackets-crash-failure-message-v1-c1","queued_at":1798350096,"prompt_bytes":51480}
+{"id":"1fc8a57b","ended_at":1798350148,"elapsed_s":52,"outcome":"ok","detail":null}
+{"id":"62efd3fc","kind":"fast-track:ivan","task":"00216-square-brackets-crash-failure-message-v1-c1","queued_at":1798350161,"prompt_bytes":22036}
+{"id":"62efd3fc","ended_at":1798350199,"elapsed_s":38,"outcome":"ok","detail":null}
+{"id":"2a7e57d4","kind":"fast-track:fanout","task":"00216-square-brackets-crash-failure-message-v1-c1","queued_at":1798355111,"prompt_bytes":6275}
+{"id":"415764fe","kind":"fast-track:blake","task":"00216-square-brackets-crash-failure-message-v1-c1","queued_at":1798355112,"prompt_bytes":8026}
+{"id":"3ed48901","kind":"fast-track:eve","task":"00216-square-brackets-crash-failure-message-v1-c1","queued_at":1798355112,"prompt_bytes":6607}
+{"id":"cc274e15","kind":"fast-track:bob","task":"00216-square-brackets-crash-failure-message-v1-c1","queued_at":1798355112,"prompt_bytes":24567}
+{"id":"88fb0099","kind":"fast-track:carl","task":"00216-square-brackets-crash-failure-message-v1-c1","queued_at":1798355113,"prompt_bytes":6631}
+{"id":"3ed48901","ended_at":1798355144,"elapsed_s":32,"outcome":"error","detail":"Fable limit, resets 10am Europe/Prague"}
+{"id":"2a7e57d4","ended_at":1798355721,"elapsed_s":610,"outcome":"ok","detail":null}
+{"id":"415764fe","ended_at":1798355723,"elapsed_s":611,"outcome":"ok","detail":null}
+{"id":"cc274e15","ended_at":1798355724,"elapsed_s":612,"outcome":"ok","detail":null}
+{"id":"88fb0099","ended_at":1798355742,"elapsed_s":629,"outcome":"error","detail":"exit 1: gemini-3.8-flash not available on copilot, two attempts"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798355995,"phase":"done","prd":"00216-square-brackets-crash-failure-message-v1.md"}
