@@ -2847,3 +2847,19 @@
 {"kind":"handoff","site":"build","edge":"leave","at":1798330142,"phase":"done","prd":"00167-debug-flag-shows-no-tool-records-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798333414,"phase":"done","prd":"00167-debug-flag-shows-no-tool-records-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798333456,"phase":"build","prd":"00167-debug-flag-shows-no-tool-records-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798333471,"phase":"build","prd":"00168-log-record-path-hard-wrapped-v1.md"}
+{"id":"e9abb1ba","kind":"fast-track:tess","task":"00168-log-record-path-hard-wrapped-v1-c1","queued_at":1798333541,"prompt_bytes":37084}
+{"id":"e9abb1ba","ended_at":1798333637,"elapsed_s":96,"outcome":"ok","detail":null}
+{"id":"6892f50d","kind":"fast-track:ivan","task":"00168-log-record-path-hard-wrapped-v1-c1","queued_at":1798333653,"prompt_bytes":23167}
+{"id":"6892f50d","ended_at":1798333697,"elapsed_s":44,"outcome":"ok","detail":null}
+{"id":"fa7bf51f","kind":"fast-track:alice","task":"00168-log-record-path-hard-wrapped-v1-c1","queued_at":1798334817,"prompt_bytes":6613}
+{"id":"573b521f","kind":"fast-track:blake","task":"00168-log-record-path-hard-wrapped-v1-c1","queued_at":1798334817,"prompt_bytes":8580}
+{"id":"d7534309","kind":"fast-track:eve","task":"00168-log-record-path-hard-wrapped-v1-c1","queued_at":1798334818,"prompt_bytes":7235}
+{"id":"2ec51f2a","kind":"fast-track:bob","task":"00168-log-record-path-hard-wrapped-v1-c1","queued_at":1798334821,"prompt_bytes":20553}
+{"id":"e9ba4a85","kind":"fast-track:carl","task":"00168-log-record-path-hard-wrapped-v1-c1","queued_at":1798334822,"prompt_bytes":6613}
+{"id":"d7534309","ended_at":1798334843,"elapsed_s":25,"outcome":"error","detail":"Fable limit until 10:00 Europe/Prague"}
+{"id":"fa7bf51f","ended_at":1798335443,"elapsed_s":626,"outcome":"ok","detail":null}
+{"id":"573b521f","ended_at":1798335444,"elapsed_s":627,"outcome":"ok","detail":null}
+{"id":"2ec51f2a","ended_at":1798335444,"elapsed_s":623,"outcome":"ok","detail":null}
+{"id":"e9ba4a85","ended_at":1798335444,"elapsed_s":622,"outcome":"error","detail":"exit 1: gemini-3.8-flash not available, retried once"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798335499,"phase":"done","prd":"00168-log-record-path-hard-wrapped-v1.md"}
