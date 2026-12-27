@@ -110,7 +110,7 @@ def doc_rules_test(ctx: click.Context, rule_id: str, pdf_path: Path) -> None:
         # non-zero exit code.
         console.panic(escape(result.error or "rule test failed"))
         return
-    console.info(result.output or "")
+    console.info(escape(result.output or ""))
     console.success("MATCH")
 
 
