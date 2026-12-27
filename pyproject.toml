@@ -58,6 +58,7 @@ pinger = "pinger.cli:cli"
 readerctl = "readerctl.cli:cli"
 sysup = "sysup.cli:cli"
 vuc = "vuc.cli:cli"
+waypoint = "waypoint.adapters.cli:cli"
 zseq = "zseq.cli:cli"
 
 [project.entry-points."buvis.config_settings"]
@@ -78,6 +79,7 @@ pinger = "pinger.settings:PingerSettings"
 readerctl = "readerctl.settings:ReaderctlSettings"
 sysup = "sysup.settings:SysupSettings"
 vuc = "vuc.settings:VucSettings"
+waypoint = "waypoint.settings:WaypointSettings"
 zseq = "zseq.settings:ZseqSettings"
 
 [project.urls]
@@ -126,6 +128,7 @@ packages = [
   "src/tools/readerctl",
   "src/tools/sysup",
   "src/tools/vuc",
+  "src/tools/waypoint",
   "src/tools/zseq",
 ]
 
@@ -156,6 +159,7 @@ markers = [
     "readerctl: readerctl tests",
     "sysup: sysup tests",
     "vuc: vuc tests",
+    "waypoint: waypoint tests",
     "zseq: zseq tests",
     "integration: integration tests requiring multiple components",
     "snapshot: snapshot tests",
