@@ -53,7 +53,7 @@ a path.
 #### Feature: Projects
 - **Description**: The project list and one project.
 - **Inputs**: `GET /api/projects`; `GET /api/projects/<id>`.
-- **Outputs**: The list: `{"projects": [...], "warnings": [...]}` as `waypoint ls --json` gives it. One project: its facts, `"view"` (the JSON view of `waypoint view --json` with `sum`, `fixable` and `freshness`; in each wait the check as the library's `visible` shows it, and `"can_check"`: false for a check that the library's rule for an unfit check refuses), and `"inbox"` (its items).
+- **Outputs**: The list: `{"projects": [...], "warnings": [...]}` as `waypoint ls --json` gives it. One project: its facts, `"view"` (the JSON view of `waypoint view --json` with `sum`, `fixable` and `freshness`; in each wait the check as the library's `visible` shows it, `"can_check"`: false for a check that the library's rule for an unfit check refuses and for a check that a person makes, `"hand"`: true for a check that a person makes, and `"ask"`: its instructions as the library's `unhidden` shows them, or null), and `"inbox"` (its items).
 - **Behavior**: `GET /api/inbox` now gives all kinds. The project object of `GET /api/decisions/<id>` gains `"current"`: the label and text of the project's current step, or null.
 
 ### Capability: Actions
@@ -70,7 +70,7 @@ Each action is a handler in the action registry of PRD 00288 (`ACTION_HANDLERS` 
 - **Description**: Runs the check of one step, when the person asks.
 - **Inputs**: `wait_check {step}` with project and sum.
 - **Outputs**: The envelope with `{"over", "text"}`.
-- **Behavior**: Runs `run_check` of PRD 00293 with the route of the server process (it is in the sandbox, or the machine has no launcher and then nothing runs). A check that the library's rule refuses, and a machine where nothing may run, are no failure of the action: the envelope is a success with `over` false and the text `still waiting (not run: <reason>)`, as `run_check` gives it, and no process starts. It writes nothing: ending the wait is the action `wait_end`. The server runs no check at any other time: not on a timer, not for a list. At most one check runs at a time for each project; a second request meanwhile gets 422 with `a check of this project runs already`.
+- **Behavior**: Runs `run_check` of PRD 00293 with the route of the server process (it is in the sandbox, or the machine has no launcher and then nothing runs). A check that the library's rule refuses, a check that a person makes, and a machine where nothing may run, are no failure of the action: the envelope is a success with `over` false and the text `still waiting (not run: <reason>)`, as `run_check` gives it, and no process starts. It writes nothing: ending the wait is the action `wait_end`. The server runs no check at any other time: not on a timer, not for a list. At most one check runs at a time for each project; a second request meanwhile gets 422 with `a check of this project runs already`.
 
 #### Feature: Runner orders
 - **Description**: The five orders of the runner.
@@ -183,7 +183,7 @@ No dependencies - built first.
 **Goal**: Projects can be read and plans changed over HTTP.
 
 **Tasks**:
-- [ ] Write the project routes, extend the inbox route to all kinds, and add `current` to the decision's project (depends on: Phase 0) - Acceptance: `uv run --extra waypoint-web pytest tests/tools/waypoint/adapters/web/test_routes_projects.py` passes, with tests named "projects_route_equals_ls_json", "project_has_view_and_its_inbox", "unknown_project_id_gets_404", "unfit_check_has_can_check_false", "inbox_route_gives_each_kind_with_its_key", "decision_names_current_step_of_its_project", "project_routes_need_login".
+- [ ] Write the project routes, extend the inbox route to all kinds, and add `current` to the decision's project (depends on: Phase 0) - Acceptance: `uv run --extra waypoint-web pytest tests/tools/waypoint/adapters/web/test_routes_projects.py` passes, with tests named "projects_route_equals_ls_json", "project_has_view_and_its_inbox", "unknown_project_id_gets_404", "unfit_check_has_can_check_false", "check_of_a_person_has_hand_and_its_instructions", "inbox_route_gives_each_kind_with_its_key", "decision_names_current_step_of_its_project", "project_routes_need_login".
 - [ ] Write the plan handlers and `wait_check` (depends on: Phase 0) - Acceptance: `uv run --extra waypoint-web pytest tests/tools/waypoint/adapters/web/test_actions_plan.py` passes, with tests named "toggle_ticks_step_and_returns_new_sum", "old_sum_gets_422_and_changes_nothing", "wait_end_with_index_and_sum_of_an_inbox_item_ends_the_wait", "action_cannot_name_a_path", "second_check_meanwhile_is_refused", "check_outside_sandbox_without_launcher_does_not_run", "body_above_64_kib_gets_413", "plan_action_from_other_origin_gets_403".
 - [ ] Write `runner_order` (depends on: Phase 0) - Acceptance: `uv run --extra waypoint-web pytest tests/tools/waypoint/adapters/web/test_actions_runner.py` passes, with tests named "accept_reaches_the_runner_command", "unknown_order_gets_422_and_starts_no_process", "no_runner_setting_gets_422".
 
