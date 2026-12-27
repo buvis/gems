@@ -2845,3 +2845,5 @@
 {"id":"254728dc","ended_at":1798330101,"elapsed_s":159,"outcome":"ok","detail":null}
 {"id":"fb53eea3","ended_at":1798330102,"elapsed_s":159,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1798330142,"phase":"done","prd":"00167-debug-flag-shows-no-tool-records-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798333414,"phase":"done","prd":"00167-debug-flag-shows-no-tool-records-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798333456,"phase":"build","prd":"00167-debug-flag-shows-no-tool-records-v1.md"}
