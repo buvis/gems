@@ -14,6 +14,23 @@ Ivan:
 
 Orchestrator: two older unreleased CHANGELOG claims that archive needs hard links were removed, because this change makes them false. Pat ran as a native Sonnet agent (the Sonnet runner could not refresh OAuth) and left two LOWs for the PRD-level review, both in `test_archive_note_safety.py`: a misleading `os.link` patch target and dead `race` wrappers.
 
+## 2: bim archive: keep source edits during removal
+
+Tess:
+- Temporary files are recognised by the `.bim-claim-*.tmp` pattern; faults are injected through `Path.rename`, `unlink`, `mkdir` and `rmdir`.
+- A single note that ends in a rescue warning gives `success is False`.
+- A failed rescue publication names the sibling and still contains the source path.
+
+Ivan:
+- A failed open of the source handle gets the `cannot remove` text.
+- A failed hash in step 7 warns `cannot tell whether source changed`, keeps the archived copy and reports the note as not moved.
+- The rescue sibling is created 0600, fsynced, then given the source mode; a partial one is deleted.
+- A claim that disappears during restore counts as "source vanished".
+- For a symlinked source, a late write is rescued to a regular file at the source path.
+- No test covers a claim that disappears during the restore.
+
+Orchestrator: Devon passed all tests with one wrong build (8 weak points); Tess strengthened 7, one is in-contract (destination state after a non-OSError is not pinned). Self-deslop: no slop. Pat ran as a native Sonnet agent: two LOWs left for the PRD-level review (nested `try` in `_remove_source`; `present` could be named `claim_found`). Nothing ran on Linux or Windows.
+
 # Assumptions ledger: PRD 00264 (bim unreadable note, remaining read sites)
 
 ## 1: Skip an unreadable note in bim format, scripted import and sync
