@@ -68,13 +68,7 @@ def test_unsupported_hard_links_keep_source_and_clean_staging(
     source, destination = _paths(tmp_path, undo, minimal_zettel)
     original = source.read_bytes()
     error = OSError(code, "hard links unavailable")
-    with (
-        patch("bim.commands.archive_note.archive_note.os.link", side_effect=error),
-        patch(
-            "bim.commands.archive_note._exclusive_publish._rename_exclusive",
-            side_effect=OSError(errno.ENOSYS, "exclusive rename unavailable"),
-        ),
-    ):
+    with patch("bim.commands.archive_note.archive_note.os.link", side_effect=error):
         result = _move(tmp_path, [source], undo, MarkdownZettelRepository())
 
     assert result.success is False
