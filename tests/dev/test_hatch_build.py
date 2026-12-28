@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import subprocess
 import sys
 import types
 from pathlib import Path
@@ -50,7 +51,13 @@ class TestFrontendBuilds:
 
     @pytest.mark.parametrize("version", ["editable", "standard"])
     def test_every_wheel_builds_every_frontend(self, mocker, monkeypatch, tmp_path: Path, version: str) -> None:
-        expected = [BIM_FRONTEND, POSTUP_FRONTEND, WAYPOINT_FRONTEND]
+        # The hook deletes the static folder before it copies the build there:
+        # only bim has one.
+        expected = [
+            (tmp_path / BIM_FRONTEND, tmp_path / BIM_FRONTEND.parent / "static"),
+            (tmp_path / POSTUP_FRONTEND, None),
+            (tmp_path / WAYPOINT_FRONTEND, None),
+        ]
         monkeypatch.delenv("BUVIS_SKIP_FRONTEND", raising=False)
         mocker.patch.object(_mod.shutil, "which", return_value="/bin/npm")
         mocker.patch.object(RustBuildHook, "_build_rust")
@@ -59,7 +66,7 @@ class TestFrontendBuilds:
 
         _hook(tmp_path).initialize(version, build_data)
 
-        assert [call.args[1] for call in one.call_args_list] == [tmp_path / path for path in expected]
+        assert [call.args[1:] for call in one.call_args_list] == expected
         assert build_data == {"infer_tag": True, "pure_python": False}
 
     def test_skip_env_still_silences_every_frontend_on_release_wheels(
@@ -82,6 +89,22 @@ class TestFrontendBuilds:
 
         rust.assert_not_called()
         one.assert_not_called()
+
+    @pytest.mark.parametrize("failing", [["/bin/npm", "ci"], ["/bin/npm", "run", "build"]])
+    def test_failed_npm_command_fails_the_wheel_build(self, mocker, tmp_path: Path, failing: list[str]) -> None:
+        def run(cmd: list[str], *, check: bool = False, **_kwargs: object) -> subprocess.CompletedProcess[str]:
+            result = subprocess.CompletedProcess(cmd, 1 if cmd == failing else 0)
+            if check:
+                result.check_returncode()
+            return result
+
+        (tmp_path / "package.json").write_text("{}", encoding="utf-8")
+        mocker.patch.object(_mod.subprocess, "run", side_effect=run)
+
+        with pytest.raises(subprocess.CalledProcessError) as error:
+            _hook(tmp_path)._build_one_frontend("/bin/npm", tmp_path, None)
+
+        assert error.value.cmd == failing
 
 
 class TestFrontendWiring:
@@ -106,6 +129,14 @@ class TestFrontendWiring:
         matrix = workflow["jobs"]["frontend"]["strategy"]["matrix"]["include"]
 
         assert {entry["directory"] for entry in matrix} == {folder.as_posix() for folder in frontends}
+
+    def test_ci_frontend_job_builds_every_entry_and_ignores_no_failure(self) -> None:
+        workflow = yaml.safe_load((ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8"))
+        job = workflow["jobs"]["frontend"]
+        unconditional = {step["run"] for step in job["steps"] if "run" in step and "if" not in step}
+
+        assert {"npm ci", "npm run build"} - unconditional == set()
+        assert [part for part in (job, *job["steps"]) if "continue-on-error" in part] == []
 
     def test_waypoint_manifest_declares_the_web_interface(self) -> None:
         manifest = tomllib.loads((ROOT / "src/tools/waypoint/manifest.toml").read_text(encoding="utf-8"))
