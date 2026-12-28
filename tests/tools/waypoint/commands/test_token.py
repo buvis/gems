@@ -216,6 +216,23 @@ class TestPrivateFile:
         assert_holds(path, token)
         assert token != FIRST
 
+    def test_rotation_goes_on_when_another_process_removes_the_open_file_first(self, path, monkeypatch):
+        put(path, f"{FIRST}\n".encode(), 0o644)
+        real_lstat = os.lstat
+
+        def lstat_and_lose_the_file(name, **options):
+            info = real_lstat(name, **options)
+            if os.fspath(name) == str(path):
+                os.unlink(path)
+            return info
+
+        with monkeypatch.context() as patch:
+            patch.setattr(os, "lstat", lstat_and_lose_the_file)
+            result = rotate(path)
+
+        assert result == CommandResult(success=True, output=result.output)
+        assert_holds(path, result.output)
+
     @pytest.mark.parametrize("mode", [0o644, 0o640, 0o604, 0o620, 0o602, 0o610, 0o601])
     def test_file_open_to_others_holds_no_token_and_show_makes_a_new_one(self, path, mode):
         put(path, f"{FIRST}\n".encode(), mode)
