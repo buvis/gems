@@ -481,6 +481,19 @@ class TestDecisionStoreFile:
         assert [request.to_dict() for request in DecisionStore(store).pending()] == [asked]
         assert not (tmp_path / "state" / "waypoint" / "decisions.sqlite").exists()
 
+    def test_first_request_through_a_link_makes_its_missing_target(self, runner, monkeypatch, tmp_path):
+        target = tmp_path / "elsewhere" / "answers.sqlite"
+        target.parent.mkdir()
+        link = tmp_path / "linked.sqlite"
+        link.symlink_to(target)
+        monkeypatch.setenv("BUVIS_WAYPOINT_DECISION_STORE", str(link))
+
+        asked = ask(runner, "Door", "Red or blue?")
+
+        assert link.is_symlink()
+        assert target.stat().st_mode & 0o777 == 0o600
+        assert [request.to_dict() for request in DecisionStore(target).pending()] == [asked]
+
 
 class TestDecisionUsage:
     def test_group_has_exactly_the_seven_commands(self, runner):

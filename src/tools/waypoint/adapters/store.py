@@ -140,9 +140,10 @@ class DecisionStore:
         for folder in reversed(missing):
             folder.mkdir(mode=0o700, exist_ok=True)
         # O_EXCL never opens an existing store: closing a second descriptor of it would drop
-        # the POSIX locks that SQLite holds in this process.
+        # the POSIX locks that SQLite holds in this process. It does not follow a link either,
+        # so a link to a file that does not exist yet needs the path of that file.
         with suppress(FileExistsError):
-            os.close(os.open(self._path, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600))
+            os.close(os.open(os.path.realpath(self._path), os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600))
 
 
 def _now() -> int:
