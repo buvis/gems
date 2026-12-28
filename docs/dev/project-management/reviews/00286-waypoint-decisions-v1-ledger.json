@@ -1,0 +1,130 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`_to_request` accepts any decoded JSON value. An object in `messages` violates the list contract and lets `append` increment the revision without adding text. Validate the message list and its elements before accepting changes.",
+    "file": "src/tools/waypoint/adapters/store.py:194",
+    "reason": "the reference does the same (run on both programs, 2026-12-28) and the PRD requires its behavior; neither program can write a messages value that is no list"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "`pending` prints `[]` and exits 0, with empty stderr, when the store exists but cannot be read (reproduced with `chmod 000` on its folder). `os.path.exists` hides the permission error, so the person sees \"no questions\". The reference's `existsSync` does the same.",
+    "file": "src/tools/waypoint/adapters/store.py:104",
+    "reason": "the approved design requires this existence check, and the reference's existsSync does the same"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟠",
+    "issue": "`reply` and `dismiss` commit before `_to_request` decodes `messages`. Malformed JSON causes an error after the request has already closed. Roll back failed decoding and extend the damaged-message tests to both commands.",
+    "file": "src/tools/waypoint/adapters/store.py:175",
+    "reason": "the reference does the same (run on both programs, 2026-12-28) and the PRD requires its behavior; neither program can write a damaged messages value"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The 5 second git limit (a PRD requirement) has no test. Nothing under tests/tools/waypoint asserts `timeout=5` or covers `TimeoutExpired`, so deleting the limit keeps the suite green. Add a test that checks the `timeout` passed to `subprocess.run` and that `TimeoutExpired` gives the outside-git answer.",
+    "file": "src/tools/waypoint/adapters/gitrepo.py:49",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Unconditional `import pwd` prevents test collection on Windows. Localize the import and mark Unix account tests as POSIX-only. Use native absolute paths in portable settings tests.",
+    "file": "tests/tools/waypoint/test_settings.py:4",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The restore test uses `shutil.copyfile` for backup despite the design requiring `sqlite3.Connection.backup`. Exercise the SQLite backup API so the test covers the documented backup method.",
+    "file": "tests/tools/waypoint/adapters/test_store.py:422",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Unchanged database bytes do not prove that readers open read-only connections. Extend `watched_connections` to assert `mode=ro` and `uri=True` for `read` and `pending`.",
+    "file": "tests/tools/waypoint/adapters/test_store.py:735",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The compatibility test copies `answered[\"answered\"]` into its expected result. A missing timestamp represented by null passes. Assert an integer timestamp at least as large as `created`.",
+    "file": "tests/tools/waypoint/adapters/test_store_reference.py:153",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The first-writer migration test assumes both writers inspected the old schema within 150 ms. Synchronize their first schema inspections with a bounded barrier so removing the locked recheck reliably fails the test.",
+    "file": "tests/tools/waypoint/adapters/test_store.py:379",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The backup instructions restrict permissions only after writing private decisions. Create a new backup under `umask 077` in a private directory.",
+    "file": "docs/source/tools/waypoint.rst:224",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The random unknown-field test repeats the parametrized test immediately above it. Add a fixed unrelated field to that table and remove the duplicate test and `uuid4` import.",
+    "file": "tests/tools/waypoint/test_settings.py:199",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "A text that starts with `--help=` (for example `--help= me decide: A or B?`) exits 2 with \"Option '--help' does not take a value\"; the reference stores it (probed on both). The docs say only a text that is exactly `--help`, `--` or `--update` needs the `--` form. Add \"or starts with `--help=`\" there and at line 47.",
+    "file": "docs/source/tools/waypoint.rst:265",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Task 1 asked for one `CHANGELOG.md` line for the new tool; `[Unreleased]` has five `**waypoint**` entries. Fold them into the first entry, plus at most the note about sharing the Herdr store.",
+    "file": "CHANGELOG.md:28",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "A text argument equal to `--update` (title, question, follow-up or reply without a preceding `--`) starts a forced buvis-gems upgrade instead of storing the text or refusing it (read from the code, not run). `--help` as the text exits 0 with usage on stdout and stores nothing (reproduced). The tool page documents both, but the spec expects one documented difference from the reference.",
+    "file": "src/lib/buvis/pybase/configuration/click_integration.py:307",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The changelog promises owner-only access for every store, although existing permissions are deliberately preserved. Limit that claim to newly created stores.",
+    "file": "CHANGELOG.md:33",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The documentation gives the required `--` form only for `ask`. Add the corresponding `append -- ID TEXT` and `reply -- ID REVISION TEXT` forms.",
+    "file": "docs/source/tools/waypoint.rst:265",
+    "reason": "single-voice"
+  }
+]

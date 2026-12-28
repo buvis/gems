@@ -2928,3 +2928,19 @@
 {"id":"c7953c43","kind":"deslop","task":"9","queued_at":1798455774,"prompt_bytes":11374}
 {"id":"c7953c43","ended_at":1798455796,"elapsed_s":22,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1798456092,"phase":"review","prd":"00286-waypoint-decisions-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798456151,"phase":"review","prd":"00286-waypoint-decisions-v1.md"}
+{"id":"8224921e","kind":"bob","task":"review-00286c1-202612281215","queued_at":1798456234,"prompt_bytes":13039}
+{"id":"73b71f35","kind":"carl","task":"review-00286c1-202612281215","queued_at":1798456234,"prompt_bytes":6642}
+{"id":"73b71f35","ended_at":1798456318,"elapsed_s":84,"outcome":"error","detail":"exit 1"}
+{"id":"5d5244db","kind":"carl","task":"review-00286c1-202612281215","queued_at":1798456319,"detail":"retry of 73b71f35"}
+{"id":"5d5244db","ended_at":1798456328,"elapsed_s":9,"outcome":"error","detail":"retry: exit 1"}
+{"id":"8224921e","ended_at":1798456564,"elapsed_s":330,"outcome":"ok","detail":null}
+{"id":"8224921e","ended_at":1798456669,"elapsed_s":435,"outcome":"ok","detail":null}
+{"id":"5d5244db","ended_at":1798456669,"elapsed_s":350,"outcome":"error","detail":null}
+{"id":"983b9c67","kind":"pat","task":"10","queued_at":1798456766,"prompt_bytes":6261}
+{"id":"983b9c67","ended_at":1798456785,"elapsed_s":19,"outcome":"ok","detail":null}
+{"id":"0802b4ec","kind":"pat","task":"11","queued_at":1798456854,"prompt_bytes":8650}
+{"id":"0802b4ec","ended_at":1798456875,"elapsed_s":21,"outcome":"ok","detail":null}
+{"id":"2f9a6a03","kind":"pat","task":"12","queued_at":1798456928,"prompt_bytes":8892}
+{"id":"2f9a6a03","ended_at":1798456944,"elapsed_s":16,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798457539,"phase":"review","prd":"00286-waypoint-decisions-v1.md"}
