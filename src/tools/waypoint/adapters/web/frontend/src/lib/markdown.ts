@@ -15,6 +15,21 @@ function linkEnds(env?: Record<string, unknown>) {
 	return env?.linkEnds as string[];
 }
 
+/**
+ * An address as text: markdown-it encodes each letter that is not ASCII, and the
+ * person must read it. Encoded ASCII such as `%3C` stays encoded.
+ */
+function readable(address: string) {
+	return address.replace(/(?:%[89a-f][0-9a-f])+/gi, (bytes) => {
+		try {
+			return decodeURIComponent(bytes);
+		} catch {
+			// These bytes are no valid text.
+			return bytes;
+		}
+	});
+}
+
 md.renderer.rules.link_open = (tokens, index, options, env, self) => {
 	const token = tokens[index];
 	const address = String(token.attrGet('href') ?? '');
@@ -26,7 +41,7 @@ md.renderer.rules.link_open = (tokens, index, options, env, self) => {
 	}
 	// A refused link is shown as its Markdown, so that the person can read it.
 	const isAuto = token.info === 'auto';
-	linkEnds(env).push(isAuto ? '&gt;' : `](${escapeHtml(address)})`);
+	linkEnds(env).push(isAuto ? '&gt;' : `](${escapeHtml(readable(address))})`);
 	return isAuto ? '&lt;' : '[';
 };
 
@@ -36,7 +51,7 @@ md.renderer.rules.link_close = (_tokens, _index, _options, env) => linkEnds(env)
 md.renderer.rules.image = (tokens, index, options, env, self) => {
 	const token = tokens[index];
 	const description = self.renderInlineAsText(token.children ?? [], options, env);
-	return escapeHtml(description || String(token.attrGet('src') ?? ''));
+	return escapeHtml(description || readable(String(token.attrGet('src') ?? '')));
 };
 
 /** Markdown as HTML that is safe to put into the page. */

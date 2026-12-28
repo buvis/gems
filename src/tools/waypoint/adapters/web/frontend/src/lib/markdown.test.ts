@@ -260,6 +260,28 @@ it.each([
 	expectNoLink(text, shown);
 });
 
+it.each<[string, string, string[][]]>([
+	['[plan](docs/plán.md)', '[plan](docs/plán.md)', []],
+	['[plan](docs/計画.md)', '[plan](docs/計画.md)', []],
+	['[plan](<docs/my plán.md>)', '[plan](docs/my%20plán.md)', []],
+	['[plan](docs/<plán>.md)', '[plan](docs/%3Cplán%3E.md)', []],
+	['<notes:docs/plán.md>', '<notes:docs/plán.md>', []],
+	['![](docs/plán.md)', 'docs/plán.md', []],
+	['![](docs/計画.md)', 'docs/計画.md', []],
+	// These bytes are no valid text.
+	['[plan](docs/a%FF.md)', '[plan](docs/a%FF.md)', []],
+	['![](docs/a%FF.md)', 'docs/a%FF.md', []],
+	[
+		'[plan](https://docs.example/plán.md)',
+		'plan',
+		[['plan', 'https://docs.example/pl%C3%A1n.md']]
+	]
+])('letters_of_an_address_are_readable: %s', (text, shown, shownLinks) => {
+	const page = render(text);
+	expect(textOf(page)).toBe(shown);
+	expect(links(page)).toEqual(shownLinks);
+});
+
 it('refused_link_keeps_the_bold_of_its_text', () => {
 	const text = 'Read [the **new** plan](docs/plan.md) today';
 
