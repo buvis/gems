@@ -31,6 +31,10 @@ FILES = {
     "assets/app.css": b"body { color: red }",
     "assets/empty.css": b"",
     "assets/a b.js": b"let spaced;",
+    "assets/logo.png": b"\x89PNG\r\n\x1a\n\x00\xff\xfe\x00\r\n",
+    "_app/immutable/chunks/x.js": b"let deep;",
+    "data.json": b'{"name": "caf\xc3\xa9"}',
+    "robots.txt": b"caf\xc3\xa9\n",
     "help/index.html": b"<p>help</p>",
     "api/app.js": b"let below;",
     "api.js": b"let beside;",
@@ -46,6 +50,18 @@ class Answer(NamedTuple):
     @property
     def media_type(self):
         return self.headers["content-type"].partition(";")[0]
+
+    @property
+    def is_utf8(self):
+        """The browser reads the text as UTF-8 only when the content type says so."""
+        _, *parameters = self.headers["content-type"].lower().split(";")
+        return "charset=utf-8" in [parameter.strip() for parameter in parameters]
+
+    @property
+    def is_checked_again(self):
+        """The browser may not go on using a stored copy without a new request."""
+        value = self.headers.get("cache-control")
+        return value is None or bool({"no-cache", "no-store"} & {part.strip() for part in value.lower().split(",")})
 
 
 def ask(client, path, method="GET"):
@@ -67,10 +83,12 @@ def content_of(folder):
 
 def assert_index(answer, content=INDEX):
     assert (answer.status, answer.media_type, answer.body) == (200, "text/html", content)
+    assert answer.is_utf8, answer.headers["content-type"]
 
 
 def assert_placeholder(answer):
     assert (answer.status, answer.media_type) == (200, "text/html")
+    assert answer.is_utf8, answer.headers["content-type"]
     text = " ".join(answer.body.decode().lower().split())
     assert "not built" in text
     assert SECRET.decode() not in text
@@ -99,6 +117,9 @@ def links(build):
         "one": "two",
         "two": "one",
         "broken": "no-such-file",
+        "assets/token.txt": build.parent / "serve-token",
+        "assets/out-folder": build.parent / "build-secret",
+        "_app/immutable/up": "../../..",
     }.items():
         (build / name).symlink_to(target)
 
@@ -115,6 +136,10 @@ class TestFiles:
             ("/about.html", ("text/html",)),
             ("/help/index.html", ("text/html",)),
             ("/index.html", ("text/html",)),
+            ("/assets/logo.png", ("image/png",)),
+            ("/_app/immutable/chunks/x.js", JAVASCRIPT),
+            ("/data.json", ("application/json",)),
+            ("/robots.txt", ("text/plain",)),
         ],
     )
     def test_file_of_the_build_gets_its_content_and_type(self, client, build, path, media_types):
@@ -122,6 +147,7 @@ class TestFiles:
 
         assert (answer.status, answer.body) == (200, FILES[path[1:]])
         assert answer.media_type in media_types
+        assert answer.is_utf8 or not answer.media_type.startswith("text/"), answer.headers["content-type"]
 
     def test_encoded_path_and_query_name_the_same_file(self, client, build):
         for path in ("/assets/a%20b.js", "/assets/%61%20b.js", "/assets/a%20b.js?v=../../secret.txt"):
@@ -205,6 +231,12 @@ class TestFallback:
             "/loop/more",
             "/one",
             "/broken",
+            "/assets/token.txt",
+            "/assets/out-folder",
+            "/assets/out-folder/secret.txt",
+            "/assets/out-folder/index.html",
+            "/_app/immutable/up/secret.txt",
+            "/_app/immutable/up/serve-token",
         ],
         ids=ascii,
     )
@@ -263,8 +295,17 @@ class TestPlaceholder:
 
     @pytest.mark.parametrize(
         "target",
-        ["../secret.txt", "../build-secret/index.html", "../serve-token", "index.html", "no-such-file", None],
-        ids=["private file", "similar folder", "token file", "loop", "broken", "folder"],
+        [
+            "../secret.txt",
+            "../build-secret/index.html",
+            "../serve-token",
+            "{folder}/secret.txt",
+            "{folder}/build-secret/index.html",
+            "{folder}/serve-token",
+            "index.html",
+            "no-such-file",
+            None,
+        ],
     )
     def test_index_that_is_no_file_of_the_build_gets_placeholder(self, client, build, token, target):
         index = build / "index.html"
@@ -272,7 +313,7 @@ class TestPlaceholder:
         if target is None:
             write_files(index, {"index.html": SECRET})
         else:
-            index.symlink_to(target)
+            index.symlink_to(target.format(folder=build.parent))
 
         for path in ("/", "/index.html", "/settings"):
             answer = ask(client, path)
@@ -303,6 +344,15 @@ class TestPlaceholder:
         assert_placeholder(ask(client, "/"))
         assert_placeholder(ask(client, "/assets/app.js"))
 
+    def test_new_content_of_the_same_length_is_served(self, client, build):
+        contents = [(b"<p>one</p>", b"let a = 1;"), (b"<p>two</p>", b"let b = 2;"), (b"<p>six</p>", b"let c = 3;")]
+
+        for index, script in contents:
+            write_files(build, {"index.html": index, "assets/app.js": script})
+            for path in ("/", "/settings", "/index.html"):
+                assert_index(ask(client, path), index)
+            assert ask(client, "/assets/app.js").body == script
+
 
 class TestAnswer:
     @pytest.mark.parametrize("path", ["/assets/app.js", "/assets/empty.css", "/", "/settings"])
@@ -328,6 +378,18 @@ class TestAnswer:
         assert_fixed_headers("/settings")
         (build / "index.html").unlink()
         assert_fixed_headers("/settings")
+
+    @pytest.mark.parametrize("method", ["GET", "HEAD"])
+    @pytest.mark.parametrize("path", ["/", "/settings"])
+    def test_index_and_placeholder_are_not_kept_by_the_browser(self, client, build, path, method):
+        index = ask(client, path, method)
+        (build / "index.html").unlink()
+        placeholder = ask(client, path, method)
+
+        for answer in (index, placeholder):
+            assert answer.status == 200
+            assert answer.is_checked_again, answer.headers["cache-control"]
+        assert index.headers["content-length"] == str(len(INDEX))
 
     @pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
     @pytest.mark.parametrize("path", ["/", "/settings", "/assets/app.js", "/new.js"])
