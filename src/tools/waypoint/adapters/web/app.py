@@ -1,0 +1,61 @@
+"""The web app: its routes and the shape of its errors."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from fastapi import APIRouter, Depends, FastAPI
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException
+from starlette.responses import JSONResponse
+
+from waypoint.adapters.web._auth import LoginGate, login_router, require_login, session_router
+
+if TYPE_CHECKING:
+    from starlette.requests import Request
+
+    from waypoint.adapters.web._auth import AppState
+
+_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+
+api_router = APIRouter(dependencies=[Depends(require_login)])
+api_router.include_router(session_router)
+
+_unknown_router = APIRouter(dependencies=[Depends(require_login)])
+
+
+@_unknown_router.api_route("", methods=_METHODS)
+@_unknown_router.api_route("/{path:path}", methods=_METHODS)
+async def _refuse_unknown_path() -> None:
+    raise HTTPException(404, "Not found.")
+
+
+async def _answer_http_error(_request: Request, error: HTTPException) -> JSONResponse:
+    return JSONResponse({"error": error.detail}, error.status_code, error.headers)
+
+
+async def _answer_invalid_request(_request: Request, _error: RequestValidationError) -> JSONResponse:
+    # FastAPI's own answer repeats the input.
+    return JSONResponse({"error": "The request is not valid."}, 422)
+
+
+async def _answer_internal_error(_request: Request, _error: Exception) -> JSONResponse:
+    return JSONResponse({"error": "Internal error."}, 500)
+
+
+def create_app(state: AppState) -> FastAPI:
+    app = FastAPI(
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        exception_handlers={
+            HTTPException: _answer_http_error,
+            RequestValidationError: _answer_invalid_request,
+            Exception: _answer_internal_error,
+        },
+    )
+    app.state.waypoint = state
+    app.add_middleware(LoginGate)
+    for router in (login_router, api_router, _unknown_router):
+        app.include_router(router, prefix="/api")
+    return app
