@@ -100,8 +100,10 @@ def _git(folder: Path, *arguments: str) -> bytes | None: ...
 
 - `_git` holds the environment, the 5 seconds and the error rule of today's `_git_top_level`. It gives the
   output without its last line feed, or None when Git is missing, fails, is too slow, or the folder is gone.
-- `describe` runs `git rev-parse --is-inside-work-tree --git-common-dir`. The output must start with
-  `true\n`; the rest is the common folder, relative to `root` or absolute:
+- `describe` runs `git rev-parse --is-inside-work-tree --show-cdup --git-common-dir`. The output must start
+  with `true\n\n`: the second line is empty only at the top level, so a folder below another checkout (for
+  example the folder left from a removed nested worktree) is no checkout. (No `--show-prefix`: the name of a
+  folder can start with a line feed.) The rest is the common folder, relative to `root` or absolute:
   `common = Path(os.path.realpath(root / os.fsdecode(rest)))`. (No `--path-format`: it needs Git 2.31.)
 - `repository`, first match wins: (1) `common.parent.name` when `common.name == ".git"`; (2) `name` when
   `git rev-parse --git-dir`, resolved the same way, is `common`: the folder is itself the main checkout, and
@@ -111,7 +113,7 @@ def _git(folder: Path, *arguments: str) -> bytes | None: ...
 - `branch` is the output of `git symbolic-ref --quiet HEAD` without the prefix `refs/heads/`, or None (a
   detached HEAD). It also names the branch of a repository without a commit. (No `--short`: beside a tag
   of the same name it gives `heads/<branch>`.)
-- When the first call gives None or does not start with `true\n`: `repository = name`, `branch = None`,
+- When the first call gives None or does not start with `true\n\n`: `repository = name`, `branch = None`,
   and the second call does not run.
 - `name` is `root.name or str(root)`; `id` is `project_id(root)`. `describe` does not resolve `root`: the
   store holds the real path that `project_root` gave.
