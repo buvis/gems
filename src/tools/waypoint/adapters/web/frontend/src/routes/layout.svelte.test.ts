@@ -3,6 +3,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { FakeEventSource } from '#lib/fake-event-source';
 import Layout from './+layout.svelte';
 
 const { goto } = vi.hoisted(() => ({
@@ -63,6 +64,8 @@ beforeEach(() => {
 	goto.mockReset();
 	goto.mockImplementation(async (address) => openPage(address));
 	openPage('/');
+	FakeEventSource.reset();
+	vi.stubGlobal('EventSource', FakeEventSource);
 });
 
 afterEach(() => {
@@ -317,4 +320,122 @@ it('login_that_ends_in_the_open_app_is_checked_again_after_the_next_login', asyn
 	expect(fetchMock).toHaveBeenCalledTimes(2);
 	second.resolve(new Response('{"ok":true}', { status: 200 }));
 	await waitFor(() => expect(shown()).toEqual(PAGE));
+});
+
+const NOTE = 'No connection. Trying again.';
+
+/** Renders the layout with a login and opens its stream. */
+async function renderWithOpenStream() {
+	renderLayout();
+	await waitFor(() => expect(FakeEventSource.live()).toHaveLength(1));
+	const [stream] = FakeEventSource.live();
+	stream.open();
+	return stream;
+}
+
+it('one_stream_stays_open_while_the_person_moves_between_pages', async () => {
+	const answer = Promise.withResolvers<Response>();
+	serve(() => answer.promise);
+	renderLayout();
+	await wait();
+	expect(FakeEventSource.instances).toEqual([]);
+
+	answer.resolve(new Response('{"ok":true}', { status: 200 }));
+	await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
+	const [stream] = FakeEventSource.instances;
+	expect(stream.url).toBe('/api/events');
+	stream.open();
+
+	for (const address of ['/decision/a1', '/login-help', '/']) {
+		openPage(address);
+		await wait();
+		expect(FakeEventSource.instances).toHaveLength(1);
+		expect(stream.readyState).toBe(FakeEventSource.OPEN);
+	}
+});
+
+it('login_page_has_no_stream', async () => {
+	serve(loggedIn);
+	openPage('/login');
+	renderLayout();
+	await wait();
+	expect(FakeEventSource.instances).toEqual([]);
+
+	openPage('/');
+	await waitFor(() => expect(FakeEventSource.live()).toHaveLength(1));
+	openPage('/login?next=%2F');
+	await waitFor(() => expect(FakeEventSource.live()).toEqual([]));
+	await wait();
+	expect(FakeEventSource.instances).toHaveLength(1);
+
+	openPage('/decision/a1');
+	await waitFor(() => expect(FakeEventSource.live()).toHaveLength(1));
+	expect(FakeEventSource.instances).toHaveLength(2);
+});
+
+it('failed_check_has_no_stream_and_no_note', async () => {
+	serve(noConnection, loggedIn);
+	renderLayout();
+	await waitFor(() => expect(shown().error).toBe('No connection.'));
+	await wait();
+	expect(FakeEventSource.instances).toEqual([]);
+	expect(screen.queryByText(NOTE)).toBeNull();
+
+	await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+	await waitFor(() => expect(FakeEventSource.live()).toHaveLength(1));
+});
+
+it('note_is_shown_from_the_loss_until_the_stream_is_back', async () => {
+	serve(loggedIn);
+	const stream = await renderWithOpenStream();
+	await wait();
+	expect(screen.queryByRole('status')).toBeNull();
+
+	stream.fail();
+	const note = await screen.findByRole('status');
+	expect(note.textContent?.trim()).toBe(NOTE);
+	expect(screen.getByRole('main').contains(note)).toBe(false);
+	expect(shown()).toEqual(PAGE);
+
+	// The first try starts after one second.
+	await waitFor(() => expect(FakeEventSource.live()).toHaveLength(1), { timeout: 3000 });
+	await wait();
+	expect(screen.getByRole('status').textContent?.trim()).toBe(NOTE);
+	FakeEventSource.live()[0].open();
+	await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+	expect(shown()).toEqual(PAGE);
+});
+
+it('login_page_has_no_note', async () => {
+	serve(loggedIn);
+	const stream = await renderWithOpenStream();
+	stream.fail();
+	await screen.findByText(NOTE);
+
+	openPage('/login');
+
+	await waitFor(() => expect(screen.queryByText(NOTE)).toBeNull());
+	await wait();
+	expect(screen.queryByRole('status')).toBeNull();
+	expect(shown()).toEqual(PAGE);
+});
+
+it('height_of_the_keyboard_is_given_to_the_styles', async () => {
+	const viewport = Object.assign(new EventTarget(), {
+		height: window.innerHeight - 300,
+		offsetTop: 0,
+		scale: 1
+	});
+	vi.stubGlobal('visualViewport', viewport);
+	const keyboard = () => document.documentElement.style.getPropertyValue('--keyboard').trim();
+	serve(loggedIn);
+	renderLayout();
+	await waitFor(() => expect(shown()).toEqual(PAGE));
+	await waitFor(() => expect(keyboard()).toBe('300px'));
+
+	for (const height of [216, 0]) {
+		viewport.height = window.innerHeight - height;
+		viewport.dispatchEvent(new Event('resize'));
+		await waitFor(() => expect(keyboard()).toBe(`${height}px`));
+	}
 });
