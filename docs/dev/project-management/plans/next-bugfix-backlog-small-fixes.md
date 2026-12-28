@@ -25,6 +25,12 @@ Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/mer
    Why: the Fable limit was used up in the night, so the doubt lens of Eve did not run on 00163, 00164, 00167, 00168, 00212, 00213 and 00216 (`reviews/<PRD>-review-1.md`). The user's rules require each lens.
    Do: dispatch `autopilot:eve` once per PRD on its commits. Fix what survives verification, with a test.
    Check: each of the seven review files has a result from Eve.
+   Result 2026-12-28: Eve ran on claude-fable-5-2 for all seven PRDs. Each review file has an `## Eve` section with a disposition per finding.
+   Result: 1 high and 1 medium finding, both fixed with a test. High (00167): six tests ran the real updater against the dev venv (cf339a51). Medium (00163): `fren slug` crashed in the middle of a batch on Python 3.11 to 3.13 (5cda3a61, 4c1a8f95).
+   Result: the low findings to fix are in 5cda3a61, 52d59f76, cf339a51 and 23f1235b.
+   For step 4: QA finding 18 also covers `ConsoleAdapter.validate_path` (`console.py:371`, used by `muc` and `vuc`) and `readerctl/cli.py:104`. The report does not name them.
+   For step 4: the delete prompt that names the file is `note_write_cli.py:552`, not 547. QA finding 12 is the traceback after the answer `n`, at line 556.
+   For step 8: ten setups in `tests/tools/dot/test_pull_divergence_two_hosts.py` fail when 1Password does not sign their commits. Run the suite with `GIT_CONFIG_GLOBAL` set to a scratch file that has `[commit] gpgsign = false`.
 4. Decide the QA findings and the deferred items of the batch
    Do: read `audit-results/agoge-2026-12-27.md` (git ignores it, only this worktree has it) and `deferred/202612270031-deferred.json`. Fix, write a PRD or drop each item.
    Before each fix or PRD, search `origin/master` and the open gems branches for the same work.
@@ -49,11 +55,15 @@ Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/mer
    Lost with the undo of 00271, and not named in 00285: without `--force`, a note whose destination is an unreadable input of the same run gets the warning `<path> already exists`, not `was skipped as unreadable`. No file is lost. After the merge, add this case to PRD 00285 (tests: 7525f4d6).
    Check: each PRD is in one folder only, and 00271 is in none. The PRDs that this branch finished are not in `prds/backlog/`.
    Check: no PRD number is used twice. 00280 is also `dot-git-service-apply-test-hygiene`, and 00281 is also `bim-tx-safety-followup` on the klyreon branch. Renumber the file that is not done yet.
-7. Run the full test suite on the merge commit
+7. Run the missing Fable review of PRD 00211
+   Why: Eve ran on opus there, not on Fable (`reviews/00211-jira-sync-failure-dumps-traceback-v1-review-1.md`). This is the same gap as in step 3.
+   Do: dispatch `autopilot:eve` on `c886a999^..067fff65`. Fix what survives verification, with a test.
+   Check: the review file has a result from Eve on Fable.
+8. Run the full test suite on the merge commit
    Do: `uv run pytest`, then `uv run ruff check` and `uv run mypy src/tools/`.
    Check: 0 failed. Report the skipped count.
-8. Open the pull request and check CI
+9. Open the pull request and check CI
    Do: the repository is public and this branch was never pushed. Before the first push, search `origin/master..HEAD` for secrets and private data that `master` does not have.
-   Order: steps 2 to 7 change the branch, so they come first.
-9. Merge the pull request and clean up the lane
+   Order: steps 2 to 8 change or test the branch, so they come first.
+10. Merge the pull request and clean up the lane
    Do: copy the QA report and its `.json` to `audit-results/` of the main checkout first. Then delete this plan, the branch and the worktree.
