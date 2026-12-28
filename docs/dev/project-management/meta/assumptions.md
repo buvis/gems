@@ -1,128 +1,91 @@
-# Assumptions ledger: PRD 00286 (waypoint decisions v1)
+# Assumptions, PRD 00287
 
-## 1: Scaffold the waypoint tool as CLI only
+## 1: Write the sandbox rule in adapters/sandbox.py
 
-Tess:
-- The description line in the help text can end with a period or without one.
-- `--no-such-thing`, `--example` and `-Z` stay unknown options of the group after the `decision` commands arrive.
-- `ToolManifest.requirements` is a plain dict with `python` and `extras`.
+- The account has no entry means that pwd.getpwuid raises KeyError.
+- route does not ask about the launcher's folder when the home write does not give EPERM.
+- access_errno opens the C library on each call, not at import.
+- Linux gives the same EACCES, ENOENT and ELOOP answers; only macOS was measured. The EPERM tests with a real file run on macOS only.
+- The tests run as a user who is not root.
 
-Ivan:
-- The wording of the one-line docstrings in the package `__init__.py` files is Ivan's.
-- The root `__init__.py` keeps the scaffold's `__version__` and `__all__`, with no docstring.
+## 2: Add the four serve settings to WaypointSettings
 
-Orchestrator: the scaffold ran in a scratch folder, because in the tree it overwrites the committed `conftest.py`. The Sonnet runner for Pat has no login in this session; Pat runs as the native `autopilot:pat` agent on Sonnet. Pat's three LOWs are left for the PRD-level review: `test_example_command_is_rejected` overlaps two other tests, the unknown-option cases test Click, and the manifest load is repeated three times.
+- The refusal text of allowed_hosts quotes the entry with repr, so a control character shows escaped.
+- A serve_host of only spaces is not refused; the contract names only the empty host.
+- An empty BUVIS_WAYPOINT_SERVE_HOST and an allowed_hosts variable that is not a JSON list are not specified and not tested.
+- Bracketed text of hex digits, colons and dots is accepted even when it is no real IPv6 address.
 
-## 2: Write WaypointSettings with state_dir and decision_store
+## 3: Add the extra waypoint-web
 
-Tess:
-- The refusal message shows the `Path` that pydantic parsed, so an empty value is reported as `'.'`.
-- `~` alone is accepted for `decision_store` too: both fields have the same validator, and it does not check for a file.
-- Two relative paths give two errors in the order of the fields.
-- Loading the settings has no side effect for given paths either.
-- The tests run on POSIX only (`pwd`); CI runs tests on Ubuntu and macOS only.
+- placeholder.html ships in the wheel as long as it is not in a folder named build or dist (judged from the hatch and gitignore rules; no wheel was built).
+- The local uv writes the resolution-markers lists of uv.lock in another order. The old order was put back by hand; uv lock --check accepts it.
 
-Ivan:
-- `default_state_dir()` returns `$XDG_STATE_HOME/waypoint` as given; a `~` in `XDG_STATE_HOME` is expanded by the validator.
+## 4: Write the token file and the token command classes
 
-Orchestrator: a relative `XDG_STATE_HOME` is refused, because the validator also covers the default (the XDG specification says to ignore it; the design's contract decides here). The eight wrong modules of the adversary were replayed against the final tests: each one fails. Pat's one LOW (the test with a field name made at run time repeats another) is rejected: it is the only test that catches wrong module 8. The commit has its own CHANGELOG line, because a user can set the two paths.
+- Two rotations at the same moment each write a token; the last write stays. There is no lock.
+- A folder at the token path gives a failed result and is never deleted; an empty folder is not tested.
+- When the old file is not private, rotate removes it before the write, so a failed write then leaves no token file.
+- read calls lstat and then opens the path; a swap between the two calls is not seen in that read.
+- A parent folder that exists already keeps its mode.
 
-## 3: Write the decision rules in domain/decisions.py
+## 5: Write the web app with login, session and login gate
 
-Tess:
-- A refused value raises an error whose text is exactly the sentence, with no added detail.
-- The number rules give an `int` also for texts such as `5.0`; `10e-1`, `5.`, `.5e1` and `007` are whole numbers.
-- A number text of more than 4300 digits is tested only with a value out of range, not with one padded with zeros.
-- U+2028 inside a title is accepted, because the contract refuses only a line feed.
-- `Request` validates nothing: empty texts and `0` stay as they are in `to_dict`.
+- A token file that is there but cannot be read gives 500 in the error shape, never a login.
+- A WebSocket below /api without a login is closed before it is accepted; the contract named only HTTP answers.
+- require_login takes a Request, so a WebSocket route added to api_router itself would fail even with a login; no planned route needs one.
+- A client that goes away during the login body gets the 401 path and no cookie.
+- A login object with extra keys is accepted, and the login needs no JSON Content-Type.
+- Logout removes the cookie of the calling client only; a rotation ends each login.
+- Per-task review remark left as is (LOW): two gate tests repeat their route setup.
 
-Ivan: none.
+## 6: Write the host rule, the origin rule and the response headers
 
-Orchestrator: the rules were compared with the reference's own JavaScript rules, run by Node, on 20640 generated texts and 65045 number texts: no difference. The eight wrong modules of the adversary each fail the final tests. The clean-up pass made no progress for 20 minutes and was stopped (`self_deslop: timeout`); it left no change, so the module had no clean-up pass. Pat: no findings.
+- With several Origin or Sec-Fetch-Site headers, one bad value is enough for a 403; an empty value counts as present.
+- The security headers replace the same headers of a route; outside /api a route keeps its own Cache-Control.
+- The 400 answer of the host rule is Starlette's own text and names no host.
+- The origin rule covers the four named methods only. A WebSocket from another origin meets the host rule and the login gate, not the origin rule; no WebSocket route is planned.
+- An explicit default port in the Host header (http://host:80) does not equal the browser's Origin and gives 403.
+- Per-task review remark left as is (LOW): test_security.py imports four helpers from test_auth.py.
 
-## Commits on the branch that are not part of 00286
+## 7: Serve the app files with a confined fallback
 
-- `92072f6e` (docs(prds): bring the manual wait check into waypoint prds 00293 to 00296) comes from another session. It changes only the four backlog PRDs 00293 to 00296 (checked with `git diff --stat`). It is inside `work_start_sha..HEAD`, so leave it out of the review of 00286.
+- The placeholder answers 200 with text/html. A folder of the build gets the root index.html, also when it has its own.
+- HTML answers carry Cache-Control: no-cache, which the design does not name, so that a browser asks again after a new build.
+- A path with a newline (%0A) gets the 404 JSON answer and not index.html, by reading of Starlette's path pattern; not run, no file is exposed.
+- A file that disappears between the check and the send gives the generic 500 answer; not tested.
+- Per-task review remarks left as they are (LOW): the newline path, test_static.py imports helpers from two test modules, and three assertions on non-API paths sit in the unknown API path test.
 
-## 4: Write DecisionStore in adapters/store.py
+## 8: Bound the connections with BoundedProtocol
 
-Tess (tests in ee90a0e1):
-- The question limit is 8000; the two new columns are added in the order `project`, `answered`.
-- The store calls `sqlite3.connect(...)` and `time.time_ns()` through their modules, because the tests wrap them.
-- An `ask` whose parent folder is a file gives the `Decision store <path>: ...` sentence.
+- KNOWN LIMIT for the review: the header deadline covers the first request of a connection only, as the design says. A client that got one answer can stall its next request and hold one of the 100 places with no time limit.
+- A connection that the header deadline closes gets no answer (no 408), and no log line is written for a refused or stalled connection.
+- The deadline timer is not cancelled when a connection closes early; it runs out once and holds the closed connection object for at most 10 seconds.
+- The tests accept a deadline up to about 3.5 times too long, to be safe on a slow machine. They ran on macOS with asyncio only; uvloop is not installed.
+- Per-task review remarks left as they are (LOW): a repeated logger tuple and the wording of the reset docstring in test_protocol.py.
 
-Orchestrator: the adversary passed all 134 tests with a store that has eight defects. The strengthening round (its brief is `docs/dev/tmp/dispatch-tess-4-retry-1.txt`) hung once without an edit; the second try closed all eight gaps and pinned the sentence for a refused question (9afab382).
+## 9: Write CommandServe and wire waypoint serve and waypoint token
 
-User decision (asked after the second hang): send the strengthening round of task 4 once more, and allow up to two repeats of a hung agent for each of the tasks 5 to 9.
+- DESIGN CHANGE for the review: uvicorn.run also gets workers=1, because uvicorn reads WEB_CONCURRENCY when the argument is missing and exits when it is above 1. The design document and the task text say so now.
+- A normal end of waypoint serve prints 'waypoint serve stopped' and exits 0. Any SystemExit of the server counts as a failed start, also with code 0. KeyboardInterrupt is not caught in the command.
+- The hint for the missing waypoint-web extra goes to stdout, because console.require_import has no stderr option.
+- The manifest keeps web = false; the pages come with a later PRD. The CHANGELOG says that the server so far offers only the login and a placeholder page.
+- When host and port are both wrong, which of the two errors comes first is not tested.
+- Three tests of test_cli_decision.py that allowed only the decision command were removed and one was changed, because this task adds commands.
+- Known and left: Rich replaces an emoji code such as :100: in a host or path in a failure text; the contract names that console call.
+- The adversary of this task stopped answering before its report. Its files were complete, were read before they were run, and all eight faults passed the first tests; seven fail now.
+- The review prompt was over the size limit, so the reviewer read test_cli_serve.py from the disk instead of the diff.
+- No real server was started: uvicorn.run is replaced in the tests of the command.
+- Per-task review remarks left as they are (LOW): a repeated importorskip line, and manifest tests in two files.
 
-Tess (strengthening round):
-- `append`, `reply` and `dismiss` on a file without the table are not pinned; `ask`, `read` and `pending` are.
-- The race tests give both calls 0.15 s to reach the lock: a very slow machine can miss a race, but cannot fail a correct store.
+## 10: Document the server, the login and the settings
 
-Ivan:
-- When an UPDATE gives no row, the lookup only checks that the row exists. A stale reply to a row with damaged messages says that the request changed; it is no store error.
+- docs/source/tools.rst changed too (outside the task's file list): the extra waypoint-web is in the list of extras and in the waypoint row.
+- The author of the page stopped answering before its report. The complete text was read and checked against the code, and the documentation builds without a warning.
+- Known and left: the list of extras in docs/source/tools.rst already lacked doc, dot, engram, postup and postup-web.
 
-Orchestrator: the store and the Herdr script took turns on one scratch store without a difference. A failed ALTER TABLE rolls back and leaves no lock (probed by hand; no test covers it). Each of the 12 wrong modules fails the final tests. Pat: 3 LOW, all left for the PRD-level review (`docs/dev/tmp/review-task-4.md`). A `reply` or `dismiss` on a row with damaged messages resolves the row and then reports the error, as the reference does.
+## Final verification
 
-## 5: Write project_root in adapters/gitrepo.py
-
-Tess:
-- A bare repository, and the `.git` folder of a repository, count as "not in a Git work tree", because Git exits non-zero there.
-- With nested repositories the inner one is the root, as Git itself answers.
-- A relative folder is resolved against the working folder.
-- The "folder itself" tests need that no folder above pytest's `tmp_path` is a Git work tree or has a project tree.
-
-Ivan:
-- The real path comes from `os.path.realpath`: `Path.resolve` can raise on a loop of links before Python 3.13. No test covers a loop.
-- An output of only one line end counts as empty.
-
-Orchestrator: the agent of the strengthening round hung after its edits (dispatch e36ae0be, closed as timeout). Its work was complete on disk; it was read, checked and accepted without a repeat. `GIT_*` variables other than `GIT_DIR` and `GIT_WORK_TREE` still reach Git, as the Contract says. The 5 s timeout and `stdin=DEVNULL` have no test (read in the code). Each of the 14 wrong modules fails the final tests. Pat: 4 LOW about the tests, left for the PRD-level review (`docs/dev/tmp/review-task-5.md`); two of them question checks that Devon's exploit 1 made necessary. `92130d55` corrects the CHANGELOG line of task 4: waypoint and Herdr share a store only with `decision_store` set.
-
-## 6: Write the seven decision command classes, their params and the composition root
-
-Tess:
-- A success has `error=None` and `metadata` with the one key `value`; `output`, `info` and `warnings` are not pinned.
-- The contract does not say if the deadline "has passed" at the exact deadline; the fake clock never lands on it.
-- The import rule is tested on direct imports in the source files; indirect imports are not tested, because the store uses `sqlite3`.
-- Without a test: no `console` call and no `sys.exit` in a command class, imports inside the providers, the `__all__` lists.
-
-Ivan:
-- The deadline of `CommandWait` starts before the first read, and "has passed" means `time.monotonic() >= deadline`.
-- A `DecisionError` raised by `find_root` would also become a refused result; the present rule raises none.
-
-Orchestrator: a command catches `DecisionError` only, as the Contract says; another exception leaves `execute`, and one test pins that through `CommandAsk`. Each of the eight defects of Devon fails the final tests. The clean-up pass removed six docstrings (f269edb2). Pat: 2 LOW about the tests, left for the PRD-level review (`docs/dev/tmp/review-task-6.md`).
-
-## 7: Wire waypoint decision in adapters/cli.py
-
-Tess:
-- `wait` checks the seconds also when the request is already answered.
-- Usage lines use the metavars of the contract, for example `ID [SECONDS]`.
-- `wait` reads the request again after a sleep before it ends, so an answer during the first sleep ends it after one sleep.
-
-Ivan:
-- The help sentences of the seven commands are his wording; the help of the group is the sentence of the manifest.
-- The help does not name the `--` form (`waypoint decision ask -- TITLE QUESTION`); the documentation of task 9 does.
-
-Orchestrator: the implementor hung twice before the first edit (no progress on two probes, nothing on disk). The third try had a brief for `cli.py` only and finished in 52 seconds; the orchestrator made the edits of `AGENTS.md` and `CHANGELOG.md`. The cause is unknown. Devon found one test case that no correct program can pass (a title of two lines), and it is corrected. Each of nine wrong adapters fails the final tests. Pat: 1 LOW about the tests, left for the PRD-level review (`docs/dev/tmp/review-task-7.md`).
-
-## 8: Prove two-way compatibility with the reference script
-
-Ivan:
-- All five tests need a usable Node, also the two that run waypoint alone.
-- A Node that loads `node:sqlite`, with or without the flag, counts as 22.5 or later; the version number is not parsed.
-- For a store without the new columns, waypoint prints the record of the reference plus `project: null` and `answered: null`.
-- `answered` stays null when the reference sends the reply, because the reference does not know that column.
-- `wait` gets 30 seconds, not the 5 of the reference's test, so that a slow computer does not fail the test.
-- The test sends the reply when the import trace of `wait` names `waypoint.adapters.store`. A new name for that module needs a change in `_start_wait`.
-
-Orchestrator: 5 passed, 0 skipped with `WAYPOINT_REFERENCE=1` on Node 26.15.1; the fixture equals the script byte for byte. Not run: a real Node 22.5 to 22.12 (the `--experimental-sqlite` branch). In CI the tests skip when the Node of the runner is too old.
-
-## 9: Document waypoint
-
-Ivan: no report. The first implementor hung before the first edit. The second one (brief for the page only) hung after he wrote the page.
-
-Orchestrator:
-- Read the page of the second implementor in full and compared it with real runs on a scratch store: keys and texts of the examples, limits, exit codes, the `--` form, the sentences for an unknown id, back up and restore. The page was accepted, not written again.
-- Two corrections of the page. `chmod 600 <copy>` in the backup step: `sqlite3 .backup` makes a copy that all users can read, and a store restored from it keeps that mode, but waypoint makes its store with mode 600. One sentence: a wrong number of arguments or a configuration error prints more than one line on stderr.
-- Made the edits of `docs/source/tools.rst`, `README.md` and `AGENTS.md`. The four lists of tools agree with the 19 entries of `[project.scripts]`. The five changelog lines are still correct.
-- No per-task review: documentation only.
+- Full suite at 3d12d9b6: 13964 passed, 0 failed, 22 skipped (macOS, Python 3.15). ruff on src and tests, and mypy on src: clean. The first run stopped at collection: tests/tools/waypoint/adapters/web and the postup folder of the same name both had an __init__.py, so pytest gave both the module name web.conftest. The empty file of waypoint was removed.
+- The 22 skips: 14 snapshot tests (Linux with Python 3.12 only), 5 waypoint tests that need node (mise refuses the config file of this worktree), 2 wheel builds (opt-in), 1 known Textual limit.
+- Not run: Linux, Python 3.11 to 3.14, a real server.
+- For PRDs 00288 to 00290: put no __init__.py in a new test folder whose name another tool uses too.
