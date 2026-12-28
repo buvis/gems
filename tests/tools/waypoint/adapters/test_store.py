@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 import uuid
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import closing, contextmanager
 
 import pytest
@@ -27,6 +27,7 @@ ALL_COLUMNS = [*REFERENCE_COLUMNS, "project", "answered"]
 BAD_REVISION = "Invalid request revision."
 BAD_REPLY = "Reply must contain 1 to 8000 characters of plain text."
 BAD_FOLLOW_UP = "Follow-up must contain 1 to 8000 characters of plain text."
+BAD_QUESTION = "Question must contain 1 to 8000 characters of plain text."
 BAD_TITLE = "Title must contain 1 to 120 characters of plain text."
 LONG_TITLE_LINE = "Title must fit on one line."
 
@@ -78,6 +79,7 @@ ID_COMMANDS = {
     "dismiss": lambda store, request_id: store.dismiss(request_id, 1),
 }
 ALL_COMMANDS = {**WRITES, "read": lambda store: store.read(BLUE["id"]), "pending": lambda store: store.pending()}
+EVERY_CALL = {**ALL_COMMANDS, "require_exists": lambda store: store.require_exists()}
 
 each_write = pytest.mark.parametrize("write", list(WRITES.values()), ids=list(WRITES))
 each_id_command = pytest.mark.parametrize("command", list(ID_COMMANDS.values()), ids=list(ID_COMMANDS))
@@ -138,6 +140,47 @@ def write_lock(path):
         connection.execute("ROLLBACK")
 
 
+def run_at_once(path, *calls):
+    """Start the calls while another connection holds the write lock; give each record or refusal."""
+
+    def run(call):
+        try:
+            return call(DecisionStore(path))
+        except DecisionError as error:
+            return str(error)
+
+    with ThreadPoolExecutor(len(calls)) as pool:
+        with write_lock(path):
+            waiting = [pool.submit(run, call) for call in calls]
+            wait(waiting, timeout=0.15)
+        return [future.result() for future in waiting]
+
+
+@contextmanager
+def watched_connections(busy_timeout=None):
+    """Collect each new connection, its first busy timeout and the statements that the store runs on it."""
+    connect = sqlite3.connect
+    seen = []
+
+    def watch(*args, **kwargs):
+        connection = connect(*args, **kwargs)
+        timeout = connection.execute("PRAGMA busy_timeout").fetchone()[0]
+        if busy_timeout is not None:
+            connection.execute(f"PRAGMA busy_timeout = {busy_timeout}").fetchall()
+        statements = []
+        connection.set_trace_callback(statements.append)
+        seen.append({"connection": connection, "timeout": timeout, "statements": statements})
+        return connection
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sqlite3, "connect", watch)
+        yield seen
+
+
+def statements_with(seen, word):
+    return [statement for watched in seen for statement in watched["statements"] if word in statement.lower()]
+
+
 @pytest.fixture
 def path(tmp_path):
     return tmp_path / "decisions.sqlite"
@@ -147,6 +190,13 @@ def path(tmp_path):
 def reference(path):
     """A store as the reference makes it, with two pending requests and an answered one."""
     return make_reference_store(path, ROWS)
+
+
+@pytest.fixture(params=[[], ["project TEXT", "answered INTEGER"]], ids=["old table", "new table"])
+def old_or_new_store(request, reference):
+    for column in request.param:
+        run_sql(reference, f"ALTER TABLE requests ADD COLUMN {column}")
+    return reference
 
 
 class TestAsk:
@@ -241,6 +291,15 @@ class TestAsk:
         assert store.pending() == []
         assert refusal(lambda: store.append(UNKNOWN_ID, "Or red?")) == NOT_FOUND
 
+    def test_ask_makes_the_table_in_an_empty_file(self, path):
+        path.touch()
+        store = DecisionStore(path)
+
+        request_id = store.ask("Colour", "Blue?", terminal=None, project=None)
+
+        assert store.read(request_id).messages == ["Blue?"]
+        assert [request.id for request in store.pending()] == [request_id]
+
     def test_lone_surrogates_become_replacement_characters(self, path):
         store = DecisionStore(path)
 
@@ -275,6 +334,25 @@ class TestReferenceStore:
         write(DecisionStore(reference))
 
         assert column_names(reference) == [*REFERENCE_COLUMNS, present.split()[0], missing]
+
+    def test_finds_the_new_columns_by_name_in_the_other_order(self, reference, monkeypatch):
+        run_sql(reference, "ALTER TABLE requests ADD COLUMN answered INTEGER")
+        store = DecisionStore(reference)
+        set_clock(monkeypatch, now := 1_800_000_000_123)
+
+        shape = store.ask("Shape", "Round?", terminal=None, project="project-9")
+
+        assert column_names(reference)[8:] == ["answered", "project"]
+        row = stored_rows(reference)[-1]
+        assert (row["id"], row["project"], row["answered"]) == (shape, "project-9", None)
+        asked = store.read(shape)
+        assert (asked.project, asked.answered) == ("project-9", None)
+        assert store.pending() == [record(SIZE), record(BLUE), asked]
+        assert store.append(shape, "Or square?").project == "project-9"
+        assert store.reply(BLUE["id"], 1, "Blue") == record(BLUE, state="answered", reply="Blue", answered=now)
+        dismissed = store.dismiss(shape, 2)
+        assert (dismissed.project, dismissed.answered) == ("project-9", now)
+        assert store.read(shape) == dismissed
 
     def test_reads_store_without_new_columns(self, reference):
         store = DecisionStore(reference)
@@ -314,6 +392,30 @@ class TestReferenceStore:
             (2, "pending"),
             (3, "answered"),
         ]
+
+    def test_keeps_two_follow_ups_at_the_same_time(self, old_or_new_store):
+        follow_ups = [lambda s: s.append(BLUE["id"], "Or red?"), lambda s: s.append(BLUE["id"], "Or pink?")]
+        run_at_once(old_or_new_store, *follow_ups)
+
+        stored = DecisionStore(old_or_new_store).read(BLUE["id"])
+        assert stored.messages[0] == "Blue or green?"
+        assert sorted(stored.messages[1:]) == ["Or pink?", "Or red?"]
+        assert stored.revision == 3
+
+    @pytest.mark.parametrize(
+        "calls",
+        [
+            [lambda s: s.reply(BLUE["id"], 1, "Blue"), lambda s: s.reply(BLUE["id"], 1, "Green")],
+            [lambda s: s.dismiss(BLUE["id"], 1), lambda s: s.dismiss(BLUE["id"], 1)],
+        ],
+        ids=["reply", "dismiss"],
+    )
+    def test_resolves_a_request_once_for_two_at_the_same_time(self, old_or_new_store, calls):
+        outcomes = run_at_once(old_or_new_store, *calls)
+
+        # One call gives the record that is stored, the other is refused.
+        stored = DecisionStore(old_or_new_store).read(BLUE["id"])
+        assert outcomes in ([stored, CHANGED], [CHANGED, stored])
 
     def test_restores_store_from_backup(self, tmp_path, reference):
         backup = tmp_path / "backup.sqlite"
@@ -428,6 +530,26 @@ class TestResolve:
 
         assert store.read(DONE["id"]) == record(DONE)
 
+    def test_refuses_to_resolve_a_dismissed_request_again(self, reference):
+        store = DecisionStore(reference)
+        store.dismiss(BLUE["id"], 1)
+        before = stored_rows(reference)
+
+        assert refusal(lambda: store.reply(BLUE["id"], 1, "Blue")) == CHANGED
+        assert refusal(lambda: store.dismiss(BLUE["id"], 1)) == CHANGED
+
+        assert stored_rows(reference) == before
+
+    def test_reads_the_answer_that_another_store_wrote(self, reference):
+        store = DecisionStore(reference)
+        assert store.read(BLUE["id"]).state == "pending"
+        assert store.pending() == [record(SIZE), record(BLUE)]
+
+        DecisionStore(reference).reply(BLUE["id"], 1, "Blue")
+
+        assert store.read(BLUE["id"]).state == "answered"
+        assert store.pending() == [record(SIZE)]
+
 
 class TestPending:
     def test_pending_is_oldest_first(self, path):
@@ -484,8 +606,7 @@ class TestRules:
 
         sentence = refusal(lambda: DecisionStore(reference).ask("Shape", question, terminal=None, project=None))
 
-        assert sentence.endswith(" must contain 1 to 8000 characters of plain text.")
-        assert not sentence.startswith("Title")
+        assert sentence == BAD_QUESTION
         assert reference.read_bytes() == before
 
     def test_accepts_texts_at_the_limit(self, reference):
@@ -590,6 +711,15 @@ class TestFailures:
         assert sentence.startswith(f"Decision store {path}: ")
         assert reference_part(path) == [{**BLUE, "messages": '["Blue'}]
 
+    @pytest.mark.parametrize("name", ["read", "pending"])
+    def test_file_without_the_table_is_an_error_with_the_path(self, path, name):
+        path.touch()
+
+        sentence = refusal(lambda: ALL_COMMANDS[name](DecisionStore(path)))
+
+        assert sentence.startswith(f"Decision store {path}: no such table")
+        assert path.read_bytes() == b""
+
     def test_file_in_place_of_the_folder_is_an_error_with_the_path(self, tmp_path):
         (tmp_path / "file").write_text("kept")
         path = tmp_path / "file" / "decisions.sqlite"
@@ -602,22 +732,22 @@ class TestFailures:
 
 class TestConnections:
     @each_command
-    def test_each_call_closes_its_one_connection_with_a_busy_timeout(self, reference, monkeypatch, command):
-        connect = sqlite3.connect
-        seen = []
-
-        def watch(*args, **kwargs):
-            connection = connect(*args, **kwargs)
-            seen.append((connection, connection.execute("PRAGMA busy_timeout").fetchone()[0]))
-            return connection
-
-        with monkeypatch.context() as patch:
-            patch.setattr(sqlite3, "connect", watch)
+    def test_each_call_closes_its_one_connection_with_a_busy_timeout(self, reference, command):
+        with watched_connections() as seen:
             command(DecisionStore(reference))
 
-        assert [timeout for _, timeout in seen] == [5000]
+        assert [watched["timeout"] for watched in seen] == [5000]
+        assert statements_with(seen, "busy_timeout") == []
         with pytest.raises(sqlite3.ProgrammingError, match="closed"):
-            seen[0][0].execute("SELECT 1")
+            seen[0]["connection"].execute("SELECT 1")
+
+    @each_write
+    def test_a_lock_past_the_busy_timeout_is_an_error_with_the_path(self, reference, write):
+        with write_lock(reference), watched_connections(busy_timeout=50):
+            sentence = refusal(lambda: write(DecisionStore(reference)))
+
+        assert sentence == f"Decision store {reference}: database is locked"
+        assert reference_part(reference) == ROWS
 
     @each_write
     def test_a_write_waits_for_the_lock_of_another_connection(self, reference, write):
@@ -632,7 +762,8 @@ class TestConnections:
         assert reference_part(reference) != ROWS
 
     @posix_only
-    def test_ask_keeps_the_lock_of_another_connection_in_the_same_process(self, reference):
+    @pytest.mark.parametrize("command", list(EVERY_CALL.values()), ids=list(EVERY_CALL))
+    def test_a_command_keeps_the_lock_of_another_connection_in_the_same_process(self, reference, command):
         other_process = (
             "import sqlite3, sys\n"
             "connection = sqlite3.connect(sys.argv[1], timeout=0, isolation_level=None)\n"
@@ -644,16 +775,22 @@ class TestConnections:
         )
         with ThreadPoolExecutor(1) as pool:
             with write_lock(reference):
-                waiting = pool.submit(WRITES["ask"], DecisionStore(reference))
-                time.sleep(0.15)
-                command = [sys.executable, "-I", "-c", other_process, str(reference)]
-                result = subprocess.run(command, capture_output=True, text=True, check=True)
+                waiting = pool.submit(command, DecisionStore(reference))
+                # A write still waits here; each other command is done.
+                wait([waiting], timeout=0.15)
+                probe = [sys.executable, "-I", "-c", other_process, str(reference)]
+                result = subprocess.run(probe, capture_output=True, text=True, check=True)
             waiting.result()
 
         assert result.stdout.strip() == "database is locked"
 
     @each_write
-    def test_a_write_keeps_the_journal_mode_of_the_store(self, reference, write):
-        write(DecisionStore(reference))
+    @pytest.mark.parametrize("mode", ["delete", "wal"])
+    def test_a_write_keeps_the_journal_mode_of_the_store(self, reference, write, mode):
+        assert run_sql(reference, f"PRAGMA journal_mode = {mode}") == [{"journal_mode": mode}]
 
-        assert run_sql(reference, "PRAGMA journal_mode") == [{"journal_mode": "delete"}]
+        with watched_connections() as seen:
+            write(DecisionStore(reference))
+
+        assert statements_with(seen, "journal_mode") == []
+        assert run_sql(reference, "PRAGMA journal_mode") == [{"journal_mode": mode}]
