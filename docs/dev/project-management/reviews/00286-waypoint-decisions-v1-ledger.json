@@ -126,5 +126,45 @@
     "issue": "The documentation gives the required `--` form only for `ask`. Add the corresponding `append -- ID TEXT` and `reply -- ID REVISION TEXT` forms.",
     "file": "docs/source/tools/waypoint.rst:265",
     "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The new symlink test unconditionally asserts POSIX mode `0600`. Windows cannot represent those permission bits. Guard the mode assertion with `os.name == \"posix\"` and retain the target and data checks wherever symlinks are supported.",
+    "file": "tests/tools/waypoint/adapters/test_cli_decision.py:494",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Both isolation cases passed the mechanical replay. The test overlay may include the corrected `conftest.py`. Replay `TestIsolation` with only the new `test_settings.py` overlaid on `174bc7b884d2`, retaining the original `conftest.py`. Both cases must fail there and pass at HEAD.",
+    "file": "tests/tools/waypoint/test_settings.py:46",
+    "reason": "checked 2026-12-28 on a scratch copy of HEAD: with the original conftest.py both cases fail, with the corrected one both pass, so the test pins the fix; the replay had overlaid the corrected conftest.py"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "A text that is exactly `--help` or `--update` is not stored as the reference stores it: `ask \"Flags\" \"--help\"` printed Click help and exited 0 with no JSON and no request (run), and by code `--update` starts the package self-update instead (not run). The docs name this, but the PRD allows only the argument-count difference",
+    "file": "src/tools/waypoint/adapters/cli.py:17",
+    "reason": "single-voice; the same finding was discarded in cycle 1 (R17)"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "`pending` fails with `no such table: requests` instead of printing `[]` when it runs while the first `ask` has made the file but not yet the table (10 of 900 concurrent reads on new stores); the reference has the same window",
+    "file": "src/tools/waypoint/adapters/store.py:104",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "`WaypointSettings.decision_store` is `None` by default, not `<state_dir>/decisions.sqlite` as the PRD states; the default is in an extra property `decision_store_path`, so a later consumer that reads `decision_store` gets `None`",
+    "file": "src/tools/waypoint/settings.py:30",
+    "reason": "single-voice; the approved design requires None in the model and the default in the property"
   }
 ]
