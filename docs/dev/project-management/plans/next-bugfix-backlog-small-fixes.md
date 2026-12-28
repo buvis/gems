@@ -67,13 +67,13 @@ Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/mer
      00280-dot-git-service-apply-test-hygiene: on local `master` only (5ef7f2a7, not pushed; `master` is 15 ahead of origin) and on `fast-track/00263-*`. Rename it to 00306 on `master` before `master` is pushed.
      00281-bim-tx-safety-followup: renamed to 00307 on `feature/merge-klyreon-to-bim` (b468d50b, pushed), with its plan step and capsule line.
      00280-dot-git-service-apply-test-hygiene: renamed to 00306 on local `master` (6fad3430, not pushed), after its open merge of 0a856227 was committed (809e793a: loop-metrics kept both sides, `plans/next-master.md` kept the detailed `master` side).
->>> 7. Run the missing Fable review of PRD 00211
+7. Run the missing Fable review of PRD 00211 DONE 2026-12-28.
    Why: Eve ran on opus there, not on Fable (`reviews/00211-jira-sync-failure-dumps-traceback-v1-review-1.md`). This is the same gap as in step 3.
    Do: dispatch `autopilot:eve` on `c886a999^..067fff65`. Fix what survives verification, with a test.
    Check: the review file has a result from Eve on Fable.
    Result 2026-12-28: Eve ran on claude-fable-5-2 (checked in the transcript of the run). The `## Eve` section of the review file has the model and a disposition per finding.
    Result: 1 medium and 1 low finding, both fixed with tests in 9761264d: a long server text is cut after 500 characters, and a token from a lower-case env name is masked. The other findings are closed already or dropped.
-8. Run the full test suite on the merge commit
+>>> 8. Run the full test suite on the merge commit
    Do: `uv run pytest`, then `uv run ruff check` and `uv run mypy src/tools/`.
    Check: 0 failed. Report the skipped count.
 9. Open the pull request and check CI
