@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, replace
 from pathlib import Path
 
 import pytest
@@ -51,13 +51,55 @@ class TestGroupInbox:
 
     @pytest.mark.parametrize("project", [ALPHA, NO_PROJECT], ids=["project", "no project"])
     def test_items_are_oldest_first(self, project):
-        oldest = item("z", 9, project)
-        middle = item("m", 10, project)
+        at_zero = item("z", 0, project)
+        at_nine = item("m", 9, project)
+        at_ten = item("k", 10, project)
         newest = item("a", 1700000000001, project)
-        items = [middle, newest, oldest]
+        items = [at_ten, newest, at_zero, at_nine]
 
-        assert group_inbox(items, PROJECTS) == [(project, [oldest, middle, newest])]
-        assert items == [middle, newest, oldest]
+        assert group_inbox(items, PROJECTS) == [(project, [at_zero, at_nine, at_ten, newest])]
+        assert items == [at_ten, newest, at_zero, at_nine]
+
+    def test_time_zero_makes_the_first_group(self):
+        items = [item("a", 5, ALPHA), item("b", 10, BETA), item("zero", 0, BETA)]
+
+        assert names_by_project(group_inbox(items, PROJECTS)) == [("bbbb", ["zero", "b"]), ("aaaa", ["a"])]
+
+    def test_keeps_every_group_and_every_item(self):
+        items = [
+            item("b4", 70, BETA),
+            item("n2", 45, NO_PROJECT),
+            item("a1", 60, ALPHA),
+            item("b1", 20, BETA),
+            item("g1", 10, GAMMA),
+            item("n1", 5, NO_PROJECT),
+            item("b5", 80, BETA),
+            item("l1", 30, NONE_LIKE),
+            item("b3", 55, BETA),
+            item("n4", 95, NO_PROJECT),
+            item("b2", 25, BETA),
+            item("n3", 50, NO_PROJECT),
+        ]
+
+        assert names_by_project(group_inbox(items, PROJECTS)) == [
+            ("cccc", ["g1"]),
+            ("bbbb", ["b1", "b2", "b3", "b4", "b5"]),
+            ("none-a", ["l1"]),
+            ("aaaa", ["a1"]),
+            ("none", ["n1", "n2", "n3", "n4"]),
+        ]
+
+    def test_items_of_another_kind_are_grouped_with_the_decisions(self):
+        old = item("old", 10, ALPHA)
+        new = item("new", 30, ALPHA)
+        between = InboxItem(
+            id="sample:x", kind="sample", title="Sample x", created=20, project=ALPHA.id, details={"value": "x"}
+        )
+        alone = InboxItem(
+            id="sample:y", kind="sample", title="Sample y", created=5, project=BETA.id, details={"value": "y"}
+        )
+
+        assert group_inbox([new, between, old, alone], PROJECTS) == [(BETA, [alone]), (ALPHA, [old, between, new])]
 
     def test_equal_times_keep_the_order_of_the_store(self):
         items = [
@@ -70,6 +112,8 @@ class TestGroupInbox:
 
         assert names_by_project(group_inbox(items, PROJECTS)) == [("bbbb", ["z", "a", "n"]), ("aaaa", ["y", "m"])]
         assert names_by_project(group_inbox(items[::-1], PROJECTS)) == [("bbbb", ["n", "a", "z"]), ("aaaa", ["m", "y"])]
+        # Without its first item, the store starts with the other project.
+        assert names_by_project(group_inbox(items[1:], PROJECTS)) == [("aaaa", ["y", "m"]), ("bbbb", ["a", "n"])]
 
     @pytest.mark.parametrize("created", [1, 25, 99], ids=["oldest", "between", "newest"])
     def test_decision_without_project_is_in_group_none_and_last(self, created):
@@ -93,8 +137,11 @@ class TestGroupInbox:
         renamed = ProjectRef(id="aaaa", repository="other-main", branch="bugfix/two", name="other")
         entry = item("a", 1, ALPHA)
 
-        assert group_inbox([entry], {"aaaa": ALPHA}) == [(ALPHA, [entry])]
-        assert group_inbox([entry], {"aaaa": renamed}) == [(renamed, [entry])]
+        for held in (ALPHA, renamed):
+            [(project, entries)] = group_inbox([entry], {"aaaa": held})
+
+            assert project is held
+            assert entries == [entry]
 
     def test_makes_no_group_without_an_item(self):
         assert group_inbox([], PROJECTS) == []
@@ -115,6 +162,7 @@ class TestProjectId:
             ("/work/project-ab", "16fca779dd46dcd0"),
             ("/other/project-a", "e697b3e95760af8b"),
             ("project-a", "0e3ffbf31db2e5b4"),
+            ("/work/Project-A", "b224a7d9afbbee38"),
             ("/work/project-\u00e9", "788b1997fd4fc98f"),
             # The byte 0xff, which is not UTF-8, as Python holds it in a path.
             ("/work/project-\udcff", "902c81a941778dd1"),
@@ -131,12 +179,19 @@ class TestProjectRef:
         [
             (ALPHA, [("id", "aaaa"), ("repository", "alpha-main"), ("branch", "master"), ("name", "alpha")]),
             (BETA, [("id", "bbbb"), ("repository", "beta-main"), ("branch", "feature/one"), ("name", "beta")]),
+            (GAMMA, [("id", "cccc"), ("repository", None), ("branch", None), ("name", "gamma")]),
+            (NONE_LIKE, [("id", "none-a"), ("repository", "none-main"), ("branch", None), ("name", "none")]),
             (NO_PROJECT, [("id", "none"), ("repository", None), ("branch", None), ("name", None)]),
         ],
-        ids=["alpha", "beta", "no project"],
+        ids=["alpha", "beta", "only a name", "no branch", "no project"],
     )
     def test_to_dict_gives_the_four_keys_in_order(self, project, expected):
         assert list(project.to_dict().items()) == expected
+
+    @pytest.mark.parametrize("field", ["id", "repository", "branch", "name"])
+    def test_records_that_differ_in_one_field_are_not_equal(self, field):
+        assert replace(ALPHA, **{field: "changed"}) != ALPHA
+        assert replace(ALPHA, **{field: getattr(ALPHA, field)}) == ALPHA
 
     @pytest.mark.parametrize("field", ["id", "repository", "branch", "name"])
     def test_refuses_a_change_after_creation(self, field):
