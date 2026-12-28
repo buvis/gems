@@ -7,6 +7,7 @@ import stat
 import string
 import subprocess
 import sys
+import threading
 import time
 
 import pytest
@@ -377,6 +378,110 @@ class TestRead:
 
         assert token_file.path == path
         assert TokenFile(tmp_path / "other").path == tmp_path / "other"
+
+
+def by_a_link(path, held):
+    put(path.parent / "target", f"{SECOND}\n".encode())
+    path.unlink()
+    path.symlink_to(path.parent / "target")
+
+
+def by_an_open_file(path, held):
+    put(path.parent / "aside", f"{SECOND}\n".encode(), 0o644)
+    os.replace(path.parent / "aside", path)
+
+
+def by_a_folder(path, held):
+    path.unlink()
+    path.mkdir()
+
+
+def by_a_pipe(path, held):
+    path.unlink()
+    os.mkfifo(path)
+    path.chmod(0o600)
+
+
+def by_a_pipe_that_holds_a_token(path, held):
+    by_a_pipe(path, held)
+    held.append(os.open(path, os.O_RDWR | os.O_NONBLOCK))
+    os.write(held[0], f"{SECOND}\n".encode())
+
+
+def by_nothing(path, held):
+    path.unlink()
+
+
+def by_a_private_file(path, held):
+    put(path.parent / "aside", f"{SECOND}\n".encode())
+    os.replace(path.parent / "aside", path)
+
+
+def read_at_once(token_file, held):
+    """Read in a thread, so that a read that waits for a writer of a pipe fails and does not hang."""
+    answers, errors = [], []
+
+    def read():
+        try:
+            answers.append(token_file.read())
+        except Exception as error:
+            errors.append(error)
+
+    thread = threading.Thread(target=read, daemon=True)
+    thread.start()
+    thread.join(5)
+    waited = thread.is_alive()
+    if waited:
+        # A writer that comes and goes ends the wait of the reader.
+        os.close(held.pop() if held else os.open(token_file.path, os.O_WRONLY | os.O_NONBLOCK))
+        thread.join(5)
+    assert not waited, "read() waited"
+    assert errors == []
+    return answers[0]
+
+
+needs_pipes = pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="this system has no named pipes")
+
+
+class TestReplacedBetweenCheckAndOpen:
+    @pytest.mark.parametrize("read_before", [False, True], ids=["new object", "object that read before"])
+    @pytest.mark.parametrize(
+        ("replace", "token"),
+        [
+            pytest.param(by_a_link, None, id="link to a private file"),
+            pytest.param(by_an_open_file, None, id="file open to others"),
+            pytest.param(by_a_folder, None, id="folder"),
+            pytest.param(by_a_pipe, None, id="named pipe", marks=needs_pipes),
+            pytest.param(by_a_pipe_that_holds_a_token, None, id="named pipe with a token", marks=needs_pipes),
+            pytest.param(by_nothing, None, id="nothing"),
+            pytest.param(by_a_private_file, SECOND, id="another private file"),
+        ],
+    )
+    def test_rule_applies_to_the_file_that_is_opened(self, path, monkeypatch, replace, token, read_before):
+        put(path, f"{FIRST}\n".encode())
+        token_file = TokenFile(path)
+        if read_before:
+            assert token_file.read() == FIRST
+        real_lstat = os.lstat
+        held, replaced = [], []
+
+        def lstat_and_replace_the_file(name, **options):
+            info = real_lstat(name, **options)
+            if os.fspath(name) == str(path) and not replaced:
+                replaced.append(name)
+                replace(path, held)
+            return info
+
+        try:
+            with monkeypatch.context() as patch:
+                patch.setattr(os, "lstat", lstat_and_replace_the_file)
+                answer = read_at_once(token_file, held)
+
+            assert answer == token
+            assert read_at_once(token_file, held) == token
+        finally:
+            for descriptor in held:
+                os.close(descriptor)
 
 
 class TestDependencies:

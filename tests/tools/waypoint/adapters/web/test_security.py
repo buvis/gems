@@ -16,6 +16,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route, WebSocketRoute
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+from waypoint.adapters.web import _security
 from waypoint.adapters.web._auth import make_cookie
 from waypoint.adapters.web._security import install_security, security_headers
 from waypoint.adapters.web.app import create_app
@@ -595,3 +596,22 @@ class TestDocumentation:
             assert (page.status_code, page.content) == (unknown.status_code, unknown.content)
             below = client.get(f"/api{path}", headers=cookie)
             assert (below.status_code, below.json()) == (404, {"error": "Not found."})
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("/api", True),
+        ("/api/session", True),
+        ("/api/events/all", True),
+        ("/", False),
+        ("", False),
+        ("/apix", False),
+        ("/api-docs", False),
+        ("/x/api", False),
+        ("/x/api/session", False),
+        ("/API", False),
+    ],
+)
+def test_api_path_is_api_and_each_path_below_it(path, expected):
+    assert _security.is_api_path(path) is expected

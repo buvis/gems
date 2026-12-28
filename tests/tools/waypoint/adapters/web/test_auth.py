@@ -16,6 +16,7 @@ pytest.importorskip("fastapi")
 pytest.importorskip("httpx2")
 
 import anyio
+import waypoint.adapters.web as web_package
 from fastapi import FastAPI, HTTPException
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import JSONResponse
@@ -730,3 +731,11 @@ class TestApp:
         assert any("the route is broken" in record for record in records)
         for secret in (token, cookie, cookie.partition(".")[2]):
             assert [record for record in records if secret in record] == []
+
+
+def test_web_package_exports_the_app_its_state_and_the_token_file():
+    expected = {"AppState": AppState, "TokenFile": TokenFile, "api_router": api_router, "create_app": create_app}
+
+    assert sorted(web_package.__all__) == sorted(expected)
+    assert {name: getattr(web_package, name) for name in web_package.__all__} == expected
+    assert _auth.TokenFile is TokenFile

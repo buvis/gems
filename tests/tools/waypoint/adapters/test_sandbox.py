@@ -168,6 +168,39 @@ class TestRule:
             fails = make_access(home, launcher, home_write=home_write, folder_write=folder_write, launcher_run=error)
             assert route(home, launcher, fails) == Route("none", None), errno.errorcode[error]
 
+    @pytest.mark.parametrize("linked", [False, True], ids=["itself", "through a link"])
+    @pytest.mark.parametrize(
+        ("name", "is_folder", "kind"),
+        [
+            pytest.param("run-agent", False, "through", id="program"),
+            pytest.param("start", False, "through", id="program of another name"),
+            pytest.param("run-agent", True, "none", id="folder"),
+            pytest.param("start", True, "none", id="folder of another name"),
+        ],
+    )
+    def test_only_a_program_is_a_launcher(self, tmp_path, name, is_folder, kind, linked):
+        home = tmp_path / "person"
+        home.mkdir()
+        target = tmp_path / "tools" / name
+        if is_folder:
+            target.mkdir(parents=True, mode=0o755)
+        else:
+            make_file(target, 0o755)
+        launcher = target
+        if linked:
+            launcher = tmp_path / "tools" / f"{name}-link"
+            launcher.symlink_to(target)
+
+        assert route(home, launcher) == Route(kind, launcher if kind == "through" else None)
+
+    def test_direct_with_proof_when_the_launcher_is_a_folder(self, tmp_path):
+        home = tmp_path / "person"
+        launcher = tmp_path / "tools" / "start"
+        launcher.mkdir(parents=True)
+        access = make_access(home, launcher, home_write=errno.EPERM, folder_write=errno.EPERM, launcher_run=0)
+
+        assert route(home, launcher, access) == Route("direct", None)
+
     @pytest.mark.parametrize("name", ["run-agent", "start"])
     def test_asks_the_real_system_without_a_given_access(self, tmp_path, name):
         home = tmp_path / "person"

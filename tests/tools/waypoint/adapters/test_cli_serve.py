@@ -82,7 +82,8 @@ class StandIns:
         assert self.folder in path.parents, f"{path} is not below the folder of the test"
         if mode == os.W_OK:
             return self.write_errors.get(path, 0)
-        return 0 if path.is_file() and path.stat().st_mode & 0o100 else errno.ENOENT
+        # As access(2), this says yes also for a folder that the person can search.
+        return 0 if path.exists() and path.stat().st_mode & 0o100 else errno.ENOENT
 
     def refuse_writes(self, error, *names):
         self.write_errors.update({self.folder / name: error for name in names})
@@ -187,13 +188,20 @@ class TestSandboxRule:
                 "account/bin/run-agent",
                 id="configured is missing and HOME has one",
             ),
+            pytest.param(
+                ["account/bin/run-agent", "tools/go/"], "tools/go", "account/bin/run-agent", id="configured is a folder"
+            ),
         ],
     )
     def test_refuses_outside_sandbox_and_opens_no_port(
         self, runner, stand_ins, monkeypatch, tmp_path, existing, configured, named
     ):
         for name in existing:
-            make_launcher(tmp_path / name)
+            # A name that ends with a slash is a folder.
+            if name.endswith("/"):
+                (tmp_path / name).mkdir(parents=True)
+            else:
+                make_launcher(tmp_path / name)
         if configured:
             monkeypatch.setenv("BUVIS_WAYPOINT_SANDBOX_LAUNCHER", str(tmp_path / configured))
 

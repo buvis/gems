@@ -14,6 +14,7 @@ from http.client import HTTPResponse
 
 import pytest
 
+pytest.importorskip("fastapi")
 pytest.importorskip("uvicorn")
 
 import uvicorn
@@ -69,9 +70,12 @@ class LoopbackServer:
         self._thread = threading.Thread(target=self._server.run, args=([self._listener],), daemon=True)
 
     async def _app(self, scope, receive, send):
-        """Answer with the method, the path and the body. ``/slow`` and ``/stream`` go on past the deadline."""
+        """Answer with the method, the path and the body. ``/slow`` and ``/stream`` go on past the deadline.
+
+        ``/early`` answers before it reads the body.
+        """
         self.paths.append(scope["path"])
-        body, more = b"", True
+        body, more = b"", scope["path"] != "/early"
         while more:
             message = await receive()
             body += message.get("body", b"")
@@ -153,6 +157,26 @@ def read_until_closed(client):
     except (ConnectionResetError, BrokenPipeError):
         pass
     return received
+
+
+def post_headers(path, length):
+    return f"POST {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: {length}\r\n\r\n".encode()
+
+
+def drip_until_closed(client, drip, limit):
+    """Send ``drip`` again and again. Tell if the server closed the connection within ``limit`` seconds."""
+    start = time.monotonic()
+    client.settimeout(0.05)
+    while time.monotonic() - start < limit:
+        try:
+            client.sendall(drip)
+            assert client.recv(4096) == b""
+            return True
+        except TimeoutError:
+            continue
+        except (ConnectionResetError, BrokenPipeError):
+            return True
+    return False
 
 
 def reset(client):
@@ -405,6 +429,114 @@ class TestHeaderDeadline:
         assert read_until_closed(client) == b""
 
         assert EARLY <= time.monotonic() - start < LATE
+
+
+class TestLaterRequestDeadline:
+    @pytest.mark.parametrize(
+        ("answered", "sent", "seconds"),
+        [
+            pytest.param(1, b"GET /al", 0.7, id="second request"),
+            pytest.param(2, b"GET /alpha HTTP/1.1\r\nHost: 127.0.0.1\r\n", 0.9, id="third request"),
+        ],
+    )
+    def test_stalled_headers_of_a_later_request_are_closed(self, server, set_limits, answered, sent, seconds):
+        set_limits(seconds=seconds)
+        client = server.connect()
+        for number in range(answered):
+            assert ask(client, f"/done/{number}") == (200, f"GET /done/{number} ".encode())
+        # The idle time before the first byte does not count.
+        time.sleep(PAST_DEADLINE)
+        start = time.monotonic()
+        client.sendall(sent)
+
+        assert read_until_closed(client) == b""
+
+        assert seconds * EARLY <= time.monotonic() - start < seconds * LATE
+        assert server.paths == [f"/done/{number}" for number in range(answered)]
+        server.wait_for_connections(0)
+        assert server.log.messages == []
+
+    @pytest.mark.parametrize("seconds", [0.7, 0.9])
+    def test_stalled_body_after_an_early_answer_is_closed(self, server, set_limits, seconds):
+        set_limits(seconds=seconds)
+        client = server.connect()
+        client.sendall(post_headers("/early", 10))
+        assert read_answer(client) == (200, b"POST /early ")
+        time.sleep(PAST_DEADLINE)
+        start = time.monotonic()
+        client.sendall(b"a")
+
+        assert read_until_closed(client) == b""
+
+        assert seconds * EARLY <= time.monotonic() - start < seconds * LATE
+        server.wait_for_connections(0)
+        assert server.log.messages == []
+
+    @pytest.mark.parametrize(
+        ("request_bytes", "answer", "sent", "drip"),
+        [
+            pytest.param(
+                request_for("/first"),
+                b"GET /first ",
+                b"GET /alpha HTTP/1.1\r\nX-Slow: ",
+                b"a",
+                id="headers",
+            ),
+            pytest.param(post_headers("/early", 1000), b"POST /early ", b"a", b"a", id="body"),
+        ],
+    )
+    def test_slow_bytes_do_not_extend_the_later_deadline(self, server, set_limits, request_bytes, answer, sent, drip):
+        seconds = 0.7
+        set_limits(seconds=seconds)
+        client = server.connect()
+        client.sendall(request_bytes)
+        assert read_answer(client) == (200, answer)
+        start = time.monotonic()
+        client.sendall(sent)
+
+        assert drip_until_closed(client, drip, seconds * LATE)
+
+        assert time.monotonic() - start >= seconds * EARLY
+        assert len(server.paths) == 1
+
+    def test_idle_connection_after_an_early_answer_is_kept(self, server, set_limits):
+        set_limits(seconds=DEADLINE)
+        client = server.connect()
+        client.sendall(post_headers("/early", 10))
+        assert read_answer(client) == (200, b"POST /early ")
+        time.sleep(PAST_DEADLINE)
+
+        client.sendall(b"0123456789" + request_for("/next"))
+
+        assert read_answer(client) == (200, b"GET /next ")
+
+    @pytest.mark.parametrize(
+        ("path", "answer"),
+        [("/slow", b"GET /slow "), ("/stream", b"".join(CHUNKS) + b"end")],
+    )
+    def test_slow_answer_after_headers_in_two_parts_is_not_cut(self, server, set_limits, path, answer):
+        set_limits(seconds=DEADLINE)
+        client = server.connect()
+        assert ask(client, "/first") == (200, b"GET /first ")
+        data = request_for(path)
+        client.sendall(data[:9])
+        time.sleep(0.1)
+        client.sendall(data[9:])
+
+        assert read_answer(client) == (200, answer)
+
+    def test_slow_upload_after_headers_in_two_parts_is_not_cut(self, server, set_limits):
+        set_limits(seconds=DEADLINE)
+        client = server.connect()
+        assert ask(client, "/first") == (200, b"GET /first ")
+        data = post_headers("/upload", 10)
+        client.sendall(data[:9])
+        time.sleep(0.1)
+        client.sendall(data[9:] + b"early")
+        time.sleep(PAST_DEADLINE)
+        client.sendall(b"-late")
+
+        assert read_answer(client) == (200, b"POST /upload early-late")
 
 
 def test_normal_request_works_after_refused_and_stalled_connections(server, set_limits):
