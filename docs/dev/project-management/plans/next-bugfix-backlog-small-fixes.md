@@ -66,7 +66,7 @@ Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/mer
    Renumber, not done here: the not-done duplicates exist only on other branches. Free numbers are 00306 and 00307 on all branches.
      00280-dot-git-service-apply-test-hygiene: on local `master` only (5ef7f2a7, not pushed; `master` is 15 ahead of origin) and on `fast-track/00263-*`. Rename it to 00306 on `master` before `master` is pushed.
      00281-bim-tx-safety-followup: renamed to 00307 on `feature/merge-klyreon-to-bim` (b468d50b, pushed), with its plan step and capsule line.
-     00280 waits: the main checkout of `master` has an unfinished merge of 0a856227 since 2026-12-27 22:51 (conflicts in 2 loop-metrics files and `plans/next-master.md`). Rename after that merge is committed.
+     00280-dot-git-service-apply-test-hygiene: renamed to 00306 on local `master` (6fad3430, not pushed), after its open merge of 0a856227 was committed (809e793a: loop-metrics kept both sides, `plans/next-master.md` kept the detailed `master` side).
 7. Run the missing Fable review of PRD 00211
    Why: Eve ran on opus there, not on Fable (`reviews/00211-jira-sync-failure-dumps-traceback-v1-review-1.md`). This is the same gap as in step 3.
    Do: dispatch `autopilot:eve` on `c886a999^..067fff65`. Fix what survives verification, with a test.
