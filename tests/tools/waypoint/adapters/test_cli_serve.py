@@ -576,6 +576,20 @@ class TestToken:
         assert_failure(result, f"Token file {folder / 'serve-token'}: {os.strerror(errno.ENOTDIR)}")
 
     @pytest.mark.parametrize("command", ["show", "rotate"])
+    @pytest.mark.parametrize("name", ["serve-token", "link"])
+    def test_decision_store_at_the_token_file_is_refused_and_kept(self, runner, monkeypatch, tmp_path, command, name):
+        put_token(tmp_path / "state" / "waypoint", "SQLite format 3 with decisions")
+        store = tmp_path / "state" / "waypoint" / "serve-token"
+        store.with_name("link").symlink_to(store)
+        monkeypatch.setenv("BUVIS_WAYPOINT_DECISION_STORE", str(store.with_name(name)))
+
+        result = runner.invoke(cli, ["token", command])
+
+        assert (result.exit_code, result.stdout) == (1, "")
+        assert "decision_store must not be the token file" in " ".join(result.stderr.split())
+        assert store.read_text() == "SQLite format 3 with decisions\n"
+
+    @pytest.mark.parametrize("command", ["show", "rotate"])
     def test_token_commands_work_outside_the_sandbox_and_without_the_extra(self, tmp_path, stand_ins, command):
         make_launcher(stand_ins.home / "bin" / "run-agent")
 
