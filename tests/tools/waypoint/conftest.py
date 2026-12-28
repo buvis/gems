@@ -18,7 +18,7 @@ def isolated_environment(tmp_path, monkeypatch):
 
     monkeypatch.delenv("BUVIS_CONFIG_DIR", raising=False)
     monkeypatch.delenv("HC_TERMINAL_ID", raising=False)
-    for name in [name for name in os.environ if name.startswith("BUVIS_WAYPOINT_")]:
+    for name in [name for name in os.environ if name.upper().startswith("BUVIS_WAYPOINT_")]:
         monkeypatch.delenv(name)
 
 

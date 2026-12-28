@@ -32,6 +32,21 @@ def write_config(folder, text):
     return config
 
 
+class TestIsolation:
+    @pytest.fixture(
+        scope="class", autouse=True, params=["buvis_waypoint_decision_store", "Buvis_Waypoint_Decision_Store"]
+    )
+    @classmethod
+    def inherited_store(cls, request, tmp_path_factory):
+        # Class scope: the variable is there before the isolation fixture of each test runs.
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setenv(request.param, str(tmp_path_factory.mktemp("inherited") / "real.sqlite"))
+            yield
+
+    def test_ignores_an_inherited_store_in_any_letter_case(self):
+        assert WaypointSettings().decision_store is None
+
+
 class TestDefaults:
     @pytest.mark.parametrize("folder", ["state-a", "state-b"])
     def test_state_dir_is_below_xdg_state_home(self, tmp_path, monkeypatch, folder):
