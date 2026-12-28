@@ -55,7 +55,6 @@ function onVisibilityChange(): void {
 function halt(): number {
 	clearTimeout(timer);
 	stream?.close();
-	stream = undefined;
 	present += 1;
 	return present;
 }
