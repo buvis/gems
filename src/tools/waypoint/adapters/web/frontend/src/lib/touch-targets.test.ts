@@ -53,6 +53,26 @@ it('only_the_controls_without_tap_are_listed', () => {
 });
 
 it.each([
+	['no attribute', '<a>x</a>'],
+	['spread', '<a {...x}>x</a>'],
+	['handler', '<a onclick={x}>x</a>']
+])('link_without_a_written_href_fails: %s', (_case, markup) => {
+	expect(tapFaults(markup)).toEqual([fault(1, 'a')]);
+});
+
+it.each([
+	['class after a handler', '<button onclick={() => go()} class="tap">x</button>', []],
+	['class after a text', '<button title="a > b" class="tap">x</button>', []],
+	[
+		'spread after a handler',
+		'<button class="tap" onclick={() => go()} {...x}>x</button>',
+		[fault(1, 'button')]
+	]
+])('greater_than_sign_in_an_attribute_does_not_end_the_tag: %s', (_case, markup, faults) => {
+	expect(tapFaults(markup)).toEqual(faults);
+});
+
+it.each([
 	['longer word', '<button class="tapped">x</button>'],
 	['hyphen before', '<button class="no-tap">x</button>'],
 	['hyphen after', '<button class="tap-wide">x</button>'],
@@ -76,7 +96,12 @@ it.each([
 	['class={x}', '<button class={x}>x</button>'],
 	['class="{x}"', '<button class="{x}">x</button>'],
 	['class="tap{x}"', '<button class="tap{x}">x</button>'],
-	['class="{x}tap"', '<button class="{x}tap">x</button>']
+	['class="{x}tap"', '<button class="{x}tap">x</button>'],
+	['joined after a fixed word', '<button class="wide tap{x}">x</button>'],
+	['joined between fixed words', '<button class="wide {x}tap tall">x</button>'],
+	['tap in a condition', `<button class={x ? 'tap' : 'wide'}>x</button>`],
+	['tap in a condition in the text', `<button class="wide {x ? 'tap' : ''}">x</button>`],
+	['tap in a template text', '<button class={`tap ${x}`}>x</button>']
 ])('class_that_depends_on_an_expression_fails: %s', (_case, markup) => {
 	expect(tapFaults(markup)).toEqual([fault(1, 'button')]);
 });
@@ -95,10 +120,21 @@ it('other_class_directive_beside_a_fixed_tap_passes', () => {
 });
 
 it.each([
+	['use', '<button class="tap" use:act>x</button>'],
+	['attach', '<button class="tap" {@attach act}>x</button>'],
+	['style', '<button class="tap" style:width={x}>x</button>'],
+	['transition', '<button class="tap" transition:fade>x</button>'],
+	['bind', '<input class="tap" bind:value={x} />']
+])('directive_after_a_fixed_tap_passes: %s', (_case, markup) => {
+	expect(tapFaults(markup)).toEqual([]);
+});
+
+it.each([
 	['alone', '<select {...x}></select>'],
 	['after the class', '<select class="tap" {...x}></select>'],
 	['after the class and an attribute', '<select class="tap" name="n" {...x}></select>'],
-	['before and after the class', '<select {...x} class="tap" {...y}></select>']
+	['before and after the class', '<select {...x} class="tap" {...y}></select>'],
+	['between the class and an attribute', '<select class="tap" {...x} name="n"></select>']
 ])('spread_that_can_replace_the_class_fails: %s', (_case, markup) => {
 	expect(tapFaults(markup)).toEqual([fault(1, 'select')]);
 });
@@ -109,7 +145,10 @@ it('spread_before_the_class_passes', () => {
 
 it.each([
 	['alone', '<input type="hidden" name="n" />'],
-	['spread before the type', '<input {...x} type="hidden" />']
+	['spread before the type', '<input {...x} type="hidden" />'],
+	['binding after the type', '<input type="hidden" bind:value={x} />'],
+	['action after the type', '<input type="hidden" use:act />'],
+	['attachment after the type', '<input type="hidden" {@attach act} />']
 ])('hidden_input_is_no_control: %s', (_case, markup) => {
 	expect(tapFaults(markup)).toEqual([]);
 });
@@ -118,7 +157,14 @@ it.each([
 	['spread after the type', 'input', '<input type="hidden" {...x} />'],
 	['type from an expression', 'input', '<input type={hidden} />'],
 	['other type', 'input', '<input type="text" name="hidden" />'],
-	['other element', 'button', '<button type="hidden">x</button>']
+	['other element', 'button', '<button type="hidden">x</button>'],
+	['spread between the type and an attribute', 'input', '<input type="hidden" {...x} name="n" />'],
+	['hidden in a condition', 'input', `<input type={x ? 'hidden' : 'text'} />`],
+	['checkbox', 'input', '<input type="checkbox" />'],
+	['radio', 'input', '<input type="radio" />'],
+	['file', 'input', '<input type="file" />'],
+	['range', 'input', '<input type="range" />'],
+	['submit', 'input', '<input type="submit" />']
 ])('control_that_is_not_surely_a_hidden_input_fails: %s', (_case, name, markup) => {
 	expect(tapFaults(markup)).toEqual([fault(1, name)]);
 });
@@ -185,6 +231,18 @@ it.each([
 {/await}
 {#key x}<select></select>{/key}`,
 		[fault(2, 'button'), fault(4, 'a'), fault(6, 'input'), fault(8, 'select')]
+	],
+	['boundary', '<svelte:boundary><button>One</button></svelte:boundary>', [fault(1, 'button')]],
+	['slot', '<slot><button>One</button></slot>', [fault(1, 'button')]],
+	[
+		'fragment',
+		'<Panel><svelte:fragment slot="foot"><a href="/x">One</a></svelte:fragment></Panel>',
+		[fault(1, 'a')]
+	],
+	[
+		'dynamic component',
+		'<svelte:component this={x}><input /></svelte:component>',
+		[fault(1, 'input')]
 	]
 ])('control_inside_a_block_or_component_is_found: %s', (_case, markup, faults) => {
 	expect(tapFaults(markup)).toEqual(faults);
