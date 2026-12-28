@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **waypoint**: a decision title is one line of at most 120 characters, and a question, follow-up or reply is plain text of at most 8000 characters, with the same limits as the Herdr decision inbox
 - **waypoint**: decisions are kept in `decisions.sqlite` in the state folder, readable only by its owner; with `decision_store` set to the file of the Herdr decision inbox both programs work on the same requests, and the first write adds the columns `project` and `answered` to that file
 - **waypoint**: `waypoint serve` runs a web server on `127.0.0.1:8642` (change it with `--host` and `--port`, or `serve_host` and `serve_port`) that so far offers only the login and a placeholder page; it needs the `waypoint-web` extra, and it refuses to start outside the agent sandbox when the sandbox launcher exists; `waypoint token show` prints the login token, and `waypoint token rotate` replaces it and ends each login
+- **waypoint**: `waypoint inbox [--json]` lists the pending decisions of all projects, grouped by project with the oldest first, as text or as one line of JSON
 
 ### Changed
 

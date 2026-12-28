@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from waypoint.adapters.sandbox import Route
     from waypoint.adapters.store import DecisionStore
     from waypoint.adapters.token_file import TokenFile
+    from waypoint.domain.inbox import ProjectRef
     from waypoint.settings import WaypointSettings
 
 
@@ -26,6 +27,13 @@ def get_project_root() -> Callable[[Path], Root]:
     from waypoint.adapters.gitrepo import project_root
 
     return project_root
+
+
+def get_project_describer() -> Callable[[Path], ProjectRef]:
+    """Give the function that describes the project of a folder."""
+    from waypoint.adapters.gitrepo import describe
+
+    return describe
 
 
 def get_sandbox_route(settings: WaypointSettings) -> Route:
