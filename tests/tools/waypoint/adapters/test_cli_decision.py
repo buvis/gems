@@ -3,7 +3,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import sqlite3
 import sys
+from contextlib import closing
 from importlib.metadata import version
 from pathlib import Path
 
@@ -219,6 +221,18 @@ class TestDecisionOutput:
         assert result.exit_code == 0
         assert result.stdout_bytes == compact_line(asked)
         assert result.stdout_bytes.count(text.encode("utf-8")) == 2
+
+    def test_lone_surrogate_in_a_stored_message_is_printed_as_its_json_escape(self, runner, tmp_path):
+        # Only another writer can store one: every command of this tool replaces it.
+        asked = ask(runner, "Door", "Red or blue?")
+        store = tmp_path / "state" / "waypoint" / "decisions.sqlite"
+        with closing(sqlite3.connect(store, isolation_level=None)) as connection:
+            connection.execute("UPDATE requests SET messages = ?", (r'["Red \ud800 or blue?"]',))
+
+        result = runner.invoke(cli, ["decision", "read", asked["id"]])
+
+        assert result.exit_code == 0, result.output
+        assert rb'"messages":["Red \ud800 or blue?"]' in result.stdout_bytes
 
 
 class TestDecisionFailure:

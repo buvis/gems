@@ -24,7 +24,8 @@ def _print_result(ctx: click.Context, result: CommandResult) -> None:
         click.echo(result.error, err=True)
         ctx.exit(1)
     line = json.dumps(result.metadata["value"], ensure_ascii=False, separators=(",", ":"))
-    click.echo(line.encode("utf-8"))
+    # Another writer can store a lone surrogate, which has no UTF-8 form: print its JSON escape.
+    click.echo(line.encode("utf-8", "backslashreplace"))
 
 
 @click.group(help="Worktree plans and agent decisions")
