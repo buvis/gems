@@ -1,0 +1,70 @@
+"""Shared fixtures for the tests of the waypoint web app.
+
+The imports of the web app are local, so that this file stays importable without the ``waypoint-web``
+extra. Each test module guards itself with ``pytest.importorskip``.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+BASE_URL = "http://127.0.0.1"
+
+
+def make_state(folder):
+    """Build the state of an app with all its files below the folder. There is no token file yet."""
+    from waypoint.adapters.token_file import TokenFile
+    from waypoint.adapters.web._auth import AppState
+    from waypoint.settings import WaypointSettings
+
+    settings = WaypointSettings(state_dir=folder)
+    return AppState(
+        settings=settings, token_file=TokenFile(settings.state_dir / "serve-token"), build_dir=folder / "build"
+    )
+
+
+def make_client(app, **options):
+    """Open an in-process client that shows a redirect as it is."""
+    from starlette.testclient import TestClient
+
+    return TestClient(app, **{"base_url": BASE_URL, "follow_redirects": False, **options})
+
+
+def log_in(client, token):
+    response = client.post("/api/login", json={"token": token})
+    assert response.status_code == 204
+    return response
+
+
+@pytest.fixture
+def state(tmp_path):
+    return make_state(tmp_path / "waypoint")
+
+
+@pytest.fixture
+def token(state):
+    return state.token_file.ensure()
+
+
+@pytest.fixture
+def client(state, token):
+    """A client without a login."""
+    from waypoint.adapters.web.app import create_app
+
+    return make_client(create_app(state))
+
+
+@pytest.fixture
+def logged_in(client, token):
+    log_in(client, token)
+    return client
+
+
+@pytest.fixture
+def api_routes():
+    """The shared ``api_router``. Routes that a test adds to it are gone after the test."""
+    from waypoint.adapters.web.app import api_router
+
+    before = list(api_router.routes)
+    yield api_router
+    api_router.routes[:] = before
