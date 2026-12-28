@@ -71,6 +71,7 @@ def get_web_server(settings: WaypointSettings) -> Callable[[str, int], None]:
             ws="none",
             http=BoundedProtocol,
             workers=1,
+            timeout_graceful_shutdown=3,
         )
 
     return serve

@@ -14,6 +14,8 @@ from waypoint.adapters.web._actions import actions_router
 from waypoint.adapters.web._auth import LoginGate, login_router, require_login, session_router
 from waypoint.adapters.web._routes import decisions_router
 from waypoint.adapters.web._security import install_security, security_headers
+from waypoint.adapters.web._sse import ChangeEvents, events_router
+from waypoint.dependencies import get_decision_store
 
 if TYPE_CHECKING:
     from starlette.requests import Request
@@ -27,6 +29,7 @@ api_router = APIRouter(dependencies=[Depends(require_login)])
 api_router.include_router(session_router)
 api_router.include_router(decisions_router)
 api_router.include_router(actions_router)
+api_router.include_router(events_router)
 
 _unknown_router = APIRouter(dependencies=[Depends(require_login)])
 
@@ -80,6 +83,7 @@ def create_app(state: AppState) -> FastAPI:
         },
     )
     app.state.waypoint = state
+    app.state.changes = ChangeEvents(lambda: get_decision_store(state.settings).pending(), state.poll_seconds)
     app.add_middleware(LoginGate)
     install_security(app, state.settings.allowed_hosts)
     for router in (login_router, api_router, _unknown_router):

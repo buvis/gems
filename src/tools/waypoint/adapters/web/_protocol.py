@@ -12,6 +12,7 @@ from uvicorn.protocols.http.h11_impl import H11Protocol
 if TYPE_CHECKING:
     import asyncio
 
+EVENTS_PATH = "/api/events"
 MAX_CONNECTIONS = 100
 HEADER_SECONDS = 10
 
@@ -34,6 +35,12 @@ class BoundedProtocol(H11Protocol):
         if cycle is not None and cycle.response_complete and cycle is not self._timed_cycle:
             self._timed_cycle = cycle
             self.loop.call_later(HEADER_SECONDS, self._close_if_still_latest, cycle)
+
+    def shutdown(self) -> None:
+        super().shutdown()
+        # uvicorn waits for the end of each answer, and an event stream has none.
+        if self.cycle is not None and not self.cycle.response_complete and self.scope["path"] == EVENTS_PATH:
+            self.transport.close()
 
     def _close_if_still_latest(self, cycle: object) -> None:
         # uvicorn sets a new cycle when request headers are complete, and never clears it.

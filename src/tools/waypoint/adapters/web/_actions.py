@@ -80,4 +80,6 @@ async def run_action(request: Request, name: str) -> AsciiJsonResponse:
     if arguments is None:
         return AsciiJsonResponse(_refuse("The body must be a JSON object."), 422)
     envelope = await run_in_threadpool(handler, arguments, request.app.state.waypoint)
+    if envelope["success"]:
+        request.app.state.changes.notify(["inbox"])
     return AsciiJsonResponse(envelope, 200 if envelope["success"] else 422)

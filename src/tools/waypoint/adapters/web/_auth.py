@@ -38,6 +38,7 @@ class AppState:
     settings: WaypointSettings
     token_file: TokenFile
     build_dir: Path = BUILD_DIR
+    poll_seconds: float = 1.0
 
 
 def make_cookie(token: str) -> str:
