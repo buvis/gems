@@ -6,6 +6,11 @@ extra. Each test module guards itself with ``pytest.importorskip``.
 
 from __future__ import annotations
 
+import asyncio
+import json
+import sqlite3
+from contextlib import closing
+
 import pytest
 
 BASE_URL = "http://127.0.0.1"
@@ -36,6 +41,19 @@ def log_in(client, token):
     return response
 
 
+def store_path(state):
+    return state.settings.state_dir / "decisions.sqlite"
+
+
+def set_messages(state, request_id, messages):
+    """Put messages into the store as another writer does, a lone surrogate as a JSON escape."""
+    with closing(sqlite3.connect(store_path(state))) as connection, connection:
+        changed = connection.execute(
+            "UPDATE requests SET messages = ? WHERE id = ?", (json.dumps(messages), request_id)
+        ).rowcount
+    assert changed == 1
+
+
 @pytest.fixture
 def state(tmp_path):
     return make_state(tmp_path / "waypoint")
@@ -58,6 +76,33 @@ def client(state, token):
 def logged_in(client, token):
     log_in(client, token)
     return client
+
+
+@pytest.fixture
+def store(state):
+    """The store that the app of ``client`` reads and changes."""
+    from waypoint.dependencies import get_decision_store
+
+    return get_decision_store(state.settings)
+
+
+@pytest.fixture
+def store_threads(monkeypatch):
+    """Tell for each connection to a store if it was opened on the thread of an event loop."""
+    connect = sqlite3.connect
+    on_loop = []
+
+    def record(*args, **kwargs):
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            on_loop.append(False)
+        else:
+            on_loop.append(True)
+        return connect(*args, **kwargs)
+
+    monkeypatch.setattr(sqlite3, "connect", record)
+    return on_loop
 
 
 @pytest.fixture
