@@ -178,9 +178,17 @@ it('counts_the_items_of_a_new_group', () => {
 
 it('done_item_that_comes_back_is_open_and_not_new', () => {
 	const shown = listOf(FIRST, 'a2', 'b1');
-	const live = inboxOf(group(OLD, 'a1', 'a2', 'a10'), group(TEAPOT, 'b2', 'b3'));
+	// A follow-up opened it again: a reply must send the new revision.
+	const a2 = item('a2', 'teapot-old', {
+		title: 'Which cup now?',
+		decision: { id: 'a2', revision: 2 }
+	});
+	const live = inboxOf(group(OLD, 'a1', a2, 'a10'), group(TEAPOT, 'b2', 'b3'));
 
-	expect(lib.reconcile(shown, live)).toEqual({ groups: listOf(FIRST, 'b1'), fresh: 0 });
+	expect(lib.reconcile(shown, live)).toEqual({
+		groups: listOf(inboxOf(group(OLD, 'a1', a2, 'a10'), group(TEAPOT, 'b1', 'b2', 'b3')), 'b1'),
+		fresh: 0
+	});
 });
 
 it('gone_group_keeps_its_place_and_its_project_record', () => {
@@ -194,7 +202,12 @@ it('gone_group_keeps_its_place_and_its_project_record', () => {
 });
 
 it('renamed_branch_of_a_project_shows', () => {
-	const renamed = project('teapot', 'summer');
+	const renamed: Project = {
+		id: 'teapot',
+		repository: 'example/kettle',
+		branch: 'summer',
+		name: 'New name'
+	};
 	const live = inboxOf(group(renamed, 'b1', 'b2', 'b3'), group(OLD, 'a1', 'a2', 'a10'));
 
 	expect(lib.reconcile(listOf(FIRST), live)).toEqual({
@@ -311,6 +324,27 @@ it('second_read_keeps_the_list_still', async () => {
 	expect(get(lib.inbox)).toEqual({ groups: SECOND_ON_FIRST, fresh: 2, live: SECOND });
 });
 
+it('items_after_an_empty_first_read_wait_behind_the_bar', async () => {
+	await load(EMPTY);
+	await load(FIRST);
+	expect(get(lib.inbox)).toEqual({ groups: [], fresh: 6, live: FIRST });
+
+	lib.showLive();
+	expect(get(lib.inbox)).toEqual({ groups: listOf(FIRST), fresh: 0, live: FIRST });
+});
+
+it('show_live_without_a_list_does_nothing', async () => {
+	lib.showLive();
+	expect(get(lib.inbox)).toBeNull();
+
+	await load(FIRST);
+	lib.forget();
+	lib.showLive();
+	await pause();
+	expect(get(lib.inbox)).toBeNull();
+	expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
 it('show_live_puts_the_live_list_on_the_screen', async () => {
 	await load(FIRST);
 	await load(SECOND);
@@ -381,6 +415,79 @@ it('answer_asked_for_before_mark_done_is_dropped_and_read_again', async () => {
 	expect(fetchMock).toHaveBeenCalledTimes(3);
 });
 
+// An id is the item to mark as done; null is a forget.
+it.each([
+	['mark done', ['decision:a2', 'decision:b1', 'decision:b3'], SECOND_ON_FIRST, 2],
+	['forget', [null, null, null], listOf(SECOND), 0],
+	['both', ['decision:b1', null, 'decision:b1'], listOf(SECOND), 0]
+])(
+	'answer_older_than_a_later_action_is_dropped_too: %s',
+	async (_, actions, groups, fresh) => {
+		await load(FIRST);
+		let settled = false;
+		const call = lib.refresh().then(() => {
+			settled = true;
+		});
+
+		for (const [index, id] of actions.entries()) {
+			await onTheWay();
+			if (id) lib.markDone(id);
+			else lib.forget();
+			const after = get(lib.inbox);
+
+			// Each answer still has the handled items, and one more that is new.
+			await answer(inboxOf(...FIRST.groups, group(NONE, 'c1')));
+			await onTheWay();
+			await pause();
+			expect(get(lib.inbox)).toEqual(after);
+			expect(settled).toBe(false);
+			expect(fetchMock).toHaveBeenCalledTimes(index + 3);
+		}
+
+		await answer(SECOND);
+		await call;
+		expect(get(lib.inbox)).toEqual({ groups, fresh, live: SECOND });
+		expect(fetchMock).toHaveBeenCalledTimes(5);
+	}
+);
+
+it.each(['mark done', 'forget'])(
+	'failed_read_after_a_dropped_answer_rejects: %s',
+	async (action) => {
+		await load(FIRST);
+		const call = failure(lib.refresh());
+		await onTheWay();
+		if (action === 'forget') lib.forget();
+		else lib.markDone('decision:a2');
+		const after = get(lib.inbox);
+		await answer(FIRST);
+		await answer({ error: 'The store is busy.' }, 503);
+
+		expect(await call).toMatchObject({ message: 'The store is busy.', status: 503 });
+		await pause();
+		expect(get(lib.inbox)).toEqual(after);
+		expect(fetchMock).toHaveBeenCalledTimes(3);
+	}
+);
+
+it.each(['mark done', 'forget'])(
+	'failed_read_rejects_although_an_action_came_during_it: %s',
+	async (action) => {
+		await load(FIRST);
+		const call = failure(lib.refresh());
+		await onTheWay();
+		if (action === 'forget') lib.forget();
+		else lib.markDone('decision:a2');
+		const after = get(lib.inbox);
+		await answer({ error: 'The store is busy.' }, 503);
+
+		await pause();
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+		expect(await call).toMatchObject({ message: 'The store is busy.', status: 503 });
+		expect(get(lib.inbox)).toEqual(after);
+	}
+);
+
 it('mark_done_takes_the_item_out_of_the_live_inbox', async () => {
 	await load(FIRST);
 	lib.markDone('decision:a1');
@@ -411,6 +518,35 @@ it('mark_done_of_a_new_item_lowers_the_number_of_new_items', async () => {
 		fresh: 1,
 		live: inboxOf(group(TEAPOT, 'b4', 'b3', 'b2', B1_CHANGED), group(OLD, 'a10', 'a1'))
 	});
+});
+
+it('mark_done_of_a_shown_item_keeps_the_number_of_new_items', async () => {
+	await load(FIRST);
+	await load(SECOND);
+	lib.markDone('decision:b2');
+
+	const shown = inboxOf(group(OLD, 'a1', 'a2', 'a10'), group(TEAPOT, B1_CHANGED, 'b2', 'b3'));
+	expect(get(lib.inbox)).toEqual({
+		groups: listOf(shown, 'a2', 'b2'),
+		fresh: 2,
+		live: inboxOf(group(TEAPOT, 'b4', 'b3', B1_CHANGED), group(OLD, 'a100', 'a10', 'a1'))
+	});
+});
+
+it('mark_done_of_the_last_item_takes_the_group_out_of_the_live_inbox', async () => {
+	await load(FIRST);
+	for (const name of ['a1', 'a2', 'a10']) lib.markDone(`decision:${name}`);
+	const live = inboxOf(group(TEAPOT, 'b1', 'b2', 'b3'));
+	// The list on the screen stays still.
+	expect(get(lib.inbox)).toEqual({ groups: listOf(FIRST, 'a1', 'a2', 'a10'), fresh: 0, live });
+
+	lib.showLive();
+	expect(get(lib.inbox)).toEqual({ groups: listOf(live), fresh: 0, live });
+
+	for (const name of ['b3', 'b1', 'b2']) lib.markDone(`decision:${name}`);
+	expect(get(lib.inbox)?.live).toEqual(EMPTY);
+	lib.showLive();
+	expect(get(lib.inbox)).toEqual({ groups: [], fresh: 0, live: EMPTY });
 });
 
 it.each(['decision:a2', 'decision:a', 'decision:none'])(

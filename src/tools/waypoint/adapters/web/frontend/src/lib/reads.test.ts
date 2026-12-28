@@ -1,5 +1,5 @@
 // Order of the reads: which run a call waits for, and how many runs many calls make.
-import { expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { oneAtATime } from './reads';
 
 interface Run {
@@ -7,12 +7,34 @@ interface Run {
 	fail: (error: Error) => void;
 }
 
+let mostOpen = 0; // the highest number of runs of one read that were open together
+
+beforeEach(() => {
+	mostOpen = 0;
+});
+
+afterEach(() => {
+	expect(mostOpen, 'runs of one read that were open together').toBeLessThanOrEqual(1);
+});
+
 /** A read whose runs stay open until the test ends them. */
 function heldRead() {
 	const runs: Run[] = [];
+	let open = 0;
 	const read = () =>
 		new Promise<void>((resolve, reject) => {
-			runs.push({ finish: resolve, fail: reject });
+			open += 1;
+			mostOpen = Math.max(mostOpen, open);
+			runs.push({
+				finish: () => {
+					open -= 1;
+					resolve();
+				},
+				fail: (error) => {
+					open -= 1;
+					reject(error);
+				}
+			});
 		});
 	return { runs, read };
 }
@@ -77,6 +99,61 @@ it('ten_calls_during_a_run_give_one_more_run', async () => {
 	expect(others.map(({ state }) => state)).toEqual(Array(10).fill('done'));
 	expect(runs).toHaveLength(2);
 });
+
+it.each(['finish', 'fail'] as const)(
+	'call_from_a_settled_caller_opens_no_second_run: %s',
+	async (end) => {
+		const { runs, read } = heldRead();
+		const call = oneAtATime(read);
+		const first = call();
+		await started(runs, 1);
+		const waits = watch(call());
+		const again = () => call();
+		const late = watch(first.then(again, again));
+
+		runs[0][end](new Error('The first run failed.'));
+		await started(runs, 2);
+		await pause();
+		expect(runs).toHaveLength(2);
+		expect([waits.state, late.state]).toEqual(['open', 'open']);
+
+		runs[1].finish();
+		await pause();
+		expect(waits.state).toBe('done');
+	}
+);
+
+// The moments between the end of a run and the start of the one that waits are short, and
+// a call can come in each of them.
+it.each(Array.from({ length: 12 }, (_, moment) => moment))(
+	'call_between_two_runs_waits_for_the_first_run_that_starts_after_it: moment %i',
+	async (moment) => {
+		const { runs, read } = heldRead();
+		const call = oneAtATime(read);
+		const first = watch(call());
+		await started(runs, 1);
+		const waits = watch(call());
+
+		runs[0].finish();
+		for (let step = 0; step < moment; step += 1) await Promise.resolve();
+		const before = runs.length;
+		const late = watch(call());
+		await started(runs, 2);
+		await pause();
+		expect(runs).toHaveLength(2);
+		expect([first.state, waits.state, late.state]).toEqual(['done', 'open', 'open']);
+
+		runs[1].finish();
+		await pause();
+		expect(waits.state).toBe('done');
+		expect(late.state).toBe(before === 1 ? 'done' : 'open');
+		expect(runs).toHaveLength(before + 1);
+
+		runs[before].finish();
+		await pause();
+		expect(late.state).toBe('done');
+	}
+);
 
 it('caller_settles_although_more_calls_come', async () => {
 	const { runs, read } = heldRead();
