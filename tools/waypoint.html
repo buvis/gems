@@ -1,0 +1,427 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>waypoint &mdash; buvis-gems  documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="zseq" href="zseq.html" />
+    <link rel="prev" title="vuc" href="vuc.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            buvis-gems
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Library:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../configuration.html#api-reference">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../formatting.html">Formatting</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../filesystem.html">Filesystem</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../adapters.html">Adapters</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../zettel.html">Zettel</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">CLI Tools:</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../tools.html">CLI Tools</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="../tools.html#installation">Installation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tools.html#overview">Overview</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../tools.html#common-options">Common Options</a></li>
+<li class="toctree-l2 current"><a class="reference internal" href="../tools.html#extending-tools">Extending Tools</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="backup.html">backup</a></li>
+<li class="toctree-l3"><a class="reference internal" href="bim.html">bim</a></li>
+<li class="toctree-l3"><a class="reference internal" href="braid.html">braid</a></li>
+<li class="toctree-l3"><a class="reference internal" href="dot.html">dot</a></li>
+<li class="toctree-l3"><a class="reference internal" href="fctracker.html">fctracker</a></li>
+<li class="toctree-l3"><a class="reference internal" href="fren.html">fren</a></li>
+<li class="toctree-l3"><a class="reference internal" href="klyreon.html">klyreon</a></li>
+<li class="toctree-l3"><a class="reference internal" href="morph.html">morph</a></li>
+<li class="toctree-l3"><a class="reference internal" href="muc.html">muc</a></li>
+<li class="toctree-l3"><a class="reference internal" href="netscan.html">netscan</a></li>
+<li class="toctree-l3"><a class="reference internal" href="outlookctl.html">outlookctl</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pinger.html">pinger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="puc.html">puc</a></li>
+<li class="toctree-l3"><a class="reference internal" href="postup.html">postup</a></li>
+<li class="toctree-l3"><a class="reference internal" href="readerctl.html">readerctl</a></li>
+<li class="toctree-l3"><a class="reference internal" href="sysup.html">sysup</a></li>
+<li class="toctree-l3"><a class="reference internal" href="vuc.html">vuc</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">waypoint</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#usage">Usage</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#exit-codes">Exit codes</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#configuration">Configuration</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#share-the-store-with-herdr">Share the store with Herdr</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#back-up-and-restore">Back up and restore</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#differences-from-the-reference">Differences from the reference</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="zseq.html">zseq</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../completions.html">Shell Completions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Contributing:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../development.html">Development</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">buvis-gems</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../tools.html">CLI Tools</a></li>
+      <li class="breadcrumb-item active">waypoint</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/tools/waypoint.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="waypoint">
+<span id="tool-waypoint"></span><h1>waypoint<a class="headerlink" href="#waypoint" title="Link to this heading"></a></h1>
+<p>Decision requests between agents and a person. An agent asks a question with
+<code class="docutils literal notranslate"><span class="pre">waypoint</span> <span class="pre">decision</span> <span class="pre">ask</span></code> and waits for the reply. The person reads the
+pending requests, then replies to a request or dismisses it. All requests are
+in one SQLite file, the store.</p>
+<p>The commands need SQLite 3.35 or later.</p>
+<section id="usage">
+<h2>Usage<a class="headerlink" href="#usage" title="Link to this heading"></a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>waypoint<span class="w"> </span>decision<span class="w"> </span>ask<span class="w"> </span>TITLE<span class="w"> </span>QUESTION<span class="w">       </span><span class="c1"># ask a new question</span>
+waypoint<span class="w"> </span>decision<span class="w"> </span>append<span class="w"> </span>ID<span class="w"> </span>TEXT<span class="w">           </span><span class="c1"># add a follow-up to a pending request</span>
+waypoint<span class="w"> </span>decision<span class="w"> </span><span class="nb">read</span><span class="w"> </span>ID<span class="w">                  </span><span class="c1"># print one request</span>
+waypoint<span class="w"> </span>decision<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>ID<span class="w"> </span><span class="o">[</span>SECONDS<span class="o">]</span><span class="w">        </span><span class="c1"># wait for the reply</span>
+waypoint<span class="w"> </span>decision<span class="w"> </span>pending<span class="w">                  </span><span class="c1"># list the pending requests</span>
+waypoint<span class="w"> </span>decision<span class="w"> </span>reply<span class="w"> </span>ID<span class="w"> </span>REVISION<span class="w"> </span>TEXT<span class="w">   </span><span class="c1"># reply to a pending request</span>
+waypoint<span class="w"> </span>decision<span class="w"> </span>dismiss<span class="w"> </span>ID<span class="w"> </span>REVISION<span class="w">      </span><span class="c1"># close a pending request without a reply</span>
+</pre></div>
+</div>
+<p>Each command that succeeds prints one line of compact JSON, as UTF-8, on
+stdout. A command that fails prints one sentence on stderr; a wrong number of
+arguments or an error in the configuration prints more lines there. The
+examples below come from one run. The ids, the terminal and the project are replaced.</p>
+<section id="ask-a-question">
+<h3>Ask a question<a class="headerlink" href="#ask-a-question" title="Link to this heading"></a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>waypoint<span class="w"> </span>decision<span class="w"> </span>ask<span class="w"> </span><span class="s2">"Pick a colour"</span><span class="w"> </span><span class="s2">"Red or blue?"</span>
+</pre></div>
+</div>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"3f2a8c1e-5b7d-4e90-a1c6-2d4f6b8e0a13"</span><span class="p">,</span><span class="nt">"state"</span><span class="p">:</span><span class="s2">"pending"</span><span class="p">}</span>
+</pre></div>
+</div>
+<p>Keep the <code class="docutils literal notranslate"><span class="pre">id</span></code>: the other commands need it. The title is one line of 1 to 120
+characters. A question, a follow-up or a reply has 1 to 8000 characters and can
+have more than one line. waypoint removes white space at both ends. Some
+characters, such as most emoji, count as two.</p>
+<p>A text can start with a dash, as a Markdown list does. A text that is exactly
+<code class="docutils literal notranslate"><span class="pre">--help</span></code>, <code class="docutils literal notranslate"><span class="pre">--</span></code> or <code class="docutils literal notranslate"><span class="pre">--update</span></code> needs <code class="docutils literal notranslate"><span class="pre">--</span></code> before the arguments:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>waypoint<span class="w"> </span>decision<span class="w"> </span>ask<span class="w"> </span>--<span class="w"> </span><span class="s2">"--help"</span><span class="w"> </span><span class="s2">"What does this option print?"</span>
+</pre></div>
+</div>
+</section>
+<section id="add-a-follow-up">
+<h3>Add a follow-up<a class="headerlink" href="#add-a-follow-up" title="Link to this heading"></a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>waypoint<span class="w"> </span>decision<span class="w"> </span>append<span class="w"> </span>3f2a8c1e-5b7d-4e90-a1c6-2d4f6b8e0a13<span class="w"> </span><span class="s2">"Green is also possible."</span>
+</pre></div>
+</div>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"3f2a8c1e-5b7d-4e90-a1c6-2d4f6b8e0a13"</span><span class="p">,</span><span class="nt">"terminal"</span><span class="p">:</span><span class="s2">"term-1"</span><span class="p">,</span><span class="nt">"title"</span><span class="p">:</span><span class="s2">"Pick a colour"</span><span class="p">,</span><span class="nt">"messages"</span><span class="p">:[</span><span class="s2">"Red or blue?"</span><span class="p">,</span><span class="s2">"Green is also possible."</span><span class="p">],</span><span class="nt">"created"</span><span class="p">:</span><span class="mi">1798454912104</span><span class="p">,</span><span class="nt">"revision"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nt">"state"</span><span class="p">:</span><span class="s2">"pending"</span><span class="p">,</span><span class="nt">"reply"</span><span class="p">:</span><span class="kc">null</span><span class="p">,</span><span class="nt">"project"</span><span class="p">:</span><span class="s2">"/path/to/project"</span><span class="p">,</span><span class="nt">"answered"</span><span class="p">:</span><span class="kc">null</span><span class="p">}</span>
+</pre></div>
+</div>
+<p>A follow-up adds one to <code class="docutils literal notranslate"><span class="pre">revision</span></code>.</p>
+</section>
+<section id="read-a-request">
+<h3>Read a request<a class="headerlink" href="#read-a-request" title="Link to this heading"></a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>waypoint<span class="w"> </span>decision<span class="w"> </span><span class="nb">read</span><span class="w"> </span>3f2a8c1e-5b7d-4e90-a1c6-2d4f6b8e0a13
+</pre></div>
+</div>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"3f2a8c1e-5b7d-4e90-a1c6-2d4f6b8e0a13"</span><span class="p">,</span><span class="nt">"terminal"</span><span class="p">:</span><span class="s2">"term-1"</span><span class="p">,</span><span class="nt">"title"</span><span class="p">:</span><span class="s2">"Pick a colour"</span><span class="p">,</span><span class="nt">"messages"</span><span class="p">:[</span><span class="s2">"Red or blue?"</span><span class="p">,</span><span class="s2">"Green is also possible."</span><span class="p">],</span><span class="nt">"created"</span><span class="p">:</span><span class="mi">1798454912104</span><span class="p">,</span><span class="nt">"revision"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nt">"state"</span><span class="p">:</span><span class="s2">"pending"</span><span class="p">,</span><span class="nt">"reply"</span><span class="p">:</span><span class="kc">null</span><span class="p">,</span><span class="nt">"project"</span><span class="p">:</span><span class="s2">"/path/to/project"</span><span class="p">,</span><span class="nt">"answered"</span><span class="p">:</span><span class="kc">null</span><span class="p">}</span>
+</pre></div>
+</div>
+<p>A request has these fields:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Field</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">id</span></code></p></td>
+<td><p>id of the request</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">terminal</span></code></p></td>
+<td><p>value of <code class="docutils literal notranslate"><span class="pre">HC_TERMINAL_ID</span></code> when the question was asked, or
+<code class="docutils literal notranslate"><span class="pre">null</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">title</span></code></p></td>
+<td><p>the title</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">messages</span></code></p></td>
+<td><p>the question, then each follow-up</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">created</span></code></p></td>
+<td><p>time of the question, in milliseconds since 1970-01-01 UTC</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">revision</span></code></p></td>
+<td><p>version of the request, 1 for a new one</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">state</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">pending</span></code>, <code class="docutils literal notranslate"><span class="pre">answered</span></code> or <code class="docutils literal notranslate"><span class="pre">dismissed</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">reply</span></code></p></td>
+<td><p>text of the reply, or <code class="docutils literal notranslate"><span class="pre">null</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">project</span></code></p></td>
+<td><p>project folder in which the question was asked, or <code class="docutils literal notranslate"><span class="pre">null</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">answered</span></code></p></td>
+<td><p>time of the reply or the dismissal, in milliseconds since
+1970-01-01 UTC, or <code class="docutils literal notranslate"><span class="pre">null</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="wait-for-the-reply">
+<h3>Wait for the reply<a class="headerlink" href="#wait-for-the-reply" title="Link to this heading"></a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>waypoint<span class="w"> </span>decision<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>3f2a8c1e-5b7d-4e90-a1c6-2d4f6b8e0a13<span class="w"> </span><span class="m">1</span>
+</pre></div>
+</div>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"3f2a8c1e-5b7d-4e90-a1c6-2d4f6b8e0a13"</span><span class="p">,</span><span class="nt">"terminal"</span><span class="p">:</span><span class="s2">"term-1"</span><span class="p">,</span><span class="nt">"title"</span><span class="p">:</span><span class="s2">"Pick a colour"</span><span class="p">,</span><span class="nt">"messages"</span><span class="p">:[</span><span class="s2">"Red or blue?"</span><span class="p">,</span><span class="s2">"Green is also possible."</span><span class="p">],</span><span class="nt">"created"</span><span class="p">:</span><span class="mi">1798454912104</span><span class="p">,</span><span class="nt">"revision"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nt">"state"</span><span class="p">:</span><span class="s2">"pending"</span><span class="p">,</span><span class="nt">"reply"</span><span class="p">:</span><span class="kc">null</span><span class="p">,</span><span class="nt">"project"</span><span class="p">:</span><span class="s2">"/path/to/project"</span><span class="p">,</span><span class="nt">"answered"</span><span class="p">:</span><span class="kc">null</span><span class="p">}</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">SECONDS</span></code> is a whole number from 1 to 120. The default is 30. When the time
+ends without a reply, the command prints the request, still <code class="docutils literal notranslate"><span class="pre">pending</span></code>, and
+exits 0. Read <code class="docutils literal notranslate"><span class="pre">state</span></code> to know if there is a reply, and run the command again
+to wait longer.</p>
+</section>
+<section id="list-the-pending-requests">
+<h3>List the pending requests<a class="headerlink" href="#list-the-pending-requests" title="Link to this heading"></a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>waypoint<span class="w"> </span>decision<span class="w"> </span>pending
+</pre></div>
+</div>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">[{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"3f2a8c1e-5b7d-4e90-a1c6-2d4f6b8e0a13"</span><span class="p">,</span><span class="nt">"terminal"</span><span class="p">:</span><span class="s2">"term-1"</span><span class="p">,</span><span class="nt">"title"</span><span class="p">:</span><span class="s2">"Pick a colour"</span><span class="p">,</span><span class="nt">"messages"</span><span class="p">:[</span><span class="s2">"Red or blue?"</span><span class="p">,</span><span class="s2">"Green is also possible."</span><span class="p">],</span><span class="nt">"created"</span><span class="p">:</span><span class="mi">1798454912104</span><span class="p">,</span><span class="nt">"revision"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nt">"state"</span><span class="p">:</span><span class="s2">"pending"</span><span class="p">,</span><span class="nt">"reply"</span><span class="p">:</span><span class="kc">null</span><span class="p">,</span><span class="nt">"project"</span><span class="p">:</span><span class="s2">"/path/to/project"</span><span class="p">,</span><span class="nt">"answered"</span><span class="p">:</span><span class="kc">null</span><span class="p">},{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"8b1d4f70-2c6e-4a35-9e8b-7f0c5a3d1e62"</span><span class="p">,</span><span class="nt">"terminal"</span><span class="p">:</span><span class="s2">"term-1"</span><span class="p">,</span><span class="nt">"title"</span><span class="p">:</span><span class="s2">"Pick a size"</span><span class="p">,</span><span class="nt">"messages"</span><span class="p">:[</span><span class="s2">"Small or large?"</span><span class="p">],</span><span class="nt">"created"</span><span class="p">:</span><span class="mi">1798454913007</span><span class="p">,</span><span class="nt">"revision"</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nt">"state"</span><span class="p">:</span><span class="s2">"pending"</span><span class="p">,</span><span class="nt">"reply"</span><span class="p">:</span><span class="kc">null</span><span class="p">,</span><span class="nt">"project"</span><span class="p">:</span><span class="s2">"/path/to/project"</span><span class="p">,</span><span class="nt">"answered"</span><span class="p">:</span><span class="kc">null</span><span class="p">}]</span>
+</pre></div>
+</div>
+<p>With no pending request, the command prints <code class="docutils literal notranslate"><span class="pre">[]</span></code>.</p>
+</section>
+<section id="reply-to-a-request">
+<h3>Reply to a request<a class="headerlink" href="#reply-to-a-request" title="Link to this heading"></a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>waypoint<span class="w"> </span>decision<span class="w"> </span>reply<span class="w"> </span>3f2a8c1e-5b7d-4e90-a1c6-2d4f6b8e0a13<span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="s2">"Blue"</span>
+</pre></div>
+</div>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"3f2a8c1e-5b7d-4e90-a1c6-2d4f6b8e0a13"</span><span class="p">,</span><span class="nt">"terminal"</span><span class="p">:</span><span class="s2">"term-1"</span><span class="p">,</span><span class="nt">"title"</span><span class="p">:</span><span class="s2">"Pick a colour"</span><span class="p">,</span><span class="nt">"messages"</span><span class="p">:[</span><span class="s2">"Red or blue?"</span><span class="p">,</span><span class="s2">"Green is also possible."</span><span class="p">],</span><span class="nt">"created"</span><span class="p">:</span><span class="mi">1798454912104</span><span class="p">,</span><span class="nt">"revision"</span><span class="p">:</span><span class="mi">2</span><span class="p">,</span><span class="nt">"state"</span><span class="p">:</span><span class="s2">"answered"</span><span class="p">,</span><span class="nt">"reply"</span><span class="p">:</span><span class="s2">"Blue"</span><span class="p">,</span><span class="nt">"project"</span><span class="p">:</span><span class="s2">"/path/to/project"</span><span class="p">,</span><span class="nt">"answered"</span><span class="p">:</span><span class="mi">1798454924089</span><span class="p">}</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">REVISION</span></code> is the <code class="docutils literal notranslate"><span class="pre">revision</span></code> of the request that you read. When a follow-up
+came after that, the command refuses the reply:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>The request changed. Review the latest version before trying again.
+</pre></div>
+</div>
+</section>
+<section id="dismiss-a-request">
+<h3>Dismiss a request<a class="headerlink" href="#dismiss-a-request" title="Link to this heading"></a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>waypoint<span class="w"> </span>decision<span class="w"> </span>dismiss<span class="w"> </span>8b1d4f70-2c6e-4a35-9e8b-7f0c5a3d1e62<span class="w"> </span><span class="m">1</span>
+</pre></div>
+</div>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"8b1d4f70-2c6e-4a35-9e8b-7f0c5a3d1e62"</span><span class="p">,</span><span class="nt">"terminal"</span><span class="p">:</span><span class="s2">"term-1"</span><span class="p">,</span><span class="nt">"title"</span><span class="p">:</span><span class="s2">"Pick a size"</span><span class="p">,</span><span class="nt">"messages"</span><span class="p">:[</span><span class="s2">"Small or large?"</span><span class="p">],</span><span class="nt">"created"</span><span class="p">:</span><span class="mi">1798454913007</span><span class="p">,</span><span class="nt">"revision"</span><span class="p">:</span><span class="mi">1</span><span class="p">,</span><span class="nt">"state"</span><span class="p">:</span><span class="s2">"dismissed"</span><span class="p">,</span><span class="nt">"reply"</span><span class="p">:</span><span class="kc">null</span><span class="p">,</span><span class="nt">"project"</span><span class="p">:</span><span class="s2">"/path/to/project"</span><span class="p">,</span><span class="nt">"answered"</span><span class="p">:</span><span class="mi">1798454926141</span><span class="p">}</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">REVISION</span></code> has the same meaning as in <code class="docutils literal notranslate"><span class="pre">reply</span></code>.</p>
+</section>
+</section>
+<section id="exit-codes">
+<h2>Exit codes<a class="headerlink" href="#exit-codes" title="Link to this heading"></a></h2>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Code</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>0</p></td>
+<td><p>success, also when <code class="docutils literal notranslate"><span class="pre">wait</span></code> ends without a reply</p></td>
+</tr>
+<tr class="row-odd"><td><p>1</p></td>
+<td><p>the command failed: a refused text or number, an unknown id, a
+request that is closed or changed, an error of the store, or a
+configuration error</p></td>
+</tr>
+<tr class="row-even"><td><p>2</p></td>
+<td><p>a wrong number of arguments; the usage is on stderr</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="configuration">
+<h2>Configuration<a class="headerlink" href="#configuration" title="Link to this heading"></a></h2>
+<p>Set these in <code class="docutils literal notranslate"><span class="pre">~/.config/buvis/buvis-waypoint.yaml</span></code> or in the environment.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Setting</p></th>
+<th class="head"><p>Environment variable</p></th>
+<th class="head"><p>Default</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">state_dir</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">BUVIS_WAYPOINT_STATE_DIR</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">$XDG_STATE_HOME/waypoint</span></code>, or
+<code class="docutils literal notranslate"><span class="pre">~/.local/state/waypoint</span></code> when
+<code class="docutils literal notranslate"><span class="pre">XDG_STATE_HOME</span></code> is not set</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">decision_store</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">BUVIS_WAYPOINT_DECISION_STORE</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;state_dir&gt;/decisions.sqlite</span></code></p></td>
+</tr>
+</tbody>
+</table>
+<p><code class="docutils literal notranslate"><span class="pre">state_dir</span></code> is the folder for the state files of the tool.
+<code class="docutils literal notranslate"><span class="pre">decision_store</span></code> is the SQLite file of the decisions. Each path must be
+absolute or start with <code class="docutils literal notranslate"><span class="pre">~</span></code>.</p>
+</section>
+<section id="share-the-store-with-herdr">
+<h2>Share the store with Herdr<a class="headerlink" href="#share-the-store-with-herdr" title="Link to this heading"></a></h2>
+<p>By default, waypoint and the Herdr decision inbox do NOT share a store. A
+question that you ask with waypoint does not show in Herdr, and a question from
+Herdr does not show in waypoint.</p>
+<p>To share the store, set <code class="docutils literal notranslate"><span class="pre">decision_store</span></code> in
+<code class="docutils literal notranslate"><span class="pre">~/.config/buvis/buvis-waypoint.yaml</span></code> to the store of Herdr. When
+<code class="docutils literal notranslate"><span class="pre">XDG_STATE_HOME</span></code> is not set, that is:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># ~/.config/buvis/buvis-waypoint.yaml</span>
+<span class="nt">decision_store</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">~/.local/state/herdr-app/decisions.sqlite</span>
+</pre></div>
+</div>
+<p>When <code class="docutils literal notranslate"><span class="pre">XDG_STATE_HOME</span></code> is set, the store of Herdr is
+<code class="docutils literal notranslate"><span class="pre">$XDG_STATE_HOME/herdr-app/decisions.sqlite</span></code>. Write it out as an absolute
+path, with the value of the variable in place of its name. For example, when
+the value is <code class="docutils literal notranslate"><span class="pre">/data/state</span></code>:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># ~/.config/buvis/buvis-waypoint.yaml</span>
+<span class="nt">decision_store</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/data/state/herdr-app/decisions.sqlite</span>
+</pre></div>
+</div>
+</section>
+<section id="back-up-and-restore">
+<h2>Back up and restore<a class="headerlink" href="#back-up-and-restore" title="Link to this heading"></a></h2>
+<p>In these steps, <code class="docutils literal notranslate"><span class="pre">&lt;store&gt;</span></code> is the path of the store and <code class="docutils literal notranslate"><span class="pre">&lt;copy&gt;</span></code> is the path
+of the backup.</p>
+<ol class="arabic">
+<li><p>Back up the store. You can do this while the store is in use.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sqlite3<span class="w"> </span>&lt;store&gt;<span class="w"> </span><span class="s2">".backup '&lt;copy&gt;'"</span>
+chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>&lt;copy&gt;
+</pre></div>
+</div>
+<p>The backup has the text of the decisions. <code class="docutils literal notranslate"><span class="pre">chmod</span></code> makes it readable only
+for you, as the store is. A store restored from it with <code class="docutils literal notranslate"><span class="pre">cp</span></code> is then also
+readable only for you.</p>
+</li>
+<li><p>To restore, first stop every program that uses the store: the Herdr app and
+each agent that asks or waits.</p></li>
+<li><p>Move <code class="docutils literal notranslate"><span class="pre">decisions.sqlite</span></code> and every file beside it whose name starts with
+<code class="docutils literal notranslate"><span class="pre">decisions.sqlite-</span></code> together to another folder. An old journal beside a
+restored file damages it.</p></li>
+<li><p>Copy the backup to the path of the store.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>cp<span class="w"> </span>&lt;copy&gt;<span class="w"> </span>&lt;store&gt;
+</pre></div>
+</div>
+</li>
+<li><p>Check the restored store. The command prints <code class="docutils literal notranslate"><span class="pre">ok</span></code>.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sqlite3<span class="w"> </span>&lt;store&gt;<span class="w"> </span><span class="s2">"PRAGMA integrity_check"</span>
+</pre></div>
+</div>
+</li>
+<li><p>Start the programs.</p></li>
+</ol>
+<p>A backup from before the store had the <code class="docutils literal notranslate"><span class="pre">project</span></code> and <code class="docutils literal notranslate"><span class="pre">answered</span></code> columns is
+valid.</p>
+</section>
+<section id="differences-from-the-reference">
+<h2>Differences from the reference<a class="headerlink" href="#differences-from-the-reference" title="Link to this heading"></a></h2>
+<p>The reference is the decision script of Herdr. The two programs differ in these
+points:</p>
+<ol class="arabic simple">
+<li><p>For a wrong number of arguments, waypoint exits 2. The reference exits 1.</p></li>
+<li><p>For an unknown id, <code class="docutils literal notranslate"><span class="pre">append</span></code>, <code class="docutils literal notranslate"><span class="pre">reply</span></code> and <code class="docutils literal notranslate"><span class="pre">dismiss</span></code> say
+<code class="docutils literal notranslate"><span class="pre">Request</span> <span class="pre">not</span> <span class="pre">found.</span></code> The reference says <code class="docutils literal notranslate"><span class="pre">Request</span> <span class="pre">is</span> <span class="pre">no</span> <span class="pre">longer</span> <span class="pre">pending.</span></code>
+or <code class="docutils literal notranslate"><span class="pre">The</span> <span class="pre">request</span> <span class="pre">changed.</span> <span class="pre">Review</span> <span class="pre">the</span> <span class="pre">latest</span> <span class="pre">version</span> <span class="pre">before</span> <span class="pre">trying</span> <span class="pre">again.</span></code></p></li>
+<li><p>For an error of SQLite or of the file system, waypoint names the store file
+in front of the message. The reference gives the message without the file.</p></li>
+<li><p>For a text that is exactly <code class="docutils literal notranslate"><span class="pre">--help</span></code>, <code class="docutils literal notranslate"><span class="pre">--</span></code> or <code class="docutils literal notranslate"><span class="pre">--update</span></code>, waypoint needs
+the <code class="docutils literal notranslate"><span class="pre">--</span></code> form: <code class="docutils literal notranslate"><span class="pre">waypoint</span> <span class="pre">decision</span> <span class="pre">ask</span> <span class="pre">--</span> <span class="pre">TITLE</span> <span class="pre">QUESTION</span></code>. The reference
+does not need it.</p></li>
+</ol>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="vuc.html" class="btn btn-neutral float-left" title="vuc" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="zseq.html" class="btn btn-neutral float-right" title="zseq" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2024-2026, Tomáš Bouška.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
