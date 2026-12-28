@@ -81,6 +81,7 @@ All 19 CLIs (`backup`, `bim`, `braid`, `dot`, `fctracker`, `fren`, `klyreon`, `m
 | `pinger` | ping3 | pinger |
 | `readerctl` | requests | readerctl |
 | `sysup-cert` | cryptography | sysup (x509-expiry) |
+| `waypoint-web` | fastapi, uvicorn | waypoint (web UI) |
 | `all` | all of the above | — |
 
 ## What's inside

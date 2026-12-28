@@ -205,7 +205,7 @@ uv tool install buvis-gems[all]         # everything
 uv tool upgrade buvis-gems              # update
 ```
 
-Extras: `bim`, `bim-web`, `doc`, `dot`, `engram`, `fren`, `morph`, `muc`, `pinger`, `postup`, `postup-web`, `readerctl`, `all`
+Extras: `bim`, `bim-web`, `doc`, `dot`, `engram`, `fren`, `morph`, `muc`, `pinger`, `postup`, `postup-web`, `readerctl`, `waypoint-web`, `all`
 
 ## Release
 
