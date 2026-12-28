@@ -127,9 +127,15 @@ Published versions and release tags are **immutable** — never bump again to pa
 over a half-finished release. Identify what completed and resume at the same
 version/commit.
 
-- **`release` aborted before tagging** (dirty tree, non-ff pull, lock failure):
-  nothing was pushed. Fix the cause and re-run `release` — the version in
-  `pyproject.toml` is unchanged until the commit step, so no state leaked.
+- **`release` aborted before it edited files** (dirty tree, non-ff pull, tag
+  already exists): nothing changed and nothing was pushed. Fix the cause and
+  re-run `release`.
+- **`release` aborted with `uv lock failed`:** nothing was pushed, but the new
+  version is already in `pyproject.toml`, and a stable release has already
+  moved the changelog entries. Run
+  `git restore pyproject.toml CHANGELOG.md uv.lock` (the tree was clean before
+  the edits, so only those edits are lost). Then fix the cause and re-run
+  `release`; without the restore it stops with `working tree is dirty`.
 - **Commit/tag landed but the push failed:** the tag exists locally. Push it
   explicitly: `git push origin HEAD gems-v<version>`. Do not re-run `release`
   (it would see the tag already exists and abort).

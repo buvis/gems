@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 1. If your notes are not written in Prague time, set `id_naive_timezone` in `~/.config/buvis/buvis-bim.yaml` to your IANA zone (for example `America/New_York`). bim reads every date without an offset in this zone. The default is `Europe/Prague`.
 2. Expect new note ids to be the UTC digits of the note date, not the local-time digits of 0.20.0 and 0.21.0. Ids already stored in notes do not change.
 3. Expect the first bim run to rebuild the note metadata cache.
-4. Before you downgrade, remove `id_naive_timezone` from `buvis-bim.yaml`. Older releases stop on an unknown key.
+4. Before you downgrade, remove `id_naive_timezone` from `buvis-bim.yaml`, and `elevation` and each step's `sudo` from `buvis-sysup.yaml`. Older releases stop on an unknown key.
 
 ### Added
 
@@ -113,7 +113,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: editing or archiving a note whose date is not a date no longer fails with "Invalid date format"; the note keeps its text and gets no id
 - **bim**: keep the explicit offset of a saved date at midnight; only values written as a date stay date-only, also on a day that skips midnight for a clock change
 - **bim**: rebuild the note metadata cache when a release ships new timezone data, so cached ids of offset-free dates follow the new rules
-- **zettel**: a note whose back matter has a key that is not text (for example a number) is reported as a parse error instead of stopping the scan
+- **zettel**: a note whose back matter has a key that is not text (for example a number) no longer stops the scan
 - **bim**: skip a note if its backmatter fails to parse, contains several YAML documents or has prose in place of a list of fields
 - **bim**: a note with Windows line endings loads its front matter and back matter instead of ignoring both
 - **bim**: a note date written with an explicit !!timestamp tag follows the same date-text rule as untagged text, and an invalid one no longer stops the note from loading

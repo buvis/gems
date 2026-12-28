@@ -388,7 +388,7 @@ Query zettels with a YAML filter/sort/output spec.
     # filter by type, pick columns
     bim query -q '{
       columns: [{field: title}, {field: tags}],
-      filter: {field: type, op: eq, value: project},
+      filter: {type: {eq: project}},
       output: {format: table}
     }'
 
@@ -399,7 +399,7 @@ Query zettels with a YAML filter/sort/output spec.
     bim query -l
 
     # pick result with fzf, open in nvim
-    bim query -q '{filter: {field: type, op: eq, value: note}}' -e
+    bim query -q '{filter: {type: {eq: note}}}' -e
 
     # interactive TUI
     bim query -q '{output: {limit: 20}}' --tui
@@ -506,13 +506,13 @@ ignores ``-o``.
 
     bim format ~/bim/notes/my-note.md
     bim format ~/bim/notes/my-note.md -d    # show diff
-    bim format ~/bim/notes/my-note.md -h    # highlight output
+    bim format ~/bim/notes/my-note.md --highlight    # highlight output
     bim format ~/bim/notes/my-note.md -o formatted.md
     bim format ~/bim/notes/my-note.md -o ~/bim/notes/my-note.md   # rewrite in place
 
 Options:
 
-- ``-h, --highlight`` — highlight formatted content
+- ``--highlight`` — highlight formatted content
 - ``-d, --diff`` — show side-by-side diff if content changed
 - ``-o, --output FILE`` — write the formatted note to FILE; give the note's own path to rewrite it in place
 
@@ -588,9 +588,9 @@ Synchronize a note with an external system (currently Jira).
 
 .. code-block:: bash
 
-    bim sync ~/bim/notes/project-note.md jira
+    bim sync ~/bim/notes/project-note.md -t jira
 
-Arguments: ``PATH_TO_NOTE``, ``TARGET_SYSTEM``.
+Argument: ``PATHS`` (one or more notes). Option: ``-t, --target TEXT`` (required) — the target system.
 
 bim serve
 ~~~~~~~~~
@@ -1066,9 +1066,10 @@ Options:
 Behaviour:
 
 - **Dry-run by default.** Nothing is moved unless ``--apply`` is passed.
-- **Atomic per file.** Each zettel is written to its per-issuer target via
-  the atomic-write helper (tempfile + fsync + replace), then the legacy file
-  is removed — never a truncate-in-place.
+- **Atomic per file.** Each zettel is hard-linked to its per-issuer target,
+  then the legacy name is removed. An existing target is never overwritten. The
+  vault's filesystem must support hard links; without them, each zettel is
+  skipped with a ``move failed`` warning and stays in place.
 - **Skip and report, never partial.** A legacy zettel whose frontmatter is
   unparseable, whose ``file-path`` is missing so the issuer slug cannot be
   derived, or whose per-issuer target already exists, is skipped and reported
