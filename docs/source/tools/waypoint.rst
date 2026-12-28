@@ -6,9 +6,10 @@ waypoint
 Decision requests between agents and a person. An agent asks a question with
 ``waypoint decision ask`` and waits for the reply. The person reads the
 pending requests, then replies to a request or dismisses it. All requests are
-in one SQLite file, the store.
+in one SQLite file, the store. ``waypoint serve`` runs a web server for the
+person, which so far has only a login and a placeholder page.
 
-The commands need SQLite 3.35 or later.
+The ``decision`` commands need SQLite 3.35 or later.
 
 Usage
 -----
@@ -22,11 +23,15 @@ Usage
     waypoint decision pending                  # list the pending requests
     waypoint decision reply ID REVISION TEXT   # reply to a pending request
     waypoint decision dismiss ID REVISION      # close a pending request without a reply
+    waypoint serve [OPTIONS]                   # run the web server
+    waypoint token show                        # print the login token of the web server
+    waypoint token rotate                      # replace the token and end each login
 
-Each command that succeeds prints one line of compact JSON, as UTF-8, on
-stdout. A command that fails prints one sentence on stderr; a wrong number of
-arguments or an error in the configuration prints more lines there. The
-examples below come from one run. The ids, the terminal and the project are replaced.
+Each ``decision`` command that succeeds prints one line of compact JSON, as
+UTF-8, on stdout. One that fails prints one sentence on stderr; a wrong number
+of arguments or an error in the configuration prints more lines there. The
+examples of these commands come from one run. The ids, the terminal and the
+project are replaced.
 
 Ask a question
 ~~~~~~~~~~~~~~
@@ -154,6 +159,113 @@ Dismiss a request
 
 ``REVISION`` has the same meaning as in ``reply``.
 
+Run the web server
+------------------
+
+``waypoint serve`` runs a web server on ``http://127.0.0.1:8642``. So far the
+server has only a login API and a placeholder page. The page says that the web
+app is not built. The server does not show the decisions yet.
+
+The server needs the ``waypoint-web`` extra:
+
+.. code-block:: bash
+
+    uv tool install buvis-gems[waypoint-web]
+
+Start the server
+~~~~~~~~~~~~~~~~
+
+Go to a project folder and start the server with the sandbox launcher:
+
+.. code-block:: bash
+
+    cd /path/to/project
+    ~/bin/run-agent waypoint serve
+
+The launcher refuses the home folder. The folder in which you start it becomes
+writable for the server.
+
+``--host`` and ``--port`` replace the settings ``serve_host`` and
+``serve_port`` for one run:
+
+.. code-block:: bash
+
+    ~/bin/run-agent waypoint serve --port 9000
+
+When a sandbox launcher can run on this machine, the server starts only in the
+agent sandbox. Outside the sandbox, the command refuses to start:
+
+.. code-block:: text
+
+    waypoint serve runs in the agent sandbox only. Start it with: /path/to/run-agent waypoint serve
+
+waypoint looks for the launcher in the setting ``sandbox_launcher``, then in
+``~/bin/run-agent``. When neither can run, ``waypoint serve`` starts without a
+sandbox.
+
+Show or replace the token
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. code-block:: bash
+
+    waypoint token show      # print the token, and make one when there is none
+    waypoint token rotate    # replace the token and print the new one
+
+Each command prints only the token on stdout. The token is in the file
+``serve-token`` in ``state_dir``, which only you can read.
+
+The server does not make a token. Until you run one of these commands, each
+login fails. You can run them while the server runs: it uses the new token
+without a restart.
+
+``rotate`` ends each login on each device at once. Rotate the token when another
+person may know the token or a cookie.
+
+Log in on a device
+~~~~~~~~~~~~~~~~~~
+
+There is no login page yet, only the API:
+
+====================  ========================================================
+Request               Result
+====================  ========================================================
+``POST /api/login``   logs the device in: status 204 and a cookie
+``GET /api/session``  ``{"ok":true}`` when the device is logged in
+``POST /api/logout``  logs the device out: status 204, and the cookie is
+                      removed
+====================  ========================================================
+
+The body of the login is JSON with the token:
+
+.. code-block:: json
+
+    {"token": "<token>"}
+
+A wrong token, or a request without a login, gets status 401 and
+``{"error":"login"}``.
+
+A login lasts up to 400 days on a device. A logout ends the login on that device
+only. It does not make a copy of the cookie invalid. Only ``rotate`` does that.
+
+Reach the server from another device
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The server speaks plain HTTP and by default listens only on ``127.0.0.1``. With
+another address in ``serve_host``, the token and the cookie cross the network
+without encryption. Keep the default, and use an HTTPS proxy on the same machine.
+The proxy must do these things:
+
+1. Connect to the server from ``127.0.0.1``. The server ignores
+   ``X-Forwarded-Proto`` from any other address.
+2. Keep the ``Host`` header of the request, with its port. Add the host name to
+   ``allowed_hosts``. The server refuses other names, except ``127.0.0.1`` and
+   ``localhost``.
+3. Send ``X-Forwarded-Proto: https``. Without it, the server refuses the login
+   from a browser with status 403 and ``{"error":"origin"}``.
+
+Give waypoint its own HTTPS host name. A browser sends the cookie to each server
+on the same host name, also on another port.
+
 Exit codes
 ----------
 
@@ -162,9 +274,12 @@ Code  Meaning
 ====  ================================================================
 0     success, also when ``wait`` ends without a reply
 1     the command failed: a refused text or number, an unknown id, a
-      request that is closed or changed, an error of the store, or a
-      configuration error
-2     a wrong number of arguments; the usage is on stderr
+      request that is closed or changed, an error of the store or of
+      the token file, a server that did not start, or a configuration
+      error
+2     a wrong number of arguments, an option that ``serve`` or
+      ``token`` does not know, or a port that is not a number; the
+      usage is on stderr
 ====  ================================================================
 
 Configuration
@@ -172,18 +287,41 @@ Configuration
 
 Set these in ``~/.config/buvis/buvis-waypoint.yaml`` or in the environment.
 
-==================  ==================================  ======================================
-Setting             Environment variable                Default
-==================  ==================================  ======================================
-``state_dir``       ``BUVIS_WAYPOINT_STATE_DIR``        ``$XDG_STATE_HOME/waypoint``, or
-                                                        ``~/.local/state/waypoint`` when
-                                                        ``XDG_STATE_HOME`` is not set
-``decision_store``  ``BUVIS_WAYPOINT_DECISION_STORE``   ``<state_dir>/decisions.sqlite``
-==================  ==================================  ======================================
+====================  ===================================  ======================================
+Setting               Environment variable                 Default
+====================  ===================================  ======================================
+``state_dir``         ``BUVIS_WAYPOINT_STATE_DIR``         ``$XDG_STATE_HOME/waypoint``, or
+                                                           ``~/.local/state/waypoint`` when
+                                                           ``XDG_STATE_HOME`` is not set
+``decision_store``    ``BUVIS_WAYPOINT_DECISION_STORE``    ``<state_dir>/decisions.sqlite``
+``serve_host``        ``BUVIS_WAYPOINT_SERVE_HOST``        ``127.0.0.1``
+``serve_port``        ``BUVIS_WAYPOINT_SERVE_PORT``        ``8642``
+``allowed_hosts``     ``BUVIS_WAYPOINT_ALLOWED_HOSTS``     an empty list
+``sandbox_launcher``  ``BUVIS_WAYPOINT_SANDBOX_LAUNCHER``  ``~/bin/run-agent``
+====================  ===================================  ======================================
 
 ``state_dir`` is the folder for the state files of the tool.
 ``decision_store`` is the SQLite file of the decisions. Each path must be
 absolute or start with ``~``.
+
+``serve_host`` and ``serve_port`` are the address and the port of the web
+server. ``allowed_hosts`` lists the host names that reach the server, besides
+the loopback names. Each entry is a name without a port, a scheme or a wildcard.
+``sandbox_launcher`` is the program that starts a command in the agent sandbox.
+Restart the server after you change a setting.
+
+.. code-block:: yaml
+
+    # ~/.config/buvis/buvis-waypoint.yaml
+    serve_port: 9000
+    allowed_hosts:
+      - box.example
+
+In the environment, ``allowed_hosts`` is a JSON list:
+
+.. code-block:: bash
+
+    export BUVIS_WAYPOINT_ALLOWED_HOSTS='["box.example"]'
 
 Share the store with Herdr
 --------------------------
