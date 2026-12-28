@@ -118,5 +118,141 @@
     "issue": "Older Starlette versions permitted by the FastAPI dependency range may handle bracketed IPv6 hosts differently. The design explicitly accepts the locked-version behavior and defers dependency narrowing.",
     "file": "pyproject.toml:41",
     "reason": "single-voice; recorded in the design (review dispatch 2), the lock file fixes the version"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "high",
+    "issue": "Prior R4 remains open for the default store. When `decision_store` is unset, the validator skips the check. A default `decisions.sqlite` symlink to `serve-token` still permits both token commands to overwrite the inbox. Validate the effective `decision_store_path` after model creation and test both commands with this symlink.",
+    "file": "src/tools/waypoint/settings.py:62",
+    "reason": "checked: needs a link from decisions.sqlite to serve-token that only the owner can make by hand in the private state folder; no code or documented step makes it, and the case that a setting can cause is refused"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The token file name `serve-token` is written twice, here and at src/tools/waypoint/dependencies.py:43. The guard that keeps the decision store off the token file works only while both literals agree. Define `TOKEN_FILE_NAME = \"serve-token\"` once in settings.py and use it in both places",
+    "file": "src/tools/waypoint/settings.py:63",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Prior R8 requires a regular executable. `not launcher.is_dir()` still accepts executable special files such as FIFOs. Require a regular file and adapt the injected filesystem checks so synthetic launcher tests remain isolated.",
+    "file": "src/tools/waypoint/adapters/sandbox.py:52",
+    "reason": "single-voice; checked: the server still refuses to start, only the printed start command is of no use"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The new `ELOOP` handler also suppresses errors from `lstat` when a parent directory contains a symlink loop. This converts an infrastructure failure into a missing token. Restrict the exception handling to the final-component link race and test a looping parent.",
+    "file": "src/tools/waypoint/adapters/token_file.py:67",
+    "reason": "single-voice; checked: it fails closed, no token is accepted or written"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Each fragmented request schedules another timer holding its completed request cycle until the deadline expires. Completed requests and disconnected clients retain these references unnecessarily. Keep one timer handle per connection and cancel it when the cycle changes or the connection closes. Test prompt release across repeated fragmented requests.",
+    "file": "src/tools/waypoint/adapters/web/_protocol.py:36",
+    "reason": "single-voice; each timer ends after HEADER_SECONDS"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The new replacement helpers duplicate the creation and atomic replacement of a private and a publicly readable file. Share the replacement operation with a mode argument and retain both test cases.",
+    "file": "tests/tools/waypoint/commands/test_token.py:389",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "5 touched test(s) pass against the pre-change code: test_refuses_outside_sandbox_and_opens_no_port",
+    "file": "tests/tools/waypoint/adapters/test_cli_serve.py",
+    "reason": "single-voice; passes on the old code by design (earlier parametrized cases, or a guard against closing too much)"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "5 touched test(s) pass against the pre-change code: test_only_a_program_is_a_launcher, test_direct_with_proof_when_the_launcher_is_a_folder",
+    "file": "tests/tools/waypoint/adapters/test_sandbox.py",
+    "reason": "single-voice; passes on the old code by design (earlier parametrized cases, or a guard against closing too much)"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "4 touched test(s) pass against the pre-change code: test_idle_connection_after_an_early_answer_is_kept, test_slow_answer_after_headers_in_two_parts_is_not_cut, test_slow_upload_after_headers_in_two_parts_is_not_cut",
+    "file": "tests/tools/waypoint/adapters/web/test_protocol.py",
+    "reason": "single-voice; passes on the old code by design (earlier parametrized cases, or a guard against closing too much)"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "12 touched test(s) pass against the pre-change code: test_file_of_the_build_gets_its_content_and_type +6 more",
+    "file": "tests/tools/waypoint/adapters/web/test_static.py",
+    "reason": "single-voice; a clearer form of the same assertion, so it passes on the old code by design"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "2 touched test(s) pass against the pre-change code: test_rule_applies_to_the_file_that_is_opened",
+    "file": "tests/tools/waypoint/commands/test_token.py",
+    "reason": "single-voice; passes on the old code by design (earlier parametrized cases, or a guard against closing too much)"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The new rule that `decision_store` must not be the token file is in the design but not in the user docs. The Configuration section gives the other limits on these values. Add one sentence",
+    "file": "docs/source/tools/waypoint.rst:304",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The new store guard test covers a link on the `decision_store` side only. No case reaches `state_dir` through a link, so dropping `realpath` on the token file side (src/tools/waypoint/settings.py:63) would still pass it (from reading the code, not run). Add that case",
+    "file": "tests/tools/waypoint/adapters/test_cli_serve.py:580",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Behavior the PRD does not ask for: the login body is limited to 4096 bytes and 10 s",
+    "file": "src/tools/waypoint/adapters/web/_auth.py:29",
+    "reason": "single-voice; design decision"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The PRD says `token show` makes the token when it is missing. It also silently replaces an existing token file that is group or world accessible, a link, or has invalid content, which ends each login. The server logs nothing when it rejects such a file, so the person sees only 401",
+    "file": "src/tools/waypoint/adapters/token_file.py:75",
+    "reason": "single-voice; design decision"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Small additions beyond the PRD: a fallback to the account's `~/bin/run-agent` when the configured launcher cannot run (dependencies.py:37), a `decision_store` versus token file validator (settings.py:59), and `Cache-Control: no-cache` on HTML pages (app.py:50)",
+    "file": "src/tools/waypoint/dependencies.py:37",
+    "reason": "single-voice; design decision"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The descriptor check cannot exclude a replacement symlink on Windows because `O_NOFOLLOW` is unavailable and `fstat` sees the target. The revised design explicitly limits the flag-based protection to platforms that support it. Windows-specific file opening is outside this rework.",
+    "file": "src/tools/waypoint/adapters/token_file.py:20",
+    "reason": "single-voice; design decision"
   }
 ]
