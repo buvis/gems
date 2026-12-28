@@ -59,8 +59,11 @@ class WaypointSettings(GlobalSettings):
     def _keep_store_off_the_token_file(cls, value: Path | None, info: ValidationInfo) -> Path | None:
         # The token commands replace that file, and the decisions with it. A refused state_dir is not in the data.
         state_dir = info.data.get("state_dir")
-        if value and state_dir and os.path.realpath(value) == os.path.realpath(state_dir / "serve-token"):
-            raise ValueError(f"decision_store must not be the token file, got {str(value)!r}")
+        if value and state_dir:
+            token_file = os.path.realpath(state_dir / "serve-token")
+            # macOS and Windows ignore the case of a file name.
+            if os.path.realpath(value).casefold() == token_file.casefold():
+                raise ValueError(f"decision_store must not be the token file, got {str(value)!r}")
         return value
 
     @field_validator("serve_host")

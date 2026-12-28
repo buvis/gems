@@ -576,7 +576,7 @@ class TestToken:
         assert_failure(result, f"Token file {folder / 'serve-token'}: {os.strerror(errno.ENOTDIR)}")
 
     @pytest.mark.parametrize("command", ["show", "rotate"])
-    @pytest.mark.parametrize("name", ["serve-token", "link"])
+    @pytest.mark.parametrize("name", ["serve-token", "Serve-Token", "link"])
     def test_decision_store_at_the_token_file_is_refused_and_kept(self, runner, monkeypatch, tmp_path, command, name):
         put_token(tmp_path / "state" / "waypoint", "SQLite format 3 with decisions")
         store = tmp_path / "state" / "waypoint" / "serve-token"
