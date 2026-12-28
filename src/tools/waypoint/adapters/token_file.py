@@ -70,4 +70,4 @@ class TokenFile:
         except FileNotFoundError:
             return
         if not stat.S_ISREG(mode) or stat.S_IMODE(mode) != 0o600:
-            self._path.unlink()
+            self._path.unlink(missing_ok=True)
