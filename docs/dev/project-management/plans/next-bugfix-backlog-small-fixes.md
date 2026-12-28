@@ -21,7 +21,7 @@ Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/mer
    Decided: undo, not a third fix. Why: the design is not solved, and the old behavior fails only when a note changes during its archive or the disk has no hard links. Undo: revert the reverts.
    Result 2026-12-27: both PRDs are undone (1e8408ce to 9e880eb5). `pytest -m bim`: 3098 passed, 0 failed.
    Correction: the old code has a third failure. When the source unlink takes effect and then raises, `_rollback_copy` deletes the only copy. The undo does not cause it: `master` has it since PR 374. Step 4 handles it.
->>> 3. Run the missing Fable reviews of seven PRDs
+3. Run the missing Fable reviews of seven PRDs DONE 2026-12-28.
    Why: the Fable limit was used up in the night, so the doubt lens of Eve did not run on 00163, 00164, 00167, 00168, 00212, 00213 and 00216 (`reviews/<PRD>-review-1.md`). The user's rules require each lens.
    Do: dispatch `autopilot:eve` once per PRD on its commits. Fix what survives verification, with a test.
    Check: each of the seven review files has a result from Eve.
@@ -31,7 +31,7 @@ Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/mer
    For step 4: QA finding 18 also covers `ConsoleAdapter.validate_path` (`console.py:371`, used by `muc` and `vuc`) and `readerctl/cli.py:104`. The report does not name them.
    For step 4: the delete prompt that names the file is `note_write_cli.py:552`, not 547. QA finding 12 is the traceback after the answer `n`, at line 556.
    For step 8: ten setups in `tests/tools/dot/test_pull_divergence_two_hosts.py` fail when 1Password does not sign their commits. Run the suite with `GIT_CONFIG_GLOBAL` set to a scratch file that has `[commit] gpgsign = false`.
-4. Decide the QA findings and the deferred items of the batch
+>>> 4. Decide the QA findings and the deferred items of the batch
    Do: read `audit-results/agoge-2026-12-27.md` (git ignores it, only this worktree has it) and `deferred/202612270031-deferred.json`. Fix, write a PRD or drop each item.
    Before each fix or PRD, search `origin/master` and the open gems branches for the same work.
    Findings 1 and 2 (critical, note loss) are also in the released 0.21.0, so this batch did not cause them. Write one PRD for each, with high priority, outside this lane.
