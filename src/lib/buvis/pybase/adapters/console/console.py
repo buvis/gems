@@ -174,7 +174,7 @@ class ConsoleAdapter:
         Returns:
             Status: Context manager for long-running operations.
         """
-        return self.console.status(message, spinner="arrow3")
+        return self.console.status(replace_control_chars(message), spinner="arrow3")
 
     def capture(self: ConsoleAdapter) -> Capture:
         """Return a Rich Capture context manager for console output.
@@ -193,7 +193,7 @@ class ConsoleAdapter:
         Returns:
             bool: Result of the confirmation.
         """
-        return Confirm.ask(question)
+        return Confirm.ask(replace_control_chars(question))
 
     def choose(
         self: ConsoleAdapter,
@@ -211,6 +211,7 @@ class ConsoleAdapter:
         Returns:
             The user's selection.
         """
+        question = replace_control_chars(question)
         if default is not None:
             return Prompt.ask(question, choices=choices, default=default)
         return Prompt.ask(question, choices=choices)

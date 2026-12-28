@@ -247,3 +247,40 @@ class TestDeleteExitCode:
             result = runner.invoke(cli, ["delete", str(note), "--force"], catch_exceptions=False)
 
         assert result.exit_code == 0
+
+    def test_declined_prompt_exits_zero_and_keeps_the_note(
+        self, runner: CliRunner, tmp_path: Path, minimal_zettel: str
+    ) -> None:
+        note = tmp_path / "note.md"
+        note.write_text(minimal_zettel, encoding="utf-8")
+
+        result = runner.invoke(cli, ["delete", str(note)], input="n\n", catch_exceptions=False)
+
+        assert result.exit_code == 0
+        assert "Permanently delete note.md?" in result.output
+        assert note.read_text(encoding="utf-8") == minimal_zettel
+
+    def test_only_the_confirmed_note_is_deleted(self, runner: CliRunner, tmp_path: Path, minimal_zettel: str) -> None:
+        kept, deleted = tmp_path / "kept.md", tmp_path / "deleted.md"
+        for note in (kept, deleted):
+            note.write_text(minimal_zettel, encoding="utf-8")
+
+        result = runner.invoke(cli, ["delete", str(kept), str(deleted)], input="n\ny\n", catch_exceptions=False)
+
+        assert result.exit_code == 0
+        assert kept.exists()
+        assert not deleted.exists()
+
+    @pytest.mark.parametrize(
+        ("name", "shown"), [("a[red]b.md", "a[red]b.md"), ("a[bold]\x1b[2Kc.md", "a[bold]?[2Kc.md")]
+    )
+    def test_prompt_shows_the_file_name_as_written_without_escape_bytes(
+        self, runner: CliRunner, tmp_path: Path, minimal_zettel: str, name: str, shown: str
+    ) -> None:
+        note = tmp_path / name
+        note.write_text(minimal_zettel, encoding="utf-8")
+
+        result = runner.invoke(cli, ["delete", str(note)], input="n\n", catch_exceptions=False)
+
+        assert f"Permanently delete {shown}?" in result.output
+        assert "\x1b" not in result.output

@@ -549,7 +549,9 @@ def delete_note(
             return
         confirmed_paths = resolved
     elif not params.force and not batch:
-        confirmed_paths = [path for path in resolved if console.confirm(f"Permanently delete {path.name}?")]
+        confirmed_paths = [path for path in resolved if console.confirm(f"Permanently delete {escape(path.name)}?")]
+        if not confirmed_paths:
+            return
     else:
         confirmed_paths = resolved
 

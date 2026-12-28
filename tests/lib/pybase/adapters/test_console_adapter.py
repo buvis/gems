@@ -125,6 +125,21 @@ class TestControlCharReplacement:
         assert "col1\tcol2\nrow2?" in formatted
         assert formatted.startswith(" [bold orange3]\u26a0[/bold orange3] ")
 
+    def test_prompts_and_spinner_never_hold_escape_bytes(self, mocker, console_adapter: ConsoleAdapter) -> None:
+        import importlib
+
+        console_module = importlib.import_module("buvis.pybase.adapters.console.console")
+        confirm = mocker.patch.object(console_module.Confirm, "ask", return_value=True)
+        choose = mocker.patch.object(console_module.Prompt, "ask", return_value="a")
+
+        console_adapter.confirm("Delete \x1b[2Kx.md?")
+        console_adapter.choose("Pick \x9b2J", ["a"])
+        console_adapter.choose("Pick \x07", ["a"], default="a")
+
+        assert confirm.call_args.args == ("Delete ?[2Kx.md?",)
+        assert [call.args for call in choose.call_args_list] == [("Pick ?2J",), ("Pick ?",)]
+        assert console_adapter.status("Strip \x1b[1A").status == "Strip ?[1A"
+
 
 class TestConsoleAdapterOutput:
     def test_success(self, capsys: Any, console_adapter: ConsoleAdapter) -> None:
