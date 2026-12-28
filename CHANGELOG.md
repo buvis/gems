@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: `bim edit --backmatter-add key=value` adds a value to a backmatter field without repeating one it holds, `bim edit --backmatter-del key` removes a field, and a repeated `--backmatter key=...` writes one line per value
 - **bim**: `bim create --section NAME=FILE` fills a named template section, for example a project's `## Description` and `## Plan`
 - **bim**: `bim create --json` reports a project's resources folder as `resources`
-- **config**: `--debug` now names each config file that was read and its layer (`explicit`, `override`, `local`, `shared`) on stderr, and tools that run commands through the shell adapter (`dot`) log each command and its working directory.
+- **config**: `--debug` now names each config file that was read and its layer (`explicit`, `override`, `local`, `shared`) on stderr, and tools that run commands through the shell adapter (`dot`) log each command and its working directory, with the user part of a URL shown as `***`.
 
 ### Changed
 
@@ -99,6 +99,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **config**: an environment variable for one nested key (for example `BUVIS_BIM_ADAPTERS__JIRA__SERVER`) now overrides only that key; YAML values beside it are kept. Before, the whole field was replaced, so bim lost the Jira `token` and fctracker showed the default currency symbol. A variable that sets the whole field still replaces it.
 - **config**: preserve numeric mapping keys when merging YAML files.
 - **config**: an environment variable for a nested key that the settings model lacks now logs a warning that names the setting. The YAML values for that setting are then ignored, as before, but no longer silently.
+- **dot**: `dot setup` with a token in the remote URL no longer prints the token in its `cloned` line; the user part of the URL is shown as `***`.
 - **dot**: print `dot run` output with bracketed paths and emoji codes intact, without a Rich markup crash.
 - **sysup**: print step labels, step messages, and attention lines with `[bracketed]` text intact.
 - **sysup**: a run entry with a skipped sudo step says that its other steps ran, so a skipped cask upgrade no longer hides a successful formula upgrade.

@@ -671,3 +671,35 @@ class TestShellAdapterDebugRecords:
         getattr(shell_adapter_no_logging, method)("git log", tmp_path)
 
         assert _debug_messages(caplog) == [f"running command: git log (cwd: {tmp_path})"]
+
+    @pytest.mark.parametrize("method", ["exe", "interact"])
+    @pytest.mark.parametrize(
+        ("url", "logged"),
+        [
+            ("https://TOKEN-MARKER@git.test/me/dots.git", "https://***@git.test/me/dots.git"),
+            ("https://me:TOKEN-MARKER@git.test/me/dots.git", "https://***@git.test/me/dots.git"),
+            ("https://me:TOKEN-MARKER@x@git.test/d.git", "https://***@git.test/d.git"),
+            ("https://me:it's-TOKEN-MARKER@git.test/d.git", "https://***@git.test/d.git"),
+            ("https://git.test/me/dots.git", "https://git.test/me/dots.git"),
+            ("git@git.test:me/dots.git", "git@git.test:me/dots.git"),
+        ],
+    )
+    @patch("subprocess.run")
+    def test_debug_record_masks_the_credentials_of_a_url(
+        self,
+        mock_run: Mock,
+        url: str,
+        logged: str,
+        method: str,
+        shell_adapter_no_logging: ShellAdapter,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        mock_run.return_value = Mock(stdout="", stderr="")
+        command = f"git clone --bare -- {shlex.quote(url)} /dots/.buvis"
+
+        getattr(shell_adapter_no_logging, method)(command, None)
+
+        assert "TOKEN-MARKER" not in caplog.text
+        assert logged in caplog.text
+        assert "/dots/.buvis" in caplog.text
+        assert mock_run.call_args[0][0] == command
