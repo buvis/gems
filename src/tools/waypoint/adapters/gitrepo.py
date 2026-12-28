@@ -1,4 +1,4 @@
-"""Find the root of a project from a folder."""
+"""Find the root of a project from a folder, and describe the project."""
 
 from __future__ import annotations
 
@@ -8,7 +8,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-__all__ = ["PROJECT_TREE", "Root", "project_root"]
+from waypoint.domain.inbox import ProjectRef, project_id
+
+__all__ = ["PROJECT_TREE", "Root", "describe", "project_root"]
 
 PROJECT_TREE = "docs/dev/project-management"
 
@@ -34,14 +36,52 @@ def project_root(folder: Path) -> Root:
     return Root(path=real, kind="folder")
 
 
+def describe(root: Path) -> ProjectRef:
+    """Give the project of a root, with its main repository and its branch when Git knows them.
+
+    Args:
+        root: The real path that ``project_root`` gave; it is not resolved again.
+
+    Returns:
+        The project. Outside a work tree the repository is the name of the folder, and the branch is None.
+    """
+    name = root.name or str(root)
+    answer = _git(root, "rev-parse", "--is-inside-work-tree", "--git-common-dir")
+    if answer is None or not answer.startswith(b"true\n"):
+        return ProjectRef(id=project_id(root), repository=name, branch=None, name=name)
+    common = Path(os.path.realpath(root / os.fsdecode(answer.removeprefix(b"true\n"))))
+    head = _git(root, "symbolic-ref", "--quiet", "HEAD")
+    return ProjectRef(
+        id=project_id(root),
+        repository=_repository_name(root, name, common),
+        branch=None if head is None else os.fsdecode(head).removeprefix("refs/heads/"),
+        name=name,
+    )
+
+
+def _repository_name(root: Path, name: str, common: Path) -> str:
+    if common.name == ".git":
+        return common.parent.name
+    git_folder = _git(root, "rev-parse", "--git-dir")
+    # A submodule or a separate Git folder: the root is the main checkout itself.
+    if git_folder is not None and Path(os.path.realpath(root / os.fsdecode(git_folder))) == common:
+        return name
+    return common.name.removesuffix(".git")
+
+
 def _git_top_level(folder: Path) -> Path | None:
+    output = _git(folder, "rev-parse", "--show-toplevel")
+    return Path(os.path.realpath(os.fsdecode(output))) if output else None
+
+
+def _git(folder: Path, *arguments: str) -> bytes | None:
     environment = {**os.environ, "GIT_OPTIONAL_LOCKS": "0"}
     # A Git hook or a bare dotfiles repository sets these, and Git then answers for another project.
     environment.pop("GIT_DIR", None)
     environment.pop("GIT_WORK_TREE", None)
     try:
         result = subprocess.run(
-            ["git", "rev-parse", "--show-toplevel"],
+            ["git", *arguments],
             cwd=folder,
             env=environment,
             stdin=subprocess.DEVNULL,
@@ -52,7 +92,4 @@ def _git_top_level(folder: Path) -> Path | None:
     except (OSError, subprocess.SubprocessError):
         return None
     # Only one line end: the name of a folder can end in a line feed.
-    output = result.stdout.removesuffix(b"\n")
-    if result.returncode != 0 or not output:
-        return None
-    return Path(os.path.realpath(os.fsdecode(output)))
+    return result.stdout.removesuffix(b"\n") if result.returncode == 0 else None
