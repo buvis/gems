@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -79,7 +80,7 @@ class CommandSyncNote:
             error = f"Jira sync failed for {server}: connection failed ({type(exc).__name__})"
             return CommandResult(success=False, error=error, warnings=warnings)
         except JIRAError as exc:
-            text = " ".join((exc.text or "").split())
+            text = self._mask_token(" ".join((exc.text or "").split()))
             error = f"Jira sync failed for {server}: HTTP {exc.status_code}" + (f": {text}" if text else "")
             return CommandResult(success=False, error=error, warnings=warnings)
         except JiraNotFoundError as exc:
@@ -92,6 +93,11 @@ class CommandSyncNote:
             warnings=warnings,
             metadata={"synced_count": synced_count},
         )
+
+    def _mask_token(self, text: str) -> str:
+        """Hide the Jira token in text from the server, which can echo a request header."""
+        token = self.jira_adapter_config.get("token") or os.environ.get("BUVIS_JIRA_TOKEN")
+        return text.replace(str(token), "***") if token else text
 
     def _sync_path(
         self,

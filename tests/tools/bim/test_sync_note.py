@@ -531,6 +531,76 @@ class TestCommandSyncNote:
             "Jira adapter config is invalid: outer",
         ]
 
+    @pytest.mark.parametrize("source", ["config", "environment"])
+    def test_token_echoed_by_the_server_is_masked(
+        self, tmp_path: Path, minimal_zettel: str, jira: MagicMock, monkeypatch: pytest.MonkeyPatch, source: str
+    ) -> None:
+        note = _project_note(tmp_path, minimal_zettel, "a.md", _NEAR_MISS)
+        config = {"server": "https://jira.example.com"}
+        if source == "config":
+            config["token"] = "TOKEN-MARKER"
+        else:
+            monkeypatch.setenv("BUVIS_JIRA_TOKEN", "TOKEN-MARKER")
+        text = "Bad header: Bearer TOKEN-MARKER (TOKEN-MARKER)"
+        jira.return_value.create_from_project.side_effect = JIRAError(status_code=401, text=text)
+
+        result = _sync([note], config)
+
+        assert result.error == "Jira sync failed for https://jira.example.com: HTTP 401: Bad header: Bearer *** (***)"
+
+
+_ISSUE = {"issue_type": "Bug", "feature": "F", "labels": "a,b", "priority": "High"}
+_DEFAULTS = {"project": "PROJ", "region": "EU", "user": "alice", "team": "alpha", "bugs": _ISSUE}
+
+
+class TestSyncNoteIncompleteDefaults:
+    """The real ZettelJiraAdapter, with only its network client replaced."""
+
+    @pytest.mark.parametrize("us", [None, "[PROJ-1](https://jira.example/browse/PROJ-1)"], ids=["create", "update"])
+    @pytest.mark.parametrize(
+        ("defaults", "fields"),
+        [
+            (None, "defaults"),
+            ("text", "defaults"),
+            ({}, "defaults.project, defaults.region, defaults.user, defaults.team, defaults.bugs"),
+            ({**_DEFAULTS, "team": ""}, "defaults.team"),
+            ({**_DEFAULTS, "bugs": None}, "defaults.bugs"),
+            ({**_DEFAULTS, "bugs": {**_ISSUE, "labels": ["a", "b"]}}, "defaults.bugs.labels"),
+            (
+                {**_DEFAULTS, "bugs": {"labels": "a"}},
+                "defaults.bugs.issue_type, defaults.bugs.feature, defaults.bugs.priority",
+            ),
+        ],
+    )
+    def test_incomplete_defaults_are_a_failed_result_naming_the_fields(
+        self, tmp_path: Path, minimal_zettel: str, mocker, defaults, fields: str, us: str | None
+    ) -> None:
+        client = mocker.patch("buvis.pybase.adapters.jira.jira.JIRA").return_value
+        note = _project_note(tmp_path, minimal_zettel, "a.md", _NEAR_MISS, us)
+        before = note.read_bytes()
+        config = {"server": "https://jira.example.com", "token": "t", "defaults": defaults}
+
+        result = _sync([note], config)
+
+        assert result.success is False
+        assert result.error == f"Jira adapter config is invalid: {fields}"
+        assert client.method_calls == []
+        assert note.read_bytes() == before
+
+    def test_a_section_that_the_note_does_not_use_may_be_missing(
+        self, tmp_path: Path, minimal_zettel: str, mocker
+    ) -> None:
+        client = mocker.patch("buvis.pybase.adapters.jira.jira.JIRA").return_value
+        issue = client.issue.return_value
+        issue.key, issue.permalink.return_value = "PROJ-8", "https://jira.example/browse/PROJ-8"
+        note = _project_note(tmp_path, minimal_zettel, "a.md", _NEAR_MISS)
+        config = {"server": "https://jira.example.com", "token": "t", "defaults": _DEFAULTS}
+
+        result = _sync([note], config)
+
+        assert result.success is True
+        assert client.create_issue.call_args.kwargs["fields"]["issuetype"] == {"name": "Bug"}
+
 
 class _NestedItem(BaseModel):
     inner: str
