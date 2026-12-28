@@ -1,0 +1,19 @@
+[tool]
+name = "waypoint"
+display_name = "Waypoint"
+module_name = "waypoint"
+description = "Worktree plans and agent decisions"
+category = "productivity"
+
+[tool.interfaces]
+cli = true
+rest = false
+tui = false
+web = false
+
+[tool.commands]
+decision = "Ask the person a question and get the reply"
+
+[tool.requirements]
+python = ">=3.11"
+extras = []

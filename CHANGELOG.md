@@ -26,6 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: `bim create --section NAME=FILE` fills a named template section, for example a project's `## Description` and `## Plan`
 - **bim**: `bim create --json` reports a project's resources folder as `resources`
 - **config**: `--debug` now names each config file that was read and its layer (`explicit`, `override`, `local`, `shared`) on stderr, and tools that run commands through the shell adapter (`dot`) log each command and its working directory, with the user part of a URL shown as `***`.
+- **waypoint**: new tool; `waypoint decision` lets an agent ask the person a question, wait for the reply and add a follow-up, on the same store format as the Herdr decision inbox
+- **waypoint**: each `waypoint decision` command prints one JSON line on stdout (a lone surrogate that another program stored appears as its JSON escape), or one sentence on stderr with exit code 1; a text may start with `-`, and a wrong number of arguments exits 2
+- **waypoint**: `state_dir` and `decision_store` in `buvis-waypoint.yaml` choose the state folder and the SQLite file of the decisions; both must be absolute paths, and `decision_store` may be a link to a file that does not exist yet
+- **waypoint**: a decision title is one line of at most 120 characters, and a question, follow-up or reply is plain text of at most 8000 characters, with the same limits as the Herdr decision inbox
+- **waypoint**: decisions are kept in `decisions.sqlite` in the state folder, readable only by its owner; with `decision_store` set to the file of the Herdr decision inbox both programs work on the same requests, and the first write adds the columns `project` and `answered` to that file
 
 ### Changed
 
@@ -77,6 +82,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **backup**: show tags in `--list` and the `[replaces existing]` notice in `--plan`, including when names or paths contain brackets.
 - **bim**: `bim serve` installed from PyPI serves its web UI again; the wheel had left out the built frontend
 - **dot**: preserve existing host links when pulling their removal from tracking.
+- **dot**: a dotfiles root with a space or a shell character in its path now works. Before, every git call broke on the space, and text after a `;` in `DOTFILES_ROOT` ran as a command. `dot` also runs no git setup call in a root that holds no repository.
+- **dot**: `dot run` now works in a dotfiles root with a space or a shell character in its path. Before, the root was split by the shell, and text after a `;` in `DOTFILES_ROOT` ran as a command.
 - **bim**: report a date that falls outside years 1-9999 in the configured time zone as an error naming the date and zone, instead of crashing `bim query` (including its background refresh), `-Q`/`-q` note selection (which exits 1), the web UI's query and note views, `bim edit` with change flags, the edit and create TUI previews (which show the error in place of the preview), `bim show`, `bim archive`, `bim format`, `bim import` (batch and interactive), `bim sync` (which stops before it creates or updates a Jira issue), or the web UI's field edit and its `format`, `archive` and `import` actions (which answer HTTP 422)
 - **bim**: `-Q` with an unknown query name on `bim show`, `format`, `sync`, `edit`, `archive` and `delete` reports the searched paths and exits 1, instead of a traceback
 - **bim**: report any other value error raised while a query runs, such as one from a query expression, as a failed `bim query` and as HTTP 422 from the web UI's query routes, instead of a traceback or HTTP 500

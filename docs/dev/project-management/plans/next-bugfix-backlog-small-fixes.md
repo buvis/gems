@@ -60,6 +60,12 @@ Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/mer
    Lost with the undo of 00271, and not named in 00285: without `--force`, a note whose destination is an unreadable input of the same run gets the warning `<path> already exists`, not `was skipped as unreadable`. No file is lost. After the merge, add this case to PRD 00285 (tests: 7525f4d6).
    Check: each PRD is in one folder only, and 00271 is in none. The PRDs that this branch finished are not in `prds/backlog/`.
    Check: no PRD number is used twice. 00280 is also `dot-git-service-apply-test-hygiene`, and 00281 is also `bim-tx-safety-followup` on the klyreon branch. Renumber the file that is not done yet.
+   Result 2026-12-28: merged origin/master ee0ad21a. PR 382 was still open, so no shell adapter conflict. Conflicts in `CHANGELOG.md`, 5 metrics/ledger `.jsonl` files, `meta/assumptions.md` and `meta/project-capsule.md`: both sides kept (each `.jsonl` line parses).
+   Result: PRD 00285 now names the no-force unreadable-input warning (confirmed: the 7525f4d6 no-force tests fail on the merged tree), the linear identity lookup (QA 3) and the `bim format` write error (QA 16).
+   Result: no PRD is in two folders, 00271 is in none, and no PRD that this branch finished is in `prds/backlog/`. 00210 v1 (hold) and v2 (done) share a number on purpose: v2 cites the held v1 as evidence.
+   Renumber, not done here: the not-done duplicates exist only on other branches. Free numbers are 00306 and 00307 on all branches.
+     00280-dot-git-service-apply-test-hygiene: on local `master` only (5ef7f2a7, not pushed; `master` is 15 ahead of origin) and on `fast-track/00263-*`. Rename it to 00306 on `master` before `master` is pushed.
+     00281-bim-tx-safety-followup: on `feature/merge-klyreon-to-bim`. Rename it to 00307 in that lane.
 7. Run the missing Fable review of PRD 00211
    Why: Eve ran on opus there, not on Fable (`reviews/00211-jira-sync-failure-dumps-traceback-v1-review-1.md`). This is the same gap as in step 3.
    Do: dispatch `autopilot:eve` on `c886a999^..067fff65`. Fix what survives verification, with a test.

@@ -11,7 +11,7 @@ Pre-built wheels for Linux (x64, ARM), macOS (ARM), and Windows (x64). Python 3.
 ### uv
 
 ```bash
-uv tool install buvis-gems              # all 16 CLIs, no optional deps
+uv tool install buvis-gems              # all 19 CLIs, no optional deps
 uv tool install buvis-gems[bim]         # + jira & textual deps for bim
 uv tool install buvis-gems[bim,muc]     # combine extras
 uv tool install buvis-gems[all]         # all optional deps
@@ -20,7 +20,7 @@ uv tool install buvis-gems[all]         # all optional deps
 ### pipx
 
 ```bash
-pipx install buvis-gems                 # all 16 CLIs, no optional deps
+pipx install buvis-gems                 # all 19 CLIs, no optional deps
 pipx install 'buvis-gems[all]'          # all optional deps
 ```
 
@@ -67,7 +67,7 @@ pipx upgrade buvis-gems
 mise upgrade pipx:buvis-gems
 ```
 
-All 16 CLIs (`backup`, `bim`, `braid`, `dot`, `fctracker`, `fren`, `morph`, `muc`, `netscan`, `outlookctl`, `pinger`, `puc`, `readerctl`, `sysup`, `vuc`, `zseq`) are always installed. Extras add optional dependencies some tools need:
+All 19 CLIs (`backup`, `bim`, `braid`, `dot`, `fctracker`, `fren`, `klyreon`, `morph`, `muc`, `netscan`, `outlookctl`, `pinger`, `postup`, `puc`, `readerctl`, `sysup`, `vuc`, `waypoint`, `zseq`) are always installed. Extras add optional dependencies some tools need:
 
 | Extra | Dep | Tool |
 |-------|-----|------|
@@ -87,7 +87,7 @@ All 16 CLIs (`backup`, `bim`, `braid`, `dot`, `fctracker`, `fren`, `morph`, `muc
 
 **Library** (`src/lib/buvis/pybase/`) — shared adapters, CLI scaffolding, configuration, filesystem and formatting utilities, plus the zettel subsystem (domain logic, Jira integration, and a Rust extension via PyO3 for performance-critical parsing).
 
-**Tools** (`src/tools/`) — 16 Click-based CLIs built on the library:
+**Tools** (`src/tools/`) — 19 Click-based CLIs built on the library:
 
 | Tool | Purpose |
 |------|---------|
@@ -97,15 +97,18 @@ All 16 CLIs (`backup`, `bim`, `braid`, `dot`, `fctracker`, `fren`, `morph`, `muc
 | dot | Dotfiles manager, with host-specific config links via a `host-links` manifest |
 | fctracker | Foreign currency account tracker |
 | fren | File renamer toolkit |
+| klyreon | Autonomous Memex-Zettelkasten (spec engine, vault, git layer) |
 | morph | File conversion toolkit |
 | muc | Music collection tools |
 | netscan | Network scanning tools |
 | outlookctl | Outlook CLI |
 | pinger | ICMP ping utilities |
+| postup | Portfolio standup (collects portfolio state into versioned contracts) |
 | puc | Photo utility collection |
 | readerctl | Readwise Reader CLI |
 | sysup | System update tools |
 | vuc | Video utility collection |
+| waypoint | Decision inbox for agents (ask the person a question, wait for the reply) |
 | zseq | Zettelsequence utilities |
 
 ### backup
