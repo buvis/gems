@@ -626,10 +626,10 @@ class TestUsage:
 
 
 class TestManifest:
-    def test_manifest_offers_the_server_and_its_extra(self):
+    def test_manifest_offers_the_server_the_web_app_and_their_extra(self):
         manifest = ToolManifest.from_toml(Path(waypoint.__file__).parent / "manifest.toml")
 
-        assert manifest.interfaces == {"cli": True, "rest": True, "tui": False, "web": False}
+        assert manifest.interfaces == {"cli": True, "rest": True, "tui": False, "web": True}
         assert manifest.requirements == {"python": ">=3.11", "extras": ["waypoint-web"]}
 
     def test_manifest_lists_each_command_with_its_description(self):
