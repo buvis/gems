@@ -4,11 +4,7 @@ import { readable, type Readable } from 'svelte/store';
 /** The height in px that the keyboard of the phone covers at the bottom of the page. */
 export const keyboardHeight: Readable<number> = readable(0, (set) => {
 	const viewport = window.visualViewport;
-	if (!viewport) {
-		// The store can still hold the height of an earlier reader.
-		set(0);
-		return;
-	}
+	if (!viewport) return;
 
 	const measure = () => {
 		// Zoom also makes the visible part smaller: that is not the keyboard.
