@@ -14,6 +14,13 @@ from waypoint.domain.inbox import project_id
 IDENTITY = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
 
 
+@pytest.fixture(autouse=True)
+def no_git_configuration(monkeypatch):
+    """Keep the Git configuration of the person away from the code under test."""
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+
+
 def git(folder, *arguments):
     """Run real Git in the folder, also when the test points GIT_DIR to another repository."""
     environment = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
