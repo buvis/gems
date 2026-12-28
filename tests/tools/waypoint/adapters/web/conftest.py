@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sqlite3
+import subprocess
 from contextlib import closing
 
 import pytest
@@ -86,6 +87,15 @@ def store(state):
     return get_decision_store(state.settings)
 
 
+def runs_on_event_loop():
+    """Tell if the thread of the caller runs an event loop."""
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return False
+    return True
+
+
 @pytest.fixture
 def store_threads(monkeypatch):
     """Tell for each connection to a store if it was opened on the thread of an event loop."""
@@ -93,15 +103,24 @@ def store_threads(monkeypatch):
     on_loop = []
 
     def record(*args, **kwargs):
-        try:
-            asyncio.get_running_loop()
-        except RuntimeError:
-            on_loop.append(False)
-        else:
-            on_loop.append(True)
+        on_loop.append(runs_on_event_loop())
         return connect(*args, **kwargs)
 
     monkeypatch.setattr(sqlite3, "connect", record)
+    return on_loop
+
+
+@pytest.fixture
+def process_threads(monkeypatch):
+    """Tell for each start of a process if it was on the thread of an event loop."""
+    start = subprocess.Popen.__init__
+    on_loop = []
+
+    def record(self, *args, **kwargs):
+        on_loop.append(runs_on_event_loop())
+        start(self, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess.Popen, "__init__", record)
     return on_loop
 
 

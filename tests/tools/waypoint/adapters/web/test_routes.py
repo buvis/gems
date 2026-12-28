@@ -102,12 +102,17 @@ class TestDecisionRoute:
         second = ask(store, "Größe", "Which size?", terminal="right")
         store.append(second, "Small or large?")
         store.reply(second, 2, "Large")
+        third = ask(store, "Shape", "Which shape?", terminal="middle")
+        store.dismiss(third, 1)
+        assert [store.read(key).state for key in (first, second, third)] == ["pending", "answered", "dismissed"]
 
         for request_id, title, messages, terminal, revision, reply in [
             (first, "Colour", ["Which colour?"], "left", 1, None),
             (second, "Größe", ["Which size?", "Small or large?"], "right", 2, "Large"),
+            (third, "Shape", ["Which shape?"], "middle", 1, None),
         ]:
             response = logged_in.get(f"/api/decisions/{request_id}")
+            assert response.status_code == 200
             value = response.json()
             request = store.read(request_id)
             assert response.headers["content-type"] == "application/json"
@@ -189,14 +194,18 @@ class TestReadRoutes:
         assert [store.read(request_id) for request_id in ids] == before
         assert store_path(state).read_bytes() == content
 
-    def test_store_is_read_away_from_the_event_loop(self, logged_in, store, store_threads):
-        request_id = ask(store)
+    @pytest.mark.parametrize("path", ["/api/inbox", "/api/decisions/{id}"])
+    def test_store_and_git_are_read_away_from_the_event_loop(
+        self, logged_in, store, folders, store_threads, process_threads, path
+    ):
+        request_id = ask(store, project=folders[0])
+        store_threads.clear()
+        process_threads.clear()
 
-        for path in ["/api/inbox", f"/api/decisions/{request_id}"]:
-            store_threads.clear()
-            assert logged_in.get(path).status_code == 200
-            assert store_threads
-            assert not any(store_threads)
+        assert logged_in.get(path.format(id=request_id)).status_code == 200
+        for threads in (store_threads, process_threads):
+            assert threads
+            assert not any(threads)
 
     def test_each_app_reads_its_own_store(self, tmp_path):
         states = [make_state(tmp_path / name) for name in ("one", "two")]

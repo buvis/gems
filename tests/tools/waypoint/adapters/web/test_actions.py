@@ -132,11 +132,15 @@ class TestReply:
 
     def test_second_reply_does_not_replace_the_first(self, logged_in, store, pending):
         assert logged_in.post(REPLY, json={"id": pending, "revision": 1, "text": "Blue"}).status_code == 200
+        before = store.read(pending)
+
         response = logged_in.post(REPLY, json={"id": pending, "revision": 1, "text": "Red"})
 
-        assert response.status_code == 422
-        assert response.json() == failure(response.json()["error"])
-        assert store.read(pending).reply == "Blue"
+        assert store.read(pending) == before
+        assert before.reply == "Blue"
+        sentence = CommandReply(ReplyParams(pending, 1, "Red"), store).execute().error
+        assert sentence
+        assert (response.status_code, response.json()) == (422, failure(sentence))
 
     def test_reply_from_other_origin_gets_403(self, logged_in, store, pending):
         before = store.read(pending)
@@ -165,6 +169,21 @@ class TestDismiss:
         assert logged_in.post(DISMISS, json={"id": pending, "revision": 1, "text": 5}).status_code == 200
         assert store.read(pending).state == "dismissed"
 
+    @pytest.mark.parametrize("first", ["reply", "dismiss"])
+    def test_dismiss_of_a_settled_request_gets_422_with_envelope(self, logged_in, store, pending, first):
+        body = {"id": pending, "revision": 1}
+        path = {"reply": REPLY, "dismiss": DISMISS}[first]
+        assert logged_in.post(path, json={**body, "text": "Blue"}).status_code == 200
+        before = store.read(pending)
+        assert before.state == {"reply": "answered", "dismiss": "dismissed"}[first]
+
+        response = logged_in.post(DISMISS, json=body)
+
+        assert store.read(pending) == before
+        sentence = CommandDismiss(DismissParams(pending, 1), store).execute().error
+        assert sentence
+        assert (response.status_code, response.json()) == (422, failure(sentence))
+
 
 class TestBothActions:
     @pytest.mark.parametrize("path", ACTIONS)
@@ -173,10 +192,10 @@ class TestBothActions:
         before = store.read(pending)
         body = {"id": pending, "text": "Blue"}
 
-        response = logged_in.post(path, json={**body, "revision": 1})
-
-        assert (response.status_code, response.json()) == (422, failure(CHANGED))
-        assert store.read(pending) == before
+        for revision in [1, "1", 3, "3"]:
+            response = logged_in.post(path, json={**body, "revision": revision})
+            assert (response.status_code, response.json()) == (422, failure(CHANGED))
+            assert store.read(pending) == before
         assert logged_in.post(path, json={**body, "revision": 2}).status_code == 200
         assert store.read(pending).state != "pending"
 
@@ -270,6 +289,66 @@ class TestActionName:
 
         assert send(logged_in, body, "/api/actions/unknown") == (404, UNKNOWN_ACTION)
         assert body.taken == 0
+
+    @pytest.mark.parametrize("path", ACTIONS)
+    def test_action_with_get_gets_404_and_changes_nothing(self, logged_in, store, pending, path):
+        before = store.read(pending)
+
+        response = logged_in.get(path, params={"id": pending, "revision": "1", "text": "Blue"})
+
+        assert (response.status_code, response.json()) == (404, {"error": "Not found."})
+        assert store.read(pending) == before
+
+
+class TestActionHandlers:
+    def test_names_belong_to_the_two_functions(self):
+        assert _actions.ACTION_HANDLERS == {
+            "decision_reply": _actions.decision_reply,
+            "decision_dismiss": _actions.decision_dismiss,
+        }
+
+    def test_direct_reply_changes_the_store_and_gives_the_envelope(self, state, store, pending):
+        arguments = {"id": pending, "revision": 1, "text": "Blue"}
+
+        envelope = _actions.decision_reply(arguments, state)
+
+        answered = store.read(pending)
+        assert (answered.state, answered.reply) == ("answered", "Blue")
+        assert envelope == success(answered)
+        assert _actions.decision_reply({**arguments, "id": "x"}, state) == failure(NOT_FOUND)
+        assert _actions.decision_reply({"id": pending, "revision": 1}, state) == failure("Missing key: text")
+
+    def test_direct_dismiss_changes_the_store_and_gives_the_envelope(self, state, store, pending):
+        arguments = {"id": pending, "revision": 1}
+
+        envelope = _actions.decision_dismiss(arguments, state)
+
+        dismissed = store.read(pending)
+        assert dismissed.state == "dismissed"
+        assert envelope == success(dismissed)
+        assert _actions.decision_dismiss({**arguments, "id": "x"}, state) == failure(NOT_FOUND)
+        assert _actions.decision_dismiss({"id": pending}, state) == failure("Missing key: revision")
+
+    @pytest.mark.parametrize("name", ["decision_reply", "decision_dismiss"])
+    def test_route_calls_the_function_of_the_name(self, logged_in, state, store, pending, monkeypatch, name):
+        calls = []
+        answers = [success(store.read(pending)), failure("Refused.")]
+
+        def handler(arguments, app_state):
+            calls.append((arguments, app_state))
+            return answers[len(calls) - 1]
+
+        monkeypatch.setitem(_actions.ACTION_HANDLERS, name, handler)
+        body = {"id": pending, "revision": 1, "text": "Blue", "colour": "red"}
+        responses = [logged_in.post(f"/api/actions/{name}", json=body) for _ in answers]
+
+        assert [(response.status_code, response.json()) for response in responses] == [
+            (200, answers[0]),
+            (422, answers[1]),
+        ]
+        assert [arguments for arguments, _ in calls] == [body, body]
+        assert [app_state for _, app_state in calls] == [state, state]
+        assert store.read(pending).state == "pending"
 
 
 class TestActionKeys:
