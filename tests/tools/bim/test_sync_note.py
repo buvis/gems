@@ -531,16 +531,42 @@ class TestCommandSyncNote:
             "Jira adapter config is invalid: outer",
         ]
 
-    @pytest.mark.parametrize("source", ["config", "environment"])
+    @pytest.mark.parametrize(
+        ("length", "shown"),
+        [(500, "x" * 500), (501, "x" * 500 + "..."), (5000, "x" * 500 + "...")],
+    )
+    def test_long_server_text_is_cut_in_the_error(
+        self, tmp_path: Path, minimal_zettel: str, jira: MagicMock, length: int, shown: str
+    ) -> None:
+        note = _project_note(tmp_path, minimal_zettel, "a.md", _NEAR_MISS)
+        jira.return_value.create_from_project.side_effect = JIRAError(status_code=502, text="x" * length)
+
+        result = _sync([note], {"server": "https://jira.example.com"})
+
+        assert result.error == f"Jira sync failed for https://jira.example.com: HTTP 502: {shown}"
+
+    def test_token_across_the_cut_of_a_long_server_text_does_not_show_in_part(
+        self, tmp_path: Path, minimal_zettel: str, jira: MagicMock
+    ) -> None:
+        note = _project_note(tmp_path, minimal_zettel, "a.md", _NEAR_MISS)
+        text = "x" * 495 + "TOKEN-MARKER" + "y" * 100
+        jira.return_value.create_from_project.side_effect = JIRAError(status_code=401, text=text)
+
+        result = _sync([note], {"server": "https://jira.example.com", "token": "TOKEN-MARKER"})
+
+        assert result.error == f"Jira sync failed for https://jira.example.com: HTTP 401: {'x' * 495}***yy..."
+
+    @pytest.mark.parametrize("source", ["config", "BUVIS_JIRA_TOKEN", "buvis_jira_token"])
     def test_token_echoed_by_the_server_is_masked(
         self, tmp_path: Path, minimal_zettel: str, jira: MagicMock, monkeypatch: pytest.MonkeyPatch, source: str
     ) -> None:
         note = _project_note(tmp_path, minimal_zettel, "a.md", _NEAR_MISS)
         config = {"server": "https://jira.example.com"}
+        monkeypatch.delenv("BUVIS_JIRA_TOKEN", raising=False)
         if source == "config":
             config["token"] = "TOKEN-MARKER"
         else:
-            monkeypatch.setenv("BUVIS_JIRA_TOKEN", "TOKEN-MARKER")
+            monkeypatch.setenv(source, "TOKEN-MARKER")
         text = "Bad header: Bearer TOKEN-MARKER (TOKEN-MARKER)"
         jira.return_value.create_from_project.side_effect = JIRAError(status_code=401, text=text)
 

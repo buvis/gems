@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from buvis.pybase.zettel.domain.interfaces.zettel_repository import ZettelRepository
 
 DEFAULT_JIRA_IGNORE_US_LABEL = "do-not-track"
+_MAX_SERVER_TEXT = 500  # keeps a Jira error for several fields whole, cuts an HTML error page
 
 
 def _extract_issue_key(md_link: str) -> str | None:
@@ -80,7 +81,9 @@ class CommandSyncNote:
             error = f"Jira sync failed for {server}: connection failed ({type(exc).__name__})"
             return CommandResult(success=False, error=error, warnings=warnings)
         except JIRAError as exc:
-            text = self._mask_token(" ".join((exc.text or "").split()))
+            text = self._mask_token(" ".join((exc.text or "").split()))  # before the cut, which can split a token
+            if len(text) > _MAX_SERVER_TEXT:
+                text = f"{text[:_MAX_SERVER_TEXT]}..."
             error = f"Jira sync failed for {server}: HTTP {exc.status_code}" + (f": {text}" if text else "")
             return CommandResult(success=False, error=error, warnings=warnings)
         except JiraNotFoundError as exc:
@@ -96,7 +99,9 @@ class CommandSyncNote:
 
     def _mask_token(self, text: str) -> str:
         """Hide the Jira token in text from the server, which can echo a request header."""
-        token = self.jira_adapter_config.get("token") or os.environ.get("BUVIS_JIRA_TOKEN")
+        token = self.jira_adapter_config.get("token") or next(  # JiraSettings ignores the case of the name
+            (value for name, value in os.environ.items() if name.upper() == "BUVIS_JIRA_TOKEN"), None
+        )
         return text.replace(str(token), "***") if token else text
 
     def _sync_path(
