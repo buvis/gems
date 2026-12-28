@@ -49,12 +49,12 @@ Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/mer
    For step 6: the merge brings 00297 to 00305 into `prds/backlog/`. The first free number is 00306.
    For step 6: also add to PRD 00285 the linear identity lookup for a batch import (QA finding 3) and the permission error that stops a multi-note `bim format` (QA finding 16).
    For step 8: also run the suite on Python 3.11 to 3.13, or read that part of CI in step 9. The commits of this step ran on 3.15 only after the last change.
->>> 5. Return the held PRDs: revert b1064e5d
+5. Return the held PRDs: revert b1064e5d DONE 2026-12-28.
    Why: that commit moved 13 PRDs to `prds/hold/` for this lane only. A merge without the revert hides them on `master`.
    Do: also delete PRD 00251. Its premise is false: pydantic-settings does not put the prefix before an alias, and no shipped settings class has an alias (see its Blocked section).
    Check: `prds/backlog/` holds 00160, 00197 to 00199, 00214, 00215, 00217 to 00221, 00259 and 00263. The merge of step 6 then moves 00160 to `prds/done/` (PR 366).
    Do not build 00263 here: it is done on its own `fast-track/00263-*` branch.
-6. Merge `origin/master` into this branch
+>>> 6. Merge `origin/master` into this branch
    Do: run `git fetch origin` first. Expect conflicts in the metrics and ledger `.jsonl` files (keep both sides) and in `meta/project-capsule.md`.
    When PR 382 is merged by then, expect one more in `tests/lib/pybase/adapters/test_shell_adapter.py`: keep the tests of both sides.
    Lost with the undo of 00271, and not named in 00285: without `--force`, a note whose destination is an unreadable input of the same run gets the warning `<path> already exists`, not `was skipped as unreadable`. No file is lost. After the merge, add this case to PRD 00285 (tests: 7525f4d6).
