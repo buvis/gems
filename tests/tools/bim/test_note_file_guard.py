@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -44,16 +45,19 @@ Body of {title}.
 """
 
 
-def _deny_is_file(monkeypatch: pytest.MonkeyPatch, denied: Path, error: OSError) -> None:
-    """Make ``Path.is_file`` raise ``error`` for ``denied`` only."""
-    original = Path.is_file
+def _deny_stat(monkeypatch: pytest.MonkeyPatch, denied: Path, error: OSError) -> None:
+    """Make ``Path.stat`` raise ``error`` for ``denied`` only.
 
-    def is_file(path: Path, *args: Any, **kwargs: Any) -> bool:
+    ``Path.is_file`` is no fault point: from Python 3.14 it answers False instead of raising.
+    """
+    original = Path.stat
+
+    def stat(path: Path, *args: Any, **kwargs: Any) -> os.stat_result:
         if path == denied:
             raise error
         return original(path, *args, **kwargs)
 
-    monkeypatch.setattr(Path, "is_file", is_file)
+    monkeypatch.setattr(Path, "stat", stat)
 
 
 class TestNoteFileProblem:
@@ -91,7 +95,7 @@ class TestNoteFileProblem:
             ("second.md", OSError("stale handle"), "stale handle"),
         ],
     )
-    def test_reports_name_and_error_when_is_file_raises(
+    def test_reports_name_and_error_when_stat_raises(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, error: OSError, text: str
     ) -> None:
         from bim.shared.note_files import note_file_problem
@@ -100,10 +104,39 @@ class TestNoteFileProblem:
         neighbour = tmp_path / f"a{name}"
         denied.write_text("# Denied", encoding="utf-8")
         neighbour.write_text("# Fine", encoding="utf-8")
-        _deny_is_file(monkeypatch, denied, error)
+        _deny_stat(monkeypatch, denied, error)
 
         assert note_file_problem(denied) == f"{name}: {text}"
         assert note_file_problem(neighbour) is None
+
+    @pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="root can search every folder")
+    def test_a_note_in_an_unsearchable_folder_is_not_called_missing(self, tmp_path: Path) -> None:
+        from bim.shared.note_files import note_file_problem
+
+        folder = tmp_path / "locked"
+        folder.mkdir()
+        note = folder / "a.md"
+        note.write_text("# A", encoding="utf-8")
+        folder.chmod(0o600)
+        try:
+            problem = note_file_problem(note)
+        finally:
+            folder.chmod(0o700)
+
+        assert problem is not None
+        assert problem.startswith("a.md: ")
+        assert "Permission denied" in problem
+
+    @pytest.mark.parametrize("name", ["loop.md", "dangling.md", "file.md/below.md", "nul\x00.md"])
+    def test_a_path_that_leads_to_no_file_is_missing(self, tmp_path: Path, name: str) -> None:
+        from bim.shared.note_files import note_file_problem
+
+        (tmp_path / "loop.md").symlink_to(tmp_path / "loop.md")
+        (tmp_path / "dangling.md").symlink_to(tmp_path / "gone.md")
+        (tmp_path / "file.md").write_text("# F", encoding="utf-8")
+        path = tmp_path / name
+
+        assert note_file_problem(path) == f"{path} doesn't exist"
 
 
 class _Vault:
@@ -189,12 +222,12 @@ def jira() -> Iterator[MagicMock]:
 
 class TestCommandsSkipUnsearchableNote:
     @pytest.mark.parametrize("command", ["show", "delete", "format", "archive", "edit", "import", "sync"])
-    def test_batch_skips_a_note_whose_is_file_raises(
+    def test_batch_skips_a_note_whose_stat_raises(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, jira: MagicMock, command: str
     ) -> None:
         vault = _Vault(tmp_path)
         before = vault.a.read_bytes()
-        _deny_is_file(monkeypatch, vault.a, PermissionError("denied"))
+        _deny_stat(monkeypatch, vault.a, PermissionError("denied"))
 
         run = vault.import_ if command == "import" else getattr(vault, command)
 
@@ -212,7 +245,7 @@ class TestCommandsSkipUnsearchableNote:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         vault = _Vault(tmp_path)
-        _deny_is_file(monkeypatch, vault.a, PermissionError("denied"))
+        _deny_stat(monkeypatch, vault.a, PermissionError("denied"))
 
         with patch("bim.shared.import_helpers.console.failure") as failure:
             imported = interactive_import(vault.a, vault.zk, MagicMock())
@@ -225,7 +258,7 @@ class TestCommandsSkipUnsearchableNote:
     ) -> None:
         vault = _Vault(tmp_path)
         before = vault.a.read_bytes()
-        _deny_is_file(monkeypatch, vault.a, PermissionError("denied"))
+        _deny_stat(monkeypatch, vault.a, PermissionError("denied"))
 
         formatted = vault.format([vault.a]).execute()
         with patch("bim.tui.edit_note.EditNoteApp.run") as run:

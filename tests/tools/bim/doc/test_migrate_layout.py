@@ -9,8 +9,10 @@ Covers the PRD success criteria:
 
 from __future__ import annotations
 
+import os
 import urllib.parse
 from pathlib import Path
+from typing import Any
 
 import pytest
 from bim.commands.doc.migrate.migrate_layout import CommandMigrateLayout, MigrateServices
@@ -213,14 +215,14 @@ class TestMigrateLayoutUnreadable:
         bad = _legacy_zettel(base_dir, basename="b.invoice", issuer_slug="eon", business_root=business_root)
         later = _legacy_zettel(base_dir, basename="c.invoice", issuer_slug="cez-as", business_root=business_root)
         bad_bytes = bad.read_bytes()
-        original = Path.is_file
+        original = Path.stat
 
-        def is_file(path: Path, *args: object, **kwargs: object) -> bool:
+        def stat(path: Path, *args: Any, **kwargs: Any) -> os.stat_result:
             if path == bad:
                 raise PermissionError("denied")
             return original(path, *args, **kwargs)
 
-        monkeypatch.setattr(Path, "is_file", is_file)
+        monkeypatch.setattr(Path, "stat", stat)
 
         cmd = CommandMigrateLayout(
             services=_services(vault_root, (str(earlier), str(bad), str(later))),

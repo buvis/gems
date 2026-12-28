@@ -418,8 +418,11 @@ class TestForcedImportKeepsListedInputs:
 
         result = _import_with_stat_failure(paths, vault, listed, error)
 
-        assert result.success is True
+        # The listed note cannot be checked either, so a refused write leaves nothing imported.
+        assert result.success is not refused
         if refused:
+            assert listed.exists()
+            assert f"{listed.name}: {error}" in result.warnings
             assert destination.read_bytes() == before
             assert writer.read_bytes() == writer_before
             assert f"{writer.name}: {error}" in result.warnings
