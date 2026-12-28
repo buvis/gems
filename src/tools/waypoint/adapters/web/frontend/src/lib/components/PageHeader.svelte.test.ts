@@ -40,6 +40,15 @@ it('mounted_header_shows_its_new_title_back_control_and_place', async () => {
 	expect(placeText(container)).toBe('');
 });
 
+// Without it, the swipe back of iOS goes from the inbox to the page that the person just left.
+it('back_control_replaces_the_page_in_the_history', () => {
+	render(PageHeader, { props: { title: 'Pick a colour', back: '/' } });
+
+	const link = screen.getByRole('link', { name: 'Back' });
+	// SvelteKit reads "false" and "off" as no.
+	expect(['', 'true']).toContain(link.getAttribute('data-sveltekit-replacestate'));
+});
+
 it('header_without_back_has_no_back_control', () => {
 	render(PageHeader, {
 		props: { title: 'Inbox', place: { repository: 'garden', branch: 'master' } }

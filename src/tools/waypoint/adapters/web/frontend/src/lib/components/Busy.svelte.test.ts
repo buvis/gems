@@ -44,3 +44,13 @@ it.each([
 	await waitFor(() => expect(button().disabled).toBe(false));
 	expect(run).toHaveBeenCalledTimes(calls);
 });
+
+it.each([
+	['no kind', {}, 'tap main'],
+	['main', { kind: 'main' as const }, 'tap main'],
+	['plain', { kind: 'plain' as const }, 'tap plain']
+])('kind_gives_the_look_of_the_button: %s', (_case, props, look) => {
+	render(Busy, { props: { run: async () => {}, children, ...props } });
+
+	expect(button().className).toBe(look);
+});
