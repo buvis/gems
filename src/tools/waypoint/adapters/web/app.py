@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException
-from starlette.responses import JSONResponse
+from starlette.responses import FileResponse, JSONResponse
 
 from waypoint.adapters.web._auth import LoginGate, login_router, require_login, session_router
 from waypoint.adapters.web._security import install_security, security_headers
@@ -18,6 +19,7 @@ if TYPE_CHECKING:
     from waypoint.adapters.web._auth import AppState
 
 _METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+_PLACEHOLDER = Path(__file__).parent / "placeholder.html"
 
 api_router = APIRouter(dependencies=[Depends(require_login)])
 api_router.include_router(session_router)
@@ -29,6 +31,23 @@ _unknown_router = APIRouter(dependencies=[Depends(require_login)])
 @_unknown_router.api_route("/{path:path}", methods=_METHODS)
 async def _refuse_unknown_path() -> None:
     raise HTTPException(404, "Not found.")
+
+
+def _find_file(build_dir: Path, path: str) -> Path | None:
+    """Give the resolved path of a file below the build folder, or None."""
+    try:
+        root = build_dir.resolve()
+        file = (root / path).resolve()
+        return file if root in file.parents and file.is_file() else None
+    except (OSError, ValueError, RuntimeError):  # A null byte, or a loop of links on Python 3.11 and 3.12.
+        return None
+
+
+def _serve_app_file(request: Request) -> FileResponse:
+    build_dir = request.app.state.waypoint.build_dir
+    file = _find_file(build_dir, request.path_params["path"]) or _find_file(build_dir, "index.html") or _PLACEHOLDER
+    # Without this header a browser may go on using an old page, which names files of an old build.
+    return FileResponse(file, headers={"Cache-Control": "no-cache"} if file.suffix == ".html" else None)
 
 
 async def _answer_http_error(_request: Request, error: HTTPException) -> JSONResponse:
@@ -61,4 +80,5 @@ def create_app(state: AppState) -> FastAPI:
     install_security(app, state.settings.allowed_hosts)
     for router in (login_router, api_router, _unknown_router):
         app.include_router(router, prefix="/api")
+    app.add_route("/{path:path}", _serve_app_file)
     return app
