@@ -4,6 +4,7 @@ import errno
 import os
 import re
 import stat
+import string
 import subprocess
 import sys
 import time
@@ -29,6 +30,11 @@ NO_TOKEN = [
     pytest.param(FIRST.encode() + "\u00a0".encode(), id="space outside ASCII after a token"),
     pytest.param(FIRST.encode() + b"\xff\n", id="token and a byte that is not UTF-8"),
     pytest.param(b"\xff\xfe" * 20, id="only bytes that are not UTF-8"),
+    pytest.param(f"{FIRST} {SECOND}".encode(), id="two tokens on one line"),
+    *(
+        pytest.param(f"{FIRST[:16]}{character}{FIRST[16:]}\n".encode(), id=f"character {ord(character)} inside")
+        for character in sorted({*string.printable, "\0"} - {*string.ascii_letters, *string.digits, *"_-"})
+    ),
 ]
 
 
@@ -78,6 +84,28 @@ class TestCommands:
         assert_holds(path, third.output)
         assert len({first.output, second.output, third.output}) == 3
 
+    @pytest.mark.parametrize("command", [show, rotate])
+    @pytest.mark.parametrize("token", [FIRST, SECOND])
+    def test_new_token_is_the_random_value_of_24_bytes(self, path, mocker, command, token):
+        token_urlsafe = mocker.patch("secrets.token_urlsafe", autospec=True, return_value=token)
+
+        assert command(path) == CommandResult(success=True, output=token)
+        assert_holds(path, token)
+        token_urlsafe.assert_called_once_with(24)
+
+    def test_two_processes_make_different_tokens(self, tmp_path):
+        code = (
+            "import pathlib, sys, waypoint.adapters.token_file as files, waypoint.commands.token.token as commands;"
+            "print(commands.CommandTokenShow(files.TokenFile(pathlib.Path(sys.argv[1]))).execute().output)"
+        )
+        env = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
+        paths = [tmp_path / name / "serve-token" for name in ("one", "two")]
+        run = [sys.executable, "-c", code]
+        outputs = [subprocess.check_output([*run, path], env=env, text=True, timeout=60) for path in paths]
+
+        assert [path.read_text() for path in paths] == outputs
+        assert outputs[0] != outputs[1]
+
     @pytest.mark.parametrize("token", [FIRST, SECOND])
     def test_show_gives_the_token_that_is_in_the_file(self, path, token):
         put(path, f"{token}\n".encode())
@@ -97,17 +125,72 @@ class TestCommands:
     @pytest.mark.parametrize("command", [show, rotate])
     @pytest.mark.parametrize(
         ("folder", "code"),
-        [("file/state", errno.ENOTDIR), ("a" * 300, errno.ENAMETOOLONG)],
-        ids=["parent is a file", "name too long"],
+        [("file/state", errno.ENOTDIR), ("a" * 300, errno.ENAMETOOLONG), ("locked", errno.EACCES)],
+        ids=["parent is a file", "name too long", "no write access"],
     )
     def test_os_error_is_a_failed_result_with_the_path(self, tmp_path, command, folder, code):
         (tmp_path / "file").write_text("not a folder")
         path = tmp_path / folder / "serve-token"
+        (tmp_path / "locked").mkdir(mode=0o500)
+        try:
+            if folder == "locked" and os.access(path.parent, os.W_OK):
+                pytest.skip("this user can write in every folder")
+            result = command(path)
+        finally:
+            (tmp_path / "locked").chmod(0o700)
 
-        assert command(path) == CommandResult(success=False, error=f"Token file {path}: {os.strerror(code)}")
+        assert result == CommandResult(success=False, error=f"Token file {path}: {os.strerror(code)}")
+
+    @pytest.mark.parametrize("command", [show, rotate])
+    def test_folder_at_the_path_is_a_failed_result_and_keeps_its_content(self, path, command):
+        path.mkdir()
+        (path / "keep").write_text("mine")
+        result = command(path)
+
+        # The error number differs between macOS and Linux, so only the start is fixed.
+        assert result.error.startswith(f"Token file {path}: ")
+        assert result == CommandResult(success=False, error=result.error)
+        assert (path / "keep").read_text() == "mine"
 
 
 class TestPrivateFile:
+    def test_token_is_in_no_second_file(self, tmp_path):
+        before = {*tmp_path.rglob("*")}
+        path = tmp_path / "mine" / "serve-token"
+
+        for command, next_mode in [(show, 0o600), (rotate, 0o644), (show, 0o600), (rotate, 0o600)]:
+            assert command(path).success is True
+            assert {*tmp_path.rglob("*")} - before == {path.parent, path}
+            path.chmod(next_mode)
+
+    def test_failed_write_keeps_the_old_token_and_leaves_no_other_file(self, tmp_path, mocker):
+        path = tmp_path / "mine" / "serve-token"
+        path.parent.mkdir()
+        put(path, f"{FIRST}\n".encode())
+        text = os.strerror(errno.ENOSPC)
+        mocker.patch("os.replace", side_effect=OSError(errno.ENOSPC, text))
+
+        assert rotate(path) == CommandResult(success=False, error=f"Token file {path}: {text}")
+        assert (path.read_bytes(), mode_of(path)) == (f"{FIRST}\n".encode(), 0o600)
+        assert os.listdir(path.parent) == ["serve-token"]
+
+    @pytest.mark.parametrize(
+        ("command", "mode"), [(show, None), (show, 0o644), (rotate, None), (rotate, 0o600), (rotate, 0o644)]
+    )
+    def test_new_file_is_private_before_it_gets_its_name(self, path, monkeypatch, command, mode):
+        if mode is not None:
+            put(path, f"{FIRST}\n".encode(), mode)
+        moves, real_replace = [], os.replace
+
+        def replace(source, target):
+            moves.append((stat.S_IMODE(os.lstat(source).st_mode), os.fspath(target)))
+            real_replace(source, target)
+
+        monkeypatch.setattr(os, "replace", replace)
+
+        assert_holds(path, command(path).output)
+        assert moves == [(0o600, str(path))]
+
     @pytest.mark.parametrize("command", [show, rotate])
     def test_token_file_is_private(self, tmp_path, command):
         existing = tmp_path / "existing"
@@ -133,7 +216,7 @@ class TestPrivateFile:
         assert_holds(path, token)
         assert token != FIRST
 
-    @pytest.mark.parametrize("mode", [0o644, 0o640, 0o604, 0o620, 0o610, 0o601])
+    @pytest.mark.parametrize("mode", [0o644, 0o640, 0o604, 0o620, 0o602, 0o610, 0o601])
     def test_file_open_to_others_holds_no_token_and_show_makes_a_new_one(self, path, mode):
         put(path, f"{FIRST}\n".encode(), mode)
         assert TokenFile(path).read() is None
@@ -180,8 +263,10 @@ class TestPrivateFile:
 class TestRead:
     def test_missing_file_and_a_folder_are_no_token(self, tmp_path, path):
         path.mkdir()
+        (path / "keep").write_text("mine")
 
         assert TokenFile(path).read() is None
+        assert (path / "keep").read_text() == "mine"
         assert TokenFile(tmp_path / "missing" / "serve-token").read() is None
         assert not (tmp_path / "missing").exists()
 
@@ -190,6 +275,17 @@ class TestRead:
         put(path, content)
 
         assert TokenFile(path).read() is None
+        assert (path.read_bytes(), mode_of(path)) == (content, 0o600)
+
+    def test_read_keeps_a_link_and_its_target(self, tmp_path, path):
+        target = tmp_path / "target"
+        path.symlink_to(target)
+        assert TokenFile(path).read() is None
+
+        put(target, f"{FIRST}\n".encode())
+        assert TokenFile(path).read() is None
+        assert path.readlink() == target
+        assert target.read_bytes() == f"{FIRST}\n".encode()
 
     @pytest.mark.parametrize(
         ("content", "token"),
