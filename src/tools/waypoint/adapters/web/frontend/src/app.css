@@ -8,6 +8,16 @@
 	--accent: #0b5c7a;
 	--on-accent: #ffffff;
 	--error: #a3262a;
+	/* The layout sets the height of the keyboard. */
+	--keyboard: 0px;
+	/* The part of the screen that the home bar or the keyboard covers. */
+	--covered: max(env(safe-area-inset-bottom), var(--keyboard));
+	/* All that sticks to the bottom of the screen keeps this free. */
+	--bottom: var(--covered);
+}
+
+:root:has(.connection-note) {
+	--bottom: calc(2.5rem + var(--covered));
 }
 
 @media (prefers-color-scheme: dark) {

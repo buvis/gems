@@ -4,6 +4,9 @@
 	import { page } from '$app/state';
 	import { api, ApiError, LOGIN_PATH } from '#lib/api';
 	import Busy from '#lib/components/Busy.svelte';
+	import ConnectionNote from '#lib/components/ConnectionNote.svelte';
+	import { connect } from '#lib/events';
+	import { keyboardHeight } from '#lib/keyboard';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -40,6 +43,17 @@
 			else if (phase !== 'in') check();
 		});
 	});
+
+	// The layout holds the stream open while the person moves between pages.
+	// The login page and the failed check hold no stream.
+	$effect(() => {
+		if (phase !== 'in') return;
+		return connect(() => {});
+	});
+
+	$effect(() => {
+		document.documentElement.style.setProperty('--keyboard', `${$keyboardHeight}px`);
+	});
 </script>
 
 <main>
@@ -54,3 +68,6 @@
 		<p role="status">Loading...</p>
 	{/if}
 </main>
+{#if phase === 'in' && path !== LOGIN_PATH}
+	<ConnectionNote />
+{/if}
