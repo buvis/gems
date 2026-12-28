@@ -44,6 +44,11 @@ Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/mer
    Deferred 00167: `dot setup` prints a remote URL with its token on stderr under `--debug`. This branch made the debug records visible, so fix it before the merge: mask the user part of the URL in `ShellAdapter._log_command`, with a test.
    Deferred 00164: `console.confirm` still passes escape bytes of a file name to the terminal, also in the delete prompt (`note_write_cli.py:547`).
    Check: each item has a disposition in `reviews/agoge-2026-12-27-triage.md`.
+   Result 2026-12-28: the triage has a disposition for all 45 findings, the 8 deferred rows and 5 other items. 11 findings are fixed here (bd07b46b, 61b34315, 948826f3, 30b153ad, 8c75a30c), 24 are in PRDs, 10 are dropped.
+   Result: PRDs 00297 to 00305 are on `master` (ee0ad21a). Before the next release: 00297, 00298, 00299 and 00305. They leave this lane.
+   For step 6: the merge brings 00297 to 00305 into `prds/backlog/`. The first free number is 00306.
+   For step 6: also add to PRD 00285 the linear identity lookup for a batch import (QA finding 3) and the permission error that stops a multi-note `bim format` (QA finding 16).
+   For step 8: also run the suite on Python 3.11 to 3.13, or read that part of CI in step 9. The commits of this step ran on 3.15 only after the last change.
 5. Return the held PRDs: revert b1064e5d
    Why: that commit moved 13 PRDs to `prds/hold/` for this lane only. A merge without the revert hides them on `master`.
    Do: also delete PRD 00251. Its premise is false: pydantic-settings does not put the prefix before an alias, and no shipped settings class has an alias (see its Blocked section).
