@@ -94,7 +94,11 @@ afterEach(() => {
 it.each([
 	['/api/session', { user: 'one', open: 2 }],
 	['/api/decisions?state=open', [{ id: 'a' }, { id: 'b' }]],
-	['/api/decisions?state=none', []]
+	['/api/decisions?state=none', []],
+	['/api/with-error-field', { id: 'a', error: 'text' }],
+	['/api/null', null],
+	['/api/false', false],
+	['/api/zero', 0]
 ])('get_gives_the_json_of_the_answer: %s', async (path, body) => {
 	const fetchMock = serveJson(200, body);
 
@@ -111,7 +115,9 @@ it.each([
 
 it.each([
 	['/api/login', { password: 'a "quoted" word' }, { ok: true }],
-	['/api/other', {}, { ok: false, items: [1, 2] }]
+	['/api/other', {}, { ok: false, items: [1, 2] }],
+	['/api/with-error-field', { id: 'a' }, { id: 'a', error: 'text' }],
+	['/api/false', false, null]
 ])('post_sends_the_body_as_json: %s', async (path, body, answer) => {
 	const fetchMock = serveJson(201, answer);
 
@@ -187,6 +193,29 @@ it('failed_envelope_is_an_error_with_its_reason', async () => {
 		message: 'Another reason.',
 		status: 200
 	});
+});
+
+it.each([null, ''])('failed_action_without_a_reason_names_the_status: %j', async (error) => {
+	serveJson(422, { ...FAILURE, error });
+
+	expect(await failure(api.action('decision_reply', {}))).toEqual({
+		message: 'The server answered with status 422.',
+		status: 422
+	});
+});
+
+it.each([null, ''])('failed_envelope_without_a_reason_is_an_error: %j', async (error) => {
+	serveJson(200, { ...FAILURE, error });
+
+	const { message, status } = await failure(api.action('decision_reply', {}));
+	expect(status).toBe(200);
+	expect(message).not.toBe('null');
+});
+
+it.each(['{}', '[]', 'null'])('action_answer_without_an_envelope_is_an_error: %s', async (text) => {
+	serveText(200, text);
+
+	expect((await failure(api.action('decision_reply', {}))).status).toBe(200);
 });
 
 it.each([
@@ -282,6 +311,40 @@ it('unauthorized_leads_to_login', async () => {
 	expect(goto.mock.calls).toEqual([['/login?next=%2F', { replace: true }]]);
 });
 
+it.each(['', '<html>', '{"detail":"Not authenticated"}', 'null'])(
+	'unauthorized_without_an_error_text_leads_to_login: %j',
+	async (text) => {
+		serveText(401, text);
+
+		expect(await failure(api.get('/api/session'))).toEqual({
+			message: 'Log in to go on.',
+			status: 401
+		});
+		expect(goto.mock.calls).toEqual([['/login?next=%2Fdecisions', { replace: true }]]);
+	}
+);
+
+it.each([
+	['/login?next=%2Fdecisions', []],
+	['/other', [['/login?next=%2Fother', { replace: true }]]]
+])('unauthorized_follows_the_page_open_at_the_answer: %s', async (page, redirects) => {
+	let answer: (response: Response) => void = () => {};
+	const fetchMock = serve(
+		() =>
+			new Promise<Response>((resolve) => {
+				answer = resolve;
+			})
+	);
+	const call = failure(api.get('/api/session'));
+	await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+	openPage(page);
+	answer(new Response('{"error":"login"}', { status: 401 }));
+
+	expect(await call).toEqual({ message: 'Log in to go on.', status: 401 });
+	expect(goto.mock.calls).toEqual(redirects);
+});
+
 it('unauthorized_fails_only_after_the_login_page_is_open', async () => {
 	serveJson(401, { error: 'login' });
 	let finishOpening = () => {};
@@ -307,11 +370,14 @@ it('unauthorized_fails_only_after_the_login_page_is_open', async () => {
 it('login_route_401_does_not_redirect', async () => {
 	serveJson(401, { error: 'The password is wrong.' });
 
-	expect(await failure(api.post('/api/login', { password: 'x' }))).toEqual({
-		message: 'The password is wrong.',
-		status: 401
-	});
-	expect(goto).not.toHaveBeenCalled();
+	for (const page of ['/login?next=%2Fdecisions', '/decisions']) {
+		openPage(page);
+		expect(await failure(api.post('/api/login', { password: 'x' }))).toEqual({
+			message: 'The password is wrong.',
+			status: 401
+		});
+		expect(goto).not.toHaveBeenCalled();
+	}
 
 	// A path that only starts with the login route is an ordinary path.
 	await failure(api.get('/api/login-state'));
