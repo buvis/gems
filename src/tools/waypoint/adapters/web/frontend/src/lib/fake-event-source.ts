@@ -48,15 +48,23 @@ export class FakeEventSource extends EventTarget {
 		this.give(new Event('error'), this.onerror);
 	}
 
+	/** The server answers with an HTTP error. As in a browser, there is no retry after it. */
+	refuse(): void {
+		if (this.readyState === FakeEventSource.CLOSED) return;
+		this.readyState = FakeEventSource.CLOSED;
+		this.give(new Event('error'), this.onerror);
+	}
+
 	/** An event of the server with a name and its data as text. */
 	send(name: string, data: string): void {
 		if (this.readyState !== FakeEventSource.OPEN) return;
 		this.give(new MessageEvent(name, { data }), name === 'message' ? this.onmessage : null);
 	}
 
-	/** The event "change" with its topics. */
+	/** The event "change" with its topics, with the spaces that the server writes. */
 	change(...topics: string[]): void {
-		this.send('change', JSON.stringify({ topics }));
+		const list = topics.map((topic) => JSON.stringify(topic)).join(', ');
+		this.send('change', `{"topics": [${list}]}`);
 	}
 
 	private give(event: Event, handler: Handler): void {

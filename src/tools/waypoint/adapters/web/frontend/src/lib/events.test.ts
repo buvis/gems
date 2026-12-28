@@ -187,6 +187,24 @@ it('callers_share_one_stream_until_the_last_one_leaves', async () => {
 	expect(requests).toEqual([]);
 });
 
+it('same_function_twice_counts_as_two_callers', async () => {
+	serve(loggedIn);
+	const same = vi.fn<() => void>();
+	const endFirst = follow(same);
+	const endSecond = follow(same);
+	await pass(0);
+	latest().open();
+
+	endFirst();
+	expect(FakeEventSource.live()).toHaveLength(1);
+	same.mockClear();
+	latest().change('inbox');
+	expect(same).toHaveBeenCalledTimes(1);
+
+	endSecond();
+	expect(FakeEventSource.live()).toEqual([]);
+});
+
 it('caller_that_left_gets_no_more_calls', async () => {
 	serve(loggedIn);
 	const { onChange, end } = await followOpenStream();
@@ -218,6 +236,9 @@ it('caller_that_joins_an_open_stream_gets_no_call_at_once', async () => {
 it.each([
 	['change', '{"topics":["inbox"]}', 1],
 	['change', '{"topics":["plans","inbox","agents"]}', 1],
+	['change', '{"topics": ["inbox"]}', 1],
+	['change', '{"topics": ["agents", "inbox"]}', 1],
+	['change', '{"topics": ["agents", "plans"]}', 0],
 	['change', '{"topics":[]}', 0],
 	['change', '{"topics":["plans"]}', 0],
 	['change', '{"topics":["inbox-old","my-inbox","in"]}', 0],
@@ -264,9 +285,14 @@ it('waits_grow_to_15_seconds_and_start_again_after_an_open', async () => {
 	for (const seconds of [1, 2]) await expectTryAfter(seconds);
 });
 
-it.each([
+it.each<[string, Answer]>([
 	['status 500', locked],
-	['no answer', noConnection]
+	['no answer', noConnection],
+	['status 403', () => new Response('{"error":"This host is not known."}', { status: 403 })],
+	['status 429', () => new Response('{"error":"Wait a minute."}', { status: 429 })],
+	['status 502 without JSON', () => new Response('<p>Bad gateway</p>', { status: 502 })],
+	['status 503', () => new Response('{"error":"The store is locked."}', { status: 503 })],
+	['status 200 without JSON', () => new Response('<p>Hello</p>', { status: 200 })]
 ])('failed_question_leads_to_the_next_wait: %s', async (_case, failure) => {
 	const requests = serve(failure, failure, failure, loggedIn);
 	const { onChange } = await followOpenStream();
@@ -307,6 +333,57 @@ it('login_that_ended_opens_the_login_page_and_stops_the_tries', async () => {
 	expect(requests).toEqual([QUESTION]);
 	expect(FakeEventSource.instances).toHaveLength(1);
 	expect(goto).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+	['after the login page is open', false],
+	['while the login page opens', true]
+])('connect_works_again_after_a_new_login: the caller left %s', async (_case, leavesEarly) => {
+	const requests = serve(noLogin, loggedIn);
+	const { end } = await followOpenStream();
+	goto.mockImplementation(async (address) => {
+		history.replaceState(null, '', address);
+		if (leavesEarly) end();
+	});
+	latest().fail();
+	await pass(1000);
+	expect(goto).toHaveBeenCalledTimes(1);
+	end();
+	await pass(MINUTE);
+	expect(requests).toEqual([QUESTION]);
+	expect(FakeEventSource.live()).toEqual([]);
+
+	history.replaceState(null, '', '/');
+	const { onChange } = await followOpenStream();
+	expect(FakeEventSource.live()).toHaveLength(1);
+	expect(onChange).toHaveBeenCalledTimes(1);
+	expect(get(events.lost)).toBe(false);
+
+	// A loss leads to a try again, too.
+	latest().fail();
+	await pass(1000);
+	expect(requests).toEqual([QUESTION, QUESTION]);
+	expect(FakeEventSource.live()).toHaveLength(1);
+});
+
+it('stream_that_the_server_refuses_counts_as_lost', async () => {
+	const requests = serve(loggedIn);
+	follow();
+	await pass(0);
+
+	// The first stream, then the one of the first try, with the next wait after each.
+	for (const [index, seconds] of [1, 2].entries()) {
+		latest().refuse();
+		expect(get(events.lost)).toBe(true);
+		await pass(seconds * 1000 - 1);
+		expect(requests).toHaveLength(index);
+		await pass(1);
+		expect(requests).toHaveLength(index + 1);
+		expect(FakeEventSource.live()).toHaveLength(1);
+	}
+
+	latest().open();
+	expect(get(events.lost)).toBe(false);
 });
 
 it('stream_that_is_not_open_after_10_seconds_counts_as_lost', async () => {
@@ -506,6 +583,26 @@ it('end_during_a_wait_stops_the_tries', async () => {
 	expect(requests).toEqual([]);
 	expect(FakeEventSource.instances).toHaveLength(1);
 	expect(get(events.lost)).toBe(false);
+});
+
+it('first_caller_after_an_end_starts_with_the_wait_of_1_second', async () => {
+	const requests = serve(loggedIn);
+	const { end } = await followOpenStream();
+	for (const seconds of [1, 2, 4]) {
+		latest().fail();
+		await pass(seconds * 1000);
+	}
+	expect(requests).toHaveLength(3);
+	end();
+
+	follow();
+	await pass(0);
+	latest().fail(); // no open before it, so only the end can set the wait back
+	await pass(999);
+	expect(requests).toHaveLength(3);
+	await pass(1);
+	expect(requests).toHaveLength(4);
+	expect(FakeEventSource.live()).toHaveLength(1);
 });
 
 it.each([

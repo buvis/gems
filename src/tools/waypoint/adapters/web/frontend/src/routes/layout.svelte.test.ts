@@ -66,6 +66,7 @@ beforeEach(() => {
 	openPage('/');
 	FakeEventSource.reset();
 	vi.stubGlobal('EventSource', FakeEventSource);
+	document.documentElement.style.removeProperty('--keyboard');
 });
 
 afterEach(() => {
@@ -385,8 +386,12 @@ it('failed_check_has_no_stream_and_no_note', async () => {
 	await waitFor(() => expect(FakeEventSource.live()).toHaveLength(1));
 });
 
-it('note_is_shown_from_the_loss_until_the_stream_is_back', async () => {
+it.each([
+	'/',
+	'/decision/a1'
+])('note_is_shown_from_the_loss_until_the_stream_is_back: %s', async (address) => {
 	serve(loggedIn);
+	openPage(address);
 	const stream = await renderWithOpenStream();
 	await wait();
 	expect(screen.queryByRole('status')).toBeNull();
@@ -420,7 +425,12 @@ it('login_page_has_no_note', async () => {
 	expect(shown()).toEqual(PAGE);
 });
 
-it('height_of_the_keyboard_is_given_to_the_styles', async () => {
+it.each([
+	['a page', '/', loggedIn, PAGE],
+	['the login page', '/login', loggedIn, PAGE],
+	['a check without an answer', '/', () => new Promise<Response>(() => {}), LOADING],
+	['a failed check', '/', noConnection, { page: false, loading: false, error: 'No connection.' }]
+])('height_of_the_keyboard_is_given_to_the_styles: %s', async (_case, address, answer, state) => {
 	const viewport = Object.assign(new EventTarget(), {
 		height: window.innerHeight - 300,
 		offsetTop: 0,
@@ -428,9 +438,11 @@ it('height_of_the_keyboard_is_given_to_the_styles', async () => {
 	});
 	vi.stubGlobal('visualViewport', viewport);
 	const keyboard = () => document.documentElement.style.getPropertyValue('--keyboard').trim();
-	serve(loggedIn);
+	serve(answer);
+	openPage(address);
 	renderLayout();
-	await waitFor(() => expect(shown()).toEqual(PAGE));
+	await wait();
+	expect(shown()).toEqual(state);
 	await waitFor(() => expect(keyboard()).toBe('300px'));
 
 	for (const height of [216, 0]) {
