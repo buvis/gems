@@ -10,6 +10,7 @@ import pytest
 from buvis.pybase.configuration import ConfigResolver, ConfigurationError
 from buvis.pybase.configuration.config_writer import ConfigWriter
 from pydantic import ValidationError
+from waypoint import settings as settings_module
 from waypoint.settings import WaypointSettings, default_state_dir
 
 RELATIVE_PATHS = [
@@ -20,6 +21,47 @@ RELATIVE_PATHS = [
     pytest.param("~no-such-user-waypoint/decisions.sqlite", id="unknown user"),
     pytest.param("", id="empty"),
 ]
+
+ACCEPTED_HOSTS = [
+    pytest.param("waypoint.example", id="domain name"),
+    pytest.param("My-Host_2", id="each kind of name character"),
+    pytest.param("192.0.2.7", id="IPv4 address"),
+    pytest.param("[::1]", id="IPv6 address"),
+    pytest.param("[2001:DB8::ab]", id="IPv6 address in mixed case"),
+    pytest.param("[::ffff:192.0.2.7]", id="IPv6 address with an IPv4 tail"),
+]
+
+REFUSED_HOSTS = [
+    pytest.param("", id="empty"),
+    pytest.param("*", id="lone wildcard"),
+    pytest.param("*.waypoint.example", id="wildcard before a name"),
+    pytest.param("waypoint.example:8642", id="name with a port"),
+    pytest.param("[::1]:8642", id="IPv6 address with a port"),
+    pytest.param("https://waypoint.example", id="scheme"),
+    pytest.param("waypoint.example/", id="trailing slash"),
+    pytest.param(" waypoint.example", id="leading space"),
+    pytest.param("waypoint example", id="inner space"),
+    pytest.param("wäypoint.example", id="letter outside ASCII"),
+    pytest.param("::1", id="IPv6 address without brackets"),
+    pytest.param("[::1", id="no closing bracket"),
+    pytest.param("[]", id="empty brackets"),
+    pytest.param("[waypoint.example]", id="name in brackets"),
+]
+
+# Each text is valid as a YAML value and as the value of an environment variable.
+SERVE_VALUES = [
+    pytest.param("serve_host", "localhost", "localhost", id="host name"),
+    pytest.param("serve_host", "192.0.2.7", "192.0.2.7", id="host address"),
+    pytest.param("serve_port", "1", 1, id="lowest port"),
+    pytest.param("serve_port", "65535", 65535, id="highest port"),
+    pytest.param("allowed_hosts", "[]", [], id="no hosts"),
+    pytest.param("allowed_hosts", '["one.example"]', ["one.example"], id="one host"),
+    pytest.param("allowed_hosts", '["b.example", "[::1]", "a"]', ["b.example", "[::1]", "a"], id="more hosts"),
+    pytest.param("sandbox_launcher", "/opt/one/launch", Path("/opt/one/launch"), id="launcher"),
+    pytest.param("sandbox_launcher", "/opt/My Tools/run", Path("/opt/My Tools/run"), id="launcher with a space"),
+]
+
+HOSTS_REFUSAL = "allowed_hosts takes host names without a port, scheme or wildcard, got "
 
 
 def refusal(field, value):
@@ -314,3 +356,160 @@ class TestConfigTemplate:
         assert settings.state_dir == tmp_path / folder / "waypoint"
         assert settings.decision_store is None
         assert settings.decision_store_path == tmp_path / folder / "waypoint" / "decisions.sqlite"
+
+
+class TestServeDefaults:
+    def test_serve_host_defaults_to_loopback(self):
+        assert WaypointSettings().serve_host == "127.0.0.1"
+
+    def test_serve_port_defaults_to_8642(self):
+        assert WaypointSettings().serve_port == 8642
+
+    def test_allowed_hosts_defaults_to_empty(self):
+        assert WaypointSettings().allowed_hosts == []
+
+    @pytest.mark.parametrize("home", ["home-a", "home-b"])
+    def test_sandbox_launcher_defaults_to_run_agent_below_home(self, tmp_path, monkeypatch, home):
+        monkeypatch.setenv("HOME", str(tmp_path / home))
+
+        expected = tmp_path / home / "bin" / "run-agent"
+        assert settings_module.default_sandbox_launcher() == expected
+        assert WaypointSettings().sandbox_launcher == expected
+
+
+class TestServeValidation:
+    def test_refuses_an_empty_serve_host(self):
+        with pytest.raises(ValidationError) as caught:
+            WaypointSettings(serve_host="")
+
+        errors = caught.value.errors()
+        assert [error["loc"] for error in errors] == [("serve_host",)]
+        assert "serve_host must not be empty" in errors[0]["msg"]
+
+    @pytest.mark.parametrize("port", [1, 65535])
+    def test_accepts_a_serve_port_at_each_bound(self, port):
+        assert WaypointSettings(serve_port=port).serve_port == port
+
+    @pytest.mark.parametrize(
+        ("port", "error_type"),
+        [(-1, "greater_than_equal"), (0, "greater_than_equal"), (65536, "less_than_equal")],
+    )
+    def test_refuses_a_serve_port_outside_the_bounds(self, port, error_type):
+        with pytest.raises(ValidationError) as caught:
+            WaypointSettings(serve_port=port)
+
+        assert [(error["loc"], error["type"]) for error in caught.value.errors()] == [(("serve_port",), error_type)]
+
+    @pytest.mark.parametrize("host", ACCEPTED_HOSTS)
+    def test_accepts_a_host_name_or_a_bracketed_address(self, host):
+        assert WaypointSettings(allowed_hosts=[host]).allowed_hosts == [host]
+
+    def test_keeps_each_allowed_host_in_the_given_order(self):
+        hosts = ["b.example", "[::1]", "a.example"]
+
+        assert WaypointSettings(allowed_hosts=hosts).allowed_hosts == hosts
+
+    @pytest.mark.parametrize("position", [0, 1, 2])
+    @pytest.mark.parametrize("host", REFUSED_HOSTS)
+    def test_refuses_any_other_allowed_host_at_each_position(self, host, position):
+        hosts = ["first.example", "last.example"]
+        hosts.insert(position, host)
+
+        with pytest.raises(ValidationError) as caught:
+            WaypointSettings(allowed_hosts=hosts)
+
+        errors = caught.value.errors()
+        assert [error["loc"][0] for error in errors] == ["allowed_hosts"]
+        assert f"{HOSTS_REFUSAL}'{host}'" in errors[0]["msg"]
+
+    @pytest.mark.parametrize("host", ["waypoint.example\n", "[::1]\n"])
+    def test_refuses_an_allowed_host_with_a_trailing_newline(self, host):
+        with pytest.raises(ValidationError) as caught:
+            WaypointSettings(allowed_hosts=[host])
+
+        errors = caught.value.errors()
+        assert [error["loc"][0] for error in errors] == ["allowed_hosts"]
+        assert HOSTS_REFUSAL in errors[0]["msg"]
+
+    @pytest.mark.parametrize("kind", [str, Path])
+    @pytest.mark.parametrize("home", ["home-a", "home-b"])
+    def test_expands_leading_tilde_in_the_sandbox_launcher(self, tmp_path, monkeypatch, home, kind):
+        monkeypatch.setenv("HOME", str(tmp_path / home))
+
+        settings = WaypointSettings(sandbox_launcher=kind("~/tools/launch"))
+
+        assert settings.sandbox_launcher == tmp_path / home / "tools" / "launch"
+
+    @pytest.mark.parametrize("kind", [str, Path])
+    @pytest.mark.parametrize("value", RELATIVE_PATHS)
+    def test_refuses_relative_sandbox_launcher(self, value, kind):
+        with pytest.raises(ValidationError) as caught:
+            WaypointSettings(sandbox_launcher=kind(value))
+
+        errors = caught.value.errors()
+        assert [error["loc"] for error in errors] == [("sandbox_launcher",)]
+        assert refusal("sandbox_launcher", value) in errors[0]["msg"]
+
+
+class TestServeConfigLayering:
+    @pytest.mark.parametrize(("field", "text", "expected"), SERVE_VALUES)
+    def test_reads_each_serve_field_from_yaml(self, tmp_path, field, text, expected):
+        config = write_config(tmp_path, f"{field}: {text}\n")
+
+        settings = ConfigResolver().resolve(WaypointSettings, config_path=config)
+
+        assert getattr(settings, field) == expected
+
+    @pytest.mark.parametrize(("field", "text", "expected"), SERVE_VALUES)
+    def test_environment_beats_yaml_for_its_own_serve_field_only(self, tmp_path, monkeypatch, field, text, expected):
+        config = write_config(
+            tmp_path,
+            "serve_host: yaml.example\n"
+            "serve_port: 9001\n"
+            "allowed_hosts: [yaml-a.example, yaml-b.example]\n"
+            "sandbox_launcher: /yaml/launch\n",
+        )
+        from_yaml = {
+            "serve_host": "yaml.example",
+            "serve_port": 9001,
+            "allowed_hosts": ["yaml-a.example", "yaml-b.example"],
+            "sandbox_launcher": Path("/yaml/launch"),
+        }
+        monkeypatch.setenv(f"BUVIS_WAYPOINT_{field.upper()}", text)
+
+        settings = ConfigResolver().resolve(WaypointSettings, config_path=config)
+
+        assert {name: getattr(settings, name) for name in from_yaml} == {**from_yaml, field: expected}
+
+    @pytest.mark.parametrize(
+        ("line", "message"),
+        [
+            ('serve_host: ""', "serve_host must not be empty"),
+            ("serve_port: 65536", "less than or equal to 65535"),
+            ('allowed_hosts: [good.example, "*.example"]', f"{HOSTS_REFUSAL}'*.example'"),
+            ("sandbox_launcher: bin/launch", refusal("sandbox_launcher", "bin/launch")),
+        ],
+    )
+    def test_refused_serve_value_from_yaml_is_a_configuration_error(self, tmp_path, line, message):
+        config = write_config(tmp_path, f"{line}\n")
+
+        with pytest.raises(ConfigurationError) as caught:
+            ConfigResolver().resolve(WaypointSettings, config_path=config)
+
+        assert message in str(caught.value)
+
+    @pytest.mark.parametrize(
+        ("field", "text", "message"),
+        [
+            ("serve_port", "0", "greater than or equal to 1"),
+            ("allowed_hosts", '["good.example", "good.example:8642"]', f"{HOSTS_REFUSAL}'good.example:8642'"),
+            ("sandbox_launcher", "bin/launch", refusal("sandbox_launcher", "bin/launch")),
+        ],
+    )
+    def test_refused_serve_value_from_the_environment_is_a_configuration_error(self, monkeypatch, field, text, message):
+        monkeypatch.setenv(f"BUVIS_WAYPOINT_{field.upper()}", text)
+
+        with pytest.raises(ConfigurationError) as caught:
+            ConfigResolver().resolve(WaypointSettings)
+
+        assert message in str(caught.value)
