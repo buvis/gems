@@ -7,8 +7,8 @@ Decision requests between agents and a person. An agent asks a question with
 ``waypoint decision ask`` and waits for the reply. The person reads the
 pending requests, then replies to a request or dismisses it. All requests are
 in one SQLite file, the store. ``waypoint inbox`` lists what needs the person.
-``waypoint serve`` runs a web server that offers the decisions over HTTP. There
-is no web page that shows them yet.
+``waypoint serve`` runs a web server that offers the decisions over HTTP. It also
+has a web app for the phone, which does not show the decisions yet.
 
 The ``decision`` commands, ``waypoint inbox`` and the web server need SQLite 3.35
 or later.
@@ -234,9 +234,15 @@ Run the web server
 ------------------
 
 ``waypoint serve`` runs a web server on ``http://127.0.0.1:8642``. A client with
-a login can read, answer and dismiss the decisions over HTTP. There is no web
-page that shows the decisions yet. The server has only a placeholder page, which
-says that the web app is not built.
+a login can read, answer and dismiss the decisions over HTTP.
+
+The server also has a web app. Today the app has a login page and an empty first
+page.
+
+.. warning::
+
+    The first page always shows ``Nothing needs you.``, also when requests wait.
+    Do not trust that text. ``waypoint inbox`` gives the true list.
 
 The server needs the ``waypoint-web`` extra:
 
@@ -296,7 +302,12 @@ person may know the token or a cookie.
 Log in on a device
 ~~~~~~~~~~~~~~~~~~
 
-There is no login page yet, only the API:
+Open the address of the server in a browser. On the machine of the server, that
+is ``http://127.0.0.1:8642``. Without a login, the app opens its login page. Put
+the token in the field ``Token`` and select ``Log in``. The app then opens the
+page that you wanted. For a wrong token, it shows ``That token is not right.``
+
+Other clients use the API:
 
 ====================  ========================================================
 Request               Result
@@ -449,6 +460,67 @@ The proxy must do these things:
 
 Give waypoint its own HTTPS host name. A browser sends the cookie to each server
 on the same host name, also on another port.
+
+Use the app on a phone
+~~~~~~~~~~~~~~~~~~~~~~
+
+A phone cannot open ``127.0.0.1`` of your machine. First do the steps in `Reach
+the server from another device`_. In this example, the HTTPS address is
+``https://box.example``.
+
+1. On the machine of the server, print the token with ``waypoint token show``.
+2. On the phone, open ``https://box.example`` in the browser.
+3. Put the token in the field ``Token`` and tap ``Log in``.
+
+To put the app on the home screen of an iPhone:
+
+1. Open ``https://box.example`` in Safari.
+2. Tap Share, then Add to Home Screen, then Add.
+3. Open Waypoint from the home screen.
+4. Log in once more. On an iPhone, an app on the home screen does not use the
+   login of Safari.
+
+From the home screen, the app opens without the bars of the browser.
+
+When the app is not built
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The build of the package also builds the app with ``npm``. It skips this step
+when there is no ``npm``, or when ``BUVIS_SKIP_FRONTEND=1`` is set. When an
+installation has no app, each address outside ``/api`` shows this text:
+
+.. code-block:: text
+
+    The web app is not built. The server runs, but this installation has no pages to show.
+
+The API works also without the app.
+
+Work on the web app
+~~~~~~~~~~~~~~~~~~~
+
+The source is in ``src/tools/waypoint/adapters/web/frontend``. It needs Node.js
+22.17 or later. Run these commands in that folder:
+
+.. code-block:: bash
+
+    npm ci                            # install the dependencies
+    npm run dev                       # serve the pages while you change them
+    npm run build                     # build the app into build/
+    npm test                          # run the unit tests
+    npx playwright install webkit     # install the browser of the page tests, once
+    npm run test:e2e                  # test the built pages in the sizes of two phones
+
+``npm run dev`` sends each request for ``/api`` to ``http://127.0.0.1:8642``. Run
+``waypoint serve`` on that port at the same time. ``npm run test:e2e`` tests the
+last build, so run ``npm run build`` before it.
+
+A script draws the icons of the home screen. Run it in the root of the
+repository:
+
+.. code-block:: bash
+
+    python tools/lib/gen_waypoint_icons.py            # write the icons
+    python tools/lib/gen_waypoint_icons.py --check    # write nothing, exit 1 when an icon differs
 
 Exit codes
 ----------

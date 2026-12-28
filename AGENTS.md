@@ -103,7 +103,7 @@ Add subdirs only when needed:
 | `domain/` | Business logic beyond simple commands | fctracker |
 | `shared/` | Code reused across commands | zseq |
 
-> `bim/commands/serve/frontend/` contains the WebUI SvelteKit app — the only tool with a frontend subtree.
+> Three tools have a frontend subtree with a WebUI SvelteKit app: `bim/commands/serve/frontend/`, `postup/adapters/web/frontend/` and `waypoint/adapters/web/frontend/`.
 
 > `bim/commands/doc/` follows the existing `commands/serve/`-style group pattern with a `shared/` subdir holding cross-command utilities (pipeline, OCR/classifier/extractor adapters, state DB, issuer registry, zettel writer).
 
