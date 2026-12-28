@@ -9,6 +9,13 @@ const { goto } = vi.hoisted(() => ({
 }));
 vi.mock('$app/navigation', () => ({ goto }));
 
+const page = $state({ url: new URL(location.href) });
+vi.mock('$app/state', () => ({
+	get page() {
+		return page;
+	}
+}));
+
 const TOKEN = 'kT7-long secret_41';
 const WRONG_TOKEN = 'qZ2-other secret_98';
 const WRONG_TOKEN_MESSAGE = 'That token is not right.';
@@ -30,6 +37,7 @@ function serve(...answers: Answer[]) {
 
 function openLogin(address = '/login') {
 	history.replaceState(null, '', address);
+	page.url = new URL(location.href);
 	render(LoginPage);
 }
 
@@ -308,6 +316,15 @@ it('page_has_its_title_and_a_back_control_to_the_first_page', () => {
 	expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/');
 	// The layout owns the one <main>.
 	expect(screen.queryByRole('main')).toBeNull();
+});
+
+it.each([
+	['the_wanted_page', '%2Fdecisions%3Fstate%3Dopen%23last', '/decisions?state=open#last'],
+	['the_first_page_for_another_site', 'https%3A%2F%2Fexample.com%2Fdecisions', '/']
+])('back_control_leads_to_%s', (_case, next, address) => {
+	openLogin(`/login?next=${next}`);
+
+	expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe(address);
 });
 
 it('form_is_safe_without_script_and_known_to_password_managers', () => {

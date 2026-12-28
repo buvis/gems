@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { api, ApiError, wantedPage } from '#lib/api';
 	import Busy from '#lib/components/Busy.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -39,7 +40,7 @@
 	<title>Log in - Waypoint</title>
 </svelte:head>
 
-<PageHeader title="Log in" back="/" />
+<PageHeader title="Log in" back={wantedPage(page.url)} />
 
 <div class="bottom">
 	<!-- "post" keeps the token out of the address when the submit handler does not run. -->
