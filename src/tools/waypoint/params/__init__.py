@@ -9,6 +9,7 @@ from waypoint.params.decision import (
     ReplyParams,
     WaitParams,
 )
+from waypoint.params.serve import ServeParams
 
 __all__ = [
     "AppendParams",
@@ -17,5 +18,6 @@ __all__ = [
     "PendingParams",
     "ReadParams",
     "ReplyParams",
+    "ServeParams",
     "WaitParams",
 ]

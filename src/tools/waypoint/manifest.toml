@@ -7,13 +7,15 @@ category = "productivity"
 
 [tool.interfaces]
 cli = true
-rest = false
+rest = true
 tui = false
 web = false
 
 [tool.commands]
 decision = "Ask the person a question and get the reply"
+serve = "Run the web server in the agent sandbox"
+token = "Show or replace the login token of the web server"
 
 [tool.requirements]
 python = ">=3.11"
-extras = []
+extras = ["waypoint-web"]
