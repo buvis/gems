@@ -35,6 +35,7 @@ from waypoint.settings import WaypointSettings
 
 BAD_REVISION = "Invalid request revision."
 BAD_SECONDS = "Wait must be 1 to 120 seconds."
+MANY_LINES = "Line one\n\n  - item  two"
 
 
 class FakeClock:
@@ -76,6 +77,10 @@ def add_request(store, title="Pick a colour", question="Red or blue?"):
     return store.ask(title, question, terminal=None, project=None)
 
 
+def damage(path):
+    path.write_bytes(b"no database" * 100)
+
+
 def no_root(folder):
     raise AssertionError(f"find_root was called with {folder!r}")
 
@@ -92,28 +97,36 @@ def refused(sentence):
     return CommandResult(success=False, error=sentence)
 
 
+def assert_refused_by_store(result, path):
+    # The end of the sentence is the text of SQLite, so only the start is fixed.
+    assert result.error.startswith(f"Decision store {path}: ")
+    assert result == refused(result.error)
+
+
 class TestAsk:
     @pytest.mark.parametrize(
         ("title", "question", "folder", "root", "terminal"),
         [
-            ("Pick a colour", "Red or blue?", Path("/work/alpha/src"), Path("/work/alpha"), "7"),
-            ("Pick a size", "Small or large?", Path("beta"), Path("/work/beta"), "pane-12"),
-            ("Pick a shape", "Round or square?", Path("/work/gamma"), Path("/work/gamma"), None),
+            ("Pick a colour", "Red or blue?", Path("/work/alpha/src"), Root(Path("/work/alpha"), "git"), "7"),
+            ("Pick a size", "Small or large?", Path("beta"), Root(Path("/work/beta"), "tree"), "pane-12"),
+            ("Pick a shape", "Round or square?", Path("/work/gamma"), Root(Path("/work/gamma"), "folder"), None),
+            ("Pick a plan", MANY_LINES, Path("/work/delta/src"), Root(Path("/work/delta"), "git"), "7"),
         ],
+        ids=["git", "tree", "folder", "many lines"],
     )
     def test_ask_records_project_and_terminal(self, store, title, question, folder, root, terminal):
         folders = []
 
         def find_root(given):
             folders.append(given)
-            return Root(path=root, kind="git")
+            return root
 
         value = value_of(CommandAsk(AskParams(title, question, folder, terminal), store, find_root).execute())
 
         [request] = store.pending()
         assert value == {"id": request.id, "state": "pending"}
         assert (request.title, request.messages) == (title, [question])
-        assert (request.project, request.terminal) == (str(root), terminal)
+        assert (request.project, request.terminal) == (str(root.path), terminal)
         assert folders == [folder]
 
     def test_ask_without_a_folder_records_no_project(self, store):
@@ -153,7 +166,7 @@ class TestAsk:
 
 
 class TestSingleRequest:
-    @pytest.mark.parametrize("text", ["Green is also possible.", "Blue costs more."])
+    @pytest.mark.parametrize("text", ["Green is also possible.", "Blue costs more.", MANY_LINES])
     def test_append_gives_the_request_with_the_added_text(self, store, text):
         other = add_request(store, "Pick a size")
         request_id = add_request(store)
@@ -172,7 +185,7 @@ class TestSingleRequest:
             assert value == store.read(request_id).to_dict()
             assert (value["id"], value["title"], value["state"]) == (request_id, title, "pending")
 
-    @pytest.mark.parametrize(("revision", "text"), [(2, "Red"), ("2", "Blue, please")])
+    @pytest.mark.parametrize(("revision", "text"), [(2, "Red"), ("2", "Blue, please"), (2, MANY_LINES)])
     def test_reply_gives_the_answered_request(self, store, revision, text):
         other = add_request(store, "Pick a size")
         request_id = add_request(store)
@@ -201,6 +214,11 @@ class TestPending:
     def test_pending_without_a_store_is_an_empty_list(self, tmp_path, store):
         assert value_of(CommandPending(PendingParams(), store).execute()) == []
         assert not (tmp_path / "decisions.sqlite").exists()
+
+    def test_pending_with_a_damaged_store_is_refused(self, tmp_path, store):
+        damage(tmp_path / "decisions.sqlite")
+
+        assert_refused_by_store(CommandPending(PendingParams(), store).execute(), tmp_path / "decisions.sqlite")
 
     def test_pending_gives_every_open_request_and_no_closed_one(self, store):
         open_ids = [add_request(store, title) for title in ["Pick a colour", "Pick a size", "Pick a shape"]]
@@ -266,12 +284,37 @@ class TestRefusals:
         assert command(request_id, store).execute() == refused(sentence)
         assert store.read(request_id) == before
 
-    def test_append_to_an_answered_request_is_refused(self, store):
+    @pytest.mark.parametrize(
+        "close",
+        [
+            pytest.param(lambda key, store: store.reply(key, 1, "Red"), id="answered"),
+            pytest.param(lambda key, store: store.dismiss(key, 1), id="dismissed"),
+        ],
+    )
+    @pytest.mark.parametrize(
+        ("command", "sentence"),
+        [
+            pytest.param(lambda key, store: CommandAppend(AppendParams(key, "More"), store), NOT_PENDING, id="append"),
+            pytest.param(lambda key, store: CommandReply(ReplyParams(key, 1, "Blue"), store), CHANGED, id="reply"),
+            pytest.param(lambda key, store: CommandDismiss(DismissParams(key, 1), store), CHANGED, id="dismiss"),
+        ],
+    )
+    def test_change_of_a_closed_request_is_refused(self, store, command, sentence, close):
         request_id = add_request(store)
-        answered = store.reply(request_id, 1, "Red")
+        closed = close(request_id, store)
 
-        assert CommandAppend(AppendParams(request_id, "More"), store).execute() == refused(NOT_PENDING)
-        assert store.read(request_id) == answered
+        assert command(request_id, store).execute() == refused(sentence)
+        assert store.read(request_id) == closed
+
+    def test_defect_of_the_program_is_not_reported_as_a_refusal(self, store):
+        def find_root(folder):
+            raise RuntimeError("boom")
+
+        params = AskParams("Pick a colour", "Red or blue?", Path("/work/alpha"), None)
+
+        with pytest.raises(RuntimeError, match="boom"):
+            CommandAsk(params, store, find_root).execute()
+        assert store.pending() == []
 
 
 class TestWait:
@@ -313,8 +356,18 @@ class TestWait:
 
     @pytest.mark.parametrize(
         ("seconds", "sleeps"),
-        [((), 59), ((30,), 59), ((1,), 2), (("1",), 2), ((2,), 4), (("2",), 4), ((120,), 233)],
-        ids=["default", "30", "1", "text 1", "2", "text 2", "longest"],
+        [
+            pytest.param((), 59, id="default"),
+            pytest.param((30,), 59, id="30"),
+            pytest.param((1,), 2, id="1"),
+            pytest.param(("1",), 2, id="text 1"),
+            pytest.param((2,), 4, id="2"),
+            pytest.param(("2",), 4, id="text 2"),
+            pytest.param((" 2 ",), 4, id="text 2 with spaces"),
+            pytest.param(("1e1",), 20, id="text 1e1"),
+            pytest.param(("0x10",), 32, id="text 0x10"),
+            pytest.param((120,), 233, id="longest"),
+        ],
     )
     def test_wait_returns_pending_at_deadline(self, store, clock, seconds, sleeps):
         request_id = add_request(store)
@@ -325,6 +378,29 @@ class TestWait:
         assert (value["id"], value["state"], value["reply"]) == (request_id, "pending", None)
         assert clock.sleeps == [0.5] * sleeps
 
+    def test_wait_ends_at_the_first_read_after_a_clock_jump_over_the_deadline(self, store, clock):
+        request_id = add_request(store)
+
+        def jump():
+            clock.now += 60
+
+        clock.after_sleep[1] = jump
+
+        value = value_of(CommandWait(WaitParams(request_id, 30), store).execute())
+
+        assert value == store.read(request_id).to_dict()
+        assert (value["id"], value["state"]) == (request_id, "pending")
+        assert clock.sleeps == [0.5]
+
+    def test_wait_is_refused_when_the_store_fails_between_two_reads(self, tmp_path, store, clock):
+        request_id = add_request(store)
+        clock.after_sleep[1] = lambda: damage(tmp_path / "decisions.sqlite")
+
+        result = CommandWait(WaitParams(request_id), store).execute()
+
+        assert_refused_by_store(result, tmp_path / "decisions.sqlite")
+        assert clock.sleeps == [0.5]
+
     def test_wait_gives_an_answer_that_came_during_the_last_sleep(self, store, clock):
         request_id = add_request(store)
         clock.after_sleep[2] = lambda: store.reply(request_id, 1, "Red")
@@ -334,7 +410,7 @@ class TestWait:
         assert (value["state"], value["reply"]) == ("answered", "Red")
         assert clock.sleeps == [0.5, 0.5]
 
-    @pytest.mark.parametrize("seconds", [0, 121, "0", "121", "1.5", "soon", ""])
+    @pytest.mark.parametrize("seconds", [0, 121, -5, True, 1.5, "0", "121", "-5", "1_0", "1.5", "soon", ""])
     def test_wait_refuses_invalid_seconds(self, store, clock, seconds):
         request_id = add_request(store)
 
