@@ -10,7 +10,7 @@ import struct
 import subprocess
 import sys
 import zlib
-from itertools import groupby
+from itertools import groupby, pairwise
 from pathlib import Path
 
 import pytest
@@ -137,6 +137,12 @@ def hole_centre(rows: list[bytes]) -> int:
     return (start + stop) // 2
 
 
+def mark_ends(rows: list[bytes]) -> tuple[int, int]:
+    """The first and the last row that the mark touches."""
+    touched = [y for y, row in enumerate(rows) if row != bytes(BACKGROUND) * len(rows)]
+    return touched[0], touched[-1]
+
+
 def mark_widths(rows: list[bytes]) -> list[int]:
     """The width of the mark in each row that it touches, the hole included."""
     widths = []
@@ -189,11 +195,9 @@ class TestPngFile:
         assert struct.unpack(">IIBB", header[:10]) == (size, size, 8, 2)
 
     @each_size
-    def test_chunks_are_complete_and_carry_no_transparency(self, size):
-        kinds = [kind for kind, _ in read_chunks(draw_icon(size))]
-        assert kinds[-1] == b"IEND"
-        assert b"IDAT" in kinds
-        assert b"tRNS" not in kinds
+    def test_file_has_only_the_header_the_image_data_and_the_end(self, size):
+        kinds = [kind for kind, _ in groupby(kind for kind, _ in read_chunks(draw_icon(size)))]
+        assert kinds == [b"IHDR", b"IDAT", b"IEND"]
 
     def test_same_size_gives_the_same_bytes_again(self):
         assert draw_icon_again(180) == draw_icon(180)
@@ -207,6 +211,12 @@ class TestPicture:
         edge = bytes(BACKGROUND) * margin
         assert all(row == bytes(BACKGROUND) * size for row in rows[:margin] + rows[-margin:])
         assert all(row.startswith(edge) and row.endswith(edge) for row in rows)
+
+    @each_size
+    def test_mark_fills_at_least_half_of_the_height_around_the_middle(self, size):
+        first, last = mark_ends(drawn_rows(size))
+        assert (last - first + 1) / size >= 0.5
+        assert abs((first + last) / 2 - size / 2) <= 0.05 * size
 
     @each_size
     def test_middle_column_crosses_the_mark_and_its_hole(self, size):
@@ -223,6 +233,7 @@ class TestPicture:
             reaches.append(steps * math.hypot(dx, dy))
         # Three pixels for the pixel grid: a square hole reaches 1.4 times as far to its corners.
         assert max(reaches) - min(reaches) <= 3
+        assert min(reaches) >= 0.05 * size
 
     @each_size
     def test_mark_is_the_same_left_and_right(self, size):
@@ -240,11 +251,23 @@ class TestPicture:
         assert widths.index(max(widths)) < len(widths) // 2
 
     @each_size
+    def test_outline_has_no_barbs(self, size):
+        rows = drawn_rows(size)
+        widths = mark_widths(rows)
+        assert all(below <= above for above, below in pairwise(widths[widths.index(max(widths)) :]))
+        # A barb can be the widest row itself. It is a sudden step, but a drop shape grows by a pixel per side at most.
+        below_hole = widths[hole_centre(rows) - mark_ends(rows)[0] :]
+        assert all(below - above <= 2 for above, below in pairwise(below_hole))
+
+    @each_size
     def test_edges_are_smooth_mixes_of_the_two_colours(self, size):
-        colours = {pixel(rows, x, y) for rows in [drawn_rows(size)] for y in range(size) for x in range(size)}
-        between = colours - {BACKGROUND, WHITE}
-        assert len(between) >= 3
-        for colour in between:
+        rows = drawn_rows(size)
+        pixels = [pixel(rows, x, y) for y in range(size) for x in range(size)]
+        between = [colour for colour in pixels if colour not in (BACKGROUND, WHITE)]
+        assert len(set(between)) >= 3
+        # A staircase outline has too few mixed pixels, a blur has too many.
+        assert size <= len(between) <= 5 * size
+        for colour in set(between):
             share = (colour[0] - BACKGROUND[0]) / (WHITE[0] - BACKGROUND[0])
             assert 0 <= share <= 1
             mixed = [low + share * (high - low) for low, high in zip(BACKGROUND, WHITE, strict=True)]
@@ -290,11 +313,26 @@ class TestFindChanged:
         (folder / name).write_bytes(draw_icon(other))
         assert find_changed(folder) == [name]
 
-    def test_names_an_icon_with_one_more_chunk(self, folder):
+    @pytest.mark.parametrize(
+        "header",
+        [struct.pack(">IIBBBBB", 192, 192, 8, 2, 0, 0, 1), struct.pack(">IIBBBBB", 96, 384, 8, 2, 0, 0, 0)],
+        ids=["interlace", "width and height"],
+    )
+    def test_names_an_icon_with_only_another_header(self, folder, header):
         write_icons(folder)
         chunks = read_chunks(draw_icon(192))
-        transparent = (b"tRNS", struct.pack(">HHH", *BACKGROUND))
-        (folder / "icon-192.png").write_bytes(join_chunks([chunks[0], transparent, *chunks[1:]]))
+        (folder / "icon-192.png").write_bytes(join_chunks([(b"IHDR", header), *chunks[1:]]))
+        assert find_changed(folder) == ["icon-192.png"]
+
+    @pytest.mark.parametrize(
+        "extra",
+        [(b"tRNS", struct.pack(">HHH", *BACKGROUND)), (b"gAMA", struct.pack(">I", 45455))],
+        ids=["tRNS", "gAMA"],
+    )
+    def test_names_an_icon_with_one_more_chunk(self, folder, extra):
+        write_icons(folder)
+        chunks = read_chunks(draw_icon(192))
+        (folder / "icon-192.png").write_bytes(join_chunks([chunks[0], extra, *chunks[1:]]))
         assert find_changed(folder) == ["icon-192.png"]
 
     @pytest.mark.parametrize(
@@ -307,8 +345,20 @@ class TestFindChanged:
             lambda png: png[: len(png) // 2],
             lambda png: png[:-12],
             lambda png: png[:-1],
+            lambda png: png[:29] + bytes([png[29] ^ 1]) + png[30:],
+            lambda png: png[:-13] + bytes([png[-13] ^ 1]) + png[-12:],
         ],
-        ids=["empty", "text", "signature only", "cut in header", "cut in the middle", "no end chunk", "last byte cut"],
+        ids=[
+            "empty",
+            "text",
+            "signature only",
+            "cut in header",
+            "cut in the middle",
+            "no end chunk",
+            "last byte cut",
+            "wrong CRC of the header",
+            "wrong CRC of the image data",
+        ],
     )
     def test_names_a_damaged_file(self, folder, damage):
         write_icons(folder)
@@ -350,6 +400,16 @@ class TestCommand:
         assert not absent.exists()
         output = capsys.readouterr().out
         assert all(name in output for name in SIZES)
+
+    @pytest.mark.parametrize("argument", ["--chek", "check"])
+    def test_refuses_an_unknown_argument_and_writes_nothing(self, folder, argument):
+        before = folder_state(write_icons(folder))
+        try:
+            code = main([argument])
+        except SystemExit as stop:
+            code = stop.code
+        assert code not in (0, None)
+        assert folder_state(folder) == before
 
     def test_process_exits_0_for_the_committed_icons_from_any_folder(self, tmp_path):
         command = [sys.executable, str(_script), "--check"]
@@ -401,5 +461,5 @@ class TestCommittedFiles:
     def test_page_links_only_files_that_exist(self):
         page = (_root / FRONTEND / "src" / "app.html").read_text(encoding="utf-8")
         linked = re.findall(r'href="%sveltekit\.assets%/([^"]+)"', page)
-        assert linked
+        assert set(linked) == {"manifest.webmanifest", "icon-192.png", "apple-touch-icon.png"}
         assert [name for name in linked if not (STATIC / name).is_file()] == []
