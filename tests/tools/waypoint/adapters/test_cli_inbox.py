@@ -18,6 +18,7 @@ from waypoint.domain.decisions import TITLE_LIMIT, DecisionError
 
 NO_PROJECT_OBJECT = {"id": "none", "repository": None, "branch": None, "name": None}
 ODD_TITLE = "[red]Příliš[/red] :smile: 東京 🚲 [bold]"
+IDENTITY = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
 LONG_TITLE = ("[red] :smile: žluťoučký kůň " * 10)[: TITLE_LIMIT - 1] + "."
 
 
@@ -46,11 +47,21 @@ def make_folder(folder):
     return folder.resolve()
 
 
-def make_repository(folder, branch):
-    make_folder(folder)
+def git(folder, *arguments):
     environment = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
     environment |= {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
-    subprocess.run(["git", "init", "-b", branch], cwd=folder, env=environment, check=True, capture_output=True)
+    subprocess.run(["git", *IDENTITY, *arguments], cwd=folder, env=environment, check=True, capture_output=True)
+
+
+def make_repository(folder, branch):
+    make_folder(folder)
+    git(folder, "init", "-b", branch)
+    return folder.resolve()
+
+
+def add_worktree(repository, folder, branch):
+    git(repository, "commit", "--allow-empty", "-m", "first")
+    git(repository, "worktree", "add", "-b", branch, str(folder))
     return folder.resolve()
 
 
@@ -155,6 +166,24 @@ class TestText:
 
         assert run(runner) == f"[bold]kůň (feature/one)\n  {request_id}  {ODD_TITLE}\n"
 
+    def test_heading_of_a_linked_worktree_names_the_repository_and_not_the_folder(self, runner, tmp_path, store):
+        repository = make_repository(tmp_path / "alpha", "trunk")
+        linked = add_worktree(repository, tmp_path / "linked", "feature/two")
+        request_id = add_request(store, "Pick a colour", linked)
+
+        assert run(runner) == f"alpha (feature/two)\n  {request_id}  Pick a colour\n"
+
+    def test_long_heading_stays_whole_on_one_line(self, runner, tmp_path, store):
+        name = "a repository with many words " * 4 + "end"
+        branch = "feature/" + "long-" * 10 + "end"
+        request_id = add_request(store, "Pick a colour", make_repository(tmp_path / name, branch))
+        expected = f"{name} ({branch})\n  {request_id}  Pick a colour\n"
+
+        done = run_in_narrow_terminal()
+
+        assert run(runner) == expected
+        assert (done.returncode, done.stdout, done.stderr) == (0, expected, "")
+
     def test_long_title_stays_on_one_line_in_a_narrow_terminal(self, store):
         request_id = add_request(store, LONG_TITLE)
 
@@ -220,6 +249,27 @@ class TestJson:
 
 @pytest.mark.parametrize("args", [(), ("--json",)], ids=["text", "json"])
 class TestBothModes:
+    def test_new_requests_are_listed_and_stay_pending(self, runner, store, args):
+        # These requests keep the time that the store gave them.
+        ids = [store.ask(title, "Red?", terminal=None, project=None) for title in ["Pick a colour", "Pick a size"]]
+        before = store.pending()
+
+        output = run(runner, *args)
+
+        assert [output.count(request_id) > 0 for request_id in ids] == [True, True]
+        assert sorted(request.id for request in before) == sorted(ids)
+        assert store.pending() == before
+
+    def test_each_of_many_requests_with_equal_titles_is_listed_in_order(self, runner, store, args):
+        ids = [add_request(store, "Pick a colour") for _ in range(60)]
+
+        output = run(runner, *args)
+
+        # index raises for an id that is not in the output.
+        positions = [output.index(request_id) for request_id in ids]
+        assert positions == sorted(positions)
+        assert output.count("Pick a colour") == 60
+
     def test_damaged_store_exits_one_with_the_sentence_on_stderr(self, runner, path, args):
         sentence = damage(path)
 
@@ -228,17 +278,14 @@ class TestBothModes:
         assert result.exit_code == 1
         assert result.stdout_bytes == b""
         assert str(path) in sentence
-        assert sentence in result.stderr
-        assert "Traceback" not in result.stderr
+        assert result.stderr == f" ✘ {sentence}\n"
 
     def test_error_is_one_line_in_a_narrow_terminal(self, path, args):
         sentence = damage(path)
 
         done = run_in_narrow_terminal(*args)
 
-        assert (done.returncode, done.stdout) == (1, "")
-        assert sentence in done.stderr
-        assert len(done.stderr.splitlines()) == 1
+        assert (done.returncode, done.stdout, done.stderr) == (1, "", f" ✘ {sentence}\n")
 
     def test_inbox_imports_no_web_framework(self, store, args):
         add_request(store, "Pick a colour")
@@ -278,4 +325,4 @@ class TestHelp:
     def test_manifest_has_the_inbox_command(self):
         manifest = ToolManifest.from_toml(Path(waypoint.__file__).parent / "manifest.toml")
 
-        assert "inbox" in manifest.commands
+        assert manifest.commands["inbox"] == "List what needs the person"

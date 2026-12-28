@@ -134,6 +134,49 @@ class TestInbox:
         assert value["count"] == len(projects)
         assert sum(len(group["items"]) for group in value["groups"]) == len(projects)
 
+    def test_new_requests_keep_the_time_of_the_store_and_stay_pending(self, store, describe):
+        for title, project in [("Pick a colour", str(ALPHA)), ("Pick a size", None)]:
+            store.ask(title, "Red or blue?", terminal="7", project=project)
+        before = store.pending()
+
+        value = inbox(store, describe)
+
+        items = [item for group in value["groups"] for item in group["items"]]
+        expected = {
+            request.id: item_of(
+                request.id, request.title, request.created, "none" if request.project is None else REFS[ALPHA].id
+            )
+            for request in before
+        }
+        assert len(expected) == 2
+        assert {item["decision"]["id"]: item for item in items} == expected
+        assert store.pending() == before
+
+    def test_each_of_many_requests_is_listed_also_with_an_equal_title(self, store, describe, add):
+        # Three titles over four projects: equal titles are in one project and also in different projects.
+        ids = {ALPHA: [], ALPHA_TWO: [], BETA: [], None: []}
+        for number in range(60):
+            project = list(ids)[number % 4]
+            ids[project].append(add(f"Question {number % 3}", project, 1000 + number))
+
+        value = inbox(store, describe)
+
+        assert value["count"] == 60
+        assert [[item["decision"]["id"] for item in group["items"]] for group in value["groups"]] == list(ids.values())
+
+    @pytest.mark.parametrize(
+        "projects", [[ALPHA] * 5, [ALPHA, BETA, ALPHA_TWO]], ids=["inside one group", "between groups"]
+    )
+    def test_requests_of_an_equal_time_keep_the_order_of_the_store(self, store, describe, add, projects):
+        for number, project in enumerate(projects):
+            add(f"Question {number}", project, 1000)
+
+        value = inbox(store, describe)
+
+        listed = [item["decision"]["id"] for group in value["groups"] for item in group["items"]]
+        assert listed == [request.id for request in store.pending()]
+        assert len(listed) == len(projects)
+
     def test_oldest_project_is_first_and_items_without_a_project_are_last(self, store, describe, add):
         add("newest", BETA, 6000)
         add("late in alpha", ALPHA, 5000)
@@ -225,6 +268,30 @@ class TestShowDecision:
         assert (value["id"], value["state"], value["reply"]) == (request_id, state, reply)
         assert value["messages"] == ["Red or blue?", "Green is also possible."]
         assert describe.calls == ([] if project is None else [project])
+
+    def test_each_decision_shows_its_own_fields_and_every_request_stays_pending(self, path, store, describe):
+        colour = store.ask("Pick a colour", "Red or blue?", terminal="7", project=str(ALPHA))
+        size = store.ask("Pick a size", "Small or large?", terminal="pane-12", project=str(BETA))
+        with closing(sqlite3.connect(path)) as database, database:
+            database.execute("UPDATE requests SET created = 1000 WHERE id = ?", (size,))
+        store.append(size, "Medium is also possible.")
+        before = store.pending()
+        stored = {request.id: request.to_dict() for request in before}
+
+        shown = {
+            key: value_of(CommandShowDecision(ReadParams(key), store, describe).execute()) for key in (colour, size)
+        }
+
+        assert shown == {
+            colour: {**stored[colour], "project": REFS[ALPHA].to_dict()},
+            size: {**stored[size], "project": REFS[BETA].to_dict()},
+        }
+        assert [name for name in stored[size] if shown[size][name] == shown[colour][name]] == [
+            "state",
+            "reply",
+            "answered",
+        ]
+        assert store.pending() == before
 
     @pytest.mark.parametrize("has_store", [True, False], ids=["other request", "no store file"])
     def test_unknown_decision_is_not_found(self, path, store, describe, add, has_store):
