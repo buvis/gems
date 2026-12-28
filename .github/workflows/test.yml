@@ -245,6 +245,14 @@ jobs:
       - name: Test frontend
         run: npm test
 
+      - name: Install WebKit
+        if: matrix.tool == 'waypoint'
+        run: npx playwright install --with-deps webkit
+
+      - name: Test layout
+        if: matrix.tool == 'waypoint'
+        run: npm run test:e2e
+
   # Single status check for branch protection / automerge
   test:
     if: always()
