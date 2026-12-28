@@ -147,7 +147,8 @@ class TestFiles:
 
         assert (answer.status, answer.body) == (200, FILES[path[1:]])
         assert answer.media_type in media_types
-        assert answer.is_utf8 or not answer.media_type.startswith("text/"), answer.headers["content-type"]
+        if answer.media_type.startswith("text/"):
+            assert answer.is_utf8, answer.headers["content-type"]
 
     def test_encoded_path_and_query_name_the_same_file(self, client, build):
         for path in ("/assets/a%20b.js", "/assets/%61%20b.js", "/assets/a%20b.js?v=../../secret.txt"):
