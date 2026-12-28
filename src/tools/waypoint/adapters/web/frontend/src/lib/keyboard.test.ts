@@ -64,7 +64,10 @@ it.each([
 	[800, 800, 0, 0],
 	[800, 500, 0, 300],
 	[844, 508, 0, 336],
-	[844, 508, 36, 300]
+	[844, 508, 36, 300],
+	[800, 740, 0, 60],
+	[800, 600, 0, 200],
+	[1180, 700, 0, 480]
 ])('height_is_measured_at_the_start: %i - %i - %i', (inner, height, offsetTop, covered) => {
 	vi.stubGlobal('innerHeight', inner);
 	viewport.set({ height, offsetTop });
@@ -77,6 +80,17 @@ it('each_first_reader_measures_again', () => {
 
 	viewport.set({ height: 500 });
 	expect(get(keyboardHeight)).toBe(300);
+});
+
+it('later_reader_of_the_same_viewport_gets_each_change', () => {
+	read().stop();
+	const again = read();
+	expect(again.last()).toBe(0);
+
+	change('resize', { height: 500 });
+	expect(again.last()).toBe(300);
+	change('scroll', { offsetTop: 40 });
+	expect(again.last()).toBe(260);
 });
 
 it('resize_measures_the_new_height', () => {

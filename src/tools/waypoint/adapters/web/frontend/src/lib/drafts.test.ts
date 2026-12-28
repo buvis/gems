@@ -61,6 +61,39 @@ it('each_decision_has_its_own_key_with_the_json_of_the_draft', () => {
 	expect(loadDraft('b2')).toEqual({ text: 'A "quoted" word', revision: 0 });
 });
 
+it('new_draft_keeps_the_drafts_of_all_other_decisions', () => {
+	const ids = ['a1', 'b2', 'c3', 'd4', 'e5', 'f6'];
+	ids.forEach((id, revision) => {
+		expect(saveDraft(id, `Text of ${id}`, revision)).toBe(true);
+	});
+
+	expect(storedKeys()).toEqual(ids.map((id) => `${KEY}${id}`));
+	ids.forEach((id, revision) => {
+		expect(loadDraft(id)).toEqual({ text: `Text of ${id}`, revision });
+	});
+});
+
+it('other_data_of_the_site_is_kept', () => {
+	localStorage.setItem('other', 'x');
+	const expectOther = () => expect(localStorage.getItem('other')).toBe('x');
+
+	saveDraft('a1', 'Blue', 1);
+	expectOther();
+	saveDraft('a1', 'Red', 2);
+	expectOther();
+	saveDraft('a1', '', 2);
+	expectOther();
+
+	saveDraft('a1', 'Blue', 2);
+	loadDraft('a1');
+	clearDraft('a1', 'Blue');
+	expectOther();
+	saveDraft('a1', 'Blue', 2);
+	clearDraft('a1');
+	expectOther();
+	expect(storedKeys()).toEqual(['other']);
+});
+
 it('id_that_starts_with_another_id_is_another_decision', () => {
 	saveDraft('a1', 'Blue', 1);
 	expect(loadDraft('a')).toBeNull();
@@ -103,6 +136,17 @@ it.each([' ', '\n', '  Blue\n\n  or red \n', '\t\r\n'])(
 		expect(loadDraft('a1')).toEqual({ text, revision: 4 });
 	}
 );
+
+it.each([
+	['other letters', 'Žluťoučký 🎨 – ano'],
+	['a long text', 'Blue or red. '.repeat(1000)]
+])('each_text_is_kept_in_full: %s', (_name, text) => {
+	expect(saveDraft('a1', text, 4)).toBe(true);
+
+	expect(loadDraft('a1')).toEqual({ text, revision: 4 });
+	clearDraft('a1', text);
+	expect(loadDraft('a1')).toBeNull();
+});
 
 it.each(['Blu', 'Blue ', 'blue', 'Blue or red', ''])(
 	'sent_text_does_not_remove_a_draft_with_another_text: %j',
@@ -172,6 +216,14 @@ it('storage_that_refuses_to_write_gives_false', () => {
 
 	vi.restoreAllMocks();
 	expect(saveDraft('a1', 'Blue', 2)).toBe(true);
+});
+
+it('refused_write_keeps_the_draft_that_was_there_before', () => {
+	saveDraft('a1', 'Blue', 2);
+	refuse('setItem');
+
+	expect(saveDraft('a1', 'Blue, but', 3)).toBe(false);
+	expect(loadDraft('a1')).toEqual({ text: 'Blue', revision: 2 });
 });
 
 it('storage_that_refuses_to_remove_gives_false_for_an_empty_text', () => {

@@ -48,6 +48,17 @@ it.each([
 	expect(age(START, START + passed)).toBe(text);
 });
 
+it.each([
+	['min', MINUTE, 59],
+	['h', HOUR, 23],
+	['d', DAY, 60]
+])('each_number_is_shown_until_the_next_one: %s', (unit, length, last) => {
+	for (let n = 1; n <= last; n++) {
+		expect(age(START, START + n * length)).toBe(`${n} ${unit}`);
+		expect(age(START, START + (n + 1) * length - 1)).toBe(`${n} ${unit}`);
+	}
+});
+
 it.each([1, 59 * SECOND, 5 * MINUTE, 3 * HOUR, 2 * DAY])(
 	'time_in_the_future_gives_0_min: %i ms',
 	(ahead) => {
@@ -76,6 +87,22 @@ it('now_is_new_every_30_seconds', () => {
 
 	vi.advanceTimersByTime(60 * SECOND);
 	expect(times.slice(2)).toEqual([START + 60 * SECOND, START + 90 * SECOND]);
+
+	// The clock does not stop while somebody reads it.
+	vi.advanceTimersByTime(10 * MINUTE - 90 * SECOND);
+	expect(times).toHaveLength(21);
+	expect(times.at(-1)).toBe(START + 10 * MINUTE);
+	stop();
+});
+
+it('now_is_the_time_of_the_device_after_a_sleep', () => {
+	const times: number[] = [];
+	const stop = now.subscribe((time) => times.push(time));
+
+	// A phone that sleeps stops the timer, but not the time.
+	vi.setSystemTime(START + 5 * HOUR);
+	vi.advanceTimersByTime(30 * SECOND);
+	expect(times.at(-1)).toBe(START + 5 * HOUR + 30 * SECOND);
 	stop();
 });
 
