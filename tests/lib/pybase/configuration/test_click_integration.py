@@ -244,10 +244,7 @@ class TestLogSettingsTakeEffect:
         assert "debug-probe-7c1e" in result.stderr
         assert result.stderr.count("twice-probe-4d2a") == 1
 
-    def test_debug_record_with_a_long_path_is_not_hard_wrapped(
-        self, runner: CliRunner, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.delenv("COLUMNS", raising=False)
+    def test_debug_record_with_a_long_path_is_not_hard_wrapped(self, runner: CliRunner) -> None:
         path = "/tmp/" + 285 * "a" + "/bad.yaml/"
         assert len(path) == 300
 
@@ -267,6 +264,7 @@ class TestLogSettingsTakeEffect:
         for name in list(os.environ):
             if name.upper().startswith("BUVIS_"):
                 monkeypatch.delenv(name)
+        monkeypatch.setenv("BUVIS_DEV_MODE", "1")
         home = tmp_path / "home"
         home.mkdir()
         monkeypatch.setenv("HOME", str(home))
@@ -274,9 +272,20 @@ class TestLogSettingsTakeEffect:
         return home
 
     @staticmethod
-    def _squash(text: str) -> str:
-        # The log handler hard-wraps long records at the console width.
-        return "".join(text.split())
+    def _config_records(stderr: str) -> list[str]:
+        return [line for line in stderr.splitlines() if "config file read" in line]
+
+    def test_isolated_config_keeps_the_auto_update_guard(
+        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Without the guard these tests query PyPI and can upgrade the dev venv."""
+        self._isolate_config(tmp_path, monkeypatch)
+
+        with patch("buvis.pybase.updater.detect_installer", side_effect=RuntimeError) as detect_installer:
+            result = self._invoke(runner, ["--debug"])
+
+        assert result.exit_code == 0
+        detect_installer.assert_not_called()
 
     @pytest.mark.parametrize("flags", [["--debug"], ["--log-level", "debug"]])
     def test_debug_names_each_config_file_and_its_layer_on_stderr(
@@ -293,14 +302,12 @@ class TestLogSettingsTakeEffect:
         result = self._invoke(runner, [*flags, "--config-dir", str(override.parent)])
 
         assert result.exit_code == 0
-        stderr = self._squash(result.stderr)
-        first = self._squash(f"config file read: {shared} (layer: shared)")
-        second = self._squash(f"config file read: {override} (layer: override)")
-        assert "buvis.pybase.configuration.click_integration:" in stderr
-        assert stderr.count("configfileread:") == 2
-        assert stderr.index(first) < stderr.index(second)
-        assert "noconfigfileread" not in stderr
-        assert "configfileread" not in self._squash(result.stdout)
+        prefix = "DEBUG    buvis.pybase.configuration.click_integration: config file read:"
+        assert self._config_records(result.stderr) == [
+            f"{prefix} {shared} (layer: shared)",
+            f"{prefix} {override} (layer: override)",
+        ]
+        assert "config file read" not in result.stdout
 
     def test_debug_says_when_no_config_file_was_read(
         self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -310,22 +317,29 @@ class TestLogSettingsTakeEffect:
         result = self._invoke(runner, ["--debug"])
 
         assert result.exit_code == 0
-        assert "noconfigfileread" in self._squash(result.stderr)
-        assert "configfileread:" not in self._squash(result.stderr)
-        assert "noconfigfileread" not in self._squash(result.stdout)
+        assert self._config_records(result.stderr) == [
+            "DEBUG    buvis.pybase.configuration.click_integration: no config file read"
+        ]
+        assert "config file read" not in result.stdout
 
+    @pytest.mark.parametrize("flags", [[], ["--log-level", "info"]])
     @pytest.mark.parametrize("has_file", [True, False])
     def test_config_file_records_are_silent_without_debug(
-        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, has_file: bool
+        self,
+        runner: CliRunner,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        has_file: bool,
+        flags: list[str],
     ) -> None:
         self._isolate_config(tmp_path, monkeypatch)
         if has_file:
             (tmp_path / "config.yaml").write_text("debug: false\n")
 
-        result = self._invoke(runner, ["--config-dir", str(tmp_path)])
+        result = self._invoke(runner, [*flags, "--config-dir", str(tmp_path)])
 
         assert result.exit_code == 0
-        assert "configfileread" not in self._squash(result.stdout + result.stderr)
+        assert "config file read" not in result.stdout + result.stderr
 
     def test_config_file_records_hold_no_config_values(
         self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -336,8 +350,8 @@ class TestLogSettingsTakeEffect:
         result = self._invoke(runner, ["--debug", "--config-dir", str(tmp_path)])
 
         assert result.exit_code == 0
-        assert "configfileread:" in self._squash(result.stderr)
-        assert "s3cret-7c1e" not in self._squash(result.stdout + result.stderr)
+        assert len(self._config_records(result.stderr)) == 1
+        assert "s3cret-7c1e" not in result.stdout + result.stderr
 
 
 class TestBuvisOptionsParameterized:

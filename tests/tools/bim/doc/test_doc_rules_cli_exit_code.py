@@ -111,19 +111,16 @@ class TestDocRulesBacktestExitCode:
 class TestDocRulesPanicTextIsLiteral:
     """Square brackets in an error are text to show, not console markup."""
 
-    @pytest.mark.parametrize("token", ["[unclosed", "[dangling"])
-    def test_validate_shows_the_bracketed_part_of_a_yaml_error(
-        self, runner: CliRunner, tmp_path: Path, token: str
-    ) -> None:
+    def test_validate_shows_the_bracketed_part_of_a_yaml_error(self, runner: CliRunner, tmp_path: Path) -> None:
         settings = _bim_settings_with_doc(tmp_path)
-        (tmp_path / "issuers.yml").write_text(f"issuers: {token}")
+        (tmp_path / "issuers.yml").write_text("issuers: [unclosed")
 
         with patch("bim.doc_rules_cli.get_settings", return_value=settings):
             result = runner.invoke(cli, ["doc", "rules", "validate"], catch_exceptions=False)
 
         output = result.output.replace("\n", "")
         assert result.exit_code == 1
-        assert token in output
+        assert output.count("[unclosed") == 2  # the error quotes the line twice; markup dropped one
         assert "']'" in output
         assert output.count("✘") == 1
 

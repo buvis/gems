@@ -667,6 +667,14 @@ class TestConfigResolverFilesRead:
         assert labels[work] == "cwd"
         assert env_dir / "config.yaml" not in labels
 
+    def test_files_read_labels_a_relative_config_dir_as_override(self, tmp_path: Path) -> None:
+        chosen = _write_config(tmp_path / "conf")
+        resolver = ConfigResolver()
+
+        resolver.resolve(GlobalSettings, config_dir="conf")
+
+        assert [(path.resolve(), label) for path, label in resolver.files_read] == [(chosen.resolve(), "override")]
+
     def test_files_read_labels_an_explicit_config_file(self, tmp_path: Path) -> None:
         shared = _write_config(tmp_path / "home" / ".config" / "buvis")
         elsewhere = _write_config(tmp_path / "elsewhere", name="mine.yaml")

@@ -1,4 +1,5 @@
 import logging
+import re
 from io import StringIO
 from logging import LogRecord
 
@@ -100,9 +101,12 @@ class TestCapturingRichHandler:
             f"{prefix}probe.tool: second",
         ]
 
-    def test_soft_wrap_is_off_unless_asked(self, rich_console: Console) -> None:
-        assert CapturingRichHandler(rich_console).soft_wrap is False
-        assert CapturingRichHandler(rich_console, soft_wrap=True).soft_wrap is True
+    def test_soft_wrap_keeps_the_level_style(self, console_stream: StringIO, log_record: LogRecord) -> None:
+        console = Console(file=console_stream, force_terminal=True, color_system="standard", no_color=False, width=80)
+
+        CapturingRichHandler(console, soft_wrap=True).emit(log_record)
+
+        assert re.match(r"\x1b\[[0-9;]+mINFO    \x1b\[0m fixture message", console_stream.getvalue())
 
     def test_works_with_logging(self, console_stream: StringIO, rich_console: Console) -> None:
         handler = CapturingRichHandler(rich_console, show_time=False, show_path=False)

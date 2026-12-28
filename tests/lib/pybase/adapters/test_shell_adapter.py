@@ -627,15 +627,17 @@ class TestShellAdapterDebugRecords:
     def test_interact_logs_the_command_and_cwd_at_debug(
         self, mock_run: Mock, shell_adapter: ShellAdapter, tmp_path: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
+        seen_before_run: list[list[str]] = []
+        mock_run.side_effect = lambda *_args, **_kwargs: seen_before_run.append(_debug_messages(caplog))
         shell_adapter.alias("py", "python3")
 
         shell_adapter.interact("py -V", tmp_path)
         shell_adapter.interact("echo py", None)
 
-        assert _debug_messages(caplog) == [
-            f"running command: python3 -V (cwd: {tmp_path})",
-            f"running command: echo py (cwd: {Path.cwd()})",
-        ]
+        first = f"running command: python3 -V (cwd: {tmp_path})"
+        second = f"running command: echo py (cwd: {Path.cwd()})"
+        assert seen_before_run == [[first], [first, second]]
+        assert _debug_messages(caplog) == [first, second]
 
     @pytest.mark.parametrize("method", ["exe", "interact"])
     @patch("subprocess.run")
