@@ -258,8 +258,8 @@ The proxy must do these things:
 1. Connect to the server from ``127.0.0.1``. The server ignores
    ``X-Forwarded-Proto`` from any other address.
 2. Keep the ``Host`` header of the request, with its port. Add the host name to
-   ``allowed_hosts``. The server refuses other names, except ``127.0.0.1`` and
-   ``localhost``.
+   ``allowed_hosts``. The server refuses other names, except ``127.0.0.1``,
+   ``localhost`` and ``[::1]``.
 3. Send ``X-Forwarded-Proto: https``. Without it, the server refuses the login
    from a browser with status 403 and ``{"error":"origin"}``.
 
