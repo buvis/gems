@@ -108,7 +108,9 @@ test('the page keeps clear of the notch and the home bar', async ({ page }) => {
 	const insets: Record<string, string> = { top: '51px', right: '52px', bottom: '53px', left: '54px' };
 	const css = readFileSync(new URL('../src/app.css', import.meta.url), 'utf8');
 	const style = css.replace(/env\(safe-area-inset-(\w+)\)/g, (_, side) => insets[side]);
-	await page.setContent(`<style>${style}</style><div class="app"></div>`);
+	await mockApi(page, CASES[0].api);
+	await page.goto('/login');
+	await page.addStyleTag({ content: style });
 	await expect(page.locator('.app')).toHaveCSS('padding', '51px 52px 53px 54px');
 });
 
@@ -147,6 +149,7 @@ test("the page policy allows only the app's own script", async ({ page }) => {
 	expect(await page.evaluate(runInlineScript)).toBe(true);
 
 	// The preview server makes its own page, with the policy in a header. Test the file that ships.
+	await mockApi(page, CASES[0].api);
 	await page.route('**/login', (route) => route.fulfill({ contentType: 'text/html', body: html }));
 	await page.goto('/login');
 	await expect(page.getByText('Token', { exact: true })).toBeVisible();
