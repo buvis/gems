@@ -48,6 +48,7 @@ def route(home: Path, launcher: Path, access: Callable[[Path, int], int] = acces
     """Say where the process runs. Only EPERM on both folders proves the sandbox: file modes give EACCES."""
     if access(home, os.W_OK) == errno.EPERM and access(launcher.parent, os.W_OK) == errno.EPERM:
         return Route("direct")
-    if access(launcher, os.X_OK) == 0:
+    # access(2) says yes also for a folder that can be searched.
+    if access(launcher, os.X_OK) == 0 and not launcher.is_dir():
         return Route("through", launcher)
     return Route("none")

@@ -18,13 +18,17 @@ _LOOPBACK_HOSTS = ["127.0.0.1", "localhost", "[::1]"]
 _CHANGES = {"POST", "PUT", "PATCH", "DELETE"}
 
 
+def is_api_path(path: str) -> bool:
+    return path == "/api" or path.startswith("/api/")
+
+
 def security_headers(path: str) -> dict[str, str]:
     headers = {
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",
         "Content-Security-Policy": "frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'",
     }
-    if path == "/api" or path.startswith("/api/"):
+    if is_api_path(path):
         headers["Cache-Control"] = "no-store"
     return headers
 

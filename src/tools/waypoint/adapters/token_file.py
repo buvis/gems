@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import re
 import secrets
@@ -15,6 +16,12 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 _TOKEN = re.compile(rb"[A-Za-z0-9_-]{32,}")
+# Windows has neither flag. Without them, the open follows a link and waits for the writer of a pipe.
+_OPEN_FLAGS = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+
+
+def _is_private_file(info: os.stat_result) -> bool:
+    return stat.S_ISREG(info.st_mode) and (sys.platform == "win32" or not info.st_mode & 0o077)
 
 
 class TokenFile:
@@ -38,16 +45,30 @@ class TokenFile:
             OSError: The file is there, but it cannot be read.
         """
         try:
-            info = os.lstat(self._path)
-            if not stat.S_ISREG(info.st_mode) or (sys.platform != "win32" and info.st_mode & 0o077):
+            # Finds a link also on Windows.
+            if not _is_private_file(os.lstat(self._path)):
                 return None
-            version = (info.st_ino, info.st_mtime_ns, info.st_ctime_ns)
-            if version != self._version:
-                content = self._path.read_bytes().strip()
-                self._token = content.decode("ascii") if _TOKEN.fullmatch(content) else None
-                self._version = version
+            descriptor = os.open(self._path, _OPEN_FLAGS)
+            try:
+                # Another file can be at the path now, so the rule applies to the opened file.
+                info = os.fstat(descriptor)
+                if not _is_private_file(info):
+                    return None
+                version = (info.st_ino, info.st_mtime_ns, info.st_ctime_ns)
+                if version != self._version:
+                    with os.fdopen(descriptor, "rb", closefd=False) as file:
+                        content = file.read().strip()
+                    self._token = content.decode("ascii") if _TOKEN.fullmatch(content) else None
+                    self._version = version
+            finally:
+                os.close(descriptor)
         except FileNotFoundError:
             return None
+        except OSError as error:
+            # The path became a link after the check.
+            if error.errno == errno.ELOOP:
+                return None
+            raise
         return self._token
 
     def ensure(self) -> str:

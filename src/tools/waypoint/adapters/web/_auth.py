@@ -16,10 +16,12 @@ from starlette.requests import ClientDisconnect, HTTPConnection
 from starlette.responses import JSONResponse
 from starlette.websockets import WebSocketClose
 
+from waypoint.adapters.token_file import TokenFile
+from waypoint.adapters.web._security import is_api_path
+
 if TYPE_CHECKING:
     from starlette.types import ASGIApp, Receive, Scope, Send
 
-    from waypoint.adapters.token_file import TokenFile
     from waypoint.settings import WaypointSettings
 
 COOKIE = "waypoint_login"
@@ -81,9 +83,8 @@ class LoginGate:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         path = scope.get("path", "")  # A lifespan scope has no path.
-        is_api = path == "/api" or path.startswith("/api/")
         is_login = path == "/api/login" and scope.get("method") == "POST"
-        if not is_api or is_login or has_login(HTTPConnection(scope)):
+        if not is_api_path(path) or is_login or has_login(HTTPConnection(scope)):
             await self._app(scope, receive, send)
         elif scope["type"] == "websocket":
             await WebSocketClose()(scope, receive, send)
