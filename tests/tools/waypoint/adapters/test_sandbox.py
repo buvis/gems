@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import ctypes
 import errno
 import importlib.util
 import os
 import pwd
+import stat
 import sys
+from contextlib import contextmanager
 from dataclasses import FrozenInstanceError
+from itertools import product
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -17,6 +21,13 @@ LAYOUTS = [
     pytest.param(Path("/people/one"), Path("/people/one/bin/run-agent"), id="launcher below home"),
     pytest.param(Path("/people/two"), Path("/tools/start"), id="launcher outside home"),
 ]
+CANNOT_RUN = [errno.ENOENT, errno.EACCES, errno.EPERM, errno.ENOTDIR, errno.ELOOP]
+WRITE_ANSWERS = [0, errno.EPERM, errno.EACCES, errno.ENOENT, errno.EROFS]
+NO_PROOF = [pair for pair in product(WRITE_ANSWERS, repeat=2) if pair != (errno.EPERM, errno.EPERM)]
+
+needs_immutable_flag = pytest.mark.skipif(
+    sys.platform != "darwin", reason="only macOS lets a person who is not root make a file immutable"
+)
 
 
 def make_access(home, launcher, *, home_write, folder_write, launcher_run):
@@ -40,14 +51,38 @@ def make_file(path, mode):
     return path
 
 
-def load_on_windows(monkeypatch):
-    """Load a second copy of the module while the platform says win32."""
-    monkeypatch.setattr(sys, "platform", "win32")
-    spec = importlib.util.spec_from_file_location("sandbox_on_windows", sandbox.__file__)
+@contextmanager
+def immutable(path):
+    """Set the flag that makes macOS refuse a write with EPERM. Clear it after, so that the file can go away."""
+    os.chflags(path, stat.UF_IMMUTABLE)
+    try:
+        yield
+    finally:
+        os.chflags(path, 0)
+
+
+def load_copy(monkeypatch):
+    """Load a second copy of the module, so that it sees the changed system also when it is imported."""
+    spec = importlib.util.spec_from_file_location("sandbox_copy", sandbox.__file__)
     module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, spec.name, module)
     spec.loader.exec_module(module)
     return module
+
+
+def load_on_windows(monkeypatch):
+    """Load the module as Windows does: no pwd module, and no library without a name."""
+    real_library = ctypes.CDLL
+
+    def open_library(name, *arguments, **options):
+        if name is None:
+            raise TypeError("Windows opens no library without a name")
+        return real_library(name, *arguments, **options)
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setitem(sys.modules, "pwd", None)
+    monkeypatch.setattr(ctypes, "CDLL", open_library)
+    return load_copy(monkeypatch)
 
 
 class TestRoute:
@@ -76,6 +111,30 @@ class TestRule:
 
         assert route(home, launcher, access) == Route("direct", None)
 
+    @pytest.mark.parametrize("launcher_run", [0, *CANNOT_RUN])
+    @pytest.mark.parametrize("below", ["person/bin/run-agent", "tools/start"])
+    def test_direct_for_a_home_and_a_launcher_of_any_name(self, tmp_path, below, launcher_run):
+        home = tmp_path / "person"
+        launcher = tmp_path / below
+        access = make_access(
+            home, launcher, home_write=errno.EPERM, folder_write=errno.EPERM, launcher_run=launcher_run
+        )
+
+        assert route(home, launcher, access) == Route("direct", None)
+
+    @needs_immutable_flag
+    def test_direct_only_when_the_real_system_gives_eperm_for_both_folders(self, tmp_path):
+        home = tmp_path / "person"
+        home.mkdir()
+        launcher = make_file(tmp_path / "tools" / "start", 0o755)
+
+        with immutable(home):
+            assert route(home, launcher) == Route("through", launcher)
+            with immutable(launcher.parent):
+                assert route(home, launcher) == Route("direct", None)
+        with immutable(launcher.parent):
+            assert route(home, launcher) == Route("through", launcher)
+
     @pytest.mark.parametrize("folder_write", [0, errno.EPERM, errno.EACCES])
     @pytest.mark.parametrize(("home", "launcher"), LAYOUTS)
     def test_through_when_home_is_writable_and_launcher_runs(self, home, launcher, folder_write):
@@ -90,35 +149,24 @@ class TestRule:
 
         assert route(home, launcher, access) == Route("none", None)
 
-    @pytest.mark.parametrize(
-        ("home_write", "folder_write"),
-        [
-            (errno.EACCES, errno.EACCES),
-            (errno.EACCES, errno.EPERM),
-            (errno.EPERM, errno.EACCES),
-        ],
-    )
+    @pytest.mark.parametrize(("home_write", "folder_write"), [pair for pair in NO_PROOF if errno.EACCES in pair])
     @pytest.mark.parametrize(("home", "launcher"), LAYOUTS)
     def test_eacces_is_no_proof(self, home, launcher, home_write, folder_write):
-        runs = make_access(home, launcher, home_write=home_write, folder_write=folder_write, launcher_run=0)
-        missing = make_access(
-            home, launcher, home_write=home_write, folder_write=folder_write, launcher_run=errno.ENOENT
-        )
+        self.check_no_proof(home, launcher, home_write, folder_write)
 
-        assert route(home, launcher, runs) == Route("through", launcher)
-        assert route(home, launcher, missing) == Route("none", None)
-
-    @pytest.mark.parametrize("other", [0, errno.ENOENT, errno.EROFS])
+    @pytest.mark.parametrize(("home_write", "folder_write"), [pair for pair in NO_PROOF if errno.EACCES not in pair])
     @pytest.mark.parametrize(("home", "launcher"), LAYOUTS)
-    def test_eperm_on_only_one_folder_is_no_proof(self, home, launcher, other):
-        for home_write, folder_write in ((errno.EPERM, other), (other, errno.EPERM)):
-            runs = make_access(home, launcher, home_write=home_write, folder_write=folder_write, launcher_run=0)
-            missing = make_access(
-                home, launcher, home_write=home_write, folder_write=folder_write, launcher_run=errno.ENOENT
-            )
+    def test_only_eperm_on_both_folders_is_proof(self, home, launcher, home_write, folder_write):
+        self.check_no_proof(home, launcher, home_write, folder_write)
 
-            assert route(home, launcher, runs) == Route("through", launcher)
-            assert route(home, launcher, missing) == Route("none", None)
+    def check_no_proof(self, home, launcher, home_write, folder_write):
+        """Check that only a launcher that runs gives a route."""
+        runs = make_access(home, launcher, home_write=home_write, folder_write=folder_write, launcher_run=0)
+        assert route(home, launcher, runs) == Route("through", launcher)
+
+        for error in CANNOT_RUN:
+            fails = make_access(home, launcher, home_write=home_write, folder_write=folder_write, launcher_run=error)
+            assert route(home, launcher, fails) == Route("none", None), errno.errorcode[error]
 
     @pytest.mark.parametrize("name", ["run-agent", "start"])
     def test_asks_the_real_system_without_a_given_access(self, tmp_path, name):
@@ -151,6 +199,74 @@ class TestAccessErrno:
         assert access_errno(read_only, os.W_OK) == errno.EACCES
         assert access_errno(read_only, os.R_OK | os.X_OK) == errno.EACCES
         assert access_errno(program, os.R_OK | os.X_OK) == 0
+
+    def test_link_gives_the_answer_of_its_target(self, tmp_path):
+        targets = {
+            "to-plain": make_file(tmp_path / "plain", 0o644),
+            "to-program": make_file(tmp_path / "program", 0o755),
+            "dangling": tmp_path / "missing",
+            "loop": tmp_path / "loop",
+        }
+        for name, target in targets.items():
+            (tmp_path / name).symlink_to(target)
+
+        answers = {name: access_errno(tmp_path / name, os.X_OK) for name in targets}
+
+        assert answers == {"to-plain": errno.EACCES, "to-program": 0, "dangling": errno.ENOENT, "loop": errno.ELOOP}
+
+    def test_path_in_a_closed_folder_gives_eacces(self, tmp_path):
+        closed = tmp_path / "closed"
+        program = make_file(closed / "program", 0o755)
+        assert access_errno(program, os.X_OK) == 0
+
+        closed.chmod(0o000)
+        try:
+            answers = [access_errno(program, os.X_OK), access_errno(closed / "missing", os.X_OK)]
+        finally:
+            closed.chmod(0o700)
+
+        assert answers == [errno.EACCES, errno.EACCES]
+
+    @needs_immutable_flag
+    def test_immutable_file_and_folder_give_eperm_for_a_write(self, tmp_path):
+        file = make_file(tmp_path / "file", 0o644)
+        folder = tmp_path / "folder"
+        folder.mkdir()
+
+        for path in (file, folder):
+            with immutable(path):
+                assert access_errno(path, os.W_OK) == errno.EPERM
+                assert access_errno(path, os.R_OK) == 0
+            assert access_errno(path, os.W_OK) == 0
+
+    def test_gives_the_error_number_that_the_system_library_sets(self, tmp_path, monkeypatch):
+        folder = tmp_path / "folder"
+        folder.mkdir()
+        answers = {
+            (os.fsencode(folder), os.W_OK): errno.EPERM,
+            (os.fsencode(folder), os.X_OK): errno.EROFS,
+            (os.fsencode(folder), os.R_OK): 0,
+            (os.fsencode(tmp_path / "missing"), os.W_OK): 0,
+        }
+
+        def access(path, mode):
+            answer = answers[path, mode]
+            if answer == 0:
+                return 0
+            ctypes.set_errno(answer)
+            return -1
+
+        def open_library(name, *, use_errno=False):
+            assert (name, use_errno) == (None, True)
+            return SimpleNamespace(access=access)
+
+        monkeypatch.setattr(ctypes, "CDLL", open_library)
+        copy = load_copy(monkeypatch)
+
+        assert copy.access_errno(folder, os.W_OK) == errno.EPERM
+        assert copy.access_errno(folder, os.R_OK) == 0
+        assert copy.access_errno(folder, os.X_OK) == errno.EROFS
+        assert copy.access_errno(tmp_path / "missing", os.W_OK) == 0
 
     def test_path_below_a_file_gives_enotdir(self, tmp_path):
         file = make_file(tmp_path / "file", 0o644)
@@ -200,6 +316,15 @@ class TestAccountHome:
     @pytest.mark.parametrize("name", ["one", "two"])
     def test_windows_gives_the_home_of_the_environment(self, tmp_path, monkeypatch, name):
         monkeypatch.setenv("HOME", str(tmp_path / name))
+
+        windows = load_on_windows(monkeypatch)
+
+        assert windows.account_home() == tmp_path / name
+
+    @pytest.mark.parametrize("name", ["one", "two"])
+    def test_windows_asks_path_home_and_not_the_variable(self, tmp_path, monkeypatch, name):
+        monkeypatch.setenv("HOME", str(tmp_path / "variable"))
+        monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path / name))
 
         windows = load_on_windows(monkeypatch)
 
