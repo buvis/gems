@@ -31,6 +31,8 @@ OWN_HOST = "127.0.0.1:8642"
 OWN = f"http://{OWN_HOST}"
 CHANGES = ["POST", "PUT", "PATCH", "DELETE"]
 READS = ["GET", "HEAD", "OPTIONS"]
+# A page of another site in the browser of the person reaches the server from one of the first two.
+PEERS = ["127.0.0.1", "::1", "192.0.2.7"]
 LOGIN_ERROR = {"error": "login"}
 ORIGIN_ERROR = {"error": "origin"}
 FIXED_HEADERS = {
@@ -146,6 +148,20 @@ class TestResponseHeaders:
         assert response.status_code != 401
         assert_headers(response, FIXED_HEADERS)
 
+    def test_header_of_a_route_does_not_replace_a_fixed_one(self, app, cookie):
+        async def own(request):
+            headers = {"cache-control": "public, max-age=3600", "content-security-policy": "default-src *"}
+            return JSONResponse({"from": "own"}, headers=headers)
+
+        app.router.routes[:0] = [Route("/api/own", own), Route("/own", own)]
+        client = make_client(app)
+
+        below, outside = client.get("/api/own", headers=cookie), client.get("/own")
+
+        assert below.json() == outside.json() == {"from": "own"}
+        assert_headers(below, API_HEADERS)
+        assert_headers(outside, {**FIXED_HEADERS, "cache-control": "public, max-age=3600"})
+
 
 class TestHostRule:
     @pytest.mark.parametrize(
@@ -165,6 +181,8 @@ class TestHostRule:
             "sub.box.example",
             "box.exampl",
             "ox.example",
+            "boxxexample",
+            "box-example",
         ],
     )
     def test_unknown_host_gets_400(self, app, token, cookie, calls, host):
@@ -180,6 +198,39 @@ class TestHostRule:
         assert login.status_code == 400
         assert "set-cookie" not in login.headers
         assert calls == []
+
+    @pytest.mark.parametrize("peer", PEERS)
+    @pytest.mark.parametrize("method", [*CHANGES, *READS, "BREW"])
+    def test_unknown_host_gets_400_for_each_method_and_peer(self, app, cookie, calls, method, peer):
+        client = make_client(app, client=(peer, 50000))
+
+        for path in ("/", "/change", "/api/change", "/api/logout"):
+            for host in ("evil.example", "evil.example:8642"):
+                assert client.request(method, path, headers={"host": host, **cookie}).status_code == 400
+        assert calls == []
+        assert client.get("/api/session", headers=cookie).status_code == 200
+
+    @pytest.mark.parametrize("method", ["GET", "POST"])
+    @pytest.mark.parametrize("path", ["/change", "/api/change"])
+    def test_request_without_a_host_gets_400(self, app, cookie, calls, method, path):
+        def status_with(*host):
+            headers = [*host, (b"cookie", cookie["cookie"].encode())]
+            body = Body([], ends=True)
+            return exchange(app, body, path, type="http", method=method, scheme="http", headers=headers)[0]["status"]
+
+        assert status_with() == 400
+        assert calls == []
+        assert status_with((b"host", b"127.0.0.1")) == 200
+        assert calls == [(method, path)]
+
+    @pytest.mark.parametrize("path", ["/", "/change", "/api/session"])
+    def test_refusal_names_no_host(self, app, cookie, path):
+        response = make_client(app).get(path, headers={"host": "evil.example:8642", **cookie})
+
+        assert response.status_code == 400
+        answer = f"{response.text} {response.headers.multi_items()}".lower()
+        for name in ("127.0.0.1", "localhost", "::1", BOX, SECOND_BOX.lower(), "evil.example"):
+            assert name not in answer
 
     @pytest.mark.parametrize(
         "host",
@@ -285,6 +336,48 @@ class TestOriginRule:
                 response = client.request(method, path, headers={"host": OWN_HOST, "origin": origin, **cookie})
                 assert (response.status_code, response.json()) == (403, ORIGIN_ERROR)
         assert calls == []
+
+    @pytest.mark.parametrize("peer", PEERS)
+    @pytest.mark.parametrize("sign", [{"origin": EVIL}, {"origin": "null"}, {"sec-fetch-site": "cross-site"}], ids=str)
+    def test_change_from_other_origin_gets_403_for_each_peer(self, app, cookie, calls, sign, peer):
+        client = make_client(app, client=(peer, 50000))
+
+        for method in CHANGES:
+            for path in ("/change", "/api/change", "/api/logout"):
+                response = client.request(method, path, headers={"host": OWN_HOST, **sign, **cookie})
+                assert (response.status_code, response.json()) == (403, ORIGIN_ERROR)
+        assert calls == []
+
+    @pytest.mark.parametrize(
+        ("host", "origin"),
+        [
+            (BOX, "http://second-box.example"),
+            (BOX, "http://localhost:3000"),
+            (BOX, "http://127.0.0.1"),
+            ("box.example:8642", "http://box.example:9999"),
+        ],
+    )
+    def test_other_allowed_name_or_port_is_not_the_own_origin(self, app, cookie, calls, host, origin):
+        client = make_client(app)
+
+        for method in CHANGES:
+            for path in ("/change", "/api/change"):
+                response = client.request(method, path, headers={"host": host, "origin": origin, **cookie})
+                assert (response.status_code, response.json()) == (403, ORIGIN_ERROR)
+        assert calls == []
+
+    @pytest.mark.parametrize("sign", [{"origin": EVIL}, {"sec-fetch-site": "cross-site"}], ids=str)
+    def test_other_site_cannot_end_the_login(self, app, token, sign):
+        client = make_client(app)
+        log_in(client, token)
+
+        response = client.post("/api/logout", headers=sign)
+
+        assert (response.status_code, response.json()) == (403, ORIGIN_ERROR)
+        assert "set-cookie" not in response.headers
+        assert client.get("/api/session").status_code == 200
+        assert client.post("/api/logout", headers={"origin": "http://127.0.0.1"}).status_code == 204
+        assert client.get("/api/session").status_code == 401
 
     @pytest.mark.parametrize(
         ("scheme", "host", "origin"),
