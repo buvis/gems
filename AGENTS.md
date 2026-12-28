@@ -54,6 +54,7 @@ src/
     ├── readerctl/              # Readwise Reader CLI
     ├── sysup/                  # system update tools
     ├── vuc/                    # video utility collection
+    ├── waypoint/               # decision inbox for agents (same store format as Herdr)
     └── zseq/                   # Zettelsequence utilities
 tests/
 ├── lib/                        # library tests
