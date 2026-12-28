@@ -29,8 +29,8 @@ Generated: 2026-12-28 (catchup: feature/waypoint-web, autopilot batch 2026122814
 
 ### feature/waypoint-web (worktree `~/git/src/worktrees/gems/feature-waypoint-web`), batch 202612281434
 - [x] 00287-waypoint-serve-access-v1.md (done 2026-12-28, 2 cycles, lane full, design run, default_model opus): `waypoint serve` with the sandbox rule, token login, host and origin rules, and app files. No data routes. The last review gate recorded 14,015 passed, 22 skipped and 0 failed at f63a25cd. No deferred items.
-- [ ] 00288-waypoint-serve-decisions-v1.md (in `wip/`, lane full, design run, default_model opus): `waypoint inbox`, `GET /api/inbox`, `GET /api/decisions/<id>`, the actions `decision_reply` and `decision_dismiss`, and `GET /api/events`. Its shapes are the contract of 00290, 00294 and 00295 (the item `kind`, `step`, `decision`; the registry `ACTION_HANDLERS`; `notify(topics)`).
-- [ ] 00289-waypoint-web-shell-v1.md, 00290-waypoint-web-inbox-v1.md follow in this order.
+- [x] 00288-waypoint-serve-decisions-v1.md (done 2026-12-28, 2 cycles, lane full, design run, default_model opus): `waypoint inbox`, `GET /api/inbox`, `GET /api/decisions/<id>`, the actions `decision_reply` and `decision_dismiss`, and `GET /api/events`. Its shapes are the contract of 00290, 00294 and 00295 (the item `kind`, `step`, `decision`; the registry `ACTION_HANDLERS`; `notify(topics)`). The last review gate recorded 14,359 passed, 22 skipped and 0 failed at 3b3929e0. No deferred items.
+- [ ] 00289-waypoint-web-shell-v1.md is next, then 00290-waypoint-web-inbox-v1.md (both in `backlog/`).
 - Observations: the Gemini reviewer (Carl) cannot run, copilot no longer offers his pinned model; codex works with an inlined prompt; `sonnet-run.sh` fails on its login here, so use the native reviewer agents with model sonnet.
 - Scope (the person's words, 2026-12-28): this worktree only, PRDs 00287, 00288, 00289, 00290 in dependency order, by explicit filename, never auto-select. Stop after 00290. No release, merge, live service, access changes or real inbox writes.
 
