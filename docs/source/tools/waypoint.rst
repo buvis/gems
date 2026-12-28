@@ -6,10 +6,12 @@ waypoint
 Decision requests between agents and a person. An agent asks a question with
 ``waypoint decision ask`` and waits for the reply. The person reads the
 pending requests, then replies to a request or dismisses it. All requests are
-in one SQLite file, the store. ``waypoint serve`` runs a web server for the
-person, which so far has only a login and a placeholder page.
+in one SQLite file, the store. ``waypoint inbox`` lists what needs the person.
+``waypoint serve`` runs a web server that offers the decisions over HTTP. There
+is no web page that shows them yet.
 
-The ``decision`` commands need SQLite 3.35 or later.
+The ``decision`` commands, ``waypoint inbox`` and the web server need SQLite 3.35
+or later.
 
 Usage
 -----
@@ -23,6 +25,7 @@ Usage
     waypoint decision pending                  # list the pending requests
     waypoint decision reply ID REVISION TEXT   # reply to a pending request
     waypoint decision dismiss ID REVISION      # close a pending request without a reply
+    waypoint inbox [--json]                    # list what needs the person
     waypoint serve [OPTIONS]                   # run the web server
     waypoint token show                        # print the login token of the web server
     waypoint token rotate                      # replace the token and end each login
@@ -159,12 +162,81 @@ Dismiss a request
 
 ``REVISION`` has the same meaning as in ``reply``.
 
+Show the inbox
+~~~~~~~~~~~~~~
+
+.. code-block:: bash
+
+    waypoint inbox
+
+.. code-block:: text
+
+    project (master)
+      3f2a8c1e-5b7d-4e90-a1c6-2d4f6b8e0a13  Pick a colour
+      8b1d4f70-2c6e-4a35-9e8b-7f0c5a3d1e62  Pick a size
+
+The command lists the pending requests of all projects in the store, grouped by
+project. The example shows the two requests before the reply and the dismissal.
+
+Each line has the id and the title of a request. The heading is the repository
+with its branch. It has no branch when the project is not in Git or no branch is
+checked out. Two worktrees of one repository are two projects. Requests without
+a project are in the last group, ``No project``.
+
+In a group, the oldest request is first. The project with the oldest request is
+the first group. With no pending request, the command prints
+``Nothing needs you.``
+
+``--json`` prints the same list as one line of JSON:
+
+.. code-block:: bash
+
+    waypoint inbox --json
+
+.. code-block:: json
+
+    {"count":2,"groups":[{"project":{"id":"5fc0f6e748c5bc1b","repository":"project","branch":"master","name":"project"},"items":[{"id":"decision:3f2a8c1e-5b7d-4e90-a1c6-2d4f6b8e0a13","kind":"decision","title":"Pick a colour","created":1798454912104,"step":null,"project":"5fc0f6e748c5bc1b","decision":{"id":"3f2a8c1e-5b7d-4e90-a1c6-2d4f6b8e0a13","revision":2}},{"id":"decision:8b1d4f70-2c6e-4a35-9e8b-7f0c5a3d1e62","kind":"decision","title":"Pick a size","created":1798454913007,"step":null,"project":"5fc0f6e748c5bc1b","decision":{"id":"8b1d4f70-2c6e-4a35-9e8b-7f0c5a3d1e62","revision":1}}]}]}
+
+``count`` is the number of items in all groups. With no pending request, the
+line is ``{"count":0,"groups":[]}``. Characters outside ASCII are JSON escapes.
+
+The ``project`` of a group has these fields:
+
+==============  ============================================================
+Field           Meaning
+==============  ============================================================
+``id``          id of the project, or ``none`` for requests without a project
+``repository``  name of the repository, or of the folder when the project is
+                not in Git; ``null`` without a project
+``branch``      the branch, or ``null``
+``name``        name of the project folder, or ``null`` without a project
+==============  ============================================================
+
+An item has these fields:
+
+============  ==============================================================
+Field         Meaning
+============  ==============================================================
+``id``        the kind and the id of the request
+``kind``      ``decision``
+``title``     title of the request
+``created``   time of the question, in milliseconds since 1970-01-01 UTC
+``step``      always ``null``
+``project``   ``id`` of the project of the group
+``decision``  ``id`` and ``revision`` of the request, which a reply or a
+              dismissal needs
+============  ==============================================================
+
+When waypoint cannot read the store, the command prints the reason on stderr and
+exits 1.
+
 Run the web server
 ------------------
 
-``waypoint serve`` runs a web server on ``http://127.0.0.1:8642``. So far the
-server has only a login API and a placeholder page. The page says that the web
-app is not built. The server does not show the decisions yet.
+``waypoint serve`` runs a web server on ``http://127.0.0.1:8642``. A client with
+a login can read, answer and dismiss the decisions over HTTP. There is no web
+page that shows the decisions yet. The server has only a placeholder page, which
+says that the web app is not built.
 
 The server needs the ``waypoint-web`` extra:
 
@@ -247,6 +319,118 @@ A wrong token, or a request without a login, gets status 401 and
 A login lasts up to 400 days on a device. A logout ends the login on that device
 only. It does not make a copy of the cookie invalid. Only ``rotate`` does that.
 
+Read the decisions over HTTP
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The server uses the same settings as the other commands, and so the same store.
+Each request in this section and in the next two needs the login cookie.
+
+===========================  =================================================
+Request                      Result
+===========================  =================================================
+``GET /api/inbox``           the JSON of ``waypoint inbox --json``
+``GET /api/decisions/{id}``  one request, also when it is closed
+===========================  =================================================
+
+``GET /api/decisions/3f2a8c1e-5b7d-4e90-a1c6-2d4f6b8e0a13`` gives:
+
+.. code-block:: json
+
+    {"id":"3f2a8c1e-5b7d-4e90-a1c6-2d4f6b8e0a13","terminal":"term-1","title":"Pick a colour","messages":["Red or blue?","Green is also possible."],"created":1798454912104,"revision":2,"state":"pending","reply":null,"project":{"id":"5fc0f6e748c5bc1b","repository":"project","branch":"master","name":"project"},"answered":null}
+
+The fields are those of ``waypoint decision read``, except ``project``. Here it
+has the fields of a project in the inbox, not the folder.
+
+A request that succeeds gets status 200. The others get one of these:
+
+======  ==================================  ==================================
+Status  Body                                Reason
+======  ==================================  ==================================
+401     ``{"error":"login"}``               no login
+404     ``{"error":"Request not found."}``  unknown id
+500     ``{"error":"<reason>"}``            waypoint cannot read the store
+======  ==================================  ==================================
+
+Reply or dismiss over HTTP
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+======================================  ======================================
+Request                                 Keys of the body
+======================================  ======================================
+``POST /api/actions/decision_reply``    ``id``, ``revision`` and ``text``
+``POST /api/actions/decision_dismiss``  ``id`` and ``revision``
+======================================  ======================================
+
+The body is a JSON object. ``id`` and ``text`` are texts. ``revision`` is the
+``revision`` of the request that you read. The body of a reply:
+
+.. code-block:: json
+
+    {"id": "3f2a8c1e-5b7d-4e90-a1c6-2d4f6b8e0a13", "revision": 2, "text": "Blue"}
+
+The answer has status 200. The closed request is in ``value``, with the fields of
+``waypoint decision read``:
+
+.. code-block:: json
+
+    {"success":true,"output":null,"error":null,"info":[],"warnings":[],"metadata":{"value":{"id":"3f2a8c1e-5b7d-4e90-a1c6-2d4f6b8e0a13","terminal":"term-1","title":"Pick a colour","messages":["Red or blue?","Green is also possible."],"created":1798454912104,"revision":2,"state":"answered","reply":"Blue","project":"/path/to/project","answered":1798454924089}}}
+
+An action that fails gets status 422, with the reason in ``error``. For example,
+when a follow-up came after you read the request:
+
+.. code-block:: json
+
+    {"success":false,"output":null,"error":"The request changed. Review the latest version before trying again.","info":[],"warnings":[],"metadata":{}}
+
+A body that is not a JSON object, a missing key, a refused text, an unknown id
+and an error of the store also get status 422.
+
+The other failures have only the key ``error``:
+
+======  ==========================================================  ====================
+Status  Body                                                        Reason
+======  ==========================================================  ====================
+401     ``{"error":"login"}``                                       no login
+403     ``{"error":"origin"}``                                      a page of another
+                                                                    origin sent the
+                                                                    request
+404     ``{"error":"Unknown action."}``                             no action has this
+                                                                    name
+413     ``{"error":"The request body is too large or too slow."}``  more than 64 KiB, or
+                                                                    more than 30 seconds
+======  ==========================================================  ====================
+
+Follow the changes
+~~~~~~~~~~~~~~~~~~
+
+``GET /api/events`` is a stream of server-sent events. It has status 200 and the
+type ``text/event-stream``, and it stays open. Without a login, the answer is
+status 401 and ``{"error":"login"}``.
+
+When the pending requests change, the server sends the event ``change``:
+
+.. code-block:: text
+
+    event: change
+    data: {"topics": ["inbox"]}
+
+The event comes for a new request, a follow-up, a reply and a dismissal, also
+from another program that uses the store. It comes about one second after the
+change, or at once after an action over HTTP. It also comes when the server can
+no longer read the store, and when it can read it again.
+
+The event tells only that something changed, not what. Read ``GET /api/inbox``
+again after each event. Read it also after each new connection, because the
+server does not repeat the events that you missed. One change can give two
+events.
+
+Every 15 seconds the server sends the line ``: keep-alive``, which a client
+ignores. After ``waypoint token rotate``, the server ends each open stream within
+15 seconds.
+
+A browser opens about 6 connections to one host over HTTP/1.1, for all tabs
+together. Each open stream takes one of them.
+
 Reach the server from another device
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -277,8 +461,8 @@ Code  Meaning
       request that is closed or changed, an error of the store or of
       the token file, a server that did not start, or a configuration
       error
-2     a wrong number of arguments, an option that ``serve`` or
-      ``token`` does not know, or a port that is not a number; the
+2     a wrong number of arguments, an option that ``inbox``, ``serve``
+      or ``token`` does not know, or a port that is not a number; the
       usage is on stderr
 ====  ================================================================
 
