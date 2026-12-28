@@ -2,7 +2,7 @@
 
 Compiles src/rust/ into buvis.pybase.zettel._core using maturin and places
 the shared library where hatchling will pick it up for the wheel.
-Builds the SvelteKit frontends for bim serve and postup serve.
+Builds the SvelteKit frontends for bim serve, postup serve and waypoint serve.
 ``BUVIS_SKIP_FRONTEND=1`` skips every frontend build. The builds are gitignored
 and reach the wheel through pyproject's ``artifacts``.
 """
@@ -76,7 +76,7 @@ class RustBuildHook(BuildHookInterface):
     # Each tool that ships a SvelteKit frontend, as
     # (frontend_dir_relpath, static_dir_relpath_or_None):
     #   * bim copies build/ -> a sibling static/ that it serves.
-    #   * postup serves build/ in place, so it has no static/ copy.
+    #   * postup and waypoint serve build/ in place, so they have no static/ copy.
     _FRONTENDS = (
         (
             ("src", "tools", "bim", "commands", "serve", "frontend"),
@@ -84,6 +84,10 @@ class RustBuildHook(BuildHookInterface):
         ),
         (
             ("src", "tools", "postup", "adapters", "web", "frontend"),
+            None,
+        ),
+        (
+            ("src", "tools", "waypoint", "adapters", "web", "frontend"),
             None,
         ),
     )
@@ -110,7 +114,7 @@ class RustBuildHook(BuildHookInterface):
         subprocess.run([npm, "run", "build"], check=True, cwd=str(frontend_dir))
 
         build_dir = frontend_dir / "build"
-        # ``static_dir is None`` means the build is served in place (postup).
+        # ``static_dir is None`` means the build is served in place (postup, waypoint).
         if static_dir is not None and build_dir.is_dir():
             if static_dir.exists():
                 shutil.rmtree(static_dir)

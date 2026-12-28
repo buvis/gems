@@ -9,7 +9,7 @@ category = "productivity"
 cli = true
 rest = true
 tui = false
-web = false
+web = true
 
 [tool.commands]
 decision = "Ask the person a question and get the reply"
