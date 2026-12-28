@@ -138,6 +138,18 @@ class TestFrontendWiring:
         assert {"npm ci", "npm run build"} - unconditional == set()
         assert [part for part in (job, *job["steps"]) if "continue-on-error" in part] == []
 
+    def test_ci_runs_the_layout_test_of_waypoint_in_webkit(self) -> None:
+        workflow = yaml.safe_load((ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8"))
+        job = workflow["jobs"]["frontend"]
+        matrix = job["strategy"]["matrix"]["include"]
+        tool = next(entry["tool"] for entry in matrix if entry["directory"] == WAYPOINT_FRONTEND.as_posix())
+        for_waypoint = {None, f"matrix.tool == '{tool}'"}
+        commands = [step["run"] for step in job["steps"] if "run" in step and step.get("if") in for_waypoint]
+
+        # The layout test opens the build, so the order counts.
+        expected = ["npm run build", "npm test", "npx playwright install --with-deps webkit", "npm run test:e2e"]
+        assert [command for command in commands if command in expected] == expected
+
     def test_waypoint_manifest_declares_the_web_interface(self) -> None:
         manifest = tomllib.loads((ROOT / "src/tools/waypoint/manifest.toml").read_text(encoding="utf-8"))
 
