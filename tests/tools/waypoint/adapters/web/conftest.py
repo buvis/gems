@@ -10,11 +10,15 @@ import asyncio
 import json
 import sqlite3
 import subprocess
+import time
 from contextlib import closing
+from functools import wraps
 
 import pytest
 
 BASE_URL = "http://127.0.0.1"
+# Upper limit of each wait in an event loop.
+WAIT_SECONDS = 5
 
 
 def make_state(folder):
@@ -53,6 +57,33 @@ def set_messages(state, request_id, messages):
             "UPDATE requests SET messages = ? WHERE id = ?", (json.dumps(messages), request_id)
         ).rowcount
     assert changed == 1
+
+
+def in_event_loop(test):
+    """Run an ``async`` test in an event loop of its own, with a limit for the whole test."""
+
+    async def run_with_limit(*args, **kwargs):
+        async with asyncio.timeout(2 * WAIT_SECONDS):
+            await test(*args, **kwargs)
+
+    @wraps(test)
+    def run(*args, **kwargs):
+        asyncio.run(run_with_limit(*args, **kwargs))
+
+    return run
+
+
+async def until(condition):
+    """Let the event loop go on until the condition is true. Fail when this takes too long."""
+    limit = time.monotonic() + WAIT_SECONDS
+    while not condition():
+        assert time.monotonic() < limit, "the expected state did not come in time"
+        await asyncio.sleep(0.005)
+
+
+async def until_no_other_task():
+    """Wait until the task of the caller is the only one of its event loop."""
+    await until(lambda: asyncio.all_tasks() == {asyncio.current_task()})
 
 
 @pytest.fixture

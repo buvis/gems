@@ -398,7 +398,8 @@ class TestServeStart:
             monkeypatch.setenv(name, value)
 
         assert_started(runner.invoke(cli, ["serve", "--host", "localhost", "--port", "9001"]), web, "localhost", 9001)
-        ((_app, options),) = web.starts
+        ((app, options),) = web.starts
+        assert app.state.waypoint.poll_seconds == 1.0
         assert options == {
             "host": "localhost",
             "port": 9001,
@@ -408,6 +409,7 @@ class TestServeStart:
             "ws": "none",
             "http": BoundedProtocol,
             "workers": 1,
+            "timeout_graceful_shutdown": 3,
         }
 
     @pytest.mark.parametrize("name", [None, "elsewhere"], ids=["default folder", "folder of the settings"])
