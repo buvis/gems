@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import errno
 import json
+import logging
 import os
 import re
 import subprocess
 import sys
 from importlib.util import find_spec
+from itertools import product
 from pathlib import Path
 
 import pytest
@@ -31,6 +33,9 @@ WEB_PACKAGES = "fastapi starlette uvicorn"
 INSTALL_HINT = (
     "waypoint serve requires the 'waypoint-web' extra. Install with: uv tool install buvis-gems[waypoint-web]"
 )
+
+WRITE_ERRORS = [errno.EPERM, errno.EACCES, errno.ENOENT]
+NO_PROOF = [pair for pair in product(WRITE_ERRORS, repeat=2) if pair != (errno.EPERM, errno.EPERM)]
 
 # Runs the CLI in a new interpreter where the named packages are missing, and prints which of them it asked for.
 CHILD = """
@@ -64,20 +69,23 @@ finally:
 
 
 class StandIns:
-    """An account and a web server. ``sandboxed`` and the files of the test decide what access(2) answers."""
+    """An account and a web server. ``write_errors`` and the files of the test decide what access(2) answers."""
 
     def __init__(self, folder):
         self.folder = folder
         self.home = folder / "account"
-        self.sandboxed = False
+        self.write_errors = {}
         self.starts = []
         self.start_error = None
 
     def access(self, path, mode):
         assert self.folder in path.parents, f"{path} is not below the folder of the test"
         if mode == os.W_OK:
-            return errno.EPERM if self.sandboxed else 0
+            return self.write_errors.get(path, 0)
         return 0 if path.is_file() and path.stat().st_mode & 0o100 else errno.ENOENT
+
+    def refuse_writes(self, error, *names):
+        self.write_errors.update({self.folder / name: error for name in names})
 
     def run(self, app, **options):
         self.starts.append((app, options))
@@ -125,6 +133,15 @@ def put_token(folder, token):
     path = folder / "serve-token"
     path.write_text(f"{token}\n")
     path.chmod(0o600)
+
+
+def write_config(tmp_path, source, **values):
+    """Write the settings to a YAML file, and give the options that make the tool read it."""
+    folder = tmp_path / ("home/.config/buvis" if source == "file of the person" else "settings")
+    folder.mkdir(parents=True)
+    config = folder / "buvis-waypoint.yaml"
+    config.write_text("".join(f"{name}: {json.dumps(value)}\n" for name, value in values.items()))
+    return [] if source == "file of the person" else ["--config", str(config)]
 
 
 def run_child(tmp_path, home, missing, *arguments):
@@ -204,11 +221,130 @@ class TestSandboxRule:
 
         assert_started(runner.invoke(cli, ["serve"]), web)
 
-    def test_starts_in_the_sandbox(self, runner, web):
+    @pytest.mark.parametrize("home", ["home", "account", "missing"])
+    def test_starts_in_the_sandbox(self, runner, web, monkeypatch, tmp_path, home):
+        monkeypatch.setenv("HOME", str(tmp_path / home))
         make_launcher(web.home / "bin" / "run-agent")
-        web.sandboxed = True
+        web.refuse_writes(errno.EPERM, "account", "account/bin")
 
         assert_started(runner.invoke(cli, ["serve"]), web)
+
+    def test_starts_in_the_sandbox_with_a_configured_launcher(self, runner, web, monkeypatch, tmp_path):
+        monkeypatch.setenv("BUVIS_WAYPOINT_SANDBOX_LAUNCHER", str(make_launcher(tmp_path / "tools" / "go")))
+        web.refuse_writes(errno.EPERM, "account", "tools")
+
+        assert_started(runner.invoke(cli, ["serve"]), web)
+
+    @pytest.mark.parametrize(
+        "names",
+        [
+            ["home"],
+            ["home", "home/bin"],
+            ["home", "home/bin", "account/bin"],
+            ["other", "state", "state/waypoint"],
+            ["account/bin"],
+            ["account"],
+            ["account", "home"],
+        ],
+        ids=" ".join,
+    )
+    def test_other_folders_that_refuse_a_write_are_no_sandbox(self, runner, stand_ins, names):
+        launcher = make_launcher(stand_ins.home / "bin" / "run-agent")
+        stand_ins.refuse_writes(errno.EPERM, *names)
+
+        assert_failure(runner.invoke(cli, ["serve"]), refusal(launcher))
+        assert stand_ins.starts == []
+
+    @pytest.mark.parametrize("home", ["home", "account"])
+    @pytest.mark.parametrize(("home_error", "folder_error"), NO_PROOF)
+    def test_only_eperm_on_both_folders_is_the_sandbox(
+        self, runner, stand_ins, monkeypatch, tmp_path, home, home_error, folder_error
+    ):
+        monkeypatch.setenv("HOME", str(tmp_path / home))
+        launcher = make_launcher(stand_ins.home / "bin" / "run-agent")
+        stand_ins.refuse_writes(home_error, "account")
+        stand_ins.refuse_writes(folder_error, "account/bin", "home/bin")
+
+        assert_failure(runner.invoke(cli, ["serve"]), refusal(launcher))
+        assert stand_ins.starts == []
+
+    def test_read_only_folders_are_no_sandbox(self, runner, stand_ins):
+        launcher = make_launcher(stand_ins.home / "bin" / "run-agent")
+        stand_ins.refuse_writes(errno.EACCES, "account", "account/bin")
+        launcher.parent.chmod(0o500)
+        stand_ins.home.chmod(0o500)
+        try:
+            result = runner.invoke(cli, ["serve"])
+        finally:
+            stand_ins.home.chmod(0o700)
+            launcher.parent.chmod(0o700)
+
+        assert_failure(result, refusal(launcher))
+        assert stand_ins.starts == []
+
+    def test_missing_account_home_is_no_sandbox(self, runner, stand_ins, monkeypatch, tmp_path):
+        launcher = make_launcher(tmp_path / "tools" / "go")
+        monkeypatch.setenv("BUVIS_WAYPOINT_SANDBOX_LAUNCHER", str(launcher))
+        stand_ins.home.rmdir()
+        stand_ins.refuse_writes(errno.ENOENT, "account", "account/bin")
+        stand_ins.refuse_writes(errno.EPERM, "tools")
+
+        assert_failure(runner.invoke(cli, ["serve"]), refusal(launcher))
+        assert stand_ins.starts == []
+
+    @pytest.mark.parametrize("name", ["tools/go", "home/bin/run-agent"], ids=["configured", "default"])
+    def test_launcher_that_cannot_run_does_not_hide_the_one_of_the_account(
+        self, runner, stand_ins, monkeypatch, tmp_path, name
+    ):
+        broken = make_launcher(tmp_path / name, 0o600)
+        if name == "tools/go":
+            monkeypatch.setenv("BUVIS_WAYPOINT_SANDBOX_LAUNCHER", str(broken))
+        launcher = make_launcher(stand_ins.home / "bin" / "run-agent")
+
+        assert_failure(runner.invoke(cli, ["serve"]), refusal(launcher))
+        assert stand_ins.starts == []
+
+
+@pytest.mark.parametrize("source", ["file of the option", "file of the person"])
+class TestConfigFile:
+    @pytest.mark.parametrize(
+        ("options", "host", "port"), [([], "box.example", 9001), (["--port", "1"], "box.example", 1)]
+    )
+    def test_serve_takes_host_port_and_state_folder(self, runner, web, tmp_path, source, options, host, port):
+        pytest.importorskip("httpx2")
+        put_token(tmp_path / "state" / "waypoint", FIRST)
+        put_token(tmp_path / "elsewhere", SECOND)
+        config = write_config(
+            tmp_path, source, serve_host="box.example", serve_port=9001, state_dir=str(tmp_path / "elsewhere")
+        )
+
+        assert_started(runner.invoke(cli, [*config, "serve", *options]), web, host, port)
+        client = make_client(web.starts[0][0])
+
+        assert client.post("/api/login", json={"token": FIRST}).status_code == 401
+        log_in(client, SECOND)
+
+    def test_serve_takes_the_launcher(self, runner, stand_ins, tmp_path, source):
+        make_launcher(stand_ins.home / "bin" / "run-agent")
+        launcher = make_launcher(tmp_path / "tools" / "go")
+        config = write_config(tmp_path, source, sandbox_launcher=str(launcher))
+
+        assert_failure(runner.invoke(cli, [*config, "serve"]), refusal(launcher))
+        assert stand_ins.starts == []
+
+    def test_token_commands_take_the_state_folder(self, runner, tmp_path, source):
+        put_token(tmp_path / "state" / "waypoint", FIRST)
+        put_token(tmp_path / "elsewhere", SECOND)
+        config = write_config(tmp_path, source, state_dir=str(tmp_path / "elsewhere"))
+
+        shown = runner.invoke(cli, [*config, "token", "show"])
+        assert (shown.exit_code, shown.stdout, shown.stderr) == (0, f"{SECOND}\n", "")
+
+        rotated = runner.invoke(cli, [*config, "token", "rotate"])
+        assert (rotated.exit_code, rotated.stderr) == (0, "")
+        assert rotated.stdout not in (f"{FIRST}\n", f"{SECOND}\n")
+        assert (tmp_path / "elsewhere" / "serve-token").read_text() == rotated.stdout
+        assert (tmp_path / "state" / "waypoint" / "serve-token").read_text() == f"{FIRST}\n"
 
 
 class TestServeOptions:
@@ -295,6 +431,78 @@ class TestServeStart:
 
         hosts = ["127.0.0.1", "box.example", "den.example", "notbox.example"]
         assert [client.get("/api/session", headers={"host": host}).status_code for host in hosts] == statuses
+
+
+class TestSecrets:
+    @pytest.mark.parametrize("stored", [True, False], ids=["stored token", "no token yet"])
+    @pytest.mark.parametrize(
+        "error", [None, OSError(errno.EADDRINUSE, "Address already in use")], ids=["normal end", "failed start"]
+    )
+    def test_no_output_of_serve_holds_the_token(self, runner, web, monkeypatch, caplog, capfd, tmp_path, stored, error):
+        pytest.importorskip("httpx2")
+        folder = tmp_path / "state" / "waypoint"
+        if stored:
+            put_token(folder, FIRST)
+        records = []
+        caplog.set_level(logging.DEBUG)
+        # Every record, also one of a logger that does not hand it on to the root logger.
+        monkeypatch.setattr(
+            logging.Logger, "handle", lambda _logger, record: records.append(f"{record.getMessage()} {vars(record)}")
+        )
+        web.start_error = error
+
+        result = runner.invoke(cli, ["serve"])
+        # The app can also print when the server starts it.
+        with make_client(web.starts[0][0]) as client:
+            assert client.get("/").status_code == 200
+
+        if error is None:
+            assert_started(result, web)
+        else:
+            assert_failure(result, "The server did not start on 127.0.0.1:8642.")
+        # Without white space, because a terminal line can end inside the token.
+        printed = "".join("".join([result.stdout, result.stderr, *capfd.readouterr(), *records]).split())
+        file = folder / "serve-token"
+        assert (file.read_text().strip() if file.exists() else FIRST) not in printed
+
+    def test_rotation_ends_the_old_token_and_login_of_the_running_app(self, runner, web, tmp_path):
+        pytest.importorskip("httpx2")
+        put_token(tmp_path / "state" / "waypoint", FIRST)
+        assert_started(runner.invoke(cli, ["serve"]), web)
+        client = make_client(web.starts[0][0])
+        log_in(client, FIRST)
+        assert client.get("/api/session").status_code == 200
+
+        new = runner.invoke(cli, ["token", "rotate"]).stdout.strip()
+
+        assert client.get("/api/session").status_code == 401
+        assert client.post("/api/login", json={"token": FIRST}).status_code == 401
+        log_in(client, new)
+        assert client.get("/api/session").status_code == 200
+
+    def test_app_serves_no_file_of_the_state_folder(self, runner, web, tmp_path):
+        pytest.importorskip("httpx2")
+        from waypoint.adapters.web._auth import BUILD_DIR
+
+        folder = tmp_path / "state" / "waypoint"
+        put_token(folder, FIRST)
+        names = ["index.html", "decisions.sqlite", "build/index.html", "frontend/build/index.html"]
+        for name in names:
+            (folder / name).parent.mkdir(parents=True, exist_ok=True)
+            (folder / name).write_text("private content")
+
+        assert_started(runner.invoke(cli, ["serve"]), web)
+        app = web.starts[0][0]
+        client = make_client(app)
+
+        page = client.get("/").text
+        assert page.strip()
+        for path in ["", "plans/1", "serve-token", "waypoint/serve-token", "%2e%2e/serve-token", *names]:
+            answer = client.get(f"/{path}").text
+            assert FIRST not in answer, path
+            assert "private content" not in answer, path
+        assert client.get("/serve-token").text == page
+        assert app.state.waypoint.build_dir == BUILD_DIR
 
 
 class TestServeFailure:
