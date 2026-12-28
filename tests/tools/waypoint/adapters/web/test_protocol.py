@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import gc
 import logging
 import socket
 import struct
 import threading
 import time
+import weakref
 from http.client import HTTPResponse
 
 import pytest
@@ -22,9 +24,14 @@ from waypoint.adapters.web import _protocol
 WAIT_SECONDS = 5
 DEADLINE = 0.5
 # Clearly past DEADLINE, for the work that the deadline must not cut.
-PAST_DEADLINE = 1.2
+PAST_DEADLINE = 1.0
 # A timer of an event loop can fire some milliseconds early.
 EARLY = 0.9
+# A timer that needs this many times its value is too late. This leaves a slow machine more than a second,
+# and a timer of 4 times the value still fails.
+LATE = 3.5
+# Longer than any test, so that only a test of the keep-alive timeout reaches it.
+KEEP_ALIVE = 30
 CHUNKS = [f"part {number};".encode() for number in range(6)]
 
 
@@ -42,7 +49,7 @@ class RecordingHandler(logging.Handler):
 class LoopbackServer:
     """uvicorn with ``BoundedProtocol`` and a small app, in a thread, on a free port of 127.0.0.1."""
 
-    def __init__(self):
+    def __init__(self, keep_alive):
         self.paths = []
         self.log = RecordingHandler()
         self._clients = []
@@ -55,7 +62,7 @@ class LoopbackServer:
             ws="none",
             lifespan="off",
             log_config=None,
-            timeout_keep_alive=30,
+            timeout_keep_alive=keep_alive,
             timeout_graceful_shutdown=2,
         )
         self._server = uvicorn.Server(config)
@@ -109,6 +116,10 @@ class LoopbackServer:
         """Wait until the server itself knows exactly this number of connections."""
         wait_until(lambda: len(self._server.server_state.connections) == count)
 
+    def watch_connections(self):
+        """Return a weak reference to the protocol object of each open connection."""
+        return [weakref.ref(connection) for connection in list(self._server.server_state.connections)]
+
 
 def wait_until(condition):
     limit = time.monotonic() + WAIT_SECONDS
@@ -144,6 +155,12 @@ def read_until_closed(client):
     return received
 
 
+def reset(client):
+    """Close with a reset: without the linger time, the close does not say goodbye."""
+    client.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    client.close()
+
+
 @pytest.fixture
 def set_limits(monkeypatch):
     def change(*, connections=None, seconds=None):
@@ -156,8 +173,9 @@ def set_limits(monkeypatch):
 
 
 @pytest.fixture
-def server(set_limits):
-    running = LoopbackServer()
+def server(request, set_limits):
+    """A running server. An indirect parameter sets its keep-alive timeout."""
+    running = LoopbackServer(getattr(request, "param", KEEP_ALIVE))
     try:
         running.start()
         yield running
@@ -221,14 +239,25 @@ class TestConnectionLimit:
         assert [read_until_closed(client) for client in refused] == [b""] * 5
         assert [ask(client, "/alive") for client in allowed] == [(200, b"GET /alive ")] * 2
 
-    def test_place_is_free_again_after_a_connection_closes(self, server, set_limits):
+    def test_connection_with_a_running_request_counts(self, server, set_limits):
+        set_limits(connections=1)
+        busy = server.connect()
+        busy.sendall(request_for("/slow"))
+        wait_until(lambda: server.paths == ["/slow"])
+
+        assert read_until_closed(server.connect()) == b""
+
+        assert read_answer(busy) == (200, b"GET /slow ")
+
+    @pytest.mark.parametrize("leave", [socket.socket.close, reset], ids=["close", "reset"])
+    def test_place_is_free_again_after_a_connection_closes(self, server, set_limits, leave):
         set_limits(connections=2)
         leaving, staying = server.connect(), server.connect()
         server.wait_for_connections(2)
         for _ in range(3):
             assert read_until_closed(server.connect()) == b""
 
-        leaving.close()
+        leave(leaving)
         server.wait_for_connections(1)
 
         assert ask(server.connect(), "/new") == (200, b"GET /new ")
@@ -240,9 +269,9 @@ class TestHeaderDeadline:
     @pytest.mark.parametrize(
         ("sent", "seconds"),
         [
-            pytest.param(b"", 0.4, id="nothing"),
+            pytest.param(b"", 0.7, id="nothing"),
             pytest.param(b"GET /al", 0.9, id="half a request line"),
-            pytest.param(b"GET /alpha HTTP/1.1\r\nHost: 127.0.0.1\r\n", 0.6, id="no final blank line"),
+            pytest.param(b"GET /alpha HTTP/1.1\r\nHost: 127.0.0.1\r\n", 0.8, id="no final blank line"),
         ],
     )
     def test_stalled_headers_are_closed_after_the_deadline(self, server, set_limits, sent, seconds):
@@ -253,20 +282,28 @@ class TestHeaderDeadline:
 
         assert read_until_closed(client) == b""
 
-        assert time.monotonic() - start >= seconds * EARLY
+        assert seconds * EARLY <= time.monotonic() - start < seconds * LATE
         assert server.paths == []
 
-    def test_slow_header_bytes_do_not_extend_the_deadline(self, server, set_limits):
-        set_limits(seconds=DEADLINE)
+    @pytest.mark.parametrize(
+        ("sent", "drip"),
+        [
+            pytest.param(b"GET /alpha HTTP/1.1\r\nX-Slow: ", b"a", id="bytes of one header"),
+            pytest.param(b"GET /alpha HTTP/1.1\r\n", b"X-A: b\r\n", id="complete header lines"),
+        ],
+    )
+    def test_slow_headers_do_not_extend_the_deadline(self, server, set_limits, sent, drip):
+        seconds = 0.7
+        set_limits(seconds=seconds)
         start = time.monotonic()
         client = server.connect()
-        client.sendall(b"GET /alpha HTTP/1.1\r\nX-Slow: ")
+        client.sendall(sent)
         client.settimeout(0.05)
 
         closed = False
-        while not closed and time.monotonic() - start < WAIT_SECONDS:
+        while not closed and time.monotonic() - start < seconds * LATE:
             try:
-                client.sendall(b"a")
+                client.sendall(drip)
                 assert client.recv(4096) == b""
                 closed = True
             except TimeoutError:
@@ -275,7 +312,7 @@ class TestHeaderDeadline:
                 closed = True
 
         assert closed
-        assert time.monotonic() - start >= DEADLINE * EARLY
+        assert time.monotonic() - start >= seconds * EARLY
         assert server.paths == []
 
     def test_headers_that_are_complete_in_time_get_an_answer(self, server, set_limits):
@@ -300,6 +337,17 @@ class TestHeaderDeadline:
 
         assert time.monotonic() - start > DEADLINE
 
+    def test_slow_answer_to_a_later_request_is_not_cut(self, server, set_limits):
+        set_limits(seconds=DEADLINE)
+        slow, stream = server.connect(), server.connect()
+        assert [ask(client, "/first") for client in (slow, stream)] == [(200, b"GET /first ")] * 2
+
+        slow.sendall(request_for("/slow"))
+        stream.sendall(request_for("/stream"))
+
+        assert read_answer(slow) == (200, b"GET /slow ")
+        assert read_answer(stream) == (200, b"".join(CHUNKS) + b"end")
+
     def test_body_that_arrives_after_the_deadline_is_not_cut(self, server, set_limits):
         set_limits(seconds=DEADLINE)
         client = server.connect()
@@ -323,14 +371,40 @@ class TestHeaderDeadline:
         polite.sendall(b"GET /al")
         rude.sendall(b"GET /al")
         polite.close()
-        # Without the linger time, the close resets the connection.
-        rude.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
-        rude.close()
+        reset(rude)
         time.sleep(PAST_DEADLINE)
         server.wait_for_connections(0)
 
         assert ask(server.connect(), "/after") == (200, b"GET /after ")
         assert server.log.messages == []
+
+    def test_closed_connections_are_released_after_the_deadline(self, server, set_limits):
+        set_limits(seconds=2 * DEADLINE)
+        answered, stalled = server.connect(), server.connect()
+        assert ask(answered, "/answered") == (200, b"GET /answered ")
+        stalled.sendall(b"GET /al")
+        server.wait_for_connections(2)
+        connections = server.watch_connections()
+        assert len(connections) == 2
+
+        answered.close()
+        stalled.close()
+
+        def all_released():
+            gc.collect()
+            return all(connection() is None for connection in connections)
+
+        wait_until(all_released)
+
+    @pytest.mark.parametrize("server", [1], indirect=True)
+    def test_idle_connection_is_closed_by_the_keep_alive_timeout(self, server):
+        client = server.connect()
+        start = time.monotonic()
+        assert ask(client, "/only") == (200, b"GET /only ")
+
+        assert read_until_closed(client) == b""
+
+        assert EARLY <= time.monotonic() - start < LATE
 
 
 def test_normal_request_works_after_refused_and_stalled_connections(server, set_limits):
