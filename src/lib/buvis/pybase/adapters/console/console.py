@@ -309,8 +309,9 @@ class ConsoleAdapter:
             failure_msg: Fallback message on failure (default: "Failed").
             on_success: Custom handler called instead of default success output.
             on_failure: Custom handler called instead of default failure output.
-            literal: Preserve markup and emoji codes in standard messages.
-                Custom callbacks still receive the original result.
+            literal: Keep emoji codes (``:name:``) as text in standard messages.
+                Square brackets print as written in both modes. Custom callbacks
+                still receive the original result.
             exit_on_failure: Exit with code 1 after reporting a failed result.
         """
 
