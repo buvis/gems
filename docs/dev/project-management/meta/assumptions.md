@@ -57,7 +57,7 @@
 
 ## 8: Bound the connections with BoundedProtocol
 
-- KNOWN LIMIT for the review: the header deadline covers the first request of a connection only, as the design says. A client that got one answer can stall its next request and hold one of the 100 places with no time limit.
+- Closed in review cycle 1 (task 11): the header deadline covered the first request of a connection only. It now also starts with the first data after each complete answer.
 - A connection that the header deadline closes gets no answer (no 408), and no log line is written for a refused or stalled connection.
 - The deadline timer is not cancelled when a connection closes early; it runs out once and holds the closed connection object for at most 10 seconds.
 - The tests accept a deadline up to about 3.5 times too long, to be safe on a slow machine. They ran on macOS with asyncio only; uvloop is not installed.
@@ -82,6 +82,21 @@
 - docs/source/tools.rst changed too (outside the task's file list): the extra waypoint-web is in the list of extras and in the waypoint row.
 - The author of the page stopped answering before its report. The complete text was read and checked against the code, and the documentation builds without a warning.
 - Known and left: the list of extras in docs/source/tools.rst already lacked doc, dot, engram, postup and postup-web.
+
+## 11: Five review findings in the adapters (review cycle 1)
+
+- The deadline for a later request starts with the first data after a complete answer, once for each answered request. An idle connection stays with the keep-alive timeout of uvicorn (5 seconds).
+- Body data that arrives before an early answer is complete starts no deadline. If the body then stalls, the keep-alive timeout of uvicorn closes the connection.
+- The server runs with `ws="none"`, so no websocket upgrade reaches the deadline.
+- `TokenFile.read` opens the file on each call. The version cache saves only the read and the check of the content.
+- KNOWN LIMIT: on Windows the token file is opened in text mode, so a Ctrl-Z byte ends the read. waypoint never writes that byte. Low finding of the task review, not fixed.
+
+## 12: The decision store must not be the token file (review cycle 1)
+
+- The settings refuse it, so each command stops with a configuration error before it opens a file.
+- The comparison follows links and ignores the letter case on each system. On Linux it also refuses another file whose path differs from the token file only in the letter case. That is on purpose: the error is clear and no data is lost.
+- The unset default `<state_dir>/decisions.sqlite` is not checked: it has another name.
+- The name `serve-token` is in settings.py and in dependencies.py. The test runs the real token commands, so it fails when the two differ.
 
 ## Final verification
 

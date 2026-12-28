@@ -64,6 +64,9 @@ def default_sandbox_launcher() -> Path: ...  # Path(os.path.expanduser("~/bin/ru
 - Each entry of `allowed_hosts` must match `[A-Za-z0-9._-]+` or `\[[0-9A-Fa-f:.]+\]` in full. Any
   other entry (a wildcard, a port, a scheme, an empty text) is refused with
   `allowed_hosts takes host names without a port, scheme or wildcard, got '<entry>'`.
+- `decision_store` must not resolve to `<state_dir>/serve-token`, also not through a link or in
+  another letter case: a token command would replace the decisions with a token. Refused with `decision_store must not be the token file, got
+  '<path>'`. (Added in review cycle 1.)
 - Environment: `BUVIS_WAYPOINT_SERVE_HOST`, `_SERVE_PORT`, `_ALLOWED_HOSTS` (a JSON list), `_SANDBOX_LAUNCHER`.
 
 ### Sandbox (`adapters/sandbox.py`)
@@ -83,7 +86,8 @@ def route(home: Path, launcher: Path, access: Callable[[Path, int], int] = acces
   `argtypes = [c_char_p, c_int]`, and returns 0 when allowed, else `ctypes.get_errno()`. On
   `sys.platform == "win32"` it returns 0 or `errno.EACCES` from `os.access`.
 - `route`: `direct` when `access(home, os.W_OK)` and `access(launcher.parent, os.W_OK)` both give
-  `errno.EPERM`. Else `through` with the launcher when `access(launcher, os.X_OK) == 0`. Else `none`.
+  `errno.EPERM`. Else `through` with the launcher when `access(launcher, os.X_OK) == 0`
+  and the launcher is not a folder. Else `none`.
 - `account_home` gives `pwd.getpwuid(os.getuid()).pw_dir`, not `HOME`; `Path.home()` on win32 or when
   the account has no entry.
 - Neither the setting nor `HOME` can switch the rule off: `get_sandbox_route` uses `account_home()` as
@@ -104,7 +108,10 @@ class TokenFile:
 - `read` takes `os.lstat` each time. A path that is not a regular file (a symbolic link too), or a file
   that group or others can access (`st_mode & 0o077`, not checked on win32), holds no token: the
   server answers 401, and `token show` makes a new private one.
-- It reads the file again when `(st_ino, st_mtime_ns, st_ctime_ns)`
+- Then it opens the file without following a link or waiting for a pipe (`O_NOFOLLOW`, `O_NONBLOCK`; Windows
+  has neither), and applies the same rule to `os.fstat` of the open file, because another file can take the
+  path after the first check. (Changed in review cycle 1.)
+- It reads the content again when `(st_ino, st_mtime_ns, st_ctime_ns)` of the open file
   differs from the last read. It reads bytes: content that does not match the bytes pattern
   `[A-Za-z0-9_-]{32,}` in full after `strip()` is no token, also when it is not UTF-8. So an empty or damaged file never becomes a key that a client can guess.
   `FileNotFoundError` gives None; another `OSError` is raised (the request fails closed with 500).
@@ -187,6 +194,10 @@ class BoundedProtocol(H11Protocol): ...   # uvicorn.protocols.http.h11_impl
   above `MAX_CONNECTIONS`: no HTTP answer. Else it starts a timer that closes a connection whose first
   request headers are not complete (`self.cycle is None`) after `HEADER_SECONDS`.
 - A long answer (server-sent events of 00288) has a cycle, so the timer does not touch it.
+- `data_received` calls the base method, then starts the same deadline once per answered cycle: the first
+  data after a complete answer (the next headers, or the rest of a body that the app did not read) must lead
+  to a new cycle in `HEADER_SECONDS`, or the connection is closed. An idle connection has no such data; the
+  keep-alive timeout of uvicorn closes it. (Added in review cycle 1.)
 
 ### CLI (`adapters/cli.py`)
 
@@ -333,7 +344,7 @@ Middleware, outermost first:
 - **A wrong `sandbox_launcher`** (a path that does not exist) does not open the server: the default
   launcher is checked too. Only a machine with neither launcher gives `none`.
 - **Stalled clients**: the login body has a size limit and a deadline, and the server a connection
-  limit and a deadline for the first headers, below the HTTP layer. 100 stalled connections block new
+  limit and a deadline for the headers of each request, below the HTTP layer. 100 stalled connections block new
   ones for at most that time. A request that is not HTTP gets uvicorn's own 400 without our headers.
 - **The cookie is not bound to a port**: another server on the same host name receives it. The
   documentation recommends an own HTTPS name and a rotation when a cookie may be known.

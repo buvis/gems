@@ -1,0 +1,122 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Check-then-act race in `ensure`: concurrent `token show` runs on a missing file each write their own token, so all but one print a token that is already dead (200 of 200 forced-concurrency runs)",
+    "file": "src/tools/waypoint/adapters/token_file.py:54",
+    "reason": "settled in the design (review dispatch 2): the later token is valid and a second show prints it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Rotation unlinks valid 0400 and 0700 tokens before attempting the atomic write. A failed replacement loses the previous token. Preserve the existing regular file until the private replacement succeeds and extend the failed-write test to both modes.",
+    "file": "src/tools/waypoint/adapters/token_file.py:61",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The sandbox test module imports Unix-only `pwd` unconditionally. Guard that import and mark Unix-specific tests so Windows can collect the portable tests.",
+    "file": "tests/tools/waypoint/adapters/test_sandbox.py:7",
+    "reason": "single-voice; CI runs tests on Linux and macOS only, Windows only builds a wheel"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The unreadable-token test accepts either 401 or 500 despite the specified 500 for an unexpected filesystem error. Assert 500 and the exact internal-error body.",
+    "file": "tests/tools/waypoint/adapters/web/test_auth.py:318",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The cache test accepts an absent `Cache-Control` header, so removing the HTML revalidation rule passes. Require an explicit `no-cache` or `no-store` directive.",
+    "file": "tests/tools/waypoint/adapters/web/test_static.py:64",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The mechanical replay reports that `test_manifest_describes_the_tool` passes against the previous revision. Keep unchanged metadata checks separate from the new REST and extra assertions.",
+    "file": "tests/tools/waypoint/adapters/test_cli_decision.py:146",
+    "reason": "single-voice; an earlier test that this change regrouped, so it passes on the old code by design"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The mechanical replay reports two passing pre-change cases of `test_refuses_a_change_after_creation`. Separate the existing path cases from the new settings regression cases.",
+    "file": "tests/tools/waypoint/test_settings.py:268",
+    "reason": "single-voice; the two cases that pass are the earlier fields of a parametrized test"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The web tests use `pytest.importorskip(\"httpx2\")`, while the extra declares FastAPI and uvicorn. Run `uv run --extra waypoint-web pytest -m waypoint tests/tools/waypoint/adapters/web -rs` in a clean environment and check that all four modules execute without dependency skips.",
+    "file": "tests/tools/waypoint/adapters/web/test_auth.py:15",
+    "reason": "single-voice; checked: 564 web tests ran with no skip, and CI installs the group test with httpx2"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The diff contains the placeholder but no wheel-content evidence. Build the wheel and verify that its archive contains `waypoint/adapters/web/placeholder.html`.",
+    "file": "src/tools/waypoint/adapters/web/placeholder.html:1",
+    "reason": "single-voice; checked: a wheel built from this commit holds placeholder.html"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Behaviour beyond the spec: connection cap, 10 s header deadline, forced h11 protocol built on uvicorn internals, and a 4096-byte / 10 s limit on the login body",
+    "file": "src/tools/waypoint/adapters/web/_protocol.py:16",
+    "reason": "single-voice; the limits are in the approved design (review dispatches 2 and 3)"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`token show` should make a token only when it is missing. It also replaces an existing one whose file has any group or other permission bit, is a symlink, or fails the pattern. This ends every login without a warning, and a symlink at the path is deleted (mode 0644 and symlink cases reproduced)",
+    "file": "src/tools/waypoint/adapters/token_file.py:54",
+    "reason": "single-voice; the design says that a token file others can read, a link or a damaged file is no token"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The spec takes the launcher from the setting `sandbox_launcher`. The wiring also falls back to the account's `~/bin/run-agent` when the configured one gives \"none\". This is stricter than the spec (fails closed, and the docs describe it)",
+    "file": "src/tools/waypoint/dependencies.py:37",
+    "reason": "single-voice; design decision (review dispatch 2): a wrong setting must not switch the rule off"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "An unreadable token file gives 500 instead of 401, also for a request with no cookie, because the file is read before the cookie is checked for presence",
+    "file": "src/tools/waypoint/adapters/web/_auth.py:65",
+    "reason": "single-voice; the design says that an unreadable token file fails closed with 500"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Structure differs from the spec: `TokenFile` is in `adapters/token_file.py`. The listed `tests/tools/waypoint/adapters/web/__init__.py` is absent",
+    "file": "src/tools/waypoint/adapters/token_file.py:20",
+    "reason": "single-voice; design decision for the module, and the package marker clashed with another test folder"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Older Starlette versions permitted by the FastAPI dependency range may handle bracketed IPv6 hosts differently. The design explicitly accepts the locked-version behavior and defers dependency narrowing.",
+    "file": "pyproject.toml:41",
+    "reason": "single-voice; recorded in the design (review dispatch 2), the lock file fixes the version"
+  }
+]
