@@ -54,7 +54,7 @@ Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/mer
    Do: also delete PRD 00251. Its premise is false: pydantic-settings does not put the prefix before an alias, and no shipped settings class has an alias (see its Blocked section).
    Check: `prds/backlog/` holds 00160, 00197 to 00199, 00214, 00215, 00217 to 00221, 00259 and 00263. The merge of step 6 then moves 00160 to `prds/done/` (PR 366).
    Do not build 00263 here: it is done on its own `fast-track/00263-*` branch.
->>> 6. Merge `origin/master` into this branch
+6. Merge `origin/master` into this branch DONE 2026-12-28.
    Do: run `git fetch origin` first. Expect conflicts in the metrics and ledger `.jsonl` files (keep both sides) and in `meta/project-capsule.md`.
    When PR 382 is merged by then, expect one more in `tests/lib/pybase/adapters/test_shell_adapter.py`: keep the tests of both sides.
    Lost with the undo of 00271, and not named in 00285: without `--force`, a note whose destination is an unreadable input of the same run gets the warning `<path> already exists`, not `was skipped as unreadable`. No file is lost. After the merge, add this case to PRD 00285 (tests: 7525f4d6).
@@ -67,7 +67,7 @@ Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/mer
      00280-dot-git-service-apply-test-hygiene: on local `master` only (5ef7f2a7, not pushed; `master` is 15 ahead of origin) and on `fast-track/00263-*`. Rename it to 00306 on `master` before `master` is pushed.
      00281-bim-tx-safety-followup: renamed to 00307 on `feature/merge-klyreon-to-bim` (b468d50b, pushed), with its plan step and capsule line.
      00280-dot-git-service-apply-test-hygiene: renamed to 00306 on local `master` (6fad3430, not pushed), after its open merge of 0a856227 was committed (809e793a: loop-metrics kept both sides, `plans/next-master.md` kept the detailed `master` side).
-7. Run the missing Fable review of PRD 00211
+>>> 7. Run the missing Fable review of PRD 00211
    Why: Eve ran on opus there, not on Fable (`reviews/00211-jira-sync-failure-dumps-traceback-v1-review-1.md`). This is the same gap as in step 3.
    Do: dispatch `autopilot:eve` on `c886a999^..067fff65`. Fix what survives verification, with a test.
    Check: the review file has a result from Eve on Fable.
