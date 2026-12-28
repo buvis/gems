@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -32,6 +33,25 @@ def make_tree(folder):
     return folder.resolve()
 
 
+def make_stand_in(folder, *lines):
+    """Put an executable script with the name git in the folder. It can use only the builtins of /bin/sh."""
+    make_folder(folder)
+    script = folder / "git"
+    script.write_text("\n".join(["#!/bin/sh", *lines, ""]))
+    script.chmod(0o755)
+    return folder.resolve()
+
+
+class TestRoot:
+    def test_roots_with_another_path_or_another_kind_are_not_equal(self, tmp_path):
+        root = Root(path=tmp_path, kind="tree")
+
+        assert root == Root(path=tmp_path, kind="tree")
+        assert root != Root(path=tmp_path / "other", kind="tree")
+        assert root != Root(path=tmp_path, kind="git")
+        assert root != Root(path=tmp_path, kind="folder")
+
+
 class TestInsideGit:
     def test_gives_worktree_root(self, tmp_path):
         main = make_repository(tmp_path / "main")
@@ -40,12 +60,15 @@ class TestInsideGit:
         linked = (tmp_path / "linked").resolve()
         deep = make_folder(linked / "src" / "deep")
 
-        assert project_root(linked) == Root(path=linked, kind="git")
+        root = project_root(linked)
+
+        assert isinstance(root.path, Path)
+        assert (root.path, root.kind) == (linked, "git")
         assert project_root(deep) == Root(path=linked, kind="git")
         assert project_root(main) == Root(path=main, kind="git")
 
     @pytest.mark.parametrize("name", ["one", "two"])
-    @pytest.mark.parametrize("below", [".", "src", "src/deep"])
+    @pytest.mark.parametrize("below", [".", "src", "src/deep", "a/b/c/d/e/f/g/h"])
     def test_gives_the_top_level_for_each_folder_of_a_repository(self, tmp_path, name, below):
         repository = make_repository(tmp_path / name)
         folder = make_folder(repository / below)
@@ -92,6 +115,22 @@ class TestInsideGit:
         assert project_root(in_tree) == Root(path=project, kind="tree")
         assert project_root(alone) == Root(path=alone, kind="folder")
 
+    def test_empty_folder_with_the_name_of_the_git_folder_is_no_repository(self, tmp_path):
+        project = make_tree(tmp_path / "project")
+        in_tree = make_folder(project / "package")
+        repository = make_repository(tmp_path / "repository")
+        in_repository = make_folder(repository / "package")
+        for folder in (in_tree, in_repository):
+            make_folder(folder / ".git")
+
+        assert project_root(in_tree) == Root(path=project, kind="tree")
+        assert project_root(in_repository) == Root(path=repository, kind="git")
+
+    def test_git_folder_of_a_repository_is_outside_its_work_tree(self, tmp_path):
+        repository = make_repository(tmp_path / "repository")
+
+        assert project_root(repository / ".git") == Root(path=repository / ".git", kind="folder")
+
 
 class TestEnvironment:
     def test_git_dir_and_git_work_tree_of_another_repository_do_not_change_the_answer(self, tmp_path, monkeypatch):
@@ -128,15 +167,105 @@ class TestEnvironment:
         assert project_root(in_tree) == Root(path=project, kind="tree")
         assert project_root(alone) == Root(path=alone, kind="folder")
 
+    def test_git_without_execute_permission_is_the_case_outside_git(self, tmp_path, monkeypatch):
+        project = make_tree(tmp_path / "project")
+        in_tree = make_repository(project / "repository")
+        alone = make_repository(tmp_path / "alone")
+        commands = make_stand_in(tmp_path / "commands")
+        (commands / "git").chmod(0o644)
+
+        monkeypatch.setenv("PATH", str(commands))
+
+        assert project_root(in_tree) == Root(path=project, kind="tree")
+        assert project_root(alone) == Root(path=alone, kind="folder")
+
+    def test_changes_no_file_and_no_working_folder_and_prints_nothing(self, tmp_path, monkeypatch, capfd):
+        repository = make_repository(tmp_path / "repository")
+        project = make_tree(tmp_path / "project")
+        plain = make_folder(tmp_path / "plain")
+        monkeypatch.chdir(make_folder(tmp_path / "elsewhere"))
+        working_folder = Path.cwd()
+        files = sorted(tmp_path.rglob("*"))
+        capfd.readouterr()
+
+        for folder, kind in ((repository, "git"), (project, "tree"), (plain, "folder")):
+            assert project_root(folder) == Root(path=folder, kind=kind)
+            assert Path.cwd() == working_folder
+            assert sorted(tmp_path.rglob("*")) == files
+            assert capfd.readouterr() == ("", "")
+
+    def test_each_call_sees_the_present_state_of_the_folder(self, tmp_path):
+        folder = make_folder(tmp_path / "project")
+        assert project_root(folder) == Root(path=folder, kind="folder")
+
+        make_tree(folder)
+        assert project_root(folder) == Root(path=folder, kind="tree")
+
+        make_repository(folder)
+        assert project_root(folder) == Root(path=folder, kind="git")
+
+
+class TestGitCall:
+    def test_asks_git_for_the_top_level_in_the_real_folder(self, tmp_path, monkeypatch):
+        folder = make_folder(tmp_path / "folder")
+        answer = make_folder(tmp_path / "answer")
+        link = tmp_path / "link"
+        link.symlink_to(folder)
+        record = tmp_path / "record.txt"
+        commands = make_stand_in(
+            tmp_path / "commands",
+            f"record={shlex.quote(str(record))}",
+            'printf "%s\\n" "$@" "$(pwd -P)" > "$record"',
+            'printf "%s\\n" "${GIT_OPTIONAL_LOCKS-none}" "${GIT_DIR-none}" "${GIT_WORK_TREE-none}" >> "$record"',
+            f'printf "%s\\n" {shlex.quote(str(answer))}',
+        )
+        monkeypatch.setenv("PATH", str(commands))
+        monkeypatch.setenv("GIT_OPTIONAL_LOCKS", "1")
+        monkeypatch.setenv("GIT_DIR", str(tmp_path / "other" / ".git"))
+        monkeypatch.setenv("GIT_WORK_TREE", str(tmp_path / "other"))
+
+        assert project_root(link) == Root(path=answer, kind="git")
+        assert record.read_text().splitlines() == [
+            "rev-parse",
+            "--show-toplevel",
+            str(folder),
+            "0",
+            "none",
+            "none",
+        ]
+
+    def test_empty_answer_of_git_is_the_case_outside_git(self, tmp_path, monkeypatch):
+        project = make_tree(tmp_path / "project")
+        in_tree = make_folder(project / "src")
+        alone = make_folder(tmp_path / "alone")
+        monkeypatch.setenv("PATH", str(make_stand_in(tmp_path / "commands", "exit 0")))
+
+        assert project_root(in_tree) == Root(path=project, kind="tree")
+        assert project_root(alone) == Root(path=alone, kind="folder")
+
+    def test_answer_of_a_git_that_fails_is_the_case_outside_git(self, tmp_path, monkeypatch):
+        project = make_tree(tmp_path / "project")
+        in_tree = make_folder(project / "src")
+        alone = make_folder(tmp_path / "alone")
+        answer = shlex.quote(str(make_folder(tmp_path / "answer")))
+        commands = make_stand_in(tmp_path / "commands", f'printf "%s\\n" {answer}', "exit 1")
+        monkeypatch.setenv("PATH", str(commands))
+
+        assert project_root(in_tree) == Root(path=project, kind="tree")
+        assert project_root(alone) == Root(path=alone, kind="folder")
+
 
 class TestOutsideGit:
     @pytest.mark.parametrize("name", ["one", "two"])
-    @pytest.mark.parametrize("below", [".", "src", "src/deep", "docs/dev/project-management"])
+    @pytest.mark.parametrize("below", [".", "src", "src/deep", "a/b/c/d/e/f/g/h", "docs/dev/project-management"])
     def test_gives_folder_with_project_tree_above_outside_git(self, tmp_path, name, below):
         project = make_tree(tmp_path / name)
         folder = make_folder(project / below)
 
-        assert project_root(folder) == Root(path=project, kind="tree")
+        root = project_root(folder)
+
+        assert isinstance(root.path, Path)
+        assert (root.path, root.kind) == (project, "tree")
 
     def test_two_folders_below_one_tree_give_one_root(self, tmp_path):
         project = make_tree(tmp_path / "project")
@@ -189,7 +318,33 @@ class TestOutsideGit:
     def test_gives_folder_itself_without_git_and_tree(self, tmp_path, below):
         folder = make_folder(tmp_path / "plain" / below)
 
-        assert project_root(folder) == Root(path=folder, kind="folder")
+        root = project_root(folder)
+
+        assert isinstance(root.path, Path)
+        assert (root.path, root.kind) == (folder, "folder")
+
+    def test_closed_folder_gives_the_tree_above_or_itself(self, tmp_path):
+        project = make_tree(tmp_path / "project")
+        in_tree = make_folder(project / "closed")
+        alone = make_folder(tmp_path / "closed")
+        in_tree.chmod(0o000)
+        alone.chmod(0o000)
+        try:
+            roots = [project_root(in_tree), project_root(alone)]
+        finally:
+            in_tree.chmod(0o700)
+            alone.chmod(0o700)
+
+        assert roots == [Root(path=project, kind="tree"), Root(path=alone, kind="folder")]
+
+    def test_missing_folder_gives_the_tree_above_or_its_own_real_path(self, tmp_path):
+        project = make_tree(tmp_path / "project")
+        plain = make_folder(tmp_path / "plain")
+        link = tmp_path / "link"
+        link.symlink_to(plain)
+
+        assert project_root(project / "missing" / "deep") == Root(path=project, kind="tree")
+        assert project_root(link / "missing") == Root(path=plain / "missing", kind="folder")
 
 
 class TestRealPath:
@@ -220,3 +375,15 @@ class TestRealPath:
         monkeypatch.chdir(folder.parent)
 
         assert project_root(Path("deep")) == Root(path=folder, kind="folder")
+
+    def test_relative_folder_in_a_repository_gives_the_top_level(self, tmp_path, monkeypatch):
+        repository = make_repository(tmp_path / "repository")
+        monkeypatch.chdir(make_folder(repository / "src"))
+
+        assert project_root(Path(".")) == Root(path=repository, kind="git")
+
+    def test_relative_folder_below_a_tree_gives_the_tree(self, tmp_path, monkeypatch):
+        project = make_tree(tmp_path / "project")
+        monkeypatch.chdir(make_folder(project / "src"))
+
+        assert project_root(Path(".")) == Root(path=project, kind="tree")
