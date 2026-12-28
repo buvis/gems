@@ -110,5 +110,37 @@
     "issue": "The poll reports a failed read with `logging.getLogger(__name__).exception`, but AGENTS.md says no user-facing output through the Python logging module and no stack traces to the user; the design chose this logger, so either record that exception to the rule or report one sentence through the console adapter",
     "file": "src/tools/waypoint/adapters/web/_sse.py:89",
     "reason": "single-voice; settled in the design: this is the log of the server, beside the one of uvicorn, and no answer to a user"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Git gets the environment without GIT_DIR and GIT_WORK_TREE but keeps GIT_COMMON_DIR, so a process started with it names another repository (reproduced: a request from folder `odd` was listed under `other (trunk)`)",
+    "file": "src/tools/waypoint/adapters/gitrepo.py:82",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "PRD gap: the read output already has a `project` key (folder path), so the \"one more key\" replaces it with the object; action envelopes still carry `project` as a path string, so one key has two types in the contract that later PRDs consume",
+    "file": "src/tools/waypoint/commands/inbox/inbox.py:74",
+    "reason": "single-voice; settled in the design: the object takes the place of the path"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The PRD lists `notify(topics)` as an export of `_sse.py`, but it is the method `ChangeEvents.notify`, reached only through `app.state.changes`; PRDs 00294 and 00295 must use that form",
+    "file": "src/tools/waypoint/adapters/web/_sse.py:51",
+    "reason": "single-voice; settled in the design: notify is a method of ChangeEvents"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "6 touched test(s) pass against the pre-change code: test_first_answer_without_a_work_tree_ends_the_questions, test_git_that_is_too_slow_is_the_case_outside_git, test_git_that_is_too_slow_for_the_branch_keeps_the_repository",
+    "file": "tests/tools/waypoint/adapters/test_gitrepo.py",
+    "reason": "single-voice; not a defect: the rework changed only the answer of the stand-in Git in these tests, and the rules that they pin did not change"
   }
 ]
