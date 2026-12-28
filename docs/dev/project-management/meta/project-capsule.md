@@ -28,9 +28,9 @@ Generated: 2026-12-27 (catchup: feature/waypoint, autopilot batch 202612271713, 
 ## Active Work
 
 ### feature/waypoint (worktree `~/git/src/worktrees/gems/feature-waypoint`), batch 202612271713
-- [ ] 00286-waypoint-decisions-v1.md (in `wip/`, lane full, design run, default_model opus): first of eleven waypoint PRDs (00286 to 00296, one chain, in number order). New gems tool `waypoint`, CLI only: the decision store of the Herdr script `~/.config/herdr-app/bin/decision-inbox.mjs` ported to Python on the same SQLite file. The reference script keeps working on that store, so columns are only added (`project`, `answered`) and each sentence, limit and state must match it.
+- [x] 00286-waypoint-decisions-v1.md (done 2026-12-28, 2 cycles, lane full, design run, default_model opus): first of eleven waypoint PRDs (00286 to 00296, one chain, in number order). New gems tool `waypoint`, CLI only: the decision store of the Herdr script `~/.config/herdr-app/bin/decision-inbox.mjs` ported to Python on the same SQLite file. The reference script keeps working on that store, so columns are only added (`project`, `answered`) and each sentence, limit and state must match it.
 - Source of the chain: `intake/processed/00286-waypoint-plans-and-decisions/discovery.md` (D1 to D5 are this PRD). gems is public: no text of the person's plans, decisions or repository names in a fixture, test or document.
-- The branch starts at origin/master 0a856227 with no commits of its own.
+- The branch starts at origin/master 0a856227. Review converged, no deferred items, no follow-up PRDs. 00287 to 00296 are not part of this batch.
 
 ### bugfix/dot-root-shell-quoting, batch 202612201530
 - [x] 00275-dot-run-root-unquoted-v1.md (done 2026-12-22, 1 cycle, fast-track lane): quotes the dotfiles root in the `dot run` alias so a path with spaces or shell metacharacters passes through unexpanded; follow-up 00276 covers the shell adapter's `CommandRun` path (now in backlog, see 00276).
