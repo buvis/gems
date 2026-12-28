@@ -51,11 +51,9 @@ class TokenFile:
         return self._token
 
     def ensure(self) -> str:
-        """Give the token of the file, or make a new one when it holds none."""
         return self.read() or self.rotate()
 
     def rotate(self) -> str:
-        """Write a new token and give it."""
         # Path.mkdir(parents=True) would give the mode to the last folder only.
         for folder in reversed(self._path.parents):
             if not folder.exists():
