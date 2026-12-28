@@ -43,13 +43,15 @@ def describe(root: Path) -> ProjectRef:
         root: The real path that ``project_root`` gave; it is not resolved again.
 
     Returns:
-        The project. Outside a work tree the repository is the name of the folder, and the branch is None.
+        The project. When the root is not the top level of a checkout, the repository is the name of the folder,
+        and the branch is None.
     """
     name = root.name or str(root)
-    answer = _git(root, "rev-parse", "--is-inside-work-tree", "--git-common-dir")
-    if answer is None or not answer.startswith(b"true\n"):
+    answer = _git(root, "rev-parse", "--is-inside-work-tree", "--show-cdup", "--git-common-dir")
+    # The second line, the way up to the top level, is empty only at the top level itself.
+    if answer is None or not answer.startswith(b"true\n\n"):
         return ProjectRef(id=project_id(root), repository=name, branch=None, name=name)
-    common = Path(os.path.realpath(root / os.fsdecode(answer.removeprefix(b"true\n"))))
+    common = Path(os.path.realpath(root / os.fsdecode(answer.removeprefix(b"true\n\n"))))
     head = _git(root, "symbolic-ref", "--quiet", "HEAD")
     return ProjectRef(
         id=project_id(root),

@@ -441,7 +441,7 @@ class TestDescribeRepository:
 
         # The file system can store another Unicode form of the name.
         assert facts(describe(repository)) == (repository.name, repository.name, branch)
-        assert facts(describe(below)) == ("deep", repository.name, branch)
+        assert facts(describe(below)) == ("deep", "deep", None)
 
     @pytest.mark.parametrize(
         "name",
@@ -555,6 +555,16 @@ class TestDescribeOutsideGit:
         assert facts(describe(bare)) == ("bare.git", "bare.git", None)
         assert facts(describe(repository / ".git")) == (".git", ".git", None)
 
+    @pytest.mark.parametrize("name", ["left", "\nleft"])
+    def test_folder_left_from_a_worktree_does_not_get_the_repository_around_it(self, tmp_path, name):
+        main = make_checkout(tmp_path / "main", "trunk")
+        nested = add_worktree(main, main / name, "other")
+        assert facts(describe(nested)) == (name, "main", "other")
+
+        (nested / ".git").unlink()
+
+        assert facts(describe(nested)) == (name, name, None)
+
     def test_gone_folder_keeps_its_group(self, tmp_path):
         main = make_checkout(tmp_path / "main", "trunk")
         linked = add_worktree(main, tmp_path / "linked", "other")
@@ -634,7 +644,7 @@ class TestDescribeGitCall:
         record = self.make_recorder(
             tmp_path,
             monkeypatch,
-            f'if [ "$1" = rev-parse ]; then printf "true\\n%s\\n" {answer}; exit 0; fi',
+            f'if [ "$1" = rev-parse ]; then printf "true\\n\\n%s\\n" {answer}; exit 0; fi',
             f'printf "refs/heads/trunk\\n"; exit {status}',
         )
         monkeypatch.setenv("GIT_OPTIONAL_LOCKS", "1")
@@ -643,18 +653,19 @@ class TestDescribeGitCall:
 
         assert facts(describe(folder)) == ("linked", "main", branch)
         assert record.read_text().splitlines() == [
-            f"rev-parse --is-inside-work-tree --git-common-dir|{folder}|0|none|none",
+            f"rev-parse --is-inside-work-tree --show-cdup --git-common-dir|{folder}|0|none|none",
             f"symbolic-ref --quiet HEAD|{folder}|0|none|none",
         ]
 
     @pytest.mark.parametrize(
         "line",
         [
-            pytest.param('printf "true\\n/other/.git\\n"; exit 1', id="fails"),
+            pytest.param('printf "true\\n\\n/other/.git\\n"; exit 1', id="fails"),
             pytest.param("exit 0", id="empty"),
-            pytest.param('printf "true\\n"', id="no common folder"),
-            pytest.param('printf "false\\n/other/.git\\n"', id="outside the work tree"),
-            pytest.param('printf "truer\\n/other/.git\\n"', id="starts like true"),
+            pytest.param('printf "true\\n\\n"', id="no common folder"),
+            pytest.param('printf "true\\n../\\n/other/.git\\n"', id="below the top level"),
+            pytest.param('printf "false\\n\\n/other/.git\\n"', id="outside the work tree"),
+            pytest.param('printf "truer\\n\\n/other/.git\\n"', id="starts like true"),
         ],
     )
     def test_first_answer_without_a_work_tree_ends_the_questions(self, tmp_path, monkeypatch, line):
@@ -693,7 +704,7 @@ class TestDescribeGitCall:
 
     def test_git_that_is_too_slow_is_the_case_outside_git(self, tmp_path, monkeypatch):
         folder = make_folder(tmp_path / "folder")
-        record = self.make_recorder(tmp_path, monkeypatch, 'printf "true\\n/other/.git\\n"', "exec /bin/sleep 30")
+        record = self.make_recorder(tmp_path, monkeypatch, 'printf "true\\n\\n/other/.git\\n"', "exec /bin/sleep 30")
         start = time.monotonic()
 
         project = describe(folder)
@@ -707,7 +718,7 @@ class TestDescribeGitCall:
         self.make_recorder(
             tmp_path,
             monkeypatch,
-            'if [ "$1" = rev-parse ]; then printf "true\\n../main/.git\\n"; exit 0; fi',
+            'if [ "$1" = rev-parse ]; then printf "true\\n\\n../main/.git\\n"; exit 0; fi',
             'printf "refs/heads/trunk\\n"',
             "exec /bin/sleep 30",
         )
