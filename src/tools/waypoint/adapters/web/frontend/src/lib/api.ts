@@ -3,6 +3,42 @@ import { goto } from '$app/navigation';
 
 export const LOGIN_PATH = '/login';
 
+const LIMIT = 15_000; // milliseconds for a request and the read of its body
+// The constant CHANGED in domain/decisions.py.
+const CHANGED = 'The request changed. Review the latest version before trying again.';
+
+export interface Project {
+	id: string; // "none" for items without a project
+	repository: string | null;
+	branch: string | null;
+	name: string | null;
+}
+
+export interface Item {
+	id: string; // "decision:<id of the decision>"
+	kind: 'decision';
+	title: string;
+	created: number; // milliseconds since 1970
+	project: string;
+	decision: { id: string; revision: number };
+}
+
+export interface Inbox {
+	count: number;
+	groups: { project: Project; items: Item[] }[];
+}
+
+export interface Decision {
+	id: string;
+	title: string;
+	messages: string[]; // the question, then each follow-up
+	created: number;
+	revision: number;
+	state: 'pending' | 'answered' | 'dismissed';
+	reply: string | null;
+	project: Project;
+}
+
 export class ApiError extends Error {
 	readonly status: number | null; // null: no answer from the server
 
@@ -12,6 +48,9 @@ export class ApiError extends Error {
 		this.status = status;
 	}
 }
+
+/** The request got a follow-up, or it was closed, after the person read it. */
+export class ChangedError extends ApiError {}
 
 interface Answer {
 	status: number;
@@ -35,7 +74,11 @@ function unreadable(status: number): ApiError {
 }
 
 async function send(method: string, path: string, body?: unknown): Promise<Answer> {
-	const init: RequestInit = { method, credentials: 'same-origin' };
+	const init: RequestInit = {
+		method,
+		credentials: 'same-origin',
+		signal: AbortSignal.timeout(LIMIT)
+	};
 	if (body !== undefined) {
 		init.headers = { 'Content-Type': 'application/json' };
 		init.body = JSON.stringify(body);
@@ -86,6 +129,33 @@ export const api = {
 		return envelope.metadata as T;
 	}
 };
+
+export function readInbox(): Promise<Inbox> {
+	return api.get('/api/inbox');
+}
+
+export function readDecision(id: string): Promise<Decision> {
+	return api.get(`/api/decisions/${encodeURIComponent(id)}`);
+}
+
+async function closeDecision(name: string, args: Record<string, unknown>): Promise<void> {
+	try {
+		await api.action(name, args);
+	} catch (error) {
+		if (error instanceof ApiError && error.status === 422 && error.message === CHANGED) {
+			throw new ChangedError(error.message, error.status);
+		}
+		throw error;
+	}
+}
+
+export function replyToDecision(id: string, revision: number, text: string): Promise<void> {
+	return closeDecision('decision_reply', { id, revision, text });
+}
+
+export function dismissDecision(id: string, revision: number): Promise<void> {
+	return closeDecision('decision_dismiss', { id, revision });
+}
 
 /** The page to open after the login: the "next" of the login page's address, or "/". */
 export function wantedPage(url: URL): string {
