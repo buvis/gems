@@ -1,0 +1,266 @@
+// Session check tests: when the layout asks the server, and what it shows until
+// the answer, after it, and without it.
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { createRawSnippet } from 'svelte';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import Layout from './+layout.svelte';
+
+const { goto } = vi.hoisted(() => ({
+	goto: vi.fn<(address: string, options?: object) => Promise<void>>()
+}));
+vi.mock('$app/navigation', () => ({ goto }));
+
+const page = $state({ url: new URL(location.href) });
+vi.mock('$app/state', () => ({
+	get page() {
+		return page;
+	}
+}));
+
+type Answer = () => Response | Promise<Response>;
+
+const loggedIn: Answer = () => new Response('{"ok":true}', { status: 200 });
+const noLogin: Answer = () => new Response('{"error":"login"}', { status: 401 });
+const noConnection: Answer = () => Promise.reject(new TypeError('Failed to fetch'));
+const locked: Answer = () => new Response('{"error":"The store is locked."}', { status: 503 });
+
+/** Gives the answers in their order. The last one repeats. */
+function serve(...answers: Answer[]) {
+	let next = 0;
+	const fetchMock = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>(async () =>
+		answers[Math.min(next++, answers.length - 1)]()
+	);
+	vi.stubGlobal('fetch', fetchMock);
+	return fetchMock;
+}
+
+function openPage(address: string) {
+	history.replaceState(null, '', address);
+	page.url = new URL(location.href);
+}
+
+function renderLayout() {
+	const children = createRawSnippet(() => ({ render: () => '<p>Text of the page</p>' }));
+	render(Layout, { props: { children } });
+}
+
+function wait(milliseconds = 30) {
+	return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+function shown() {
+	return {
+		page: screen.queryByText('Text of the page') !== null,
+		loading: screen.queryByRole('status')?.textContent?.trim() === 'Loading...',
+		error: screen.queryByRole('alert')?.textContent?.trim() ?? null
+	};
+}
+
+const PAGE = { page: true, loading: false, error: null };
+const LOADING = { page: false, loading: true, error: null };
+
+beforeEach(() => {
+	goto.mockReset();
+	goto.mockImplementation(async (address) => openPage(address));
+	openPage('/');
+});
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
+
+it('page_is_hidden_until_the_check_succeeds', async () => {
+	const answer = Promise.withResolvers<Response>();
+	const fetchMock = serve(() => answer.promise);
+	renderLayout();
+	expect(shown()).toEqual(LOADING);
+	await wait();
+	expect(shown()).toEqual(LOADING);
+
+	answer.resolve(new Response('{"ok":true}', { status: 200 }));
+
+	await waitFor(() => expect(shown()).toEqual(PAGE));
+	within(screen.getByRole('main')).getByText('Text of the page');
+	expect(fetchMock).toHaveBeenCalledTimes(1);
+	const [path, init] = fetchMock.mock.calls[0];
+	expect(path).toBe('/api/session');
+	expect(init?.method ?? 'GET').toBe('GET');
+});
+
+it('login_page_is_shown_without_a_check', async () => {
+	const fetchMock = serve(loggedIn);
+	openPage('/login?next=%2Fdecisions');
+	renderLayout();
+
+	expect(shown()).toEqual(PAGE);
+	within(screen.getByRole('main')).getByText('Text of the page');
+	await wait();
+	expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it.each(['/login-help', '/decisions/login'])(
+	'page_with_an_address_like_the_login_page_is_checked: %s',
+	async (address) => {
+		const fetchMock = serve(loggedIn);
+		openPage(address);
+		renderLayout();
+
+		expect(shown()).toEqual(LOADING);
+		await waitFor(() => expect(shown()).toEqual(PAGE));
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	}
+);
+
+it('page_is_checked_after_the_login', async () => {
+	const answer = Promise.withResolvers<Response>();
+	const fetchMock = serve(() => answer.promise);
+	openPage('/login');
+	renderLayout();
+	await wait();
+
+	openPage('/');
+
+	await waitFor(() => expect(shown()).toEqual(LOADING));
+	answer.resolve(new Response('{"ok":true}', { status: 200 }));
+	await waitFor(() => expect(shown()).toEqual(PAGE));
+	expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it('missing_login_opens_the_login_page_and_the_next_page_is_checked', async () => {
+	const fetchMock = serve(noLogin, loggedIn);
+	openPage('/decisions?state=open');
+	renderLayout();
+
+	await waitFor(() => expect(shown()).toEqual(PAGE));
+	expect(location.pathname).toBe('/login');
+	expect(new URL(location.href).searchParams.get('next')).toBe('/decisions?state=open');
+	await wait();
+	expect(shown()).toEqual(PAGE);
+	expect(fetchMock).toHaveBeenCalledTimes(1);
+
+	openPage('/decisions?state=open');
+	await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+	await waitFor(() => expect(shown()).toEqual(PAGE));
+});
+
+it('missing_login_shows_no_page_and_no_error', async () => {
+	const fetchMock = serve(noLogin);
+	goto.mockImplementation(async () => {});
+	renderLayout();
+
+	await waitFor(() => expect(goto).toHaveBeenCalled());
+	await wait();
+	expect(shown()).toEqual(LOADING);
+	expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+	['no_connection', noConnection, 'No connection.'],
+	['a_server_error', locked, 'The store is locked.']
+])('%s_shows_its_text_and_try_again_opens_the_page', async (_case, answer, error) => {
+	const fetchMock = serve(answer, loggedIn);
+	renderLayout();
+	await waitFor(() => expect(shown()).toEqual({ page: false, loading: false, error }));
+	expect(goto).not.toHaveBeenCalled();
+
+	await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+	await waitFor(() => expect(shown()).toEqual(PAGE));
+	expect(screen.queryByRole('button')).toBeNull();
+	expect(fetchMock.mock.calls.map(([path]) => path)).toEqual(['/api/session', '/api/session']);
+});
+
+it('failed_check_sends_no_second_request_by_itself', async () => {
+	const fetchMock = serve(noConnection);
+	renderLayout();
+	await waitFor(() => expect(shown().error).toBe('No connection.'));
+
+	await wait(100);
+
+	expect(fetchMock).toHaveBeenCalledTimes(1);
+	expect(shown().error).toBe('No connection.');
+});
+
+it('try_again_stays_and_is_busy_until_the_answer', async () => {
+	const retry = Promise.withResolvers<Response>();
+	const fetchMock = serve(noConnection, () => retry.promise, loggedIn);
+	renderLayout();
+	const button = await screen.findByRole<HTMLButtonElement>('button', { name: 'Try again' });
+
+	button.click();
+	button.click();
+	await waitFor(() => expect(button.textContent?.trim()).toBe('Working...'));
+	await wait();
+
+	expect(button.isConnected).toBe(true);
+	expect(button.disabled).toBe(true);
+	expect(button.getAttribute('aria-busy')).toBe('true');
+	expect(shown()).toEqual({ page: false, loading: false, error: 'No connection.' });
+	expect(fetchMock).toHaveBeenCalledTimes(2);
+
+	retry.resolve(new Response('{"error":"The store is locked."}', { status: 503 }));
+	await waitFor(() => expect(shown().error).toBe('The store is locked.'));
+	const again = await screen.findByRole('button', { name: 'Try again' });
+	await wait();
+	expect(fetchMock).toHaveBeenCalledTimes(2);
+	await fireEvent.click(again);
+	await waitFor(() => expect(shown()).toEqual(PAGE));
+});
+
+it('another_page_is_checked_after_a_failed_check', async () => {
+	const fetchMock = serve(noConnection, loggedIn);
+	renderLayout();
+	await waitFor(() => expect(shown().error).toBe('No connection.'));
+
+	openPage('/decisions');
+
+	await waitFor(() => expect(shown()).toEqual(PAGE));
+	expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+it('move_between_pages_makes_no_new_check', async () => {
+	const fetchMock = serve(loggedIn);
+	renderLayout();
+	await waitFor(() => expect(shown()).toEqual(PAGE));
+
+	for (const address of ['/decisions', '/decisions/2', '/']) {
+		openPage(address);
+		await wait();
+		expect(shown()).toEqual(PAGE);
+	}
+	expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it('move_during_a_check_starts_no_second_check', async () => {
+	const answer = Promise.withResolvers<Response>();
+	const fetchMock = serve(() => answer.promise);
+	renderLayout();
+	await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+	openPage('/decisions');
+	await wait();
+	expect(shown()).toEqual(LOADING);
+	answer.resolve(new Response('{"ok":true}', { status: 200 }));
+
+	await waitFor(() => expect(shown()).toEqual(PAGE));
+	await wait();
+	expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it('login_that_ends_in_the_open_app_is_checked_again_after_the_next_login', async () => {
+	const second = Promise.withResolvers<Response>();
+	const fetchMock = serve(loggedIn, () => second.promise);
+	renderLayout();
+	await waitFor(() => expect(shown()).toEqual(PAGE));
+
+	openPage('/login?next=%2F');
+	await wait();
+	expect(shown()).toEqual(PAGE);
+	expect(fetchMock).toHaveBeenCalledTimes(1);
+
+	openPage('/');
+	await waitFor(() => expect(shown()).toEqual(LOADING));
+	expect(fetchMock).toHaveBeenCalledTimes(2);
+	second.resolve(new Response('{"ok":true}', { status: 200 }));
+	await waitFor(() => expect(shown()).toEqual(PAGE));
+});
