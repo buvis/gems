@@ -56,8 +56,8 @@
     create-prd refuses to save while autopilot/state.json is present. Close or archive the batch first (the user approved this once, 2026-12-20). Then run /create-prd on the draft.
     The done step of 00154 mints triage stubs in prds/hold for the HIGH rows. Quote their ledger keys in the first 20 lines of the PRD, so that it owns them, and remove the stubs.
     2026-12-25: 00154 is in prds/done. The stubs are prds/hold/00266 to 00276. The ledger is autopilot/deferred/202612202042-deferred.json (45 rows). state.json is still present (batch 202612202042, no loop).
-    2026-12-25: batch 202612202042 is closed (autopilot/reports/202612202042-state-final.json). Filed PRD 00281 (prds/backlog) on this branch only: not on master, not pushed. It owns the 11 rows; stubs 00266 to 00276 are removed. It also covers the cycle-1 row on outside file names in the maintain journal.
-- [ ] /autopilot:run-autopilot 00281-bim-tx-safety-followup-v1.md
+    2026-12-25: batch 202612202042 is closed (autopilot/reports/202612202042-state-final.json). Filed PRD 00281 (prds/backlog; renumbered to 00307 on 2026-12-28, because bugfix/backlog-small-fixes finished 00281-doc-rules-test-match-output-markup) on this branch only: not on master, not pushed. It owns the 11 rows; stubs 00266 to 00276 are removed. It also covers the cycle-1 row on outside file names in the maintain journal.
+- [ ] /autopilot:run-autopilot 00307-bim-tx-safety-followup-v1.md
     The follow-up of 00154. The branch opens no pull request until this PRD is in prds/done.
 - [ ] Before the pull request: clean docs/dev/tmp and the merged fast-track branch (waiting for 00255, 00154 and 00155 in prds/done)
     Wait check: ls docs/dev/project-management/prds/done/00255-* docs/dev/project-management/prds/done/00154-* docs/dev/project-management/prds/done/00155-*
