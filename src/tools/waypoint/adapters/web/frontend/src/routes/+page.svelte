@@ -1,12 +1,10 @@
 <script lang="ts">
-	import '../app.css';
+	import PageHeader from '#lib/components/PageHeader.svelte';
 </script>
 
 <svelte:head>
 	<title>Inbox - Waypoint</title>
 </svelte:head>
 
-<main>
-	<h1>Inbox</h1>
-	<p>Nothing needs you.</p>
-</main>
+<PageHeader title="Inbox" />
+<p>Nothing needs you.</p>
