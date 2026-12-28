@@ -81,6 +81,9 @@ class CommandSlug:
             slugged = slugify(subject) if subject else "unnamed"
             return f"{date_prefix}{slugged}.eml"
 
+        except PermissionError:
+            # The right name is in the mail, so a name from the old file name would be wrong.
+            raise
         except (OSError, ValueError, UnicodeDecodeError, email.errors.MessageError):
             # Fallback to regular slugify
             return self._slugify_name_plain(path)

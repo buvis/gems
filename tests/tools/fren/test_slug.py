@@ -218,6 +218,21 @@ class TestSlugEmlEdgeCases:
 
 
 class TestSlugErrors:
+    def test_an_unreadable_mail_is_a_warning_and_keeps_its_name(self, tmp_path: Path) -> None:
+        mail = tmp_path / "Mail 1.eml"
+        mail.write_text("Subject: Project Update\n\nbody\n", encoding="utf-8")
+        good = tmp_path / "Hello World.txt"
+        good.write_text("x")
+        denied = PermissionError(13, "Permission denied", str(mail))
+
+        with patch("fren.commands.slug.slug.open", side_effect=denied, create=True):
+            result = CommandSlug(paths=(str(mail), str(good))).execute()
+
+        assert result.success
+        assert result.output == "Renamed 1 file(s)"
+        assert result.warnings == [f"Failed to rename Mail 1.eml: [Errno 13] Permission denied: '{mail}'"]
+        assert mail.exists()
+
     def test_nonexistent_path(self, tmp_path: Path) -> None:
         existing = tmp_path / "ok.txt"
         existing.write_text("x")
