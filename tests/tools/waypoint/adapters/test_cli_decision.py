@@ -10,17 +10,21 @@ from pathlib import Path
 import click
 import pytest
 import waypoint
+import waypoint.commands.decision.decision as decision_module
 from buvis.pybase.manifest import ToolManifest
 from click.testing import CliRunner
 from waypoint.adapters.cli import cli
-from waypoint.adapters.gitrepo import project_root
+from waypoint.adapters.gitrepo import PROJECT_TREE, project_root
+from waypoint.adapters.store import DecisionStore
 from waypoint.domain.decisions import (
     CHANGED,
     NOT_FOUND,
     NOT_PENDING,
     TEXT_LIMIT,
+    TITLE_LIMIT,
     DecisionError,
     Request,
+    require_revision,
     require_text,
     require_title,
     require_wait_seconds,
@@ -70,10 +74,34 @@ def ask(runner, *args) -> dict:
     return added[0]
 
 
+def run_and_read(runner, command, request_id, *rest) -> dict:
+    # append, reply, dismiss and wait print the record that read prints directly after.
+    printed = run(runner, command, request_id, *rest)
+    assert compact_line(printed) == compact_line(run(runner, "read", request_id))
+    return printed
+
+
 def rule_sentence(rule, *args) -> str:
     with pytest.raises(DecisionError) as caught:
         rule(*args)
     return f"{caught.value}\n"
+
+
+class StandInTime:
+    # A clock that only a sleep moves, by the next of the given steps. One sleep too many is an error.
+    def __init__(self, *steps, during_sleep=lambda: None):
+        self.now = 1000.0
+        self.sleeps = 0
+        self._steps = steps
+        self._during_sleep = during_sleep
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, _seconds) -> None:
+        self.now += self._steps[self.sleeps]
+        self.sleeps += 1
+        self._during_sleep()
 
 
 class TestCliScaffold:
@@ -177,9 +205,9 @@ class TestDecisionOutput:
         second = runner.invoke(cli, ["decision", "ask", "Gate", "Open or shut?"])
         second_id = next(request["id"] for request in run(runner, "pending") if request["title"] == "Gate")
 
-        assert first_id in first.stdout
-        assert second_id in second.stdout
-        assert first_id not in second.stdout
+        assert first_id != second_id
+        assert first.stdout_bytes == compact_line({"id": first_id, "state": "pending"})
+        assert second.stdout_bytes == compact_line({"id": second_id, "state": "pending"})
 
     def test_output_is_utf8_when_the_terminal_has_another_encoding(self):
         runner = CliRunner(charset="latin-1")
@@ -240,6 +268,38 @@ class TestDecisionFailure:
             assert fail(runner, *args) == rule_sentence(require_text, blank, label, TEXT_LIMIT)
         assert run(runner, "pending") == [asked]
 
+    def test_text_over_its_limit_is_refused_and_not_cut(self, runner):
+        asked = ask(runner, "Door", "Red or blue?")
+        title, text = "x" * (TITLE_LIMIT + 1), "x" * (TEXT_LIMIT + 1)
+
+        assert fail(runner, "ask", title, "Why?") == rule_sentence(require_title, title)
+        for label, args in {
+            "Question": ["ask", "Gate", text],
+            "Follow-up": ["append", asked["id"], text],
+            "Reply": ["reply", asked["id"], "1", text],
+        }.items():
+            assert fail(runner, *args) == rule_sentence(require_text, text, label, TEXT_LIMIT)
+        assert run(runner, "pending") == [asked]
+
+    @pytest.mark.parametrize("first", [["reply", "Blue"], ["dismiss"]])
+    @pytest.mark.parametrize("second", [["reply", "Red"], ["dismiss"]])
+    def test_closed_request_takes_no_second_answer(self, runner, first, second):
+        asked = ask(runner, "Door", "Red or blue?")
+        run(runner, first[0], asked["id"], "1", *first[1:])
+        closed = run(runner, "read", asked["id"])
+
+        assert fail(runner, second[0], asked["id"], str(closed["revision"]), *second[1:]) == f"{CHANGED}\n"
+        assert run(runner, "read", asked["id"]) == closed
+
+    @pytest.mark.parametrize(("command", "rest"), [("reply", ["Blue"]), ("dismiss", [])])
+    def test_revision_that_the_request_never_had_is_rejected(self, runner, command, rest):
+        asked = ask(runner, "Door", "Red or blue?")
+
+        assert fail(runner, command, asked["id"], "99", *rest) == f"{CHANGED}\n"
+        for revision in ("abc", "-3"):
+            assert fail(runner, command, asked["id"], revision, *rest) == rule_sentence(require_revision, revision)
+        assert run(runner, "pending") == [asked]
+
 
 class TestDecisionLife:
     def test_question_is_followed_up_and_answered(self, runner):
@@ -247,13 +307,12 @@ class TestDecisionLife:
         gate = ask(runner, "Gate", "Open or shut?")
         assert (door["title"], door["messages"]) == ("Door", ["Red or blue?"])
         assert (gate["title"], gate["messages"]) == ("Gate", ["Open or shut?"])
+        assert run(runner, "pending") == [door, gate]
 
-        run(runner, "append", door["id"], "Or green?")
         followed_up = {**door, "messages": ["Red or blue?", "Or green?"], "revision": 2}
-        assert run(runner, "read", door["id"]) == followed_up
+        assert run_and_read(runner, "append", door["id"], "Or green?") == followed_up
 
-        run(runner, "reply", door["id"], "2", "Green")
-        answered = run(runner, "read", door["id"])
+        answered = run_and_read(runner, "reply", door["id"], "2", "Green")
         assert answered["answered"] >= door["created"]
         assert answered == {**followed_up, "state": "answered", "reply": "Green", "answered": answered["answered"]}
         assert run(runner, "pending") == [gate]
@@ -262,29 +321,59 @@ class TestDecisionLife:
         door = ask(runner, "Door", "Red or blue?")
         gate = ask(runner, "Gate", "Open or shut?")
 
-        run(runner, "dismiss", gate["id"], "1")
+        dismissed = run_and_read(runner, "dismiss", gate["id"], "1")
 
-        dismissed = run(runner, "read", gate["id"])
         assert dismissed["answered"] >= gate["created"]
         assert dismissed == {**gate, "state": "dismissed", "answered": dismissed["answered"]}
         assert run(runner, "pending") == [door]
 
+    def test_long_texts_are_stored_in_full(self, runner):
+        title = ("colour-" * TITLE_LIMIT)[:TITLE_LIMIT]
+        question = ("red-or-blue-" * TEXT_LIMIT)[:TEXT_LIMIT]
+        follow_up, reply = f"Follow-up: {LONG_TEXT}", f"Reply: {LONG_TEXT}"
+
+        asked = ask(runner, title, question)
+        run(runner, "append", asked["id"], follow_up)
+        run(runner, "reply", asked["id"], "2", reply)
+
+        stored = run(runner, "read", asked["id"])
+        assert stored["title"] == title
+        assert stored["messages"] == [question, follow_up]
+        assert stored["reply"] == reply
+
 
 class TestDecisionWait:
     @pytest.mark.parametrize("seconds", [[], ["1"], ["120"]])
-    def test_wait_prints_the_reply_of_the_answered_request(self, runner, seconds):
+    def test_wait_prints_the_record_of_the_answered_request(self, runner, seconds):
         door = ask(runner, "Door", "Red or blue?")
         gate = ask(runner, "Gate", "Open or shut?")
         run(runner, "reply", door["id"], "1", "Crimson")
         run(runner, "reply", gate["id"], "1", "Ajar")
 
-        door_line = json.dumps(run(runner, "wait", door["id"], *seconds))
-        gate_line = json.dumps(run(runner, "wait", gate["id"], *seconds))
+        door_record = run_and_read(runner, "wait", door["id"], *seconds)
+        gate_record = run_and_read(runner, "wait", gate["id"], *seconds)
 
-        assert "Crimson" in door_line
-        assert "Ajar" not in door_line
-        assert "Ajar" in gate_line
-        assert "Crimson" not in gate_line
+        assert (door_record["id"], door_record["reply"]) == (door["id"], "Crimson")
+        assert (gate_record["id"], gate_record["reply"]) == (gate["id"], "Ajar")
+
+    @pytest.mark.parametrize(("seconds", "limit"), [([], 30), (["1"], 1), (["120"], 120)])
+    def test_wait_without_an_answer_ends_after_its_seconds(self, runner, monkeypatch, seconds, limit):
+        asked = ask(runner, "Door", "Red or blue?")
+        clock = StandInTime(limit - 0.25, 0.5)
+        monkeypatch.setattr(decision_module, "time", clock)
+
+        assert run_and_read(runner, "wait", asked["id"], *seconds) == asked
+        assert clock.sleeps == 2
+
+    def test_wait_ends_when_the_answer_arrives(self, runner, monkeypatch):
+        asked = ask(runner, "Door", "Red or blue?")
+        clock = StandInTime(0.5, during_sleep=lambda: run(runner, "reply", asked["id"], "1", "Blue"))
+        monkeypatch.setattr(decision_module, "time", clock)
+
+        record = run_and_read(runner, "wait", asked["id"])
+
+        assert record == {**asked, "state": "answered", "reply": "Blue", "answered": record["answered"]}
+        assert clock.sleeps == 1
 
     @pytest.mark.parametrize("seconds", ["0", "121", "-5", "1.5", "soon", ""])
     def test_wait_rejects_bad_seconds(self, runner, seconds):
@@ -297,15 +386,22 @@ class TestDecisionWait:
 class TestDecisionTextWithDash:
     @pytest.mark.parametrize("text", ["- item", "-x", "--flag text", "--helpful hint", "- one\n- two"])
     def test_text_that_starts_with_a_dash_is_kept(self, runner, text):
-        asked = ask(runner, text, text)
+        title = text.splitlines()[0]
+        asked = ask(runner, title, text)
         run(runner, "append", asked["id"], text)
         run(runner, "reply", asked["id"], "2", text)
 
         stored = run(runner, "read", asked["id"])
 
-        assert asked["title"] == text
+        assert asked["title"] == title
         assert stored["messages"] == [text, text]
         assert stored["reply"] == text
+
+    def test_title_of_two_lines_is_refused(self, runner):
+        title = "- one\n- two"
+
+        assert fail(runner, "ask", title, "Why?") == rule_sentence(require_title, title)
+        assert run(runner, "pending") == []
 
     @pytest.mark.parametrize("text", ["--help", "--update", "--"])
     def test_option_name_after_a_double_dash_is_text(self, runner, text):
@@ -331,15 +427,14 @@ class TestDecisionOrigin:
         assert ask(runner, "Door", "Red or blue?")["terminal"] == expected
 
     @pytest.mark.parametrize("name", ["orchard", "harbour"])
-    def test_project_comes_from_the_working_folder(self, runner, monkeypatch, tmp_path, name):
-        folder = tmp_path / name
-        folder.mkdir()
+    def test_project_is_the_root_above_the_working_folder(self, runner, monkeypatch, tmp_path, name):
+        root = tmp_path / name
+        folder = root / "src" / "deep"
+        (root / PROJECT_TREE).mkdir(parents=True)
+        folder.mkdir(parents=True)
         monkeypatch.chdir(folder)
 
-        asked = ask(runner, "Door", "Red or blue?")
-
-        assert asked["project"] == str(project_root(Path.cwd()).path)
-        assert Path(asked["project"]).name == name
+        assert ask(runner, "Door", "Red or blue?")["project"] == str(root.resolve())
 
     @pytest.mark.skipif(sys.platform == "win32", reason="Windows keeps the working folder of a process")
     def test_question_from_a_removed_folder_is_kept_without_a_project(self, runner, monkeypatch, tmp_path):
@@ -352,6 +447,25 @@ class TestDecisionOrigin:
 
         assert asked["project"] is None
         assert (asked["title"], asked["messages"]) == ("Door", ["Red or blue?"])
+
+
+class TestDecisionStoreFile:
+    def test_request_is_kept_in_the_state_folder_by_default(self, runner, tmp_path):
+        asked = ask(runner, "Door", "Red or blue?")
+        store = tmp_path / "state" / "waypoint" / "decisions.sqlite"
+
+        assert store.is_file()
+        assert [request.to_dict() for request in DecisionStore(store).pending()] == [asked]
+
+    def test_request_is_kept_in_the_file_of_the_settings(self, runner, monkeypatch, tmp_path):
+        store = tmp_path / "elsewhere" / "answers.sqlite"
+        monkeypatch.setenv("BUVIS_WAYPOINT_DECISION_STORE", str(store))
+
+        asked = ask(runner, "Door", "Red or blue?")
+
+        assert store.is_file()
+        assert [request.to_dict() for request in DecisionStore(store).pending()] == [asked]
+        assert not (tmp_path / "state" / "waypoint" / "decisions.sqlite").exists()
 
 
 class TestDecisionUsage:
