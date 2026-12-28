@@ -31,7 +31,7 @@ Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/mer
    For step 4: QA finding 18 also covers `ConsoleAdapter.validate_path` (`console.py:371`, used by `muc` and `vuc`) and `readerctl/cli.py:104`. The report does not name them.
    For step 4: the delete prompt that names the file is `note_write_cli.py:552`, not 547. QA finding 12 is the traceback after the answer `n`, at line 556.
    For step 8: ten setups in `tests/tools/dot/test_pull_divergence_two_hosts.py` fail when 1Password does not sign their commits. Run the suite with `GIT_CONFIG_GLOBAL` set to a scratch file that has `[commit] gpgsign = false`.
->>> 4. Decide the QA findings and the deferred items of the batch
+4. Decide the QA findings and the deferred items of the batch DONE 2026-12-28.
    Do: read `audit-results/agoge-2026-12-27.md` (git ignores it, only this worktree has it) and `deferred/202612270031-deferred.json`. Fix, write a PRD or drop each item.
    Before each fix or PRD, search `origin/master` and the open gems branches for the same work.
    Findings 1 and 2 (critical, note loss) are also in the released 0.21.0, so this batch did not cause them. Write one PRD for each, with high priority, outside this lane.
@@ -49,7 +49,7 @@ Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/mer
    For step 6: the merge brings 00297 to 00305 into `prds/backlog/`. The first free number is 00306.
    For step 6: also add to PRD 00285 the linear identity lookup for a batch import (QA finding 3) and the permission error that stops a multi-note `bim format` (QA finding 16).
    For step 8: also run the suite on Python 3.11 to 3.13, or read that part of CI in step 9. The commits of this step ran on 3.15 only after the last change.
-5. Return the held PRDs: revert b1064e5d
+>>> 5. Return the held PRDs: revert b1064e5d
    Why: that commit moved 13 PRDs to `prds/hold/` for this lane only. A merge without the revert hides them on `master`.
    Do: also delete PRD 00251. Its premise is false: pydantic-settings does not put the prefix before an alias, and no shipped settings class has an alias (see its Blocked section).
    Check: `prds/backlog/` holds 00160, 00197 to 00199, 00214, 00215, 00217 to 00221, 00259 and 00263. The merge of step 6 then moves 00160 to `prds/done/` (PR 366).
