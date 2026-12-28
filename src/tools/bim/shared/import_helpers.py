@@ -113,7 +113,7 @@ def _read_import_source(path_note: Path) -> tuple[str, Any] | bool:
         console.failure(escape(f"{path_note.name}: {exc}"))
         return False
     if note.id is None:
-        console.failure(f"Note at {path_note} has no ID, skipping")
+        console.failure(escape(f"Note at {path_note} has no ID, skipping"))
         return False
     return original_content, note
 

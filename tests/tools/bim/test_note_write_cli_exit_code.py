@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import pytest
 from bim.cli import cli
 from buvis.pybase.result import CommandResult
 from click.testing import CliRunner
@@ -68,7 +69,24 @@ class TestImportExitCode:
             result = runner.invoke(cli, ["import", str(note)], catch_exceptions=False)
 
         assert result.exit_code == 1
-        assert "has no ID, skipping" in result.output.replace("\n", "")
+        assert "has no ID, skipping" in " ".join(result.output.split())
+
+    @pytest.mark.parametrize("name", ["a[/b].md", "[red]c.md"])
+    def test_import_of_note_without_id_prints_a_bracketed_path_as_written(
+        self, runner: CliRunner, tmp_path: Path, name: str
+    ) -> None:
+        note = tmp_path / name
+        note.parent.mkdir(exist_ok=True)
+        note.write_text("# Test")
+
+        with (
+            patch("bim.note_write_cli.get_settings", return_value=_settings(tmp_path)),
+            patch("bim.shared.import_helpers._load_note_for_import", return_value=MagicMock(id=None)),
+        ):
+            result = runner.invoke(cli, ["import", str(note)], catch_exceptions=False)
+
+        assert result.exit_code == 1
+        assert "".join(f"Note at {note} has no ID, skipping".split()) in "".join(result.output.split())
 
     def test_declined_import_exits_zero_without_flags(
         self, runner: CliRunner, tmp_path: Path, minimal_zettel: str
