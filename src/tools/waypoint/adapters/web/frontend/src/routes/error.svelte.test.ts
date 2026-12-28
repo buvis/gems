@@ -33,6 +33,8 @@ it('unknown_path_says_that_the_address_has_no_page', () => {
 	screen.getByText('This address has no page.');
 	expect(screen.queryByText('Not Found')).toBeNull();
 	expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/');
+	// The layout owns the one <main>.
+	expect(screen.queryByRole('main')).toBeNull();
 });
 
 it.each([
@@ -48,6 +50,7 @@ it.each([
 	screen.getByText(message);
 	expect(screen.queryByText('This address has no page.')).toBeNull();
 	expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/');
+	expect(screen.queryByRole('main')).toBeNull();
 });
 
 it('first_page_says_that_nothing_needs_you', () => {

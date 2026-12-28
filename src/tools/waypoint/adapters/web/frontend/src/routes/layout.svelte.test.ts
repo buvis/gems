@@ -156,7 +156,22 @@ it('missing_login_shows_no_page_and_no_error', async () => {
 
 it.each([
 	['no_connection', noConnection, 'No connection.'],
-	['a_server_error', locked, 'The store is locked.']
+	['a_server_error', locked, 'The store is locked.'],
+	[
+		'a_bad_request',
+		() => new Response('{"error":"The request has no origin."}', { status: 400 }),
+		'The request has no origin.'
+	],
+	[
+		'a_refusal',
+		() => new Response('{"error":"This host is not known."}', { status: 403 }),
+		'This host is not known.'
+	],
+	[
+		'an_answer_that_is_not_json',
+		() => new Response('<!doctype html><p>Hello</p>', { status: 200 }),
+		'The app cannot read the answer of the server.'
+	]
 ])('%s_shows_its_text_and_try_again_opens_the_page', async (_case, answer, error) => {
 	const fetchMock = serve(answer, loggedIn);
 	renderLayout();
@@ -168,6 +183,39 @@ it.each([
 	await waitFor(() => expect(shown()).toEqual(PAGE));
 	expect(screen.queryByRole('button')).toBeNull();
 	expect(fetchMock.mock.calls.map(([path]) => path)).toEqual(['/api/session', '/api/session']);
+});
+
+it('try_again_without_a_login_shows_the_login_page_without_the_old_error', async () => {
+	const fetchMock = serve(noConnection, noLogin);
+	openPage('/decisions');
+	renderLayout();
+	await waitFor(() => expect(shown().error).toBe('No connection.'));
+
+	await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+	await waitFor(() => expect(location.pathname).toBe('/login'));
+	await waitFor(() => expect(shown()).toEqual(PAGE));
+	await wait();
+	expect(shown()).toEqual(PAGE);
+	expect(screen.queryByRole('button')).toBeNull();
+	expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+it('login_page_after_a_failed_check_clears_the_error', async () => {
+	const second = Promise.withResolvers<Response>();
+	const fetchMock = serve(noConnection, () => second.promise);
+	renderLayout();
+	await waitFor(() => expect(shown().error).toBe('No connection.'));
+
+	openPage('/login');
+	await waitFor(() => expect(shown()).toEqual(PAGE));
+	await wait();
+	expect(fetchMock).toHaveBeenCalledTimes(1);
+
+	openPage('/');
+	await waitFor(() => expect(shown()).toEqual(LOADING));
+	second.resolve(new Response('{"ok":true}', { status: 200 }));
+	await waitFor(() => expect(shown()).toEqual(PAGE));
 });
 
 it('failed_check_sends_no_second_request_by_itself', async () => {
@@ -208,12 +256,18 @@ it('try_again_stays_and_is_busy_until_the_answer', async () => {
 });
 
 it('another_page_is_checked_after_a_failed_check', async () => {
-	const fetchMock = serve(noConnection, loggedIn);
+	const second = Promise.withResolvers<Response>();
+	const fetchMock = serve(noConnection, () => second.promise);
 	renderLayout();
 	await waitFor(() => expect(shown().error).toBe('No connection.'));
 
 	openPage('/decisions');
 
+	await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+	await wait();
+	// The old error may stay until the answer, but the page may not show.
+	expect(shown().page).toBe(false);
+	second.resolve(new Response('{"ok":true}', { status: 200 }));
 	await waitFor(() => expect(shown()).toEqual(PAGE));
 	expect(fetchMock).toHaveBeenCalledTimes(2);
 });

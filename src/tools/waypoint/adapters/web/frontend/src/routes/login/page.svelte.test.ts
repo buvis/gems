@@ -221,6 +221,34 @@ it('busy_button_cannot_be_pressed_twice', async () => {
 	expect(fetchMock).toHaveBeenCalledTimes(2);
 });
 
+it.each([
+	['wanted_page', false],
+	['first_page_in_place_of_the_wanted_page', true]
+])('button_stays_busy_until_the_%s_is_open', async (_case, wantedPageFails) => {
+	const opened = Promise.withResolvers<void>();
+	const fetchMock = serve(loggedIn);
+	openLogin('/login?next=%2Fdecisions');
+	goto.mockImplementation(() => opened.promise);
+	if (wantedPageFails) goto.mockRejectedValueOnce(new Error('Not found: /decisions'));
+	const calls = wantedPageFails ? 2 : 1;
+	const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Log in' });
+
+	await logIn(TOKEN);
+	await waitFor(() => expect(goto).toHaveBeenCalledTimes(calls));
+	await wait();
+
+	expect(button.disabled).toBe(true);
+	expect(button.textContent?.trim()).toBe('Working...');
+	form().requestSubmit();
+	await wait();
+	expect(sentTokens(fetchMock)).toEqual([{ token: TOKEN }]);
+
+	opened.resolve();
+	await waitFor(() => expect(button.disabled).toBe(false));
+	expect(button.textContent?.trim()).toBe('Log in');
+	expect(goto).toHaveBeenCalledTimes(calls);
+});
+
 it('submit_without_a_tap_logs_in_and_stays_in_the_app', async () => {
 	const fetchMock = serve(loggedIn);
 	openLogin('/login?next=%2Fdecisions');
@@ -243,6 +271,21 @@ it.each<[string, Answer, string]>([
 		'a_server_error',
 		() => new Response('{"error":"The login is off."}', { status: 503 }),
 		'The login is off.'
+	],
+	[
+		'a_bad_request',
+		() => new Response('{"error":"The request has no origin."}', { status: 400 }),
+		'The request has no origin.'
+	],
+	[
+		'a_refusal',
+		() => new Response('{"error":"This host is not known."}', { status: 403 }),
+		'This host is not known.'
+	],
+	[
+		'a_limit',
+		() => new Response('{"error":"Too many tries. Wait a minute."}', { status: 429 }),
+		'Too many tries. Wait a minute.'
 	]
 ])('%s_shows_its_own_message', async (_case, answer, message) => {
 	serve(answer);
@@ -263,6 +306,8 @@ it('page_has_its_title_and_a_back_control_to_the_first_page', () => {
 	expect(document.title).toBe('Log in - Waypoint');
 	expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Log in');
 	expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/');
+	// The layout owns the one <main>.
+	expect(screen.queryByRole('main')).toBeNull();
 });
 
 it('form_is_safe_without_script_and_known_to_password_managers', () => {

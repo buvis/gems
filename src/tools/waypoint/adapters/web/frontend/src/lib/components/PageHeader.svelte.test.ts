@@ -21,6 +21,25 @@ it.each([
 	expect(link.compareDocumentPosition(heading)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });
 
+it('mounted_header_shows_its_new_title_back_control_and_place', async () => {
+	const { container, rerender } = render(PageHeader, {
+		props: { title: 'First', back: '/', place: { repository: 'garden', branch: 'master' } }
+	});
+	expect(placeText(container)).toBe('garden (master)');
+
+	await rerender({ title: 'Second', back: '/x', place: { repository: 'other', branch: 'dev' } });
+
+	expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Second');
+	expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/x');
+	expect(placeText(container)).toBe('other (dev)');
+
+	await rerender({ title: 'Third', back: undefined, place: null });
+
+	expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Third');
+	expect(screen.queryByRole('link')).toBeNull();
+	expect(placeText(container)).toBe('');
+});
+
 it('header_without_back_has_no_back_control', () => {
 	render(PageHeader, {
 		props: { title: 'Inbox', place: { repository: 'garden', branch: 'master' } }
