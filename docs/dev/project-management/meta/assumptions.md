@@ -104,3 +104,4 @@
 - The 22 skips: 14 snapshot tests (Linux with Python 3.12 only), 5 waypoint tests that need node (mise refuses the config file of this worktree), 2 wheel builds (opt-in), 1 known Textual limit.
 - Not run: Linux, Python 3.11 to 3.14, a real server.
 - For PRDs 00288 to 00290: put no __init__.py in a new test folder whose name another tool uses too.
+- After the rework of review cycle 1, full suite at f63a25cd: 14015 passed, 0 failed, 22 skipped (macOS). ruff on src and tests, and mypy on src: clean.

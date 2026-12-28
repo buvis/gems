@@ -3061,3 +3061,25 @@
 {"id":"bde83f48","kind":"deslop","task":"10","queued_at":1798474259,"prompt_bytes":11727}
 {"id":"bde83f48","ended_at":1798474291,"elapsed_s":32,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1798474640,"phase":"review","prd":"00287-waypoint-serve-access-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798474683,"phase":"review","prd":"00287-waypoint-serve-access-v1.md"}
+{"id":"64c66fa2","kind":"bob","task":"review-202612281718","queued_at":1798474770,"prompt_bytes":13660}
+{"id":"5f91b129","kind":"carl","task":"review-202612281718","queued_at":1798474770,"prompt_bytes":6630}
+{"id":"5f91b129","ended_at":1798474860,"elapsed_s":90,"outcome":"error","detail":"exit 1"}
+{"id":"64c66fa2","ended_at":1798474895,"elapsed_s":125,"outcome":"ok","detail":null}
+{"id":"64c66fa2","ended_at":1798475413,"elapsed_s":643,"outcome":"ok","detail":null}
+{"id":"5f91b129","ended_at":1798475413,"elapsed_s":643,"outcome":"error","detail":null}
+{"id":"efc9128d","kind":"tess","task":"11","queued_at":1798475571,"prompt_bytes":29678}
+{"id":"efc9128d","ended_at":1798475837,"elapsed_s":266,"outcome":"ok","detail":null}
+{"id":"8e540a5e","kind":"ivan","task":"11","queued_at":1798475937,"prompt_bytes":24678}
+{"id":"8e540a5e","ended_at":1798476079,"elapsed_s":142,"outcome":"ok","detail":null}
+{"id":"76bd994d","kind":"deslop","task":"11","queued_at":1798476155,"prompt_bytes":10757}
+{"id":"76bd994d","ended_at":1798476184,"elapsed_s":29,"outcome":"ok","detail":null}
+{"id":"db66efd9","kind":"pat","task":"11","queued_at":1798476202,"prompt_bytes":34050}
+{"id":"db66efd9","ended_at":1798476276,"elapsed_s":74,"outcome":"ok","detail":null}
+{"id":"01e46eba","kind":"pat","task":"12","queued_at":1798476340,"prompt_bytes":7941}
+{"id":"01e46eba","ended_at":1798476379,"elapsed_s":39,"outcome":"ok","detail":null}
+{"id":"31ca20a9","kind":"pat","task":"12","queued_at":1798476401,"prompt_bytes":4410}
+{"id":"31ca20a9","ended_at":1798476424,"elapsed_s":23,"outcome":"ok","detail":null}
+{"id":"66e5ee05","kind":"pat","task":"13","queued_at":1798476451,"prompt_bytes":5258}
+{"id":"66e5ee05","ended_at":1798476468,"elapsed_s":17,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798476762,"phase":"review","prd":"00287-waypoint-serve-access-v1.md"}
