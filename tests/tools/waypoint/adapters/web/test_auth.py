@@ -19,7 +19,7 @@ import anyio
 from fastapi import FastAPI, HTTPException
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import JSONResponse
-from starlette.routing import Mount, Route
+from starlette.routing import Mount, Route, WebSocketRoute
 from waypoint.adapters.token_file import TokenFile
 from waypoint.adapters.web import _auth
 from waypoint.adapters.web._auth import AppState, LoginGate, is_valid_cookie, make_cookie
@@ -62,15 +62,12 @@ def session_with(app, cookie):
     return make_client(app).get("/api/session", headers={"cookie": cookie})
 
 
-def call(app, receive, *, method="POST", path="/api/login"):
-    """Call the app with an own source of body messages. Fail when it does not answer in time."""
+def exchange(app, receive, path, **scope):
+    """Give all messages that the app sends for one connection. Fail when it does not end in time."""
     sent = []
     scope = {
-        "type": "http",
         "asgi": {"version": "3.0"},
         "http_version": "1.1",
-        "method": method,
-        "scheme": "http",
         "path": path,
         "raw_path": path.encode(),
         "root_path": "",
@@ -78,6 +75,7 @@ def call(app, receive, *, method="POST", path="/api/login"):
         "headers": [(b"host", b"127.0.0.1")],
         "client": ("127.0.0.1", 50000),
         "server": ("127.0.0.1", 80),
+        **scope,
     }
 
     async def send(message):
@@ -88,8 +86,26 @@ def call(app, receive, *, method="POST", path="/api/login"):
             await app(scope, receive, send)
 
     anyio.run(run)
+    return sent
+
+
+def call(app, receive, *, method="POST", path="/api/login"):
+    """Call the app with an own source of body messages."""
+    sent = exchange(app, receive, path, type="http", method=method, scheme="http")
     content = b"".join(message.get("body", b"") for message in sent)
     return sent[0]["status"], json.loads(content) if content else None
+
+
+def open_websocket(app, path, *, cookie="", **scope):
+    """Open a WebSocket, leave it at once, and give the types of the messages that the app sent."""
+    messages = iter([{"type": "websocket.connect"}])
+
+    async def receive():
+        return next(messages, {"type": "websocket.disconnect", "code": 1000})
+
+    headers = [(b"host", b"127.0.0.1"), (b"cookie", cookie.encode())]
+    sent = exchange(app, receive, path, type="websocket", scheme="ws", headers=headers, subprotocols=[], **scope)
+    return [message["type"] for message in sent]
 
 
 class Body:
@@ -110,6 +126,23 @@ class Body:
         if not self.ends:
             await anyio.sleep_forever()
         return {"type": "http.request", "body": b"", "more_body": False}
+
+
+class LostClient:
+    """A client that sends some chunks and then goes away before the end of the body."""
+
+    def __init__(self, chunks):
+        self.chunks = iter(chunks)
+        self.disconnects = 0
+
+    async def __call__(self):
+        chunk = next(self.chunks, None)
+        if chunk is not None:
+            return {"type": "http.request", "body": chunk, "more_body": True}
+        self.disconnects += 1
+        # A deadline cannot stop a loop that never suspends.
+        assert self.disconnects < 10, "the app goes on reading after the client is gone"
+        return {"type": "http.disconnect"}
 
 
 class TestCookieValue:
@@ -158,6 +191,15 @@ class TestCookieValue:
         assert is_valid_cookie(damage(*value.split(".")), FIRST) is False
         assert is_valid_cookie(value, FIRST) is True
 
+    def test_each_character_of_the_mac_counts(self):
+        nonce, mac = make_cookie(FIRST).split(".")
+
+        assert len(mac) == 64
+        for index, character in enumerate(mac):
+            changed = mac[:index] + ("1" if character == "0" else "0") + mac[index + 1 :]
+            assert is_valid_cookie(f"{nonce}.{changed}", FIRST) is False, index
+        assert is_valid_cookie(f"{nonce}.{mac}", FIRST) is True
+
 
 class TestLogin:
     @pytest.mark.parametrize(
@@ -190,8 +232,19 @@ class TestLogin:
         ],
     )
     def test_wrong_token_gets_401(self, client, token, change):
-        assert_no_login(client.post("/api/login", json={"token": change(token)}))
+        # The client cannot encode a lone surrogate itself.
+        body = body_of(change(token))
+
+        assert_no_login(client.post("/api/login", content=body, headers={"content-type": "application/json"}))
         assert_no_login(client.get("/api/session"))
+
+        log_in(client, token)
+
+    def test_each_character_of_the_token_counts(self, client, token):
+        assert len(token) == 32
+        for index, character in enumerate(token):
+            changed = token[:index] + ("B" if character == "A" else "A") + token[index + 1 :]
+            assert_no_login(client.post("/api/login", json={"token": changed}))
 
         log_in(client, token)
 
@@ -310,6 +363,19 @@ class TestLoginBody:
 
         assert call(client.app, Body([full[:20], full[20:]], pause=0.05, ends=True)) == (204, None)
 
+    @pytest.mark.parametrize("part", ["nothing", "half", "all"])
+    def test_lost_client_ends_the_login(self, client, token, part):
+        full = body_of(token)
+        body = LostClient({"nothing": [], "half": [full[:20]], "all": [full]}[part])
+
+        sent = exchange(client.app, body, "/api/login", type="http", method="POST", scheme="http")
+
+        starts = [message for message in sent if message["type"] == "http.response.start"]
+        assert [message["status"] for message in starts] in ([], [401])
+        names = [name.lower() for message in starts for name, _ in message.get("headers", [])]
+        assert b"set-cookie" not in names
+        assert 1 <= body.disconnects <= 5
+
 
 class TestSession:
     def test_session_route_needs_login(self, client, token):
@@ -361,8 +427,10 @@ class TestSession:
             log_in(client, new_token)
             assert client.get("/api/session").status_code == 200
 
-    @pytest.mark.parametrize("base_url", ["http://127.0.0.1", "https://127.0.0.1"])
-    def test_logout_removes_the_cookie(self, state, token, base_url):
+    @pytest.mark.parametrize(
+        ("base_url", "is_secure"), [("http://127.0.0.1", False), ("https://127.0.0.1", True)], ids=["http", "https"]
+    )
+    def test_logout_removes_the_cookie(self, state, token, base_url, is_secure):
         app = create_app(state)
         client, other = make_client(app, base_url=base_url), make_client(app, base_url=base_url)
         log_in(client, token)
@@ -370,10 +438,13 @@ class TestSession:
 
         response = client.post("/api/logout")
 
-        name, _, attributes = set_cookie_of(response)
+        name, value, attributes = set_cookie_of(response)
         assert (response.status_code, response.content) == (204, b"")
         assert name == "waypoint_login"
-        assert "path=/" in attributes
+        assert value.strip('"') == ""
+        assert {"path=/", "httponly", "samesite=strict"} <= set(attributes)
+        assert ("secure" in attributes) is is_secure
+        assert [header for header in response.headers.multi_items() if token in "".join(header)] == []
         assert "waypoint_login" not in client.cookies
         assert_no_login(client.get("/api/session"))
         assert other.get("/api/session").status_code == 200
@@ -428,6 +499,60 @@ class TestLoginGate:
         assert client.get("/api/raw").json() == {"from": "raw"}
         assert client.get("/api/mounted/below").json() == {"from": "mounted"}
         assert calls == ["raw", "mounted"]
+
+    def test_encoded_api_path_needs_login(self, client, token):
+        calls = []
+
+        async def raw(request):
+            calls.append("raw")
+            return JSONResponse({"from": "raw"})
+
+        async def mounted(scope, receive, send):
+            calls.append("mounted")
+            await JSONResponse({"from": "mounted"})(scope, receive, send)
+
+        client.app.router.routes[:0] = [Route("/api/raw", raw), Mount("/api/mounted", app=mounted)]
+        paths = ["/%61pi/raw", "/ap%69/raw", "/%61%70%69/raw", "/api%2Fraw", "/%61pi/mounted/below"]
+
+        for path in paths:
+            response = client.get(path)
+            assert response.request.url.raw_path == path.encode()
+            assert_no_login(response)
+        assert calls == []
+
+        log_in(client, token)
+        for path in paths:
+            assert client.get(path).status_code == 200
+        assert calls == ["raw", "raw", "raw", "raw", "mounted"]
+
+    def test_websocket_below_the_api_needs_login(self, client, token):
+        calls = []
+
+        async def live(websocket):
+            calls.append(websocket.url.path)
+            await websocket.accept()
+            await websocket.close()
+
+        app = client.app
+        app.router.routes[:0] = [WebSocketRoute(path, live) for path in ("/api/live", "/api/login", "/live", "/apix")]
+        connected = ["websocket.accept", "websocket.close"]
+        encoded = {"raw_path": b"/%61pi/live"}
+
+        for path, options in [
+            ("/api/live", {}),
+            ("/api/live", encoded),
+            ("/api/live", {"cookie": f"waypoint_login={make_cookie(SECOND)}"}),
+            ("/api/login", {}),
+        ]:
+            sent = open_websocket(app, path, **options)
+            assert sent[0] in ("websocket.close", "websocket.http.response.start")
+            assert "websocket.accept" not in sent
+        assert calls == []
+
+        assert open_websocket(app, "/live") == connected
+        assert open_websocket(app, "/apix") == connected
+        assert open_websocket(app, "/api/live", cookie=f"waypoint_login={make_cookie(token)}") == connected
+        assert calls == ["/live", "/apix", "/api/live"]
 
     def test_gate_alone_guards_an_app(self, state, token):
         async def raw(request):
@@ -538,8 +663,12 @@ class TestErrorShape:
         [
             HTTPException(409, "taken", headers={"Retry-After": "7"}),
             StarletteHTTPException(503, "busy", headers={"Retry-After": "30"}),
+            HTTPException(400, "bad words", headers={"Retry-After": "1"}),
+            HTTPException(403, "not yours", headers={"Retry-After": "2"}),
+            HTTPException(404, "no such item", headers={"Retry-After": "3"}),
+            HTTPException(413, "too long", headers={"Retry-After": "4"}),
         ],
-        ids=["fastapi", "starlette"],
+        ids=lambda error: f"{type(error).__module__.partition('.')[0]} {error.status_code}",
     )
     def test_http_exception_keeps_its_status_and_headers(self, state, token, api_routes, error):
         @api_routes.get("/fails")
@@ -586,7 +715,8 @@ class TestApp:
             raise RuntimeError("the route is broken")
 
         client = make_client(create_app(state))
-        for content in (body_of(token), body_of(token + "x"), body_of([token]), body_of(token)[:-1]):
+        _, cookie, _ = set_cookie_of(log_in(client, token))
+        for content in (body_of(token + "x"), body_of([token]), body_of(token)[:-1]):
             client.post("/api/login", content=content, headers={"content-type": "application/json"})
         assert client.get("/api/session").status_code == 200
         try:
@@ -598,4 +728,5 @@ class TestApp:
 
         records = [f"{caplog.handler.format(record)} {record.__dict__}" for record in caplog.records]
         assert any("the route is broken" in record for record in records)
-        assert [record for record in records if token in record] == []
+        for secret in (token, cookie, cookie.partition(".")[2]):
+            assert [record for record in records if secret in record] == []
