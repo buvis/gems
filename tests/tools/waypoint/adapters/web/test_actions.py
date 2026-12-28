@@ -443,6 +443,19 @@ class TestActionBody:
         assert send(logged_in, LostClient([content])) == (413, BODY_ERROR)
         assert store.read(pending) == before
 
+    @pytest.mark.parametrize("path", ACTIONS)
+    def test_body_that_ends_after_a_rotation_changes_nothing(self, logged_in, state, store, pending, path):
+        before = store.read(pending)
+        content = json.dumps({"id": pending, "revision": 1, "text": "Blue"}).encode()
+
+        def chunks():
+            yield content[:9]
+            state.token_file.rotate()
+            yield content[9:]
+
+        assert send(logged_in, Body(chunks(), ends=True), path) == (401, {"error": "login"})
+        assert store.read(pending) == before
+
 
 class TestReadBody:
     @pytest.mark.parametrize(

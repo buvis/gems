@@ -10,7 +10,7 @@ from buvis.pybase.result import CommandResult
 from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
-from waypoint.adapters.web._auth import AppState
+from waypoint.adapters.web._auth import AppState, require_login
 from waypoint.adapters.web._routes import AsciiJsonResponse
 from waypoint.adapters.web._security import read_body
 from waypoint.commands.decision import CommandDismiss, CommandReply
@@ -76,6 +76,8 @@ async def run_action(request: Request, name: str) -> AsciiJsonResponse:
     body = await read_body(request, ACTION_BODY_LIMIT, ACTION_BODY_SECONDS)
     if body is None:
         raise HTTPException(413, "The request body is too large or too slow.")
+    # A rotation can end the login while the body arrives.
+    await require_login(request)
     arguments = _parse_object(body)
     if arguments is None:
         return AsciiJsonResponse(_refuse("The body must be a JSON object."), 422)
