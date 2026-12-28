@@ -10,6 +10,7 @@ from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 
 from waypoint.adapters.web._auth import LoginGate, login_router, require_login, session_router
+from waypoint.adapters.web._security import install_security, security_headers
 
 if TYPE_CHECKING:
     from starlette.requests import Request
@@ -39,8 +40,9 @@ async def _answer_invalid_request(_request: Request, _error: RequestValidationEr
     return JSONResponse({"error": "The request is not valid."}, 422)
 
 
-async def _answer_internal_error(_request: Request, _error: Exception) -> JSONResponse:
-    return JSONResponse({"error": "Internal error."}, 500)
+async def _answer_internal_error(request: Request, _error: Exception) -> JSONResponse:
+    # Starlette runs this handler outside the middleware that adds the headers.
+    return JSONResponse({"error": "Internal error."}, 500, security_headers(request.scope["path"]))
 
 
 def create_app(state: AppState) -> FastAPI:
@@ -56,6 +58,7 @@ def create_app(state: AppState) -> FastAPI:
     )
     app.state.waypoint = state
     app.add_middleware(LoginGate)
+    install_security(app, state.settings.allowed_hosts)
     for router in (login_router, api_router, _unknown_router):
         app.include_router(router, prefix="/api")
     return app
