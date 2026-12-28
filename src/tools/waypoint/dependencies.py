@@ -10,6 +10,7 @@ if TYPE_CHECKING:
 
     from waypoint.adapters.gitrepo import Root
     from waypoint.adapters.store import DecisionStore
+    from waypoint.adapters.token_file import TokenFile
     from waypoint.settings import WaypointSettings
 
 
@@ -24,3 +25,9 @@ def get_project_root() -> Callable[[Path], Root]:
     from waypoint.adapters.gitrepo import project_root
 
     return project_root
+
+
+def get_token_file(settings: WaypointSettings) -> TokenFile:
+    from waypoint.adapters.token_file import TokenFile
+
+    return TokenFile(settings.state_dir / "serve-token")
