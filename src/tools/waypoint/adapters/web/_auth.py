@@ -10,14 +10,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import anyio
 from fastapi import APIRouter, HTTPException, Request, Response
-from starlette.requests import ClientDisconnect, HTTPConnection
+from starlette.requests import HTTPConnection
 from starlette.responses import JSONResponse
 from starlette.websockets import WebSocketClose
 
 from waypoint.adapters.token_file import TokenFile
-from waypoint.adapters.web._security import is_api_path
+from waypoint.adapters.web._security import is_api_path, read_body
 
 if TYPE_CHECKING:
     from starlette.types import ASGIApp, Receive, Scope, Send
@@ -112,15 +111,12 @@ async def login(request: Request) -> Response:
 
 async def _read_sent_token(request: Request) -> str | None:
     """Read the body by hand: a FastAPI body model would repeat the token in its 422 answer."""
-    body = b""
+    body = await read_body(request, LOGIN_BODY_LIMIT, LOGIN_BODY_SECONDS)
+    if body is None:
+        return None
     try:
-        with anyio.fail_after(LOGIN_BODY_SECONDS):
-            async for chunk in request.stream():
-                body += chunk
-                if len(body) > LOGIN_BODY_LIMIT:
-                    return None
         content = json.loads(body)
-    except (TimeoutError, ClientDisconnect, ValueError, RecursionError):
+    except (ValueError, RecursionError):
         return None
     token = content.get("token") if isinstance(content, dict) else None
     return token if isinstance(token, str) else None

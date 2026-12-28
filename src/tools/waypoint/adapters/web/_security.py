@@ -1,17 +1,20 @@
-"""The guards around the whole web app: response headers, host rule and origin rule."""
+"""The guards of the web app: response headers, host rule, origin rule and the limits of a request body."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import anyio
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
     from fastapi import FastAPI
+    from starlette.requests import Request
     from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 _LOOPBACK_HOSTS = ["127.0.0.1", "localhost", "[::1]"]
@@ -66,6 +69,20 @@ def _is_from_other_origin(scope: Scope) -> bool:
     return any(origin.lower() != own for origin in headers.getlist("origin")) or any(
         site not in ("same-origin", "none") for site in headers.getlist("sec-fetch-site")
     )
+
+
+async def read_body(request: Request, limit: int, seconds: float) -> bytes | None:
+    """Give the whole body, or None when it is too large or too slow, or when the client is gone."""
+    body = b""
+    try:
+        with anyio.fail_after(seconds):
+            async for chunk in request.stream():
+                body += chunk
+                if len(body) > limit:
+                    return None
+    except (TimeoutError, ClientDisconnect):
+        return None
+    return body
 
 
 def install_security(app: FastAPI, allowed_hosts: Iterable[str]) -> None:

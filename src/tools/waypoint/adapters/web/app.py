@@ -10,7 +10,9 @@ from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException
 from starlette.responses import FileResponse, JSONResponse
 
+from waypoint.adapters.web._actions import actions_router
 from waypoint.adapters.web._auth import LoginGate, login_router, require_login, session_router
+from waypoint.adapters.web._routes import decisions_router
 from waypoint.adapters.web._security import install_security, security_headers
 
 if TYPE_CHECKING:
@@ -23,6 +25,8 @@ _PLACEHOLDER = Path(__file__).parent / "placeholder.html"
 
 api_router = APIRouter(dependencies=[Depends(require_login)])
 api_router.include_router(session_router)
+api_router.include_router(decisions_router)
+api_router.include_router(actions_router)
 
 _unknown_router = APIRouter(dependencies=[Depends(require_login)])
 
