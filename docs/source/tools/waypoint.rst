@@ -498,8 +498,8 @@ The API works also without the app.
 Work on the web app
 ~~~~~~~~~~~~~~~~~~~
 
-The source is in ``src/tools/waypoint/adapters/web/frontend``. It needs Node.js
-22.17 or later. Run these commands in that folder:
+The source is in ``src/tools/waypoint/adapters/web/frontend``. Use Node.js 26, as
+the CI does. Run these commands in that folder:
 
 .. code-block:: bash
 
