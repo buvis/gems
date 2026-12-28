@@ -14,7 +14,6 @@ if TYPE_CHECKING:
 
 
 def get_decision_store(settings: WaypointSettings) -> DecisionStore:
-    """Give the decision store of the settings."""
     from waypoint.adapters.store import DecisionStore
 
     return DecisionStore(settings.decision_store_path)

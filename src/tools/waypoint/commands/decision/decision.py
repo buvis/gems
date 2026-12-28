@@ -43,7 +43,6 @@ class CommandAsk:
         self.find_root = find_root
 
     def execute(self) -> CommandResult:
-        """Give the id and the state of the new request."""
         return _result_of(self._ask)
 
     def _ask(self) -> dict[str, str]:
@@ -61,7 +60,6 @@ class CommandAppend:
         self.store = store
 
     def execute(self) -> CommandResult:
-        """Give the request with the added text."""
         return _result_of(lambda: self.store.append(self.params.request_id, self.params.text).to_dict())
 
 
@@ -73,7 +71,6 @@ class CommandRead:
         self.store = store
 
     def execute(self) -> CommandResult:
-        """Give the request."""
         return _result_of(lambda: self.store.read(self.params.request_id).to_dict())
 
 
@@ -118,7 +115,6 @@ class CommandReply:
         self.store = store
 
     def execute(self) -> CommandResult:
-        """Give the answered request."""
         params = self.params
         return _result_of(lambda: self.store.reply(params.request_id, params.revision, params.text).to_dict())
 
@@ -131,5 +127,4 @@ class CommandDismiss:
         self.store = store
 
     def execute(self) -> CommandResult:
-        """Give the dismissed request."""
         return _result_of(lambda: self.store.dismiss(self.params.request_id, self.params.revision).to_dict())
