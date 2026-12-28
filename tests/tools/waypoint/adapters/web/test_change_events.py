@@ -25,6 +25,13 @@ from tests.tools.waypoint.adapters.web.conftest import (
 POLL = 0.02
 # A timer of an event loop can fire some milliseconds early.
 EARLY = 0.9
+# What a slow machine may add to the whole of some intervals. It is less than these intervals themselves for
+# the longest poll, so that a poll at half the speed is too late.
+SLACK = 0.5
+
+
+class UnknownFault(Exception):
+    """An error that no code outside this module knows."""
 
 
 def make_request(name, revision=1, title="Colour"):
@@ -32,7 +39,7 @@ def make_request(name, revision=1, title="Colour"):
         id=name,
         terminal=None,
         title=title,
-        messages=["Which one?"] * revision,
+        messages=["Which one?"],
         created=1,
         revision=revision,
         state="pending",
@@ -211,14 +218,23 @@ class TestPollDifference:
             store.pending = [make_request("a", 2), make_request("b")]
             assert await take(client) == {"inbox"}
 
+    @in_event_loop
+    async def test_each_later_revision_of_the_same_request_sends_inbox(self):
+        store = FakeStore(make_request("a"), make_request("b", 2))
+        async with ChangeEvents(store.read, POLL).client() as client:
+            for revision in (3, 4, 5, 12):
+                store.pending = [make_request("a"), make_request("b", revision)]
+                assert await take(client) == {"inbox"}
+                await store.next_polls()
+                assert is_quiet(client)
+
 
 class TestPollLife:
-    @pytest.mark.parametrize("poll_seconds", [0.05, 0.15])
+    @pytest.mark.parametrize("poll_seconds", [0.05, 0.2])
     @in_event_loop
     async def test_two_clients_cause_one_read_each_interval(self, poll_seconds):
         store = FakeStore()
         changes = ChangeEvents(store.read, poll_seconds)
-        start = time.monotonic()
         async with changes.client():
             await asyncio.sleep(poll_seconds / 2)
             async with changes.client():
@@ -226,7 +242,7 @@ class TestPollLife:
 
         # A read for each client, or at each join, would come sooner after the one before it.
         assert min(end - begin for begin, end in zip(store.starts, store.starts[1:])) >= poll_seconds * EARLY
-        assert time.monotonic() - start < 3
+        assert store.starts[4] - store.starts[0] < 4 * poll_seconds + SLACK
         assert not any(store.on_loop)
 
     @in_event_loop
@@ -348,7 +364,16 @@ class TestBlockedRead:
 
 class TestFailingStore:
     @pytest.mark.parametrize(
-        "error", [DecisionError("The store is damaged."), RuntimeError("not expected"), KeyError("revision")], ids=repr
+        "error",
+        [
+            DecisionError("The store is damaged."),
+            RuntimeError("not expected"),
+            KeyError("revision"),
+            OSError("disk"),
+            ValueError("no number"),
+            UnknownFault("new"),
+        ],
+        ids=repr,
     )
     @in_event_loop
     async def test_failure_and_recovery_each_send_inbox(self, caplog, error):
@@ -390,8 +415,11 @@ class TestFailingStore:
         async with ChangeEvents(store.read, POLL).client() as client:
             await store.next_polls()
             assert is_quiet(client)
-            assert len(fault_records(caplog)) <= 1
+            assert [(record.levelno, record.exc_info[1]) for record in fault_records(caplog)] == [
+                (logging.ERROR, store.error)
+            ]
 
             store.error = None
 
             assert await take(client) == {"inbox"}
+        assert len(fault_records(caplog)) == 1

@@ -8,8 +8,11 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import socket
 import sqlite3
+import subprocess
+import sys
 import threading
 import time
 from contextlib import asynccontextmanager, contextmanager
@@ -23,7 +26,7 @@ pytest.importorskip("httpx2")
 
 import httpx2
 import uvicorn
-from waypoint.adapters.web import _sse
+from waypoint.adapters.web import _actions, _sse
 from waypoint.adapters.web._auth import make_cookie
 from waypoint.adapters.web._protocol import BoundedProtocol
 from waypoint.adapters.web.app import create_app
@@ -53,6 +56,29 @@ POLL = 0.02
 NO_POLL = 60
 # A timer of an event loop can fire some milliseconds early.
 EARLY = 0.9
+# What a slow machine may add to the whole of some intervals. It is less than these intervals themselves for
+# the longest time, so that a line at half the speed is too late.
+SLACK = 0.5
+
+# Prints the number of shared routes, and if two new apps leave them as they are. It needs a new interpreter:
+# in this one another test can have made the first app.
+ROUTES_CHILD = """
+import sys
+from pathlib import Path
+
+from waypoint.adapters.token_file import TokenFile
+from waypoint.adapters.web._auth import AppState
+from waypoint.adapters.web.app import api_router, create_app
+from waypoint.settings import WaypointSettings
+
+folder = Path(sys.argv[1])
+before = list(api_router.routes)
+for name in ("one", "two"):
+    settings = WaypointSettings(state_dir=folder / name)
+    create_app(AppState(settings=settings, token_file=TokenFile(settings.state_dir / "serve-token")))
+after = list(api_router.routes)
+print(len(before) > 0, [id(route) for route in after] == [id(route) for route in before])
+"""
 
 
 def ask(store, title="Colour"):
@@ -257,11 +283,13 @@ class TestChange:
             # A new revision, with the same ids.
             store.append(first, "Or no colour?")
             await stream.shows(EVENT * 3)
-            store.reply(first, 2, "Blue")
+            store.append(first, "Or two of them?")
             await stream.shows(EVENT * 4)
+            store.reply(first, 3, "Blue")
+            await stream.shows(EVENT * 5)
 
             await connections.next_polls()
-            assert stream.body == EVENT * 4
+            assert stream.body == EVENT * 5
 
     @in_event_loop
     async def test_action_sends_change_at_once(self, state, store, cookie):
@@ -302,6 +330,29 @@ class TestChange:
             assert (await poster.post(DISMISS, json=body)).status_code == 200
             assert (client.topics, client.wake.is_set()) == ({"inbox"}, True)
 
+    @pytest.mark.parametrize("path", [REPLY, DISMISS])
+    @pytest.mark.parametrize(
+        ("content", "status"),
+        [
+            pytest.param(b"[]", 422, id="list"),
+            pytest.param(b"no JSON", 422, id="no JSON"),
+            pytest.param(None, 413, id="too large"),
+        ],
+    )
+    @in_event_loop
+    async def test_action_with_a_refused_body_sends_no_event(self, state, store, cookie, path, content, status):
+        body = json.dumps({"id": ask(store), "revision": 1, **({"text": "Blue"} if path == REPLY else {})}).encode()
+        if content is None:
+            # Without its last byte this is a good body.
+            content = body.ljust(_actions.ACTION_BODY_LIMIT + 1)
+        app = make_app(state, NO_POLL)
+        async with app.state.changes.client() as client, make_poster(app, cookie) as poster:
+            assert (await poster.post(path, content=content)).status_code == status
+            assert (client.topics, client.wake.is_set()) == (set(), False)
+
+            assert (await poster.post(path, content=body)).status_code == 200
+            assert (client.topics, client.wake.is_set()) == ({"inbox"}, True)
+
     @in_event_loop
     async def test_action_reaches_the_clients_of_its_own_app_only(self, state, store, cookie, tmp_path):
         app, other = make_app(state, NO_POLL), make_app(make_state(tmp_path / "other"), NO_POLL)
@@ -337,6 +388,20 @@ class TestChange:
             stream.resume()
 
             await stream.shows(EVENT + b'event: change\ndata: {"topics": ["alpha", "inbox", "zeta"]}\n\n')
+
+
+def test_new_app_adds_nothing_to_the_shared_routes(tmp_path):
+    done = subprocess.run(
+        [sys.executable, "-c", ROUTES_CHILD, str(tmp_path / "apps")],
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+        cwd=tmp_path,
+        capture_output=True,
+        encoding="utf-8",
+        timeout=30,
+        check=False,
+    )
+
+    assert (done.returncode, done.stdout) == (0, "True True\n"), done.stderr
 
 
 class TestPollOfTheApp:
@@ -432,10 +497,8 @@ class TestKeepAlive:
             for count in (1, 2, 3):
                 await until(lambda: stream.body.count(KEEP_ALIVE) >= count)
                 lines = stream.body.count(KEEP_ALIVE)
-                assert time.monotonic() - start >= lines * seconds * EARLY
+                assert lines * seconds * EARLY <= time.monotonic() - start < count * seconds + SLACK
                 assert stream.body == KEEP_ALIVE * lines
-
-        assert time.monotonic() - start < 3
 
     @in_event_loop
     async def test_events_do_not_move_the_keep_alive_line(self, state, cookie, monkeypatch):
@@ -444,12 +507,12 @@ class TestKeepAlive:
         app = make_app(state, NO_POLL)
         start = time.monotonic()
         async with open_stream(app, cookie) as stream:
-            while stream.body.count(KEEP_ALIVE) < 2:
-                assert time.monotonic() - start < WAIT_SECONDS, "the changes hold up the keep-alive line"
+            while stream.body.count(KEEP_ALIVE) < 3:
+                assert time.monotonic() - start < 3 * seconds + SLACK, "the changes hold up the keep-alive line"
                 app.state.changes.notify(["inbox"])
                 await asyncio.sleep(0.02)
 
-            assert time.monotonic() - start >= 2 * seconds * EARLY
+            assert time.monotonic() - start >= 3 * seconds * EARLY
             assert stream.body.count(EVENT) > 2
             assert stream.body.replace(EVENT, b"").replace(KEEP_ALIVE, b"") == b""
 
@@ -544,17 +607,18 @@ class TestStopOfTheServer:
                 read_until_closed(stream)
             assert server.log.messages == []
 
-    def test_stop_does_not_cut_the_answer_of_another_path(self, state, cookie, api_routes, monkeypatch):
+    @pytest.mark.parametrize("path", ["/events/slow", "/slow", "/slow/events"])
+    def test_stop_does_not_cut_the_answer_of_another_path(self, state, cookie, api_routes, monkeypatch, path):
         reached = threading.Event()
 
-        @api_routes.get("/events/slow")
+        @api_routes.get(path)
         async def slow():
             reached.set()
             await asyncio.sleep(0.5)
             return {"done": True}
 
         with running_server(make_app(state, POLL), monkeypatch) as server:
-            client = server.get("/api/events/slow", cookie)
+            client = server.get(f"/api{path}", cookie)
             assert reached.wait(WAIT_SECONDS)
             server.ask_to_stop()
 
