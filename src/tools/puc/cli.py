@@ -16,7 +16,7 @@ def cli(ctx: click.Context) -> None:
 
 
 @cli.command("strip", help="Strip EXIF metadata from photos, keeping copyright and dates")
-@click.argument("files", nargs=-1, required=True, type=click.Path())
+@click.argument("files", nargs=-1, required=True, type=click.Path(readable=False))
 @click.pass_context
 def strip(ctx: click.Context, files: tuple[str, ...]) -> None:
     settings = get_settings(ctx, PucSettings)

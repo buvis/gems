@@ -33,3 +33,15 @@ class TestStripExitCode:
         result = runner.invoke(cli, ["strip", str(photo), str(missing)])
         assert result.exit_code == 0
         assert mock_cmd_cls.call_args.kwargs["files"] == (str(photo), str(missing))
+
+    @patch("puc.commands.strip.strip.CommandStrip")
+    def test_strip_unreadable_file_reaches_the_command(self, mock_cmd_cls: MagicMock, runner, tmp_path) -> None:
+        photo = tmp_path / "test.jpg"
+        photo.write_bytes(b"\xff\xd8\xff")
+        unreadable = tmp_path / "locked.jpg"
+        unreadable.write_bytes(b"\xff\xd8\xff")
+        unreadable.chmod(0)
+        mock_cmd_cls.return_value.execute.return_value = CommandResult(success=True, output="Stripped 1 file")
+        result = runner.invoke(cli, ["strip", str(photo), str(unreadable)])
+        assert result.exit_code == 0
+        assert mock_cmd_cls.call_args.kwargs["files"] == (str(photo), str(unreadable))

@@ -21,11 +21,12 @@ class CommandSlug:
 
         for path in self.paths:
             p = Path(path)
-            if not p.exists():
-                warnings.append(f"Path not found: {p}")
-                continue
-
             try:
+                # exists() raises on Python 3.11 to 3.13 when a parent folder cannot be searched.
+                if not p.exists():
+                    warnings.append(f"Path not found: {p}")
+                    continue
+
                 new_name = self._slugify_name(p)
                 if new_name != p.name:
                     dest = self._resolve_collision(p.parent / new_name)

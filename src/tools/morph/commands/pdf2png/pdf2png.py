@@ -26,8 +26,13 @@ class CommandPdf2Png:
 
         for file_name in self.files:
             path = Path(file_name)
-            if not path.is_file():
-                warnings.append(f"File not found: {file_name}")
+            try:
+                # is_file() raises on Python 3.11 to 3.13 when a parent folder cannot be searched.
+                problem = None if path.is_file() else f"File not found: {file_name}"
+            except OSError as exc:
+                problem = f"{path.name}: {exc}"
+            if problem is not None:
+                warnings.append(problem)
                 failed += 1
                 continue
 

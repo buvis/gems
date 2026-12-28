@@ -54,7 +54,7 @@ def deblank(files: tuple[str, ...]) -> None:
 
 
 @cli.command("pdf2png", help="Convert PDF pages into one stacked PNG")
-@click.argument("files", nargs=-1, required=True, type=click.Path())
+@click.argument("files", nargs=-1, required=True, type=click.Path(readable=False))
 @click.option("--dpi", default=200, show_default=True, help="Render resolution in DPI")
 def pdf2png(files: tuple[str, ...], dpi: int) -> None:
     try:

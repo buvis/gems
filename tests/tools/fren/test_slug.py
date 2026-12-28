@@ -49,6 +49,26 @@ class TestSlugBasic:
 
         assert (tmp_path / "unnamed.txt").exists()
 
+    def test_a_path_that_cannot_be_checked_is_a_warning_and_the_rest_is_renamed(self, tmp_path: Path) -> None:
+        locked = tmp_path / "locked" / "My File.txt"
+        good = tmp_path / "Hello World.txt"
+        good.write_text("x")
+        real_exists = Path.exists
+
+        def exists(path: Path, **kwargs: bool) -> bool:
+            # Python 3.11 to 3.13 raise here when a parent folder cannot be searched.
+            if path == locked:
+                raise PermissionError(13, "Permission denied", str(path))
+            return real_exists(path, **kwargs)
+
+        with patch.object(Path, "exists", exists):
+            result = CommandSlug(paths=(str(locked), str(good))).execute()
+
+        assert result.success
+        assert result.output == "Renamed 1 file(s)"
+        assert result.warnings == [f"Failed to rename My File.txt: [Errno 13] Permission denied: '{locked}'"]
+        assert (tmp_path / "hello-world.txt").exists()
+
 
 class TestSlugEml:
     def test_eml_with_date_and_subject(self, tmp_path: Path) -> None:
