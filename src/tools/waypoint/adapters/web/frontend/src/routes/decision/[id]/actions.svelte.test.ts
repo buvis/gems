@@ -140,6 +140,53 @@ it('double_press_sends_once', async () => {
 	expect(count(REPLY)).toBe(1);
 });
 
+it('dismissal_locks_the_whole_form', async () => {
+	serveAll(GATE, FENCE);
+	await openSeen(GATE);
+	await type('Green');
+	const send = hold(DISMISS);
+	const [reply, dismiss] = [button('Reply'), button('Dismiss')];
+	const form = field().form as HTMLFormElement;
+	const fieldset = field().closest('fieldset') as HTMLFieldSetElement;
+
+	// Before the page can draw the buttons as off.
+	dismiss.click();
+	dismiss.click();
+	reply.click();
+	form.requestSubmit();
+	await waitFor(() => expect(fieldset.disabled).toBe(true));
+	// And after it.
+	dismiss.click();
+	reply.click();
+	form.requestSubmit();
+	await wait();
+	expect(fieldset.disabled).toBe(true);
+	expect(confirmMock).toHaveBeenCalledTimes(1);
+	expect(count(DISMISS)).toBe(1);
+	expect(count(REPLY)).toBe(0);
+
+	send.resolve(success);
+	await waitFor(() => expect(goto).toHaveBeenCalled());
+	await wait();
+	expect(goto).toHaveBeenCalledTimes(1);
+	expect(count(DISMISS)).toBe(1);
+	expect(count(REPLY)).toBe(0);
+});
+
+it('reply_of_more_lines_is_sent_without_a_change', async () => {
+	const text = '  Green\nor blue\n\nbut not red ';
+	serveAll(GATE, FENCE);
+	await openSeen(GATE);
+	serve(REPLY, accept(answered(GATE, text.trim()), FENCE));
+
+	await type(text);
+	await press('Reply');
+
+	await waitFor(() => expect(goto).toHaveBeenCalled());
+	expect(bodies(REPLY)).toEqual([{ id: 'a1', revision: 1, text }]);
+	expect(loadDraft('a1')).toBeNull();
+});
+
 it.each<[string, Answer, string | null]>([
 	['success', success, null],
 	['changed_request', changed, 'Green'],
@@ -265,6 +312,8 @@ it('text_that_differs_from_the_reply_only_by_spaces_was_sent', async () => {
 	await waitFor(() => expect(pageText()).toContain('Answered.'));
 	expect(pageText()).toContain('Green');
 	expect(pageText()).not.toContain(NOT_SENT);
+	// The server cuts the spaces, not the page.
+	expect(bodies(REPLY)).toEqual([{ id: 'a1', revision: 1, text: ' Green \n' }]);
 });
 
 it('refused_send_during_a_read_shows_the_newer_answer', async () => {
@@ -322,6 +371,31 @@ it('reply_without_a_connection_keeps_text_and_marks_the_connection_as_lost', asy
 	await waitFor(() => expect(get(lost)).toBe(true));
 	expect(field().value).toBe('Green');
 	expect(loadDraft('a1')).toEqual({ text: 'Green', revision: 1 });
+	expect(goto).not.toHaveBeenCalled();
+});
+
+it.each<[string, Answer, string, boolean]>([
+	['reason_of_the_server', failure(BUSY_STORE), BUSY_STORE, false],
+	['no_connection', noNetwork, 'No connection.', true]
+])('failed_dismissal_keeps_text_and_shows_reason: %s', async (_case, answer, reason, isLost) => {
+	serveAll(GATE, FENCE);
+	await openSeen(GATE);
+	await type('Green');
+	expect(get(lost)).toBe(false);
+	serve(DISMISS, answer);
+	serve(SESSION, noNetwork);
+
+	await press('Dismiss');
+
+	await waitFor(() => expect(alertText()).toBe(reason));
+	await ready();
+	await wait();
+	expect(alertText()).toBe(reason);
+	expect(get(lost)).toBe(isLost);
+	expect(field().value).toBe('Green');
+	expect(loadDraft('a1')).toEqual({ text: 'Green', revision: 1 });
+	expect(count(DISMISS)).toBe(1);
+	expect(count(REPLY)).toBe(0);
 	expect(goto).not.toHaveBeenCalled();
 });
 

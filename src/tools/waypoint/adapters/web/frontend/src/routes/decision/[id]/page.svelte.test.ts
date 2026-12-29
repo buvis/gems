@@ -57,6 +57,7 @@ import {
 	WHITE
 } from '#lib/fake-decision';
 import { refresh } from '#lib/inbox';
+import { load } from './+page';
 import DecisionPage from './+page.svelte';
 
 const { goto } = vi.hoisted(() => ({
@@ -92,6 +93,19 @@ beforeEach(async () => {
 	await startApp();
 });
 afterEach(stopApp);
+
+it('load_gives_the_id_of_the_address_and_reads_nothing', async () => {
+	serveAll(GATE, FENCE);
+	const fetchMock = vi.fn(fetch);
+	vi.stubGlobal('fetch', fetchMock);
+
+	for (const id of ['a1', 'b2']) {
+		const event = { params: { id } } as Parameters<typeof load>[0];
+		expect(await load(event)).toEqual({ id });
+	}
+
+	expect(fetchMock).not.toHaveBeenCalled();
+});
 
 it('after_reply_stays_in_project', async () => {
 	serveAll(MAST, GATE, FENCE, SHED);
@@ -280,9 +294,10 @@ it('question_with_script_tag_runs_no_script', async () => {
 		messages: [
 			'Before <script>window.scriptRan = true</script> after, in **bold**',
 			'Look: <img src="x" onerror="window.scriptRan = true"> here',
-			'[A link](javascript:window.scriptRan=true)'
+			'[A link](javascript:window.scriptRan=true)',
+			'Blue is **cheap** <script>window.scriptRan = true</script>'
 		],
-		revision: 3
+		revision: 4
 	};
 	serveAll(gate);
 
@@ -293,8 +308,9 @@ it('question_with_script_tag_runs_no_script', async () => {
 	expect('scriptRan' in window).toBe(false);
 	expect(pageText()).toContain('Before');
 	expect(pageText()).toContain('A link');
-	// The rest of the message is still Markdown.
+	// The rest of each message is still Markdown, also in a follow-up.
 	expect(screen.getByText('bold').tagName).toBe('STRONG');
+	expect(screen.getByText('cheap').tagName).toBe('STRONG');
 });
 
 it('pending_decision_shows_its_age_and_all_messages_in_order', async () => {
@@ -426,6 +442,28 @@ it('follow_up_shows_by_itself_when_the_field_is_empty', async () => {
 	await type('Blue');
 	expect(loadDraft('a1')).toEqual({ text: 'Blue', revision: 2 });
 	expectNewBetween(GATE.messages[0], BLUE);
+});
+
+it.each<[string, Decision, string]>([
+	['answered', answered(GATE, 'Dark red'), 'Answered.'],
+	['dismissed', dismissed(GATE), 'Dismissed.']
+])('decision_closed_elsewhere_shows_its_state_by_itself: %s', async (_case, closed, state) => {
+	serveAll(GATE, FENCE);
+	await openSeen(GATE);
+	expect(field().value).toBe('');
+	serveAll(closed, FENCE);
+
+	stream().change('inbox');
+
+	await waitFor(() => expect(pageText()).toContain(state));
+	if (closed.reply) expect(pageText()).toContain(closed.reply);
+	expect(heading()).toBe(GATE.title);
+	expect(queryField()).toBeNull();
+	expect(screen.queryByRole('button', { name: 'Reply' })).toBeNull();
+	expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+	expect(pageText()).not.toContain(NOT_SENT);
+	await wait();
+	expect(goto).not.toHaveBeenCalled();
 });
 
 it('follow_up_waits_while_the_field_has_a_text', async () => {
@@ -562,6 +600,13 @@ it('failed_later_read_keeps_the_decision_and_shows_the_reason', async () => {
 		expect(field()).toBeTruthy();
 	}
 	expect(pageText()).not.toContain('The list is broken.');
+
+	// A good read removes the reason of the read before it.
+	serve(readOf(GATE), show(GATE));
+	stream().change('inbox');
+	await waitFor(() => expect(pageText()).not.toContain(FULL_DISK));
+	expect(alertText()).toBeNull();
+	expect(field()).toBeTruthy();
 });
 
 it('reason_of_a_read_does_not_show_while_the_connection_is_lost', async () => {
