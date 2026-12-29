@@ -13,7 +13,8 @@
 <header>
 	<div class="row">
 		{#if back}
-			<a class="tap" href={back}>Back</a>
+			<!-- Replace: the swipe back of iOS must not open the page that the person just left. -->
+			<a class="tap" href={back} data-sveltekit-replacestate>Back</a>
 		{/if}
 		{#if place}
 			<p class="place">

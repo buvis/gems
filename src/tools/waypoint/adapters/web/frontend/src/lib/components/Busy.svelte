@@ -6,10 +6,12 @@
 		run: () => Promise<void>;
 		/** 'submit' for the button of a form: the form's submit handler calls start(). */
 		type?: 'button' | 'submit';
+		/** The look: 'main' is filled, 'plain' has a border only. */
+		kind?: 'main' | 'plain';
 		children: Snippet;
 	}
 
-	let { run, type = 'button', children }: Props = $props();
+	let { run, type = 'button', kind = 'main', children }: Props = $props();
 
 	let running = $state(false);
 
@@ -25,7 +27,7 @@
 </script>
 
 <button
-	class="tap main"
+	class="tap {kind}"
 	{type}
 	disabled={running}
 	aria-busy={running}

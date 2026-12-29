@@ -309,6 +309,9 @@ it('empty_inbox_says_nothing_needs_you', async () => {
 	expect(sections()).toEqual([]);
 	expect(bar()).toBeNull();
 	expect(pageTitles()).toEqual(['Inbox', 'Inbox - Waypoint']);
+	expect(screen.queryByRole('link', { name: 'Back' })).toBeNull();
+	// The layout owns the one <main>.
+	expect(screen.queryByRole('main')).toBeNull();
 });
 
 it('nothing_needs_you_stands_below_the_items_that_are_done', async () => {

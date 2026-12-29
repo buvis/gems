@@ -106,13 +106,23 @@ pre {
 	outline-offset: 2px;
 }
 
-.main {
+.main,
+.plain {
 	width: 100%;
 	padding: 0.5rem 1rem;
-	border: 0;
+	border: 1px solid transparent;
 	border-radius: 0.5rem;
+}
+
+.main {
 	background: var(--accent);
 	color: var(--on-accent);
+}
+
+.plain {
+	border-color: var(--line);
+	background: none;
+	color: var(--text);
 }
 
 .error {

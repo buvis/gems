@@ -1,8 +1,7 @@
-// Tests of the page for an unknown path and for another error, and of the first page.
+// Tests of the page for an unknown path and for another error.
 import { render, screen } from '@testing-library/svelte';
 import { beforeEach, expect, it, vi } from 'vitest';
 import ErrorPage from './+error.svelte';
-import FirstPage from './+page.svelte';
 
 const page = $state<{ url: URL; status: number; error: { message: string } | null }>({
 	url: new URL(location.href),
@@ -50,16 +49,5 @@ it.each([
 	screen.getByText(message);
 	expect(screen.queryByText('This address has no page.')).toBeNull();
 	expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/');
-	expect(screen.queryByRole('main')).toBeNull();
-});
-
-it('first_page_says_that_nothing_needs_you', () => {
-	render(FirstPage);
-
-	expect(document.title).toBe('Inbox - Waypoint');
-	expect(heading()).toBe('Inbox');
-	screen.getByText('Nothing needs you.');
-	expect(screen.queryByRole('link', { name: 'Back' })).toBeNull();
-	// The layout owns the one <main>.
 	expect(screen.queryByRole('main')).toBeNull();
 });
