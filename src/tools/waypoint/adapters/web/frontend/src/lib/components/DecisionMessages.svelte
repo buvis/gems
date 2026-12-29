@@ -63,7 +63,6 @@
 	/* A wide table scrolls by itself. */
 	.message :global(table) {
 		display: block;
-		max-width: 100%;
 		overflow-x: auto;
 		border-collapse: collapse;
 		/* The "anywhere" of the body would cut the words into letters. */

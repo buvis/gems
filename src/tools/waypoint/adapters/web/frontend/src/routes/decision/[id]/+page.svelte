@@ -63,7 +63,7 @@
 		sendError ?? (readError && (readError.afterSend || !$lost) ? readError.reason : null)
 	);
 	// The server trims the reply.
-	const isUnsent = $derived(text.trim() !== '' && text.trim() !== decision?.reply?.trim());
+	const isUnsent = $derived(text.trim() !== '' && text.trim() !== decision?.reply);
 
 	$effect(() => {
 		const next = id;
