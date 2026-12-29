@@ -223,3 +223,11 @@ Orchestrator:
 
 - An empty field shows no warning, also when the device refuses to remove the old draft: there is no text to lose.
 - The warning goes away with the next write that the device takes, and at the next decision.
+
+# Assumptions ledger: PRD 00291 (Waypoint plan format)
+
+## 1: Record synthetic Herdr calls and rule names
+
+- The non-ASCII digit is in a numbered marker. Each control character ends a line with text.
+- The driver reads one plan from stdin with `--compare HERDR_HOME`. It returns one object with the five read results.
+- The position-159 example has 158 preceding letters. A second example splits the surrogate pair. The JSON reader rejects that result and one lone-surrogate input to `visible`. Test both directly in task 5.
