@@ -35,17 +35,19 @@ def record(home: Path) -> tuple[bytes, bytes]:
         result = subprocess.run(
             command, cwd=work, env={**env, "TMPDIR": work}, capture_output=True, timeout=300, check=False
         )
-        if result.returncode:
+        tap = result.stderr.splitlines(keepends=True)
+        if result.returncode or any(line.lstrip().startswith(b"not ok ") for line in tap):
             sys.stderr.buffer.write(result.stderr)
-            raise SystemExit(result.returncode)
-        for line in result.stderr.splitlines(keepends=True):
-            if line.startswith((b"# tests ", b"# pass ", b"# fail ", b"# skipped ")):
-                sys.stderr.buffer.write(line)
+            raise SystemExit(result.returncode or 1)
         if os.fsencode(work) in result.stdout:
             raise SystemExit("Temporary path in reference data")
     rules, _, corpus = result.stdout.partition(b"\n")
     if not rules.startswith(b"[") or not corpus.startswith(b'{"header":'):
+        sys.stderr.buffer.write(result.stderr)
         raise SystemExit("Unexpected output from the reference driver")
+    for line in tap:
+        if line.startswith((b"# tests ", b"# pass ", b"# fail ", b"# skipped ")):
+            sys.stderr.buffer.write(line)
     return rules + b"\n", corpus
 
 
