@@ -57,8 +57,18 @@ class TestVerdict:
         assert verdict("boom").text == "still waiting (no result: boom)"
         assert verdict({"message": "timed out"}, True).text == "still waiting (no result: timed out)"
 
-    def test_names_a_missing_answer_as_javascript_does(self):
-        assert verdict({"code": 2}).text == "still waiting (exit 2: undefined)"
+    def test_shows_only_the_exit_code_when_stderr_is_missing_or_null(self):
+        for result in ({"code": 2}, {"code": 127, "stderr": None}):
+            expected = {"over": False, "text": f"still waiting (exit {result['code']})"}
+            assert verdict(result).to_json() == expected
+            assert verdict({**result, "message": "killed"}).to_json() == expected
+
+    def test_shows_false_zero_and_literal_stderr_as_javascript_strings(self):
+        for stderr, text in ((False, "false"), (0, "0"), ("undefined", "undefined"), ("null", "null")):
+            assert verdict({"code": 2, "stderr": stderr, "message": "killed"}).to_json() == {
+                "over": False,
+                "text": f"still waiting (exit 2: {text})",
+            }
 
 
 class TestVisible:

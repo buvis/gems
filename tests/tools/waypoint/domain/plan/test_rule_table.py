@@ -131,9 +131,15 @@ class TestCorpusExports:
     def test_has_a_public_function_for_each_pure_export_and_no_other_function(self):
         names = sorted(PYTHON_NAMES.get(fn, fn) for fn in PURE_EXPORTS)
         classes = {"Move", "Verdict"}
-        assert export_gaps(names, set(library.__all__) - classes) == ([], [])
+        constants = {"CHECK_MAX", "WAIT_MS"}
+        assert export_gaps(names, set(library.__all__) - classes - constants) == ([], [])
         for name in names:
             assert callable(getattr(library, name)), name
+
+    def test_exports_the_wait_check_limits(self):
+        assert {"CHECK_MAX", "WAIT_MS"} <= set(library.__all__)
+        assert library.CHECK_MAX == 300
+        assert library.WAIT_MS == 30000
 
     @pytest.mark.parametrize(
         ("found", "missing", "unexpected"),
