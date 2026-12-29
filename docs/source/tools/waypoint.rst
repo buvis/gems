@@ -530,8 +530,14 @@ reason and your text stays in the field.
 The app keeps the draft of each reply on the device, in the storage of the
 browser. You can leave the page and continue later. The app removes the draft
 when you send the reply, or when it sees that the request is closed. It does not
-keep the token on the device, only the login cookie. When the browser refuses the
-storage, the draft is lost when you leave the page.
+keep the token on the device, only the login cookie.
+
+When the browser refuses the storage, the draft is lost when you leave the page.
+While you write, this text then shows below the field:
+
+.. code-block:: text
+
+    This device does not keep your text. Send it before you leave.
 
 When the app is not built
 ~~~~~~~~~~~~~~~~~~~~~~~~~

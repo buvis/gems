@@ -3,6 +3,8 @@
 
 	interface Props {
 		text: string;
+		/** False when the device refuses to keep the text. */
+		kept: boolean;
 		/** What the person must know before the next send. */
 		notice: string | null;
 		error: string | null;
@@ -13,7 +15,7 @@
 		dismiss: () => Promise<void>;
 	}
 
-	let { text, notice, error, sending, onwrite, reply, dismiss }: Props = $props();
+	let { text, kept, notice, error, sending, onwrite, reply, dismiss }: Props = $props();
 
 	let field: HTMLTextAreaElement;
 	let button: Busy;
@@ -45,6 +47,9 @@
 			oninput={(event) => onwrite(event.currentTarget.value)}
 			bind:this={field}
 		></textarea>
+		{#if !kept}
+			<p role="status">This device does not keep your text. Send it before you leave.</p>
+		{/if}
 		{#if notice}
 			<p role="status">{notice}</p>
 		{/if}

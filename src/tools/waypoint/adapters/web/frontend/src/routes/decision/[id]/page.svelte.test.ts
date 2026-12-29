@@ -426,6 +426,40 @@ it('closed_decision_drops_its_draft_and_shows_the_text', async () => {
 	expect(isAfter(screen.getByText('Green'), screen.getByText(NOT_SENT))).toBe(true);
 });
 
+it('person_learns_that_the_device_does_not_keep_the_text', async () => {
+	const NOT_KEPT = 'This device does not keep your text. Send it before you leave.';
+	serveAll(GATE, FENCE);
+	const { rerender } = await openSeen(GATE);
+	await type('Gr');
+	const refusal = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+		throw new DOMException('Refused.', 'QuotaExceededError');
+	});
+	expect(screen.queryByText(NOT_KEPT)).toBeNull();
+
+	await type('Green');
+	expect(isAfter(screen.getByText(NOT_KEPT), field())).toBe(true);
+	expect(field().value).toBe('Green');
+
+	// The warning is about the text of this visit only.
+	await rerender({ data: { id: 'b2' } });
+	await seen(FENCE);
+	expect(screen.queryByText(NOT_KEPT)).toBeNull();
+
+	await type('Two');
+	expect(screen.getByText(NOT_KEPT)).toBeTruthy();
+	refusal.mockRestore();
+	await type('Two metres');
+	expect(screen.queryByText(NOT_KEPT)).toBeNull();
+	expect(loadDraft('b2')?.text).toBe('Two metres');
+
+	// Without a text there is nothing to lose, also when the old draft cannot go away.
+	vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+		throw new DOMException('Refused.', 'SecurityError');
+	});
+	await type('');
+	expect(screen.queryByText(NOT_KEPT)).toBeNull();
+});
+
 it('answer_that_is_no_decision_keeps_the_draft', async () => {
 	saveDraft('a1', 'Green', 1);
 	serve(readOf(GATE), () => new Response('{}'));

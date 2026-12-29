@@ -44,6 +44,7 @@
 
 	let decision = $state.raw<Decision | null>(null);
 	let text = $state('');
+	let kept = $state(true);
 	let firstNew = $state<number | null>(null);
 	let notice = $state<string | null>(null);
 	let sending = $state(false);
@@ -84,6 +85,7 @@
 		visit = mine;
 		decision = null;
 		text = draft?.text ?? '';
+		kept = true;
 		firstNew = null;
 		notice = null;
 		sending = false;
@@ -143,7 +145,7 @@
 	function write(value: string): void {
 		if (!decision) return;
 		text = value;
-		saveDraft(visit.id, text, decision.revision);
+		kept = saveDraft(visit.id, text, decision.revision) || text === '';
 		if (text === '' && visit.leftOut) visit.read();
 	}
 
@@ -226,7 +228,7 @@
 	<p class="age">{age(decision.created, $now)}</p>
 	<DecisionMessages messages={decision.messages} {firstNew} bind:this={messages} />
 	{#if decision.state === 'pending'}
-		<DecisionForm {text} {notice} {error} {sending} onwrite={write} {reply} {dismiss} />
+		<DecisionForm {text} {kept} {notice} {error} {sending} onwrite={write} {reply} {dismiss} />
 	{:else}
 		{#if decision.state === 'answered'}
 			<p>Answered.</p>
