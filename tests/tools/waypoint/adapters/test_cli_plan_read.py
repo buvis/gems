@@ -136,7 +136,7 @@ class TestView:
         output = run(runner, "view", "--json", "--folder", str(checkout))
         value = json.loads(output)
 
-        assert output == (json.dumps(value, separators=(",", ":"), ensure_ascii=output.isascii()) + "\n").encode()
+        assert output == (json.dumps(value, separators=(",", ":"), ensure_ascii=True) + "\n").encode()
         assert value["file"] == str(plan)
         assert value["exists"] is True
         assert value["sum"] == sha256(data).hexdigest()
@@ -160,8 +160,8 @@ class TestView:
         compact = run(runner, "view", "--json")
         value = json.loads(output)
 
-        assert output == (json.dumps(value, indent=2, ensure_ascii=output.isascii()) + "\n").encode()
-        assert compact == (json.dumps(value, separators=(",", ":"), ensure_ascii=compact.isascii()) + "\n").encode()
+        assert output == (json.dumps(value, indent=2, ensure_ascii=True) + "\n").encode()
+        assert compact == (json.dumps(value, separators=(",", ":"), ensure_ascii=True) + "\n").encode()
         assert value["exists"] is True
         assert [row["text"] for row in value["steps"] if row.get("step")] == [">>> One", ">>> Two"]
         assert value["sum"] == sha256(MISPLACED).hexdigest()
