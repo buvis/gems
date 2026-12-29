@@ -32,6 +32,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **waypoint**: `state_dir` and `decision_store` in `buvis-waypoint.yaml` choose the state folder and the SQLite file of the decisions; both must be absolute paths, and `decision_store` may be a link to a file that does not exist yet
 - **waypoint**: a decision title is one line of at most 120 characters, and a question, follow-up or reply is plain text of at most 8000 characters, with the same limits as the Herdr decision inbox
 - **waypoint**: decisions are kept in `decisions.sqlite` in the state folder, readable only by its owner; with `decision_store` set to the file of the Herdr decision inbox both programs work on the same requests, and the first write adds the columns `project` and `answered` to that file
+- **waypoint**: `waypoint serve` runs a web server on `127.0.0.1:8642` (change it with `--host` and `--port`, or `serve_host` and `serve_port`) with a login; it needs the `waypoint-web` extra, and it refuses to start outside the agent sandbox when the sandbox launcher exists; `waypoint token show` prints the login token, and `waypoint token rotate` replaces it and ends each login
+- **waypoint**: `waypoint inbox [--json]` lists the pending decisions of all projects, grouped by project with the oldest first, as text or as one line of JSON
+- **waypoint**: `waypoint serve` offers the decisions over HTTP to a client with a login: `GET /api/inbox` and `GET /api/decisions/{id}` read them, and `POST /api/actions/decision_reply` and `POST /api/actions/decision_dismiss` answer or dismiss one
+- **waypoint**: `GET /api/events` of `waypoint serve` is an event stream that tells a client with a login when the pending decisions change; `waypoint token rotate` also ends open streams, and the server stops at once while a stream is open
+- **waypoint**: `waypoint serve` shows a web app for the phone, with a login page; without a login it opens the login page and then goes back to the page that you wanted, and the Back control of the login page keeps that page; added to the home screen it has its own icon and opens without the browser bars, and no text shows behind the clock or the notch; a request without an answer ends after 15 seconds with "No connection."; while the connection to the server is lost, a note at the bottom says so and the app tries again by itself
+- **waypoint**: the web app has an inbox and a page for each decision; the inbox shows the pending decisions under project headings with their age, and it stays still while you read: new ones wait behind a bar ("2 new"), and answered ones stay in their place as "Done"; a decision opens with all its messages, and you reply to it or dismiss it there, then the next one of the same project opens; a text that you did not send stays on the phone, also after an answer that the app cannot read, and the page warns you when the phone refuses to keep it; when the agent adds to its question while you write, the app shows what is new before you send again
 
 ### Changed
 
@@ -43,6 +49,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **waypoint**: failed wait checks show only the exit code when there is no error text
+- **waypoint**: plan checks now match Herdr for parallel steps, emoji in brackets and large step numbers
 - **bim**: `bim doc rules test` prints a matching rule's regexes in full, instead of a traceback or missing bracketed text
 - **bim**: `bim create` errors show bracketed text such as file names and unknown `-a` keys in full, instead of dropping it or crashing
 - **bim**: `bim doc migrate-layout` skips a legacy note that is not UTF-8, and `bim show`, `delete`, `format`, `archive`, `edit`, `import` and `sync` skip a note whose folder cannot be searched, with a warning instead of a traceback; on Python 3.14 and later the warning names the permission error instead of saying that the note doesn't exist

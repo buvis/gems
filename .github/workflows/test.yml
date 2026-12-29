@@ -222,6 +222,8 @@ jobs:
             directory: src/tools/bim/commands/serve/frontend
           - tool: postup
             directory: src/tools/postup/adapters/web/frontend
+          - tool: waypoint
+            directory: src/tools/waypoint/adapters/web/frontend
     defaults:
       run:
         working-directory: ${{ matrix.directory }}
@@ -242,6 +244,14 @@ jobs:
 
       - name: Test frontend
         run: npm test
+
+      - name: Install WebKit
+        if: matrix.tool == 'waypoint'
+        run: npx playwright install --with-deps webkit
+
+      - name: Test layout
+        if: matrix.tool == 'waypoint'
+        run: npm run test:e2e
 
   # Single status check for branch protection / automerge
   test:

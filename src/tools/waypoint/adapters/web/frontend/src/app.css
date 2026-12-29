@@ -1,0 +1,145 @@
+:root {
+	color-scheme: light dark;
+	--bg: #f7f8fa;
+	--surface: #ffffff;
+	--text: #14202e;
+	--muted: #52606f;
+	--line: #7b8794;
+	--accent: #0b5c7a;
+	--on-accent: #ffffff;
+	--error: #a3262a;
+	/* The layout sets the height of the keyboard. */
+	--keyboard: 0px;
+	/* The part of the screen that the home bar or the keyboard covers. */
+	--covered: max(env(safe-area-inset-bottom), var(--keyboard));
+	/* All that sticks to the bottom of the screen keeps this free. */
+	--bottom: var(--covered);
+}
+
+:root:has(.connection-note) {
+	--bottom: calc(2.5rem + var(--covered));
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: #0f1720;
+		--surface: #182330;
+		--text: #e8edf2;
+		--muted: #a3b0bd;
+		--line: #6b7a89;
+		--accent: #6cc4e0;
+		--on-accent: #0c1a22;
+		--error: #ff9d97;
+	}
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--text);
+	font: 1rem/1.5 system-ui, -apple-system, sans-serif;
+	overflow-wrap: anywhere;
+	-webkit-text-size-adjust: 100%;
+}
+
+.app {
+	display: flex;
+	flex-direction: column;
+	min-height: 100dvh;
+	max-width: 40rem;
+	margin: 0 auto;
+	padding-top: max(1rem, env(safe-area-inset-top));
+	padding-right: max(1rem, env(safe-area-inset-right));
+	padding-bottom: max(1rem, env(safe-area-inset-bottom));
+	padding-left: max(1rem, env(safe-area-inset-left));
+}
+
+/* The note stands on the bottom edge of the screen. */
+.app:has(.connection-note) {
+	padding-bottom: 0;
+}
+
+/* The page scrolls below the notch and the clock: no text shows there. */
+.app::before {
+	content: '';
+	position: fixed;
+	inset: 0 0 auto;
+	z-index: 1;
+	height: env(safe-area-inset-top);
+	background: var(--bg);
+}
+
+.app main {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.bottom {
+	margin-top: auto;
+}
+
+.tap {
+	min-width: max(44px, 2.75rem);
+	min-height: max(44px, 2.75rem);
+}
+
+/* A minimum size has no effect on an inline element. */
+a.tap,
+button.tap {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+/* iOS zooms the page on a field with text below 16px. */
+input,
+textarea,
+select,
+button {
+	font: inherit;
+	font-size: max(16px, 1rem);
+}
+
+input:not([type='checkbox'], [type='radio']),
+textarea {
+	width: 100%;
+}
+
+pre {
+	max-width: 100%;
+	overflow-x: auto;
+}
+
+:focus-visible {
+	outline: 3px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.main,
+.plain {
+	width: 100%;
+	padding: 0.5rem 1rem;
+	border: 1px solid transparent;
+	border-radius: 0.5rem;
+}
+
+.main {
+	background: var(--accent);
+	color: var(--on-accent);
+}
+
+.plain {
+	border-color: var(--line);
+	background: none;
+	color: var(--text);
+}
+
+.error {
+	color: var(--error);
+}

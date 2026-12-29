@@ -1,0 +1,170 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The PRD specifies the helper as checkLayout(page, path), but it requires a third argument, text. PRDs 00290 and 00296 are meant to call this helper, so the recorded interface does not match what is built",
+    "file": "src/tools/waypoint/adapters/web/frontend/e2e/layout.ts:17",
+    "reason": "settled in the design (C10): without the text, the test would also accept the loading text or an error page; the design records the third parameter as an addition"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "A session check started before login can finish afterward and redirect the user back to login. Cancel the outstanding request when entering login and ignore cancelled results before redirecting or updating the phase. Add a delayed-response regression test.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/routes/+layout.svelte:17",
+    "reason": "single-voice; recorded as an open non-blocker in the design: the loading state has no control, so a login must end before an older session check answers"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "If both navigation attempts reject after a successful login, the submit handler leaves an unhandled rejection and displays no error. Catch the fallback failure and show a navigation error. Test both rejections.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/routes/login/+page.svelte:28",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The action client accepts `{success:true}` without metadata and returns undefined as the requested type. Validate the metadata field before returning it and test malformed successful envelopes.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/api.ts:85",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The tap rule splits classes on JavaScript whitespace, which includes nonbreaking spaces. HTML class tokens use ASCII whitespace. Use an ASCII whitespace separator and test a literal nonbreaking space between class names.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/touch-targets.ts:41",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The WebKit tests never submit the login form. Add a mocked 401 session, successful login POST and subsequent 200 session in one browser test that verifies the destination and request sequence.",
+    "file": "src/tools/waypoint/adapters/web/frontend/e2e/layout.spec.ts:19",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Removing `.bottom` would leave the layout tests green despite losing the thumb-reachable primary action. Assert the login button's bottom position against the viewport and computed app padding at both widths.",
+    "file": "src/tools/waypoint/adapters/web/frontend/e2e/layout.spec.ts:53",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The mechanical replay confirms both npm failure cases pass against the base. Exercise the wheel hook with failure restricted to the Waypoint frontend directory so omitting Waypoint fails the test.",
+    "file": "tests/dev/test_hatch_build.py:94",
+    "reason": "single-voice; the test guards behavior that the hook had before this PRD, so it passes on the old code by design, and test_every_wheel_builds_every_frontend fails when waypoint is left out"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The login and layout suites duplicate the response queue and timer helpers. Extract the identical helpers into one frontend test utility and keep page-specific fixtures local.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/routes/login/page.svelte.test.ts:16",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The icon generator recalculates the fixed tangent coefficients for every sample and rebuilds the same sample offsets for every edge pixel. Compute these constants once beside the geometry settings.",
+    "file": "tools/lib/gen_waypoint_icons.py:42",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The repository and branch line of PageHeader is cut with an ellipsis (nowrap, overflow hidden). The PRD says long words wrap or scroll inside their own box, so on a 375 px screen the end of a long branch name cannot be read",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/components/PageHeader.svelte:45",
+    "reason": "single-voice; the design (C6) chose one line so that the title keeps its position, and no page of this PRD shows the line"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Wheel inclusion remains unverified. Build the wheel in a clean checkout and inspect it for `waypoint/adapters/web/frontend/build/index.html`, its referenced assets, the manifest and all three icons.",
+    "file": "pyproject.toml:111",
+    "reason": "disproved: the coordinator built the wheel from a clean export of HEAD, and it holds index.html, each file that index.html names, the manifest and the three icons"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The GitHub workflow has no supplied execution result. Check the `frontend (waypoint)` job for successful WebKit installation and all 18 browser tests on the reviewed revision.",
+    "file": ".github/workflows/test.yml:248",
+    "reason": "single-voice; nothing is pushed yet, so the job first runs with the pull request of the branch"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The first page reports an empty inbox even when decisions wait. PRD 00289 explicitly requires this temporary page, the documentation warns users, and PRD 00290 owns live decision data.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/routes/+page.svelte:10",
+    "reason": "out of scope: the PRD asks for this placeholder, and PRD 00290 replaces it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Actual iPhone home-screen installation and standalone login remain untested. The PRD explicitly assigns physical-device verification to the cutover work.",
+    "file": "src/tools/waypoint/adapters/web/frontend/static/manifest.webmanifest:6",
+    "reason": "out of scope: the PRD leaves the check on a real iPhone to the cutover"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The text \"Back\" is not in line with the heading: it starts at x=20.1 and the heading at x=16 (measured in WebKit at 375 and 430 px; at double text size the offset is 9.7 px). `.tap` centers the 36 px text in its 44 px minimum width. It is visible in the screenshots, but does no harm to use. Fix: `justify-content: flex-start` in the `a` rule of PageHeader; the tap area stays 44 px",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/components/PageHeader.svelte:36",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The error page sets no title, so it keeps the title of the page before it. Confirmed in WebKit: a direct load of `/nosuch` has the title \"Waypoint\"; after a move to the first page and back in the history, \"Page not found\" has the title \"Inbox - Waypoint\". The other two pages set a title. Fix: add a `<svelte:head>` title for both branches",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/routes/+error.svelte:6",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The login field jumps when the error comes and goes: the form sits at the bottom, so the error line moves the label and the field up by 40 px, and each new try clears the error and moves them down again until the answer. Measured in WebKit at 375 px: field y=692, then 652 with the error, then 692 during the second try. The \"Log in\" button does not move. Fix: keep the space of the error line, or keep the old error until the new answer",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/routes/login/+page.svelte:61",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`Busy` drops the keyboard focus: `disabled` on the focused button moves the focus to `body`, and it does not come back when the action ends. Confirmed in WebKit with Enter on \"Try again\" and on \"Log in\" after a wrong token (active element is BODY during and after the action). It affects a person with a keyboard, not touch, but later pages reuse this component. Fix: use `aria-disabled` with the guard that `start()` already has, or give the focus back in `finally`",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/components/Busy.svelte:30",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "A second failure with the same text gives a screen reader no new alert: the text of `role=\"alert\"` stays the same during the retry. Confirmed in WebKit with a MutationObserver: 0 changes in the alert after a failed \"Try again\". A sighted person sees only the short \"Working...\" on the button. Fix: clear the error text when the retry starts and keep the button on the screen",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/routes/+layout.svelte:49",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The session check has no time limit: `fetch` gets no abort signal, so on a network that drops packets the person sees only \"Loading...\", with no button, until the browser itself gives up. Confirmed in the code and in WebKit with a mock that never answers (only \"Loading...\" is on the screen; I did not measure how long iOS waits). Fix: `signal: AbortSignal.timeout(...)` in `send`, which already turns a rejected fetch into \"No connection.\"",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/api.ts:47",
+    "reason": "single-voice"
+  }
+]

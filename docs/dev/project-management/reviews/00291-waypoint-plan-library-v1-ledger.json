@@ -1,0 +1,130 @@
+[
+  {
+    "issue": "The 100,948,956-byte fixture loads during collection. Cap recorded calls and rewrite history.",
+    "file": "tests/tools/waypoint/fixtures/reference/plan_corpus.json",
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "high",
+    "reason": "The PRD requires all portable calls, including stress cases. The file is already on origin. No failing load or push. Do not truncate it or rewrite shared history."
+  },
+  {
+    "issue": "Task 8 reformatted unrelated scaffold and tool wiring code.",
+    "file": "tools/lib/scaffold.py",
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "reason": "Formatting alone has no effect on the plan or developer checks. Gate 3 excludes a separate formatting change."
+  },
+  {
+    "issue": "Replace next on finditer with match.",
+    "file": "src/tools/waypoint/domain/plan/shape.py:204",
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "reason": "Style only. Both forms match at the start. Gate 3."
+  },
+  {
+    "issue": "The rule-table assertion accepts two possible outcomes and does not pin the names of all deferred rules.",
+    "file": "tests/tools/waypoint/domain/plan/test_rule_table.py:69",
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "reason": "The two alternatives are the PRD contract. An invalid path fails both. Name checks and the exact count cover deferred rows."
+  },
+  {
+    "issue": "Split the 51-line stress test.",
+    "file": "tests/tools/waypoint/domain/plan/test_shape_rules.py:301",
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "reason": "Style only. Changing a timed test does not address an observed failure. Gate 3."
+  },
+  {
+    "issue": "The 159-unit split does not survive in the portable corpus.",
+    "file": "tools/lib/waypoint_reference_driver.mjs:106",
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "reason": "Single-voice. The existing decision covers the jq failure. The direct cut test and complete-pair entry remain."
+  },
+  {
+    "issue": "Split the recording hook for length.",
+    "file": "tools/lib/waypoint_reference_driver.mjs:68",
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "reason": "Single-voice style finding."
+  },
+  {
+    "issue": "Simplify the range bound in toggle.",
+    "file": "src/tools/waypoint/domain/plan/edit.py:118",
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "reason": "Single-voice style finding."
+  },
+  {
+    "issue": "Rename OPEN_BOX and move the local tidy import.",
+    "file": "src/tools/waypoint/domain/plan/edit.py:29",
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "reason": "Single-voice style finding."
+  },
+  {
+    "issue": "Remove the length shortcut in unfit.",
+    "file": "src/tools/waypoint/domain/plan/shape.py:163",
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "reason": "Single-voice. The short circuit avoids encoding oversized strings."
+  },
+  {
+    "issue": "The isolated reviewers could not run all checks.",
+    "file": "N/A",
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "reason": "The coordinator ran pytest, comparison, mypy and Ruff. Regeneration failed as recorded in R1. The chained VERIFY command is not queued due to command shape."
+  },
+  {
+    "issue": "The separate comparison check is extra.",
+    "file": "tools/lib/check_compare_waypoint_reference.py",
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "reason": "Single-voice. It tests the comparison without running Node in pytest."
+  },
+  {
+    "issue": "The listed package marker is missing.",
+    "file": "tests/tools/waypoint/domain/plan/__init__.py",
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "reason": "Single-voice. Pytest collects the namespace correctly."
+  },
+  {
+    "issue": "The generated data exceeds 800 lines.",
+    "file": "tests/tools/waypoint/fixtures/reference/plan_corpus.json",
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "reason": "Single-voice. A source size rule does not govern generated data."
+  },
+  {
+    "issue": "The guide calls output parity a byte-for-byte copy.",
+    "file": "docs/source/tools/waypoint.rst:724",
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "reason": "Single-voice wording finding."
+  },
+  {
+    "issue": "References held until serialization could change.",
+    "file": "tools/lib/waypoint_reference_driver.mjs:82",
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "reason": "Single-voice. No mutation observed. The timing constraint and prior decision still apply."
+  }
+]

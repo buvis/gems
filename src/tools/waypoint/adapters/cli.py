@@ -3,10 +3,12 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import click
+from buvis.pybase.adapters import console
 from buvis.pybase.configuration import buvis_options, get_settings
+from rich.markup import escape
 
 from waypoint.settings import WaypointSettings
 
@@ -26,6 +28,29 @@ def _print_result(ctx: click.Context, result: CommandResult) -> None:
     line = json.dumps(result.metadata["value"], ensure_ascii=False, separators=(",", ":"))
     # Another writer can store a lone surrogate, which has no UTF-8 form: print its JSON escape.
     click.echo(line.encode("utf-8", "backslashreplace"))
+
+
+def _print_token(result: CommandResult) -> None:
+    if not result.success:
+        console.panic(escape(result.error or ""), stderr=True, soft_wrap=True)
+    # Not console.print: it breaks a line at the terminal width.
+    console.console.print(result.output, soft_wrap=True, markup=False, highlight=False)
+
+
+def _print_inbox(value: dict[str, Any]) -> None:
+    # Not console.print: a title is no markup, and a line must not break at the terminal width.
+    if not value["groups"]:
+        console.console.out("Nothing needs you.", highlight=False)
+    for number, group in enumerate(value["groups"]):
+        if number:
+            console.console.out("", highlight=False)
+        project = group["project"]
+        heading = "No project" if project["id"] == "none" else project["repository"]
+        if project["branch"] is not None:
+            heading += f" ({project['branch']})"
+        console.console.out(heading, highlight=False)
+        for item in group["items"]:
+            console.console.out(f"  {item['decision']['id']}  {item['title']}", highlight=False)
 
 
 @click.group(help="Worktree plans and agent decisions")
@@ -138,6 +163,71 @@ def dismiss(ctx: click.Context, request_id: str, revision: str) -> None:
 
     store = get_decision_store(get_settings(ctx, WaypointSettings))
     _print_result(ctx, CommandDismiss(DismissParams(request_id, revision), store).execute())
+
+
+@cli.command("inbox", help="List what needs the person")
+@click.option("--json", "as_json", is_flag=True, help="Print one line of JSON")
+@click.pass_context
+def inbox(ctx: click.Context, as_json: bool) -> None:
+    from waypoint.commands.inbox import CommandInbox
+    from waypoint.dependencies import get_decision_store, get_project_describer
+    from waypoint.params.inbox import InboxParams
+
+    store = get_decision_store(get_settings(ctx, WaypointSettings))
+    result = CommandInbox(InboxParams(), store, get_project_describer()).execute()
+    if not result.success:
+        console.panic(escape(result.error or ""), stderr=True, soft_wrap=True)
+    value = result.metadata["value"]
+    if as_json:
+        console.console.out(json.dumps(value, separators=(",", ":")), highlight=False)
+    else:
+        _print_inbox(value)
+
+
+@cli.command("serve", help="Run the web server in the agent sandbox")
+@click.option("--host", default=None, help="Address to bind to (default: the serve_host setting)")
+@click.option("--port", type=int, default=None, help="Port to listen on (default: the serve_port setting)")
+@click.pass_context
+def serve(ctx: click.Context, host: str | None, port: int | None) -> None:
+    from waypoint.commands.serve import MISSING_EXTRA_ERROR, CommandServe
+    from waypoint.dependencies import get_sandbox_route, get_web_server
+    from waypoint.params.serve import ServeParams
+
+    settings = get_settings(ctx, WaypointSettings)
+    params = ServeParams(
+        host=settings.serve_host if host is None else host,
+        port=settings.serve_port if port is None else port,
+    )
+    result = CommandServe(params, get_sandbox_route(settings), lambda: get_web_server(settings)).execute()
+    if result.success:
+        console.success(result.output or "")
+    elif result.error == MISSING_EXTRA_ERROR:
+        console.require_import("waypoint-web", tool_name="waypoint serve")
+    else:
+        console.panic(escape(result.error or ""), stderr=True, soft_wrap=True)
+
+
+@cli.group("token", help="Show or replace the login token of the web server")
+def token() -> None:
+    pass
+
+
+@token.command("show", help="Print the token, and make one when there is none")
+@click.pass_context
+def show(ctx: click.Context) -> None:
+    from waypoint.commands.token import CommandTokenShow
+    from waypoint.dependencies import get_token_file
+
+    _print_token(CommandTokenShow(get_token_file(get_settings(ctx, WaypointSettings))).execute())
+
+
+@token.command("rotate", help="Replace the token, print the new one and end each login")
+@click.pass_context
+def rotate(ctx: click.Context) -> None:
+    from waypoint.commands.token import CommandTokenRotate
+    from waypoint.dependencies import get_token_file
+
+    _print_token(CommandTokenRotate(get_token_file(get_settings(ctx, WaypointSettings))).execute())
 
 
 if __name__ == "__main__":

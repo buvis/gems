@@ -1,6 +1,6 @@
 # Project Capsule: buvis-gems
 
-Generated: 2026-12-27 (catchup: feature/waypoint, autopilot batch 202612271713, PRD 00286)
+Generated: 2026-12-29 (feature/waypoint-web, Autopilot batch 202612291502, PRD 00291)
 
 ## Key Invariants
 - Commands return `CommandResult`; only `cli.py`/adapters render via `console`. No print/click.echo/logging.
@@ -26,6 +26,18 @@ Generated: 2026-12-27 (catchup: feature/waypoint, autopilot batch 202612271713, 
 - sysup step shape normalization (string/list/object -> argv + `label`) is a config-layer concern (`StepSpec`); `runner.py` only sees resolved argv, the child env and the label used for dry-run and the run log. The timeout ceiling above lives in the runner because that is where the spawn seam is.
 
 ## Active Work
+
+### feature/waypoint-web, batch 202612291502
+- 00291 in work. The synthetic Herdr calls were committed in f86c99a2 before the Python port. Keep real plan comparisons local. The Herdr export `probe` returns a Promise and can run a check. Only 00293 implements check execution.
+- This session covers step 1 only. The plan requires a fresh review and closure before 00292.
+
+### feature/waypoint-web (worktree `~/git/src/worktrees/gems/feature-waypoint-web`), batch 202612281434
+- [x] 00287-waypoint-serve-access-v1.md (done 2026-12-28, 2 cycles, lane full, design run, default_model opus): `waypoint serve` with the sandbox rule, token login, host and origin rules, and app files. No data routes. The last review gate recorded 14,015 passed, 22 skipped and 0 failed at f63a25cd. No deferred items.
+- [x] 00288-waypoint-serve-decisions-v1.md (done 2026-12-28, 2 cycles, lane full, design run, default_model opus): `waypoint inbox`, `GET /api/inbox`, `GET /api/decisions/<id>`, the actions `decision_reply` and `decision_dismiss`, and `GET /api/events`. Its shapes are the contract of 00290, 00294 and 00295 (the item `kind`, `step`, `decision`; the registry `ACTION_HANDLERS`; `notify(topics)`). The last review gate recorded 14,359 passed, 22 skipped and 0 failed at 3b3929e0. No deferred items.
+- [x] 00289-waypoint-web-shell-v1.md (done 2026-12-28, 1 cycle, lane full, design run, default_model opus): the Svelte app in `src/tools/waypoint/adapters/web/frontend/` with the login page, the session check in `+layout.svelte`, the home screen icons and the WebKit layout test. 00290 builds on it: `api.get`, `api.post` and `api.action(name, args)` in `src/lib/api.ts` (they throw `ApiError` with `status`, null without a connection; a 401 goes to the login page), the components `PageHeader` and `Busy`, the tap rule `tapFaults` in `src/lib/touch-targets.ts`, and the layout check in `e2e/layout.ts`. The last review gate recorded 14,436 passed, 22 skipped and 0 failed at 6563110f. No deferred items. Not run: the workflow on GitHub (nothing is pushed), svelte-check, a real iPhone.
+- [x] 00290-waypoint-web-inbox-v1.md (done 2026-12-29, 2 cycles, lane full, design run, default_model opus), the last PRD of this scope: the inbox page, the decision page with reply and dismiss, the event stream, drafts and safe Markdown. The last review gate recorded 14,436 passed, 22 skipped and 0 failed at a8512cc8; at 4bcfccbf 677 app unit tests and 44 WebKit layout tests passed. No deferred items. Not run: the workflow on GitHub (nothing is pushed), svelte-check, a real iPhone. The space at the edges of the screen (notch, home bar, connection note) is one system in `src/app.css`, `InboxGroup.svelte`, `DecisionForm.svelte` and `ConnectionNote.svelte`: change them together and run `e2e/layout.spec.ts`. The store answers a reply to a decision that is no longer pending with the same sentence as a changed one (`_resolve` in `adapters/store.py`), so the page must read the decision again before it says what happened.
+- Observations: the Gemini reviewer (Carl) cannot run, copilot no longer offers his pinned model; codex works with an inlined prompt; `sonnet-run.sh` fails on its login here, so use the native reviewer agents with model sonnet.
+- Scope (the person's words, 2026-12-28): this worktree only, PRDs 00287, 00288, 00289, 00290 in dependency order, by explicit filename, never auto-select. Stop after 00290. No release, merge, live service, access changes or real inbox writes.
 
 ### bugfix/backlog-small-fixes, batch 202612270031
 - [x] 00163-missing-input-stops-whole-batch-v1 (1 cycle, fast-track): a missing input path warns and the rest goes on (e480a92b). Suite 11820 passed, 16 skipped. Eve and Gemini did not report (quota). The [review](../reviews/00163-missing-input-stops-whole-batch-v1-review-1.md) lists 7 medium/low findings, none fixed.
@@ -213,6 +225,23 @@ Observations: Batch drained; all four tasks completed, including the cycle-2 Tai
 
 ## Related context
 
+2026-12-29, repo and portfolio returned the same gems PRDs for `waypoint web Waypoint 6 of 11: plan format library`.
+- 00291:7 (0.0164) defines parity.
+- 00296:7 (0.0161) consumes plan details.
+- 00293:7 (0.0159) owns file writes and checks.
+- 00290:7 (0.0156) supplies the web inbox.
+- 00288:7 (0.0154) defines the HTTP action contract.
+
+Portfolio status exited 1 (5 stale PRDs, 1093 dead). Some older reviews lack frontmatter and did not index.
+
+2026-12-28: topic `waypoint web / Waypoint 5 of 11: web app, inbox and decisions`. The portfolio query returned only the waypoint PRDs of this chain (00290 0.0328, 00296 0.0161, 00289 0.0159, 00288 0.0156, 00295 0.0154). Repo index not run (this worktree is not registered). Review harvest upserted 00288 (98, 80) and 00289 (119). Staleness (`engram status --scope portfolio`, exit 1): memory stale=21; transcripts stale=1 dead=28110; prd stale=5 dead=1697; code stale=184 dead=718.
+
+2026-12-28: topic `waypoint web / Waypoint 4 of 11: web app shell and login on an iPhone`. Repo and portfolio queries returned only the waypoint PRDs of this chain (00289 0.0328, 00296 0.0161, 00290 0.0159). Repo index and review harvest not run (this worktree is not registered). Staleness (`engram status --scope portfolio`, exit 1): memory stale=21; transcripts stale=1 dead=28110; prd stale=5 dead=1683; code stale=182 dead=718.
+
+2026-12-28: topic `waypoint web / Waypoint 3 of 11: decisions over HTTP`. The portfolio query returned only the waypoint PRDs of this chain (00288 0.0164, 00295 0.0161, 00287 0.0156, 00296 0.0154). Repo index and review harvest not run (this worktree is not registered). Staleness (`engram status --scope portfolio`, exit 1): memory stale=22; prd stale=5 dead=1683; code stale=193 dead=718.
+
+2026-12-28: topic `waypoint web / Waypoint 2 of 11: server and its access rules`. Repo and portfolio queries returned only the waypoint PRDs of this chain (00287 0.0328, 00288 0.0161, 00295 0.0159). Review harvest not run: no new review files on this branch. Staleness (`engram status --scope portfolio`, exit 1): memory stale=21; prd stale=5 dead=1668; code stale=180 dead=718.
+
 2026-12-27: topic `waypoint / Waypoint 1 of 11: decisions`. Repo and portfolio queries returned only unrelated "Decision gate" sections of old review files (00109, 00098, doogat/ddb 00200, agent-skills 00131; 0.0154-0.0164), so no related prior work is indexed. The word "decisions" matches the review format, not the inbox. Review harvest not run: this branch has no new review files. Staleness (`engram status --scope portfolio`, exit 1): memory stale=20 dead=1; transcripts stale=1 dead=28110; prd stale=9 dead=901; code stale=189 dead=747, skipped=3860, excluded=12710.
 
 2026-12-12: topic `bim source links / bim create: fill named sections and report the resources folder`. Repo and portfolio queries returned the PRD itself, indexed from the master checkout (`prds/backlog/00257-…:8-11`, `:124-181`, `:68-69`, `:48-49`, 0.0156-0.0164), plus:
@@ -266,6 +295,12 @@ Staleness (`engram status --scope portfolio`, exit 1): memory stale=5; transcrip
 Previous (2026-10-29): No topic this session: catchup ran on master with no `prds/wip/` directory, so no engram query was made. Review harvest ran: 13 review files upserted, the rest (audits, task logs, backlog reviews, `docs/dev/tmp` scratch) rejected for missing or incomplete frontmatter, which is expected for those formats. `engram status --scope portfolio` (exit 1, 2026-10-29): memory 192/stale 24/dead 1; prd 11485/dead 3063; discovery 554/dead 50; transcripts 17713/dead 17604; code 62674/stale 69/dead 1466, skipped 5840; findings 49747; decision 29. The dead rows are the staleness stamp any later portfolio hit should be read against.
 
 ## GitHub State
+- 2026-12-29 (00291 resume catchup): 3 open issues, unchanged. PR #386 open with no reviews, its Test run queued, no failed runs on this branch. origin/master moved to 6fe94977 (Python 3.11 floor). Last master Test failure 52299600931 is `LIB_RESULT: abandoned`, a runner cancel. The recorded plan corpus is 100 MB in the tree and 2 MB packed.
+- 2026-12-29 14:04 UTC, PR #386 tracks 00287 to 00296. Auto-merge off, 22 successful checks, 16 pending. Open issues #349, #347 and #308 are outside Waypoint. Catchup used the diff statistics for 150 files and 27,230 additions.
+- 2026-12-28 (00290 catchup): no change in the 3 open issues. 14 open PRs, none touches waypoint; #381 (Renovate, all non-major) can touch a frontend lock. Master is 1 commit ahead of this branch's base (ee0ad21a, PRDs only). Last master failure is still 52299600931, a runner cancel. No runs on this branch.
+- 2026-12-28 (00289 catchup): 3 open issues, unchanged (#349, #347, #308). PR #384 (bim last heading) and the dependency PRs are open. Master has `@sveltejs/kit` 3.7.0 (#379), the version of the postup frontend here too.
+- 2026-12-28 (00288 catchup): no change in the open issues and PRs. 116 unreleased master commits since `gems-v0.21.0`; master is 1 commit ahead of this branch's base (ee0ad21a, PRDs only). Last master Test failure 52299600931 (f3949ad2, PR #383): `LIB_RESULT: abandoned`, a runner cancel. No runs on this branch.
+- 2026-12-28 (00287 catchup): 3 open issues, unchanged (#349, #347, #308). Open PRs: #384 (bim last heading), #382 (dot quoting) and the dependency PRs, one of them security (#357 soupsieve 4) and one for FastAPI (#369); a change of `uv.lock` here can conflict with them. 115 unreleased master commits since `gems-v0.21.0`. Last master Test failure 52125947850: `TOOLS_RESULT: abandoned`, a runner cancel. No runs on this branch.
 - 2026-12-27 (00286 catchup): 3 open issues (#349 engram tree-sitter-language-pack v2, #347 pre-commit ruff hook vs lock, #308 bim tests). Open PRs: #382 (dot quoting follow-ups) and 12 dependency PRs, one of them security (#357 soupsieve 4, CVE-2026-126190); none touches waypoint. A lock or `pyproject.toml` change here can conflict with the dependency PRs. 114 unreleased master commits since `gems-v0.21.0`. Last two master Test failures (51883662244, 51821881628): the read log of 51883662244 says `TOOLS_RESULT: abandoned`, a runner cancel, not a test failure. A master Test run is queued. No runs on this branch.
 - 2026-12-12 (00257 catchup): 4 open issues, unchanged (#349, #347, #327, #308). Open PRs: #354, #353, #352, #351 (Dependabot), #346, #336 (Renovate), #332 (draft, backup #327); none touches bim create. No PR for this branch yet (ship gate: 00257, 00260, 00261 first). 88 unreleased master commits since `gems-v0.21.0`. Master failures are four Dependabot updater runs (2026-12-11/12, the updater job, not the Test workflow) and the known Deploy Documentation race 48646260611. No failed runs on this branch.
 - 2026-12-11 (00256 catchup): 4 open issues (#349 engram tree-sitter-language-pack v2, blocks #336; #347 pre-commit ruff hook v0.16.3 vs lock 0.17.6; #327; #308). Open PRs: #346, #342 (walkdir 3), #340, #336, #322 (deps), #332 (draft, backup #327). No PR for this branch yet. 82 unreleased master commits since `gems-v0.21.0`. Latest master failure is Deploy Documentation 48646260611 (gh-pages push rejected, fetch first: a race, not a build failure); a master Test run is queued. No failed runs on this branch.

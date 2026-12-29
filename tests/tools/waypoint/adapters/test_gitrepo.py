@@ -2,18 +2,29 @@ from __future__ import annotations
 
 import os
 import shlex
+import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
-from waypoint.adapters.gitrepo import Root, project_root
+from waypoint.adapters.gitrepo import Root, describe, project_root
+from waypoint.domain.inbox import project_id
 
 IDENTITY = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+
+
+@pytest.fixture(autouse=True)
+def no_git_configuration(monkeypatch):
+    """Keep the Git configuration of the person away from the code under test."""
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
 
 
 def git(folder, *arguments):
     """Run real Git in the folder, also when the test points GIT_DIR to another repository."""
     environment = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    environment |= {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
     subprocess.run(["git", *IDENTITY, *arguments], cwd=folder, env=environment, check=True, capture_output=True)
 
 
@@ -40,6 +51,28 @@ def make_stand_in(folder, *lines):
     script.write_text("\n".join(["#!/bin/sh", *lines, ""]))
     script.chmod(0o755)
     return folder.resolve()
+
+
+def make_checkout(folder, branch):
+    """Make a repository with one commit on the branch."""
+    repository = make_repository(folder)
+    git(repository, "symbolic-ref", "HEAD", f"refs/heads/{branch}")
+    git(repository, "commit", "--allow-empty", "-m", "first")
+    return repository
+
+
+def make_bare(folder, source):
+    git(source, "clone", "--bare", str(source), str(folder))
+    return folder.resolve()
+
+
+def add_worktree(repository, folder, branch):
+    git(repository, "worktree", "add", "-b", branch, str(folder))
+    return folder.resolve()
+
+
+def facts(project):
+    return (project.name, project.repository, project.branch)
 
 
 class TestRoot:
@@ -387,3 +420,311 @@ class TestRealPath:
         monkeypatch.chdir(make_folder(project / "src"))
 
         assert project_root(Path(".")) == Root(path=project, kind="tree")
+
+
+class TestDescribeRepository:
+    @pytest.mark.parametrize(
+        ("name", "branch"),
+        [
+            ("one", "trunk"),
+            ("two", "feature/first"),
+            ("site.git", "heads/odd"),
+            ("line\nfeed", "x"),
+            ("end\n", "y"),
+            pytest.param("MixedCase", "Feature/ABC-one", id="mixed case"),
+            pytest.param("p\u0159\u00edklad", "feature/stra\u00dfe", id="not ascii"),
+        ],
+    )
+    def test_main_checkout_names_itself_and_its_branch(self, tmp_path, name, branch):
+        repository = make_checkout(tmp_path / name, branch)
+        below = make_folder(repository / "src" / "deep")
+
+        # The file system can store another Unicode form of the name.
+        assert facts(describe(repository)) == (repository.name, repository.name, branch)
+        assert facts(describe(below)) == ("deep", "deep", None)
+
+    @pytest.mark.parametrize(
+        "name",
+        ["main", "store.git", "line\nfeed", "end\n", "MixedCase", pytest.param("p\u0159\u00edklad", id="not ascii")],
+    )
+    def test_worktree_names_its_main_repository(self, tmp_path, name):
+        main = make_checkout(tmp_path / name, "trunk")
+        first = add_worktree(main, tmp_path / "first", "feature/first")
+        second = add_worktree(main, tmp_path / "elsewhere" / "Second", "Second-Branch")
+        inside = add_worktree(main, main / "trees" / "inside", "inside-branch")
+
+        assert facts(describe(first)) == ("first", main.name, "feature/first")
+        assert facts(describe(second)) == ("Second", main.name, "Second-Branch")
+        assert facts(describe(inside)) == ("inside", main.name, "inside-branch")
+        assert facts(describe(main)) == (main.name, main.name, "trunk")
+
+    @pytest.mark.parametrize(
+        ("bare", "repository"),
+        [
+            pytest.param("store", "store", id="no suffix"),
+            pytest.param("digit.git", "digit", id="suffix"),
+            pytest.param("MixedCase.git", "MixedCase", id="mixed case"),
+            pytest.param("a.git.d", "a.git.d", id="suffix inside"),
+            pytest.param("legit", "legit", id="end like the suffix"),
+            pytest.param("end\n", "end\n", id="line feed at the end"),
+            pytest.param("hub/.git", "hub", id="only the suffix"),
+        ],
+    )
+    def test_worktree_of_a_bare_repository_names_it_without_the_suffix(self, tmp_path, bare, repository):
+        source = make_checkout(tmp_path / "source", "trunk")
+        make_folder((tmp_path / bare).parent)
+        store = make_bare(tmp_path / bare, source)
+        linked = add_worktree(store, tmp_path / "linked", "other")
+
+        assert facts(describe(linked)) == ("linked", repository, "other")
+
+    def test_submodule_names_its_folder_and_not_its_git_folder(self, tmp_path):
+        source = make_checkout(tmp_path / "source", "trunk")
+        outer = make_checkout(tmp_path / "outer", "outer-branch")
+        for name, folder in (("engine", "parts/motor"), ("wheel", "tyre")):
+            git(outer, "-c", "protocol.file.allow=always", "submodule", "add", "--name", name, str(source), folder)
+
+        assert facts(describe(outer / "parts" / "motor")) == ("motor", "motor", "trunk")
+        assert facts(describe(outer / "tyre")) == ("tyre", "tyre", "trunk")
+        assert facts(describe(outer)) == ("outer", "outer", "outer-branch")
+
+    def test_checkout_with_a_separate_git_folder_names_itself(self, tmp_path):
+        folder = make_folder(tmp_path / "checkout")
+        git(folder, "init", "--separate-git-dir", str(tmp_path / "meta.git"))
+        git(folder, "symbolic-ref", "HEAD", "refs/heads/trunk")
+        git(folder, "commit", "--allow-empty", "-m", "first")
+        linked = add_worktree(folder, tmp_path / "linked", "other")
+
+        assert facts(describe(folder)) == ("checkout", "checkout", "trunk")
+        assert facts(describe(linked)) == ("linked", "meta", "other")
+
+    def test_link_to_a_repository_keeps_the_name_of_the_link(self, tmp_path):
+        repository = make_checkout(tmp_path / "repository", "trunk")
+        link = tmp_path / "link"
+        link.symlink_to(repository)
+
+        assert facts(describe(link)) == ("link", "repository", "trunk")
+        assert describe(link).id != describe(repository).id
+
+
+class TestDescribeBranch:
+    @pytest.mark.parametrize("branch", ["trunk", "feature/first"])
+    def test_repository_without_a_commit_has_a_branch(self, tmp_path, branch):
+        repository = make_repository(tmp_path / "new")
+        git(repository, "symbolic-ref", "HEAD", f"refs/heads/{branch}")
+
+        assert facts(describe(repository)) == ("new", "new", branch)
+
+    def test_detached_head_has_no_branch(self, tmp_path):
+        main = make_checkout(tmp_path / "main", "trunk")
+        linked = add_worktree(main, tmp_path / "linked", "other")
+        git(linked, "checkout", "--detach")
+
+        assert facts(describe(linked)) == ("linked", "main", None)
+        assert facts(describe(main)) == ("main", "main", "trunk")
+
+    def test_each_call_sees_the_present_branch(self, tmp_path):
+        repository = make_checkout(tmp_path / "repository", "trunk")
+        assert describe(repository).branch == "trunk"
+
+        git(repository, "checkout", "-b", "next")
+        assert describe(repository).branch == "next"
+
+        git(repository, "checkout", "--detach")
+        assert describe(repository).branch is None
+
+    @pytest.mark.parametrize("branch", ["release", "release/one"])
+    def test_tag_with_the_name_of_the_branch_does_not_change_the_branch(self, tmp_path, branch):
+        repository = make_checkout(tmp_path / "repository", branch)
+        git(repository, "tag", branch)
+
+        assert describe(repository).branch == branch
+
+
+class TestDescribeOutsideGit:
+    @pytest.mark.parametrize("name", ["one", "two.git", "line\nfeed", "MixedCase"])
+    def test_folder_without_git_is_its_own_repository_without_a_branch(self, tmp_path, name):
+        folder = make_folder(tmp_path / name)
+
+        assert facts(describe(folder)) == (name, name, None)
+
+    def test_folder_outside_the_work_tree_is_its_own_repository_without_a_branch(self, tmp_path):
+        repository = make_checkout(tmp_path / "repository", "trunk")
+        bare = make_bare(tmp_path / "bare.git", repository)
+
+        assert facts(describe(bare)) == ("bare.git", "bare.git", None)
+        assert facts(describe(repository / ".git")) == (".git", ".git", None)
+
+    @pytest.mark.parametrize("name", ["left", "\nleft"])
+    def test_folder_left_from_a_worktree_does_not_get_the_repository_around_it(self, tmp_path, name):
+        main = make_checkout(tmp_path / "main", "trunk")
+        nested = add_worktree(main, main / name, "other")
+        assert facts(describe(nested)) == (name, "main", "other")
+
+        (nested / ".git").unlink()
+
+        assert facts(describe(nested)) == (name, name, None)
+
+    def test_gone_folder_keeps_its_group(self, tmp_path):
+        main = make_checkout(tmp_path / "main", "trunk")
+        linked = add_worktree(main, tmp_path / "linked", "other")
+        before = [describe(main), describe(linked)]
+        shutil.rmtree(linked)
+        shutil.rmtree(main)
+
+        after = [describe(main), describe(linked)]
+
+        assert [facts(project) for project in after] == [("main", "main", None), ("linked", "linked", None)]
+        assert [project.id for project in after] == [project.id for project in before]
+
+    def test_root_of_the_file_system_has_its_path_as_name(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("PATH", str(make_folder(tmp_path / "empty")))
+
+        assert facts(describe(Path("/"))) == ("/", "/", None)
+
+    def test_id_is_the_project_id_of_the_path(self, tmp_path):
+        main = make_checkout(tmp_path / "main", "trunk")
+        linked = add_worktree(main, tmp_path / "linked", "other")
+        folders = [main, linked, make_folder(tmp_path / "one"), make_folder(tmp_path / "deep" / "one")]
+
+        ids = [describe(folder).id for folder in folders]
+
+        assert ids == [project_id(folder) for folder in folders]
+        assert len(set(ids)) == 4
+
+
+class TestDescribeGitCall:
+    def make_recorder(self, tmp_path, monkeypatch, *lines):
+        """Put a Git in PATH that records its arguments, its folder and its environment, then runs the lines."""
+        record = tmp_path / "record.txt"
+        state = '"$*" "$(pwd -P)" "${GIT_OPTIONAL_LOCKS-none}" "${GIT_DIR-none}" "${GIT_WORK_TREE-none}"'
+        commands = make_stand_in(
+            tmp_path / "commands", f'printf "%s|%s|%s|%s|%s\\n" {state} >> {shlex.quote(str(record))}', *lines
+        )
+        monkeypatch.setenv("PATH", str(commands))
+        return record
+
+    def test_git_dir_of_another_repository_does_not_change_the_answer(self, tmp_path, monkeypatch):
+        other = make_checkout(tmp_path / "other", "other-branch")
+        repository = make_checkout(tmp_path / "repository", "trunk")
+        outside = make_folder(tmp_path / "outside")
+        monkeypatch.setenv("GIT_DIR", str(other / ".git"))
+        monkeypatch.setenv("GIT_WORK_TREE", str(other))
+
+        assert facts(describe(repository)) == ("repository", "repository", "trunk")
+        assert facts(describe(outside)) == ("outside", "outside", None)
+
+    def test_describe_changes_no_file_and_no_environment_and_prints_nothing(self, tmp_path, monkeypatch, capfd):
+        def state():
+            files = {path: path.read_bytes() if path.is_file() else None for path in tmp_path.rglob("*")}
+            return files, dict(os.environ), Path.cwd()
+
+        repository = make_checkout(tmp_path / "repository", "trunk")
+        linked = add_worktree(repository, tmp_path / "linked", "other")
+        plain = make_folder(tmp_path / "plain")
+        monkeypatch.chdir(make_folder(tmp_path / "elsewhere"))
+        monkeypatch.setenv("GIT_DIR", str(repository / ".git"))
+        monkeypatch.setenv("GIT_WORK_TREE", str(repository))
+        monkeypatch.delenv("GIT_OPTIONAL_LOCKS", raising=False)
+        before = state()
+        capfd.readouterr()
+
+        for folder, branch in ((repository, "trunk"), (linked, "other"), (plain, None)):
+            assert describe(folder).branch == branch
+            assert state() == before
+            assert capfd.readouterr() == ("", "")
+
+    @pytest.mark.parametrize("common", ["../main/.git", "{parent}/main/.git"])
+    @pytest.mark.parametrize(("status", "branch"), [(0, "trunk"), (1, None)])
+    def test_asks_git_twice_in_the_folder_when_the_git_folder_is_in_the_checkout(
+        self, tmp_path, monkeypatch, common, status, branch
+    ):
+        folder = make_folder(tmp_path / "linked")
+        answer = shlex.quote(common.format(parent=folder.parent))
+        record = self.make_recorder(
+            tmp_path,
+            monkeypatch,
+            f'if [ "$1" = rev-parse ]; then printf "true\\n\\n%s\\n" {answer}; exit 0; fi',
+            f'printf "refs/heads/trunk\\n"; exit {status}',
+        )
+        monkeypatch.setenv("GIT_OPTIONAL_LOCKS", "1")
+        monkeypatch.setenv("GIT_DIR", str(tmp_path / "other" / ".git"))
+        monkeypatch.setenv("GIT_WORK_TREE", str(tmp_path / "other"))
+
+        assert facts(describe(folder)) == ("linked", "main", branch)
+        assert record.read_text().splitlines() == [
+            f"rev-parse --is-inside-work-tree --show-cdup --git-common-dir|{folder}|0|none|none",
+            f"symbolic-ref --quiet HEAD|{folder}|0|none|none",
+        ]
+
+    @pytest.mark.parametrize(
+        "line",
+        [
+            pytest.param('printf "true\\n\\n/other/.git\\n"; exit 1', id="fails"),
+            pytest.param("exit 0", id="empty"),
+            pytest.param('printf "true\\n\\n"', id="no common folder"),
+            pytest.param('printf "true\\n../\\n/other/.git\\n"', id="below the top level"),
+            pytest.param('printf "false\\n\\n/other/.git\\n"', id="outside the work tree"),
+            pytest.param('printf "truer\\n\\n/other/.git\\n"', id="starts like true"),
+        ],
+    )
+    def test_first_answer_without_a_work_tree_ends_the_questions(self, tmp_path, monkeypatch, line):
+        folder = make_folder(tmp_path / "folder")
+        record = self.make_recorder(tmp_path, monkeypatch, line)
+
+        assert facts(describe(folder)) == ("folder", "folder", None)
+        assert len(record.read_text().splitlines()) == 1
+
+    def test_missing_git_is_the_case_outside_git(self, tmp_path, monkeypatch):
+        repository = make_checkout(tmp_path / "repository", "trunk")
+        linked = add_worktree(repository, tmp_path / "linked", "other")
+        monkeypatch.setenv("PATH", str(make_folder(tmp_path / "empty")))
+
+        assert facts(describe(linked)) == ("linked", "linked", None)
+
+    def test_git_without_execute_permission_gives_no_repository_and_no_branch(self, tmp_path, monkeypatch):
+        repository = make_checkout(tmp_path / "repository", "trunk")
+        linked = add_worktree(repository, tmp_path / "linked", "other")
+        commands = make_stand_in(tmp_path / "commands")
+        (commands / "git").chmod(0o644)
+        monkeypatch.setenv("PATH", str(commands))
+
+        assert facts(describe(linked)) == ("linked", "linked", None)
+
+    def test_closed_folder_gives_no_repository_and_no_branch(self, tmp_path):
+        repository = make_checkout(tmp_path / "repository", "trunk")
+        linked = add_worktree(repository, tmp_path / "linked", "other")
+        linked.chmod(0o000)
+        try:
+            project = describe(linked)
+        finally:
+            linked.chmod(0o700)
+
+        assert facts(project) == ("linked", "linked", None)
+
+    def test_git_that_is_too_slow_is_the_case_outside_git(self, tmp_path, monkeypatch):
+        folder = make_folder(tmp_path / "folder")
+        record = self.make_recorder(tmp_path, monkeypatch, 'printf "true\\n\\n/other/.git\\n"', "exec /bin/sleep 30")
+        start = time.monotonic()
+
+        project = describe(folder)
+
+        assert 4 < time.monotonic() - start < 15
+        assert facts(project) == ("folder", "folder", None)
+        assert len(record.read_text().splitlines()) == 1
+
+    def test_git_that_is_too_slow_for_the_branch_keeps_the_repository(self, tmp_path, monkeypatch):
+        folder = make_folder(tmp_path / "linked")
+        self.make_recorder(
+            tmp_path,
+            monkeypatch,
+            'if [ "$1" = rev-parse ]; then printf "true\\n\\n../main/.git\\n"; exit 0; fi',
+            'printf "refs/heads/trunk\\n"',
+            "exec /bin/sleep 30",
+        )
+        start = time.monotonic()
+
+        project = describe(folder)
+
+        assert 4 < time.monotonic() - start < 15
+        assert facts(project) == ("linked", "main", None)

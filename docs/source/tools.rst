@@ -14,7 +14,7 @@ Tools that need extra packages will tell you what to install if the dep is missi
     uv tool install buvis-gems[bim,muc]     # combine extras
     uv tool install buvis-gems[all]         # everything
 
-Available extras: ``bim``, ``bim-web``, ``fren``, ``morph``, ``muc``, ``pinger``, ``readerctl``, ``all``.
+Available extras: ``bim``, ``bim-web``, ``fren``, ``morph``, ``muc``, ``pinger``, ``readerctl``, ``waypoint-web``, ``all``.
 
 Overview
 --------
@@ -78,7 +78,7 @@ Overview
      -
      - Video utility collection
    * - :doc:`waypoint <tools/waypoint>`
-     -
+     - ``waypoint-web``
      - Decision inbox for agents (ask the person a question, wait for the reply)
    * - :doc:`zseq <tools/zseq>`
      -

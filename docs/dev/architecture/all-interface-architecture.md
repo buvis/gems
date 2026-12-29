@@ -7,7 +7,7 @@ Consumers: 00053 (dot git-ops), 00054 (bim serve/TUI convergence), 00057 (doc tr
 
 One action, one implementation: **command classes (or a domain service) returning `CommandResult`, wired through the tool's composition root, are the seam.** Every interface — CLI, TUI, API, WebUI — is a thin adapter that builds params, invokes the same command, and maps the `CommandResult` per the transport table below. The **action registry** is the dynamic-dispatch adapter over those commands; it is mandatory for every name-based transport (API `POST /actions/{name}`, WebUI action bars, TUI action bars driven by query YAML), and not required for statically wired transports (Click commands, TUI key bindings), which bind to the same command classes directly. Interface adapters never contain business logic.
 
-The AGENTS.md all-interface rule reads per-tool: an action must work identically across **the interfaces its tool ships** (bim: CLI+TUI+API+WebUI; dot: CLI+TUI; everything else: CLI), not "every tool grows four interfaces".
+The AGENTS.md all-interface rule reads per-tool: an action must work identically across **the interfaces its tool ships** (bim: CLI+TUI+API+WebUI; postup: CLI+TUI+API+WebUI; waypoint: CLI+API+WebUI; dot: CLI+TUI; everything else: CLI), not "every tool grows four interfaces".
 
 ## The seam, concretely
 
@@ -64,7 +64,7 @@ For dot (CLI+TUI): steps 1–3 and 5 against `DotGitService`; no registry until 
 - **pidash TUI is a read-only dashboard** (renders autopilot `state.json`); it is not an action surface and does not adopt the registry.
 - **No Click generation from the registry**: Click commands stay hand-declared; the registry is not the CLI's source of truth (revisit only if CLI/registry drift actually bites).
 - **Dual Rust/Python zettel domain stays as-is** (parity contract in `tests/lib/zettel/parity/`).
-- **No new WebUI surfaces beyond bim serve**; WebUI auth remains the 00042 local-token model.
+- WebUI surfaces are bim serve, postup serve and waypoint serve (waypoint: the person's request of 2026-12-27, intake 00286). A further one needs its own recorded decision. bim's WebUI auth remains the 00042 local-token model; waypoint has its own login (PRD 00287).
 
 ## Later (not required now)
 

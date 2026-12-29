@@ -1,0 +1,146 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "test_slow_client_gets_joined_topics_in_one_sorted_event has no assertion: it only proves the code does not raise (mech-check line; by reading the code, its only checks are the asserts inside the `until` helper, reached through `stream.shows`, so add a direct assert on `stream.body`)",
+    "file": "tests/tools/waypoint/adapters/web/test_sse.py:379",
+    "reason": "disproved: the test asserts through the helpers until and Stream.shows, which fail when the state does not come; it passes on the real code and fails on a broken event stream (mutant runs in this cycle)"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "test_client_that_leaves_during_its_first_read_is_gone has no assertion: it only proves the code does not raise (mech-check line; by reading the code, its only checks are inside `until`, `until_no_other_task` and `wait_for`, so add a direct assert on the end state)",
+    "file": "tests/tools/waypoint/adapters/web/test_sse.py:445",
+    "reason": "disproved: the test asserts through the helpers until and Stream.shows, which fail when the state does not come; it passes on the real code and fails on a broken event stream (mutant runs in this cycle)"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "A linked worktree of a `--separate-git-dir` checkout or of a submodule gets the Git folder's name as `repository`, not the main checkout's folder name that the PRD asks for. Confirmed by probe on real repositories: it gave `elsewhere-store` for main checkout `sepmain`, and `modname` for `checkoutdir`",
+    "file": "src/tools/waypoint/adapters/gitrepo.py:69",
+    "reason": "settled in the design (rule 3 of repository) and pinned by a test: for a separate Git folder, git worktree list itself names the Git folder as the main worktree, so there is no better source"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "A blocked stream write prevents further login checks indefinitely. The documented 15-second rotation deadline therefore fails for a stalled client. Bound blocked writes or monitor revocation independently. Test rotation while `Stream.pause()` blocks delivery.",
+    "file": "src/tools/waypoint/adapters/web/_sse.py:109",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`json.loads` accepts `NaN` and `Infinity`. An otherwise valid action containing either in an ignored field can change the store despite having an invalid JSON body. Reject nonstandard constants and test both actions for 422 without mutation.",
+    "file": "src/tools/waypoint/adapters/web/_actions.py:65",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "A stored project containing an embedded null causes `subprocess.run` to raise `ValueError`, escaping the Git fallback and breaking the entire inbox. Handle invalid folder paths explicitly and test that other groups remain available.",
+    "file": "src/tools/waypoint/adapters/gitrepo.py:83",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Project names containing line feeds are supported by the Git adapter but printed verbatim as CLI headings. One heading can occupy multiple lines. Escape line breaks in text headings and preserve the original JSON value.",
+    "file": "src/tools/waypoint/adapters/cli.py:51",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The PRD's removed-folder scenario ends at the Git adapter test. Add an HTTP test that removes a decision's folder, checks its retained group and null branch, then successfully replies.",
+    "file": "tests/tools/waypoint/adapters/web/test_routes.py:40",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The action and login parsers duplicate JSON decoding, exception handling and object validation. Move the shared object parser into `_security.py` and retain each caller's distinct error response.",
+    "file": "src/tools/waypoint/adapters/web/_actions.py:63",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Both CLI and Git adapter tests duplicate Git identity, configuration isolation and subprocess setup. Share these fixtures and helpers while retaining the distinct repository setup cases.",
+    "file": "tests/tools/waypoint/adapters/test_cli_inbox.py:26",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The CLI comparison overrides only `BUVIS_WAYPOINT_STATE_DIR`. Check isolation by setting `BUVIS_WAYPOINT_DECISION_STORE` to a separate temporary database containing a distinct request, then run `test_inbox_route_equals_command_json` and confirm it reads only the fixture store.",
+    "file": "tests/tools/waypoint/adapters/web/test_routes.py:48",
+    "reason": "disproved: the shared conftest of the waypoint tests removes each BUVIS_WAYPOINT_ variable before a test"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The existing store uses autocommit and decodes `messages` after `UPDATE ... RETURNING` completes. Malformed stored JSON can therefore produce a failed action envelope after a decision has changed. Transaction handling belongs to the existing PRD 00286 store, which this design explicitly reuses unchanged.",
+    "file": "src/tools/waypoint/adapters/store.py:180",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Text mode of `waypoint inbox` ends in a traceback when a branch name is not UTF-8, because `os.fsdecode` leaves a surrogate in the heading (`--json` escapes it). Confirmed by probe: `describe` gave `caf\\udce9`, and `_print_inbox` with `PYTHONIOENCODING=utf-8:strict` raised UnicodeEncodeError. Encode the line with `backslashreplace` or replace the surrogate",
+    "file": "src/tools/waypoint/adapters/cli.py:51",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The poll reports a failed read with `logging.getLogger(__name__).exception`, but AGENTS.md says no user-facing output through the Python logging module and no stack traces to the user; the design chose this logger, so either record that exception to the rule or report one sentence through the console adapter",
+    "file": "src/tools/waypoint/adapters/web/_sse.py:89",
+    "reason": "single-voice; settled in the design: this is the log of the server, beside the one of uvicorn, and no answer to a user"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Git gets the environment without GIT_DIR and GIT_WORK_TREE but keeps GIT_COMMON_DIR, so a process started with it names another repository (reproduced: a request from folder `odd` was listed under `other (trunk)`)",
+    "file": "src/tools/waypoint/adapters/gitrepo.py:82",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "PRD gap: the read output already has a `project` key (folder path), so the \"one more key\" replaces it with the object; action envelopes still carry `project` as a path string, so one key has two types in the contract that later PRDs consume",
+    "file": "src/tools/waypoint/commands/inbox/inbox.py:74",
+    "reason": "single-voice; settled in the design: the object takes the place of the path"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The PRD lists `notify(topics)` as an export of `_sse.py`, but it is the method `ChangeEvents.notify`, reached only through `app.state.changes`; PRDs 00294 and 00295 must use that form",
+    "file": "src/tools/waypoint/adapters/web/_sse.py:51",
+    "reason": "single-voice; settled in the design: notify is a method of ChangeEvents"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "6 touched test(s) pass against the pre-change code: test_first_answer_without_a_work_tree_ends_the_questions, test_git_that_is_too_slow_is_the_case_outside_git, test_git_that_is_too_slow_for_the_branch_keeps_the_repository",
+    "file": "tests/tools/waypoint/adapters/test_gitrepo.py",
+    "reason": "single-voice; not a defect: the rework changed only the answer of the stand-in Git in these tests, and the rules that they pin did not change"
+  }
+]
