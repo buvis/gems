@@ -3390,3 +3390,11 @@
 {"id":"f30c56e9","kind":"pat","task":"11","queued_at":1798540175,"prompt_bytes":13286}
 {"id":"f30c56e9","ended_at":1798540205,"elapsed_s":30,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1798540578,"phase":"review","prd":"00290-waypoint-web-inbox-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798540597,"phase":"review","prd":"00290-waypoint-web-inbox-v1.md"}
+{"id":"195a3cca","kind":"bob","task":"review-00290-c2-20261229","queued_at":1798540641,"prompt_bytes":43194}
+{"id":"7c64d316","kind":"carl","task":"review-00290-c2-20261229","queued_at":1798540641,"prompt_bytes":36380}
+{"id":"7c64d316","ended_at":1798540713,"elapsed_s":72,"outcome":"error","detail":"exit 1"}
+{"id":"195a3cca","ended_at":1798540753,"elapsed_s":112,"outcome":"ok","detail":null}
+{"id":"195a3cca","ended_at":1798540943,"elapsed_s":302,"outcome":"ok","detail":null}
+{"id":"7c64d316","ended_at":1798540943,"elapsed_s":302,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798540967,"phase":"done","prd":"00290-waypoint-web-inbox-v1.md"}

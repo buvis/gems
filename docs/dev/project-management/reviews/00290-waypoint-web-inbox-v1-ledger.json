@@ -222,5 +222,85 @@
     "issue": "During a send, Dismiss and the field look active although they are off. In WebKit both matched `:disabled` with the same colour and an opacity of 1, and only the pressed button changes its text to \"Working...\". Fix: one `:disabled` rule in `app.css` for the field and `.plain`.",
     "file": "src/tools/waypoint/adapters/web/frontend/src/app.css:137",
     "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "high",
+    "issue": "Prior R2 remains partly unresolved. `{ \"id\": \"a1\", \"state\": \"answered\" }` passes validation, deletes the draft and then fails when rendering the missing project. Validate all required decision fields before returning the record. Test that this partial response preserves the draft.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/api.ts:143",
+    "reason": "refuted: the harm needs a record that this server cannot send, and the example is no lost text. CommandShowDecision (commands/inbox/inbox.py:67-74) sends each field of the request with a full project record, or an error status. In the example the id is the asked one and the state is closed, and that is the condition at which the design (C11 Reads) removes the draft; the missing project changes nothing about it. The case of cycle 1, an answer that is no closed decision, is refused and has its tests"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "A fresh visit of the inbox can show a stale list. The decision page calls refresh() on load (deep link or reload), which fills the shared view with a list the person never saw. The first showing of the inbox then applies the still-list rule to it, so decisions that arrived since then hide behind \"N new\". The spec says a fresh visit shows the newer list.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/inbox.ts:90",
+    "reason": "single-voice; settled in cycle 1 (R4): the design (C3) says that a return to the inbox from a decision is never a fresh visit, and the bar shows the new items"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "A failed inbox read is never retried and does not count as a lost connection. read() only shows the reason and never calls reconnect(). Server keep-alives are SSE comments, which the client cannot see, so a silently dead stream is not detected on a visible page. The result is a stale list with no \"No connection. Trying again.\" note and no retry control until another event, a visibility change or a failed action.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/routes/+page.svelte:29",
+    "reason": "single-voice; settled in the design (C2): a failed read does not call reconnect, because a try leads to a read and the two would run in a circle without a wait"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The inbox validation accepts `{ \"count\": 1, \"groups\": [] }` and `{ \"count\": 0, \"groups\": [null] }`. These produce an inconsistent inbox or an internal error. Validate group and item shapes and require the count to match the items. Add regression cases for both responses.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/api.ts:136",
+    "reason": "single-voice; the server builds the count and the groups from the same list of items (commands/inbox/inbox.py), so no such answer exists"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The storage warning now works for failed writes, but `|| text === ''` hides failed draft removal. The new test saves “Two metres” and then simulates a refused removal, leaving that text available on the next visit. Show a removal warning and test reopening the decision.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/routes/decision/[id]/+page.svelte:148",
+    "reason": "single-voice; the old text comes back at the next visit, so no text is lost, and the design (C4) wants the warning for a text that is not kept"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The pages hold rules of their own (hold the question while the person writes, which messages are new, the 10-minute fresh visit), although the spec says a page calls the lib functions and holds no rule of its own.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/routes/decision/[id]/+page.svelte:104",
+    "reason": "single-voice; the design (C10, C11) puts this wiring into the pages"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Both new response checks hardcode `unreadable(200)`. An empty HTTP 204 response therefore produces an incorrect error status. Preserve the actual response status through validation and test that case.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/api.ts:136",
+    "reason": "single-voice; no caller reads the status of such an answer, and the server sends no 204 for a read"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "With the keyboard open on a small phone, the new warning (48 px plus an 8 px gap) can use the last room for the question. WebKit, simulated keyboard, reply text at its full 8rem height, with the warning, the notice, the error and the connection note together. At 375 by 667 (407 px visible) the form top is at y 3, or 59 without the warning, so no line of the question can be read, also at the end of the page. At 320 by 568 (315 px visible) the form top is at -89 and the field starts at -49, or 7 without the warning, so the label and the first lines of the reply cannot be scrolled into view. At 393 by 852, 112 px of the question stay free. With a short text, warning plus notice leave 137 px at 375 by 667 and 246 px at 393 by 852. With the keyboard closed, all together leave 263 px at 375 and 448 px at 393. Dismiss and Reply were 44 px high, uncovered and above the keyboard or the note in each state, light and dark, with no sideways scroll. Fix: lower the `max-height` of the field while the keyboard is open, for example `min(8rem, (100dvh - var(--keyboard)) * 0.2)`",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/components/DecisionForm.svelte:88",
+    "reason": "single-voice; it needs a refused storage, a full field, a notice, an error and a lost connection at the same time on a small phone, and both buttons stay reachable"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "When the device refuses a save after an earlier save worked, the older text stays stored, and the successful send does not remove it, because `clearDraft(id, sent)` compares the sent text with the stored one. Confirmed in WebKit against a real server: \"Gr\" saved, \"Green\" refused (the warning shows), \"Green\" sent. The storage still held \"Gr\", and opening that decision again showed \"Answered. Green\" and then the false line \"Your text was not sent: Gr\". The person did what the warning says and is told that a text was lost. Fix: after a success with `kept` false in a visit that is not over, call `clearDraft(mine.id)` without `sent`, and add this case to the test of the warning",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/routes/decision/[id]/+page.svelte:181",
+    "reason": "single-voice; confirmed by the reviewer, but it needs a storage that takes the first keys and then refuses; the reply is sent, only the old draft stays with a wrong line"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The warning is not tied to the field: `aria-describedby` names only the error and was null in WebKit while the warning showed. The `role=\"status\"` element is also inserted together with its text, which screen readers do not announce reliably, so a VoiceOver user can miss the only sign that the text is not kept (not tested with a screen reader). Fix: give the paragraph an id and add it to `aria-describedby` while `kept` is false",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/components/DecisionForm.svelte:45",
+    "reason": "single-voice; not tested with a screen reader"
   }
 ]
