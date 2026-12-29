@@ -1,6 +1,6 @@
 # Project Capsule: buvis-gems
 
-Generated: 2026-12-29 (feature/waypoint-web, Autopilot batch 202612291502, PRD 00291)
+Generated: 2026-12-29 (feature/waypoint-web, Autopilot batch 202612291502, PRD 00292)
 
 ## Key Invariants
 - Commands return `CommandResult`; only `cli.py`/adapters render via `console`. No print/click.echo/logging.
@@ -29,7 +29,7 @@ Generated: 2026-12-29 (feature/waypoint-web, Autopilot batch 202612291502, PRD 0
 
 ### feature/waypoint-web, batch 202612291502
 - [x] 00291-waypoint-plan-library-v1.md (2 cycles). All 1,072 recorded calls cover 31 pure Herdr exports. The [second review](../reviews/00291-waypoint-plan-library-v1-review-2.md) records 15,871 passes, 16 skips and one expected failure at 9cce869d. No deferred items.
-- [ ] 00292-waypoint-plan-read-v1.md
+- [ ] 00292-waypoint-plan-read-v1.md (in progress). Herdr prints faults to stdout. A clean check emits no bytes.
 - [ ] 00293-waypoint-plan-edits-v1.md
 - [ ] 00294-waypoint-projects-v1.md
 - [ ] 00295-waypoint-serve-projects-v1.md
@@ -233,6 +233,15 @@ Observations: Batch drained; all four tasks completed, including the cycle-2 Tai
 
 ## Related context
 
+2026-12-29, repo and portfolio returned the same hits for `waypoint web Waypoint 7 of 11: read-only plan commands`.
+- 00292:7 (0.0164) sets the scope.
+- 00292:102 (0.0161) lists the read commands.
+- 00293:7 (0.0159) owns edits.
+- 00292:49 (0.0156) specifies the output.
+- 00291:7 (0.0154) supplies the parser.
+
+Portfolio status after a lock retry exited 1 with 5 stale and 1093 dead PRDs.
+
 2026-12-29, repo and portfolio returned the same gems PRDs for `waypoint web Waypoint 6 of 11: plan format library`.
 - 00291:7 (0.0164) defines parity.
 - 00296:7 (0.0161) consumes plan details.
@@ -303,6 +312,7 @@ Staleness (`engram status --scope portfolio`, exit 1): memory stale=5; transcrip
 Previous (2026-10-29): No topic this session: catchup ran on master with no `prds/wip/` directory, so no engram query was made. Review harvest ran: 13 review files upserted, the rest (audits, task logs, backlog reviews, `docs/dev/tmp` scratch) rejected for missing or incomplete frontmatter, which is expected for those formats. `engram status --scope portfolio` (exit 1, 2026-10-29): memory 192/stale 24/dead 1; prd 11485/dead 3063; discovery 554/dead 50; transcripts 17713/dead 17604; code 62674/stale 69/dead 1466, skipped 5840; findings 49747; decision 29. The dead rows are the staleness stamp any later portfolio hit should be read against.
 
 ## GitHub State
+- 2026-12-29 21:35 UTC. PR #386 has auto-merge off, no reviews and no unsuccessful checks. Issues #349, #347 and #308 remain open. Used branch statistics for 182 changed files.
 - 2026-12-29 (00291 resume catchup): 3 open issues, unchanged. PR #386 open with no reviews, its Test run queued, no failed runs on this branch. origin/master moved to 6fe94977 (Python 3.11 floor). Last master Test failure 52299600931 is `LIB_RESULT: abandoned`, a runner cancel. The recorded plan corpus is 100 MB in the tree and 2 MB packed.
 - 2026-12-29 14:04 UTC, PR #386 tracks 00287 to 00296. Auto-merge off, 22 successful checks, 16 pending. Open issues #349, #347 and #308 are outside Waypoint. Catchup used the diff statistics for 150 files and 27,230 additions.
 - 2026-12-28 (00290 catchup): no change in the 3 open issues. 14 open PRs, none touches waypoint; #381 (Renovate, all non-major) can touch a frontend lock. Master is 1 commit ahead of this branch's base (ee0ad21a, PRDs only). Last master failure is still 52299600931, a runner cancel. No runs on this branch.
