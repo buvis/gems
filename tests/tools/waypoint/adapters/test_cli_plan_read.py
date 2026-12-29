@@ -5,6 +5,7 @@ from hashlib import sha256
 from importlib.resources import files
 
 import pytest
+from click.testing import CliRunner
 from waypoint.adapters.cli import cli
 
 from tests.tools.waypoint.adapters.test_gitrepo import make_checkout
@@ -89,6 +90,26 @@ class TestText:
     def test_spec_prints_the_rules(self, runner, plan):
         expected = files("waypoint").joinpath("spec", "worktree-plan.md").read_bytes()
         assert run(runner, "spec") == expected
+
+
+class TestAsciiTerminal:
+    def test_spec_keeps_utf8_bytes(self):
+        expected = files("waypoint").joinpath("spec", "worktree-plan.md").read_bytes()
+        assert run(CliRunner(charset="ascii", catch_exceptions=False), "spec") == expected
+
+    def test_show_keeps_utf8_bytes(self, plan):
+        plan.write_bytes("1. Read café\n".encode())
+        runner = CliRunner(charset="ascii", catch_exceptions=False)
+
+        assert run(runner, "show", "--folder", str(plan.parent)) == f"Read café\nfile: {plan}\n".encode()
+
+    def test_missing_plan_error_keeps_the_utf8_path(self, tmp_path):
+        checkout = make_checkout(tmp_path / "東京", "feature/x")
+        path = checkout / "docs/dev/project-management/plans/next-feature-x.md"
+        expected = f"plan: no plan at {path} (do not create one unasked)\n"
+        runner = CliRunner(charset="ascii", catch_exceptions=False)
+
+        assert run(runner, "check", "--folder", str(checkout), status=1, error=expected) == b""
 
 
 class TestView:
