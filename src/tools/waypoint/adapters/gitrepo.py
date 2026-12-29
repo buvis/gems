@@ -49,6 +49,8 @@ def project_root(folder: Path) -> Root:
 
 def locate(folder: Path) -> PlanRef | None:
     """Locate the project's plan even when the file does not exist yet."""
+    if not os.path.isdir(folder):
+        raise ValueError(f"plan: not a directory: {folder}")
     root = project_root(folder)
     if root.kind == "folder":
         return None

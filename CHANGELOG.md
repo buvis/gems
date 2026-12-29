@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **waypoint**: `show`, `check` and `view` reject a missing path or file passed to `--folder` before reading a plan
 - **waypoint**: plan commands preserve UTF-8 text and file names even when the terminal uses ASCII
 
 - **waypoint**: failed wait checks show only the exit code when there is no error text
