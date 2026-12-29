@@ -15,5 +15,5 @@ web = false
 multilang = "List video files with multiple audio tracks"
 
 [tool.requirements]
-python = ">=3.10"
+python = ">=3.11"
 extras = []
