@@ -52,3 +52,9 @@ class TestProjectZettel:
         zettel._data = MagicMock()
         zettel._data.sections = [("## Other", "Other content")]
         assert zettel.log == ""
+
+    def test_add_log_entry_writes_to_the_first_log_only(self):
+        zettel = ProjectZettel()
+        zettel.get_data().sections = [("## Log", "\nold"), ("## Log", "\nsecond")]
+        zettel.add_log_entry("new")
+        assert zettel.get_data().sections == [("## Log", "new\nold"), ("## Log", "\nsecond")]

@@ -1,11 +1,23 @@
 from __future__ import annotations
 
+import logging
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
 
 from buvis.pybase.adapters.console import console
+
+logger = logging.getLogger(__name__)
+
+# The user part of a URL, up to the last "@" before the path. It can hold a token.
+_URL_CREDENTIALS = re.compile(r"(?<=://)[^\s/]+@")
+
+
+def mask_url_credentials(text: str) -> str:
+    """Replace the user part of each ``scheme://user:token@host`` URL with ``***``."""
+    return _URL_CREDENTIALS.sub("***@", text)
 
 
 class ShellAdapter:
@@ -63,6 +75,8 @@ class ShellAdapter:
 
         cwd = Path(working_dir) if working_dir and Path(working_dir).is_dir() else Path.cwd()
 
+        self._log_command(command, cwd)
+
         try:
             result = subprocess.run(  # noqa: S602 - shell=True required for alias/env expansion
                 expanded_command,
@@ -91,6 +105,8 @@ class ShellAdapter:
         expanded_command = self._expand_alias(command)
 
         cwd = Path(working_dir) if working_dir and Path(working_dir).is_dir() else Path.cwd()
+
+        self._log_command(command, cwd)
 
         try:
             subprocess.run(  # noqa: S602
@@ -139,6 +155,18 @@ class ShellAdapter:
                 body = cmd if alias in self._literal_aliases else self._expand_environment_variables(cmd)
                 return command.replace(alias, body, 1)
         return command
+
+    def _log_command(self: ShellAdapter, command: str, cwd: Path) -> None:
+        """Log the command at DEBUG with its alias replaced but env vars unexpanded.
+
+        Env values and the user part of a URL may be secrets, so they never reach a
+        log record.
+        """
+        for alias, cmd in self.aliases.items():
+            if command.startswith(alias):
+                command = command.replace(alias, cmd, 1)
+                break
+        logger.debug("running command: %s (cwd: %s)", mask_url_credentials(command), cwd)
 
     def _expand_environment_variables(self: ShellAdapter, command: str) -> str:
         """Expand environment variables in an alias body.

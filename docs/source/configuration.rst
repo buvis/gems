@@ -929,7 +929,10 @@ not applied to this check.
 case) set what the ``logging`` module prints for the command. ``--debug`` shows
 everything from ``DEBUG`` up; an explicit ``log_level`` sets that threshold.
 Log records print on stderr. With neither set, nothing changes. Records logged
-while the configuration itself loads are not shown.
+while the configuration itself loads are not shown. The config files that were
+read, and the layer of each, are logged once the configuration has loaded.
+Tools that run commands through the shell adapter log each command and its
+working directory.
 
 Exceptions
 ----------

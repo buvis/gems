@@ -211,12 +211,14 @@ pub fn localize_naive(
     }
 }
 
+/// Held by tests that change the naive zone, or need it to stay unchanged.
+#[cfg(test)]
+pub(crate) static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[cfg(test)]
 mod naive_timezone_tests {
     use super::*;
     use chrono::{NaiveDate, NaiveDateTime, TimeZone, Utc};
-
-    static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     /// Restores the default zone when dropped, even if an assert panicked.
     struct RestorePrague;

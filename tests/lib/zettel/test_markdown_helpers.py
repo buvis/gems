@@ -1,11 +1,17 @@
 from __future__ import annotations
 
 import pytest
+from buvis.pybase.zettel.infrastructure.formatting.markdown_zettel_formatter.markdown_zettel_formatter import (
+    MarkdownZettelFormatter,
+)
 from buvis.pybase.zettel.infrastructure.persistence.file_parsers.parsers.markdown.helpers import (
     extract_metadata,
     extract_reference,
     normalize_dict_keys,
     split_content_into_sections,
+)
+from buvis.pybase.zettel.infrastructure.persistence.file_parsers.parsers.markdown.markdown import (
+    MarkdownZettelFileParser,
 )
 
 
@@ -156,3 +162,47 @@ class TestSplitContentIntoSections:
         assert len(sections) == 2
         assert sections[0][0] == "# H1"
         assert sections[1][0] == "### H3"
+
+    def test_heading_on_last_line_is_a_section(self):
+        assert split_content_into_sections("# Title\nbody\n## Solution") == [
+            ("# Title", "body\n"),
+            ("## Solution", ""),
+        ]
+        assert split_content_into_sections("# Only") == [("# Only", "")]
+        assert split_content_into_sections("# Title\nbody\n##Solution") == [("# Title", "body\n##Solution")]
+
+    def test_text_before_only_last_line_heading_is_kept(self):
+        assert split_content_into_sections("Intro text.\n\n## Solution") == [
+            ("", "Intro text.\n\n"),
+            ("## Solution", ""),
+        ]
+
+    def test_lone_last_line_subheading_leaves_the_first_section_for_the_title(self):
+        # The consistency step overwrites the first heading with the title.
+        assert split_content_into_sections("### Only") == [("", ""), ("### Only", "")]
+        assert split_content_into_sections("\n## Solution") == [("", "\n"), ("## Solution", "")]
+
+    def test_mid_line_hash_on_last_line_is_body_text(self):
+        assert split_content_into_sections("I like C# very much") == [("", "I like C# very much")]
+        assert split_content_into_sections("# P\n\nI like C# very much") == [("# P", "\nI like C# very much")]
+
+    def test_note_with_mid_line_hash_on_last_line_round_trips(self):
+        note = "---\ntitle: P\n---\n\n# P\n\nWritten in C# and Go.\n\n---\n\n- us:: A\n"
+
+        assert MarkdownZettelFormatter.format(MarkdownZettelFileParser.parse(note)) == note
+
+
+class TestLastHeadingRoundTrip:
+    def test_title_only_note_with_backmatter_round_trips(self):
+        title_only = "---\ntitle: P\n---\n# P\n---\n- us:: A\n"
+        saved = "---\ntitle: P\n---\n\n# P\n\n---\n\n- us:: A\n"
+        empty_last = "---\ntitle: P\n---\n\n# P\n\nBody.\n\n## Solution\n\n---\n\n- us:: A\n"
+
+        title_only_data = MarkdownZettelFileParser.parse(title_only)
+        empty_last_data = MarkdownZettelFileParser.parse(empty_last)
+
+        assert title_only_data.sections == [("# P", "")]
+        assert MarkdownZettelFormatter.format(title_only_data) == saved
+        assert [heading for heading, _ in empty_last_data.sections] == ["# P", "## Solution"]
+        assert empty_last_data.sections[1][1] == ""
+        assert MarkdownZettelFormatter.format(empty_last_data) == empty_last

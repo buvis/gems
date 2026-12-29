@@ -1,3 +1,4 @@
+import logging
 import os
 import shlex
 import subprocess
@@ -620,3 +621,120 @@ class TestShellAdapterQuotingHolds:
             redefined = adapter.exe("final", None)
 
         assert redefined == ("", "PWNED|PWNED|")
+
+
+_SHELL_LOGGER = "buvis.pybase.adapters.shell.shell"
+
+
+def _debug_messages(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [r.getMessage() for r in caplog.records if r.name == _SHELL_LOGGER and r.levelno == logging.DEBUG]
+
+
+class TestShellAdapterDebugRecords:
+    """Each command run is logged at DEBUG with its working directory."""
+
+    @pytest.fixture(autouse=True)
+    def _capture(self, caplog: pytest.LogCaptureFixture):
+        with caplog.at_level(logging.DEBUG, logger=_SHELL_LOGGER):
+            yield
+
+    @patch("subprocess.run")
+    def test_exe_logs_the_command_and_cwd_at_debug(
+        self, mock_run: Mock, shell_adapter: ShellAdapter, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        seen_before_run: list[list[str]] = []
+
+        def run(*_args: object, **_kwargs: object) -> Mock:
+            seen_before_run.append(_debug_messages(caplog))
+            return Mock(stdout="", stderr="")
+
+        mock_run.side_effect = run
+
+        shell_adapter.exe("echo hi", tmp_path)
+        shell_adapter.exe("ls -a", tmp_path / "missing")
+
+        first = f"running command: echo hi (cwd: {tmp_path})"
+        second = f"running command: ls -a (cwd: {Path.cwd()})"
+        assert seen_before_run == [[first], [first, second]]
+        assert _debug_messages(caplog) == [first, second]
+
+    @patch("subprocess.run")
+    def test_interact_logs_the_command_and_cwd_at_debug(
+        self, mock_run: Mock, shell_adapter: ShellAdapter, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        seen_before_run: list[list[str]] = []
+        mock_run.side_effect = lambda *_args, **_kwargs: seen_before_run.append(_debug_messages(caplog))
+        shell_adapter.alias("py", "python3")
+
+        shell_adapter.interact("py -V", tmp_path)
+        shell_adapter.interact("echo py", None)
+
+        first = f"running command: python3 -V (cwd: {tmp_path})"
+        second = f"running command: echo py (cwd: {Path.cwd()})"
+        assert seen_before_run == [[first], [first, second]]
+        assert _debug_messages(caplog) == [first, second]
+
+    @pytest.mark.parametrize("method", ["exe", "interact"])
+    @patch("subprocess.run")
+    @patch.dict(os.environ, {"ROOT_7C1E": "/secret-root"})
+    def test_debug_record_keeps_alias_env_variables_unexpanded(
+        self, mock_run: Mock, method: str, shell_adapter: ShellAdapter, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        mock_run.return_value = Mock(stdout="", stderr="")
+        shell_adapter.alias("cfg", "git --git-dir=${ROOT_7C1E}/.buvis/")
+
+        getattr(shell_adapter, method)("cfg status", None)
+
+        assert _debug_messages(caplog) == [
+            f"running command: git --git-dir=${{ROOT_7C1E}}/.buvis/ status (cwd: {Path.cwd()})"
+        ]
+        assert "/secret-root" not in caplog.text
+        assert mock_run.call_args[0][0] == "git --git-dir=/secret-root/.buvis/ status"
+
+    @pytest.mark.parametrize("method", ["exe", "interact"])
+    @patch("subprocess.run")
+    def test_command_is_logged_when_console_echo_is_suppressed(
+        self,
+        mock_run: Mock,
+        method: str,
+        shell_adapter_no_logging: ShellAdapter,
+        tmp_path: Path,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        mock_run.return_value = Mock(stdout="out", stderr="")
+
+        getattr(shell_adapter_no_logging, method)("git log", tmp_path)
+
+        assert _debug_messages(caplog) == [f"running command: git log (cwd: {tmp_path})"]
+
+    @pytest.mark.parametrize("method", ["exe", "interact"])
+    @pytest.mark.parametrize(
+        ("url", "logged"),
+        [
+            ("https://TOKEN-MARKER@git.test/me/dots.git", "https://***@git.test/me/dots.git"),
+            ("https://me:TOKEN-MARKER@git.test/me/dots.git", "https://***@git.test/me/dots.git"),
+            ("https://me:TOKEN-MARKER@x@git.test/d.git", "https://***@git.test/d.git"),
+            ("https://me:it's-TOKEN-MARKER@git.test/d.git", "https://***@git.test/d.git"),
+            ("https://git.test/me/dots.git", "https://git.test/me/dots.git"),
+            ("git@git.test:me/dots.git", "git@git.test:me/dots.git"),
+        ],
+    )
+    @patch("subprocess.run")
+    def test_debug_record_masks_the_credentials_of_a_url(
+        self,
+        mock_run: Mock,
+        url: str,
+        logged: str,
+        method: str,
+        shell_adapter_no_logging: ShellAdapter,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        mock_run.return_value = Mock(stdout="", stderr="")
+        command = f"git clone --bare -- {shlex.quote(url)} /dots/.buvis"
+
+        getattr(shell_adapter_no_logging, method)(command, None)
+
+        assert "TOKEN-MARKER" not in caplog.text
+        assert logged in caplog.text
+        assert "/dots/.buvis" in caplog.text
+        assert mock_run.call_args[0][0] == command

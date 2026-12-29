@@ -21,11 +21,12 @@ class CommandSlug:
 
         for path in self.paths:
             p = Path(path)
-            if not p.exists():
-                warnings.append(f"Path not found: {p}")
-                continue
-
             try:
+                # exists() raises on Python 3.11 to 3.13 when a parent folder cannot be searched.
+                if not p.exists():
+                    warnings.append(f"Path not found: {p}")
+                    continue
+
                 new_name = self._slugify_name(p)
                 if new_name != p.name:
                     dest = self._resolve_collision(p.parent / new_name)
@@ -80,6 +81,9 @@ class CommandSlug:
             slugged = slugify(subject) if subject else "unnamed"
             return f"{date_prefix}{slugged}.eml"
 
+        except PermissionError:
+            # The right name is in the mail, so a name from the old file name would be wrong.
+            raise
         except (OSError, ValueError, UnicodeDecodeError, email.errors.MessageError):
             # Fallback to regular slugify
             return self._slugify_name_plain(path)

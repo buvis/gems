@@ -97,3 +97,18 @@ class TestNormalizeSectionsOrder:
 
         assert zettel.sections[0][1] == ["Main content"]
         assert zettel.sections[1][1] == ["Description content"]
+
+    @pytest.mark.parametrize("heading", ["## Description", "## Log", "## Actions buffer"])
+    def test_keeps_text_of_repeated_sections(self, heading):
+        sections = [("# T", ""), (heading, "first"), ("## Other", "x"), (heading, "second")]
+        zettel = ZettelData(sections=list(sections))
+        normalize_sections_order(zettel)
+
+        assert zettel.sections == sections
+
+    @pytest.mark.parametrize("bodies", [("\n", "entry"), ("entry", "\n")])
+    def test_merges_an_empty_repeated_section(self, bodies):
+        zettel = ZettelData(sections=[("## Log", body) for body in bodies])
+        normalize_sections_order(zettel)
+
+        assert zettel.sections == [("## Log", "entry")]

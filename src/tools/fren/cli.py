@@ -15,7 +15,7 @@ def cli(ctx: click.Context) -> None:
 
 
 @cli.command("slug", help="Slugify filenames")
-@click.argument("paths", nargs=-1, required=True, type=click.Path(exists=True))
+@click.argument("paths", nargs=-1, required=True, type=click.Path(readable=False))
 def slug(paths: tuple[str, ...]) -> None:
     try:
         from fren.commands.slug.slug import CommandSlug

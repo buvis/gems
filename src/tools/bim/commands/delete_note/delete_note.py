@@ -6,6 +6,7 @@ from buvis.pybase.result import CommandResult
 from buvis.pybase.zettel.application.use_cases.delete_zettel_use_case import DeleteZettelUseCase
 
 from bim.params.delete_note import DeleteNoteParams
+from bim.shared.note_files import note_file_problem
 
 if TYPE_CHECKING:
     from buvis.pybase.zettel.domain.interfaces.zettel_repository import ZettelRepository
@@ -22,8 +23,8 @@ class CommandDeleteNote:
         use_case = DeleteZettelUseCase(self.repo)
 
         for path in self.params.paths:
-            if not path.is_file():
-                warnings.append(f"{path} doesn't exist")
+            if (problem := note_file_problem(path)) is not None:
+                warnings.append(problem)
                 continue
             try:
                 zettel = self.repo.find_by_location(str(path))

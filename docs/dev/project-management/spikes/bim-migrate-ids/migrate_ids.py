@@ -21,6 +21,21 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from buvis.pybase.filesystem import atomic_write_bytes
 
+# the pure text helpers live in migrate_ids_text.py, next to this script
+sys.path.append(str(Path(__file__).parent))
+from migrate_ids_text import (
+    DATE_LINE,
+    FRONTMATTER,
+    ID_LINE,
+    TYPE_BLOCK,
+    TYPE_DOCUMENT,
+    _hits,
+    _link_targets,
+    leftover_pattern,
+    rewrite_references,
+    stem_pattern,
+)
+
 DEFAULT_ZONE = "Europe/Prague"
 SUFFIX_SECONDS = range(60, 100)  # 60..99 inclusive
 MAP_VERSION = 1
@@ -36,24 +51,6 @@ REASON_NOT_UTF8 = "frontmatter is not UTF-8"
 REASON_SYMLINK = "file is a symlink"
 REASON_STEM_SHARED = "old stem shared with another file"
 REASON_TYPE_UNKNOWN = "type is a block scalar or empty"
-
-# the pure text helpers live in migrate_ids_text.py; load it by path
-_text_spec = importlib.util.spec_from_file_location("migrate_ids_text", Path(__file__).with_name("migrate_ids_text.py"))
-_text = importlib.util.module_from_spec(_text_spec)
-sys.modules["migrate_ids_text"] = _text
-_text_spec.loader.exec_module(_text)
-from migrate_ids_text import (  # the text module is registered above
-    DATE_LINE,
-    FRONTMATTER,
-    ID_LINE,
-    TYPE_BLOCK,
-    TYPE_DOCUMENT,
-    _hits,
-    _link_targets,
-    leftover_pattern,
-    rewrite_references,
-    stem_pattern,
-)
 
 _EXCLUDED_DIRS = {".obsidian", ".trash"}
 
@@ -155,16 +152,13 @@ def resolve_date(value: str, zone: ZoneInfo) -> tuple[datetime, bool] | str:
     except ValueError:
         return REASON_UNPARSEABLE
     try:
-        if parsed.tzinfo is not None:
-            parsed.astimezone(UTC)
-            return parsed, False
-        aware = localize(parsed, zone)
+        aware = localize(parsed, zone) if parsed.tzinfo is None else parsed
         if isinstance(aware, str):
             return aware
         aware.astimezone(UTC)
     except OverflowError:
         return REASON_UNPARSEABLE
-    return aware, True
+    return aware, parsed.tzinfo is None
 
 
 def _from_date_line(m: re.Match[bytes], zone: ZoneInfo) -> tuple[datetime, bool, str | None, str] | str:
@@ -206,7 +200,7 @@ def _resolve_note(path: Path, data: bytes, fm: re.Match[bytes], old_id: str, zon
 
 
 # --- planning --------------------------------------------------------------------
-def _read_notes(notes_dir: Path) -> tuple[dict[Path, bytes], list[Skip]]:
+def read_notes(notes_dir: Path) -> tuple[dict[Path, bytes], list[Skip]]:
     files: dict[Path, bytes] = {}
     skips: list[Skip] = []
     for path in sorted(notes_dir.rglob("*.md")):
@@ -217,12 +211,12 @@ def _read_notes(notes_dir: Path) -> tuple[dict[Path, bytes], list[Skip]]:
     return files, skips
 
 
-def _read_inbox(vault: Path) -> dict[Path, bytes]:
+def read_inbox(vault: Path) -> dict[Path, bytes]:
     """Every .md under inbox/, at any depth, symlinks skipped; a missing inbox/ reads as no files."""
     inbox = vault / "inbox"
     if inbox.is_symlink():
         raise MigrationError(f"{inbox} is a symlink")
-    return _read_notes(inbox)[0] if inbox.is_dir() else {}
+    return read_notes(inbox)[0] if inbox.is_dir() else {}
 
 
 def _select(files: Mapping[Path, bytes], zone: ZoneInfo, skips: list[Skip]) -> tuple[list[_Note], set[str]]:
@@ -302,8 +296,8 @@ def plan_migration(vault: Path, naive_timezone: str = DEFAULT_ZONE) -> Plan:
     notes_dir = vault / "notes"
     if notes_dir.is_symlink() or not notes_dir.is_dir():
         raise MigrationError(f"{notes_dir} is not a directory")
-    files, skips = _read_notes(notes_dir)
-    inbox = _read_inbox(vault)  # inbox files are never notes: links only
+    files, skips = read_notes(notes_dir)
+    inbox = read_inbox(vault)  # inbox files are never notes: links only
     notes, taken = _select(files, ZoneInfo(naive_timezone), skips)
     entries = _vault_entries(vault)
     md_stems = Counter(p.stem.casefold() for p in entries if p.suffix == ".md" and (p.is_symlink() or p.is_file()))
@@ -347,11 +341,11 @@ def plan_migration(vault: Path, naive_timezone: str = DEFAULT_ZONE) -> Plan:
 
 
 # --- shared by apply and undo ----------------------------------------------------
-def _sha(data: bytes) -> str:
+def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _rewriter(stem_map: Mapping[str, str]) -> Callable[[bytes], bytes]:
+def rewriter(stem_map: Mapping[str, str]) -> Callable[[bytes], bytes]:
     if not stem_map:
         return lambda data: data
     pattern = stem_pattern(stem_map)
@@ -376,14 +370,14 @@ def _edit_note(data: bytes, to_id: str, from_line: str | None, to_line: str | No
     return data[: id_m.start(2)] + to_id.encode() + data[id_m.end(2) :]
 
 
-def _reverse(data: bytes, inverse: Callable[[bytes], bytes], note: tuple[str, str | None, str] | None) -> bytes:
+def reverse(data: bytes, inverse: Callable[[bytes], bytes], note: tuple[str, str | None, str] | None) -> bytes:
     """Inverse reference rewrite, then the inverse note edits; note = (old_id, old_date_line, new_date_line)."""
     data = inverse(data)
     return _edit_note(data, note[0], note[2], note[1]) if note else data
 
 
 @dataclass(frozen=True)
-class _Op:
+class Op:
     """Phase A moves stage[0] to stage[1]; phase B writes data to dest, then removes the paths in remove."""
 
     dest: Path
@@ -393,7 +387,7 @@ class _Op:
     remove: tuple[Path, ...] = ()
 
 
-def _execute(ops: list[_Op], map_file: Path | None, remove: Iterable[Path] = ()) -> None:
+def execute(ops: list[Op], map_file: Path | None, remove: Iterable[Path] = ()) -> None:
     """Stage every moved source to its temp, then write every dest; an OSError becomes MigrationError."""
     vacated: set[Path] = set()
     current: Path | None = None
@@ -436,13 +430,13 @@ def _prepare(plan: Plan, stem_map: Mapping[str, str]) -> list[_Kept]:
     notes = plan.vault / "notes"
     if notes.is_symlink() or not notes.is_dir():
         raise MigrationError(f"{notes} is not a directory")
-    files = _read_notes(notes)[0] | _read_inbox(plan.vault)
-    hashes = {path: _sha(data) for path, data in files.items()}
+    files = read_notes(notes)[0] | read_inbox(plan.vault)
+    hashes = {path: sha(data) for path, data in files.items()}
     drift = sorted(p for p in hashes.keys() | plan.hashes.keys() if hashes.get(p) != plan.hashes.get(p))
     if drift:
         raise MigrationError("changed since the plan: " + ", ".join(str(p) for p in drift))
     changes = {c.path: c for c in plan.changes}
-    rewrite = _rewriter(stem_map)
+    rewrite = rewriter(stem_map)
     kept, afters = [], {}
     for path, before in files.items():
         c = changes.get(path)
@@ -462,10 +456,10 @@ def _refuse_leftovers(files: Mapping[Path, bytes], stems: set[str], map_file: Pa
 
 
 def _check_reversible(kept: list[_Kept], stem_map: Mapping[str, str]) -> None:
-    inverse = _rewriter({new: old for old, new in stem_map.items()})
+    inverse = rewriter({new: old for old, new in stem_map.items()})
     for k in kept:
         c = k.change
-        if _reverse(k.after, inverse, (c.old_id, c.old_date_line, c.new_date_line) if c else None) != k.before:
+        if reverse(k.after, inverse, (c.old_id, c.old_date_line, c.new_date_line) if c else None) != k.before:
             raise MigrationError(f"{k.path}: the rewrite cannot be undone (does it link a new id already?)")
 
 
@@ -492,8 +486,8 @@ def _write_map(plan: Plan, map_file: Path, kept: list[_Kept]) -> Path:
         c = k.change
         note = (c.old_id, c.new_id, c.old_date_line, c.new_date_line) if c else (None,) * 4
         temp = rel(_apply_temp(k.path, map_file.stem)) if k.path != k.new_path else None
-        entry = {"old_path": rel(k.path), "new_path": rel(k.new_path), "sha256_before": _sha(k.before)}
-        entry |= {"sha256_after": _sha(k.after), "temp_path": temp}
+        entry = {"old_path": rel(k.path), "new_path": rel(k.new_path), "sha256_before": sha(k.before)}
+        entry |= {"sha256_after": sha(k.after), "temp_path": temp}
         files.append(entry | dict(zip(("old_id", "new_id", "old_date_line", "new_date_line"), note, strict=True)))
     data = {"version": MAP_VERSION, "vault": str(plan.vault), "run_id": map_file.stem}
     data |= {"naive_timezone": plan.naive_timezone, "files": files}
@@ -525,19 +519,18 @@ def apply_migration(plan: Plan, map_dir: Path, *, now: datetime | None = None) -
         ops = []
         for k in kept:
             temp = _apply_temp(k.path, run_id) if k.path != k.new_path else None
-            ops.append(_Op(k.new_path, k.after, temp is not None, temp and (k.path, temp), (temp,) if temp else ()))
-        _execute(ops, map_file)
-        _refuse_leftovers(_read_notes(plan.vault / "notes")[0] | _read_inbox(plan.vault), leftover, map_file)
+            ops.append(Op(k.new_path, k.after, temp is not None, temp and (k.path, temp), (temp,) if temp else ()))
+        execute(ops, map_file)
+        _refuse_leftovers(read_notes(plan.vault / "notes")[0] | read_inbox(plan.vault), leftover, map_file)
     except OSError as exc:
         raise MigrationError(f"{exc.filename}: {exc}", map_file) from exc
     return ApplyResult(map_file, tuple(outside))
 
 
 # --- undo ------------------------------------------------------------------------
-# the undo lives in migrate_ids_undo.py; load it by path, bound to this module
+# the undo lives in migrate_ids_undo.py; load it by path; it finds this module by name
 _undo_spec = importlib.util.spec_from_file_location(f"{__name__}_undo", Path(__file__).with_name("migrate_ids_undo.py"))
 _undo = importlib.util.module_from_spec(_undo_spec)
-_undo._m = sys.modules[__name__]
 sys.modules[_undo_spec.name] = _undo
 _undo_spec.loader.exec_module(_undo)
 undo_migration = _undo.undo_migration

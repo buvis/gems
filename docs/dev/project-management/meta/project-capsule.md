@@ -1,6 +1,6 @@
 # Project Capsule: buvis-gems
 
-Generated: 2026-12-12 (catchup: feature/bim-source-links, autopilot batch 202612110007, PRD 00257)
+Generated: 2026-12-27 (catchup: feature/waypoint, autopilot batch 202612271713, PRD 00286)
 
 ## Key Invariants
 - Commands return `CommandResult`; only `cli.py`/adapters render via `console`. No print/click.echo/logging.
@@ -35,6 +35,36 @@ Generated: 2026-12-12 (catchup: feature/bim-source-links, autopilot batch 202612
 - [x] 00277-dot-git-service-unquoted-branch-and-temp-path-v1.md (done 2026-12-24, 1 cycle, fast-track lane): dot git service quotes the branch range and temp path (a8229c15); suite 10585 passed, 16 skipped. Carl (gemini) lane missing: copilot has no pinned model. Batch ended on this PRD so the loop does not drain unrelated backlog onto this branch.
 - [x] 00278-alias-expansion-docs-and-root-quoting-tests-v1.md (done 2026-12-25 in batch 202612250142)
 - Ship 00276-00278 in a later PR, after PR 366 merges. Do not push before that. Run each by explicit filename.
+
+### bugfix/backlog-small-fixes, batch 202612270031
+- [x] 00163-missing-input-stops-whole-batch-v1 (1 cycle, fast-track): a missing input path warns and the rest goes on (e480a92b). Suite 11820 passed, 16 skipped. Eve and Gemini did not report (quota). The [review](../reviews/00163-missing-input-stops-whole-batch-v1-review-1.md) lists 7 medium/low findings, none fixed.
+- [x] 00164-terminal-escape-bytes-reach-terminal-v1 (1 cycle, fast-track): console status messages replace terminal control characters (cd863e2e). Eve and Carl did not report (quota). `console.confirm` and the status spinner still pass them; deferred in `autopilot/deferred/202612270031-deferred.json`, needs a backlog PRD after the loop ends.
+- [x] 00167-debug-flag-shows-no-tool-records-v1 (1 cycle, fast-track): `--debug` logs config files read and shell commands (c7a20511). Eve and Gemini did not run. A URL with a token can print under `--debug`; deferred in the same JSON.
+- [x] 00168-log-record-path-hard-wrapped-v1 (1 cycle, fast-track): `--debug` log records stay on one line (20875aa5). Suite 11855 passed, 16 skipped. Eve and Gemini did not report. The [review](../reviews/00168-log-record-path-hard-wrapped-v1-review-1.md) lists 8 medium/low test and comment findings, none fixed.
+- [x] 00208-changelog-omits-nohup-sighup-change-v1 (1 cycle, solo lane): the `bim serve` SIGHUP changelog entry now says a server under `nohup` keeps running (e5e8852c).
+- [x] 00209-bim-docs-stale-exit-rule-v1 (1 cycle, solo lane): `bim.rst` now states the current exit rule for `doc ingest --strict` and `doc promote --strict` (e9b63510, f612c7b2).
+- [x] 00211-jira-sync-failure-dumps-traceback-v1 (1 cycle, fast-track): jira sync failures are reported as a failed result, not a traceback (08cbc185, 067fff65).
+- [x] 00212-interactive-import-failure-exits-zero-v1 (1 cycle, fast-track): a failed interactive import exits 1 (a232159b, 77053b21, 22fe11e3). The unreadable-note case is follow-up PRD 00280.
+- [x] 00213-doc-rules-validate-mangled-error-v1 (1 cycle, fast-track): doc rules errors with square brackets print in full (dd531d4b). Eve and Carl did not report. Follow-up PRD 00281.
+- [x] 00216-square-brackets-crash-failure-message-v1 (1 cycle, fast-track): square brackets in result messages print as written (57376a92). Suite 11890 passed, 16 skipped. Eve and Gemini did not report.
+- [x] 00236-full-suite-order-dependent-failures-v1 (1 cycle, solo lane): diagnosis only, in `audit-results/00236-order-dependent-failures.md`.
+- [x] 00268-bim-body-summary-file-errors-name-file-v1 (1 cycle, fast-track): `bim create` body and summary file read errors name the file (f3082c18, ea59bda7). Follow-up PRD 00282 (brackets in the name).
+- [x] 00270-bim-unreadable-note-guard-gaps-v1 (2 cycles, full lane): unreadable or unsearchable notes are skipped with their error in import and migrate-layout. Review converged; single-voice medium/low rows discarded (see the batch report).
+- 00271-bim-import-force-keeps-skipped-input-v1: undone on 2026-12-27 and the PRD deleted. PR 378 fixed its main problem on `master`, and PRD 00285 changes the same function.
+- [x] 00274-bim-scanner-cache-refresh-counts-unparseable-v1 (2 cycles, full lane): the cache refresh counts an unparseable note once, as an error, and no longer rewrites the cache each run; cache version 7. Gate at c9fa76b2: 12085 passed, 0 failed, 17 skipped.
+- [x] 00279-ci-audit-covers-docs-group-v1 (1 cycle, fast-track): the CI dependency audit now covers the docs group; docutils upgraded (187323bc). Gate at 187323bc: 12086 passed, 0 failed, 17 skipped.
+- [x] 00280-interactive-import-unreadable-note-exits-zero-v1 (1 cycle, fast-track): an interactive import that cannot read or format a note exits 1 (83c2e6e4, 2ec9a8a5). Gate at 2ec9a8a5: 12086 passed, 0 failed, 17 skipped.
+- [x] 00281-doc-rules-test-match-output-markup-v1 (1 cycle, fast-track): `bim doc rules test` prints match output literally (c7e67edc). Gate at c7e67edc: 12088 passed, 0 failed, 17 skipped. Medium/low review rows not fixed.
+- [x] 00282-bim-create-error-output-markup-v1 (1 cycle, full lane): `bim create` errors print square brackets literally (tail at d35db0a3). Full suite 12091 passed, 0 failed, 17 skipped. Per-task reviews ran on native pat because `sonnet-run.sh` could not authenticate.
+- 2026-12-27 catchup: open issues #349, #347, #308; no PR for this branch; 109 unreleased master commits since `gems-v0.21.0`; last master Test failure 51883662244 was `TOOLS_RESULT: abandoned` (runner), no failures on this branch. Engram topic `bim create error output square brackets markup` (repo scope only): bracket tests in `test_interactive_import_unreadable.py:370-403`.
+- [ ] 00252-00255 (wait on `eligibility:`)
+
+Observations: the 00269 code was undone on 2026-12-27, because it could delete the last copy of a note. The PRD is in `prds/hold/` with constraints for a new design; it owns the findings of the deleted stubs 00283 and 00284. The older archive code on `master` (PR 374, not in 0.21.0) also loses the note when the source unlink takes effect and then raises: `_rollback_copy` does not check the source.
+
+### feature/waypoint (worktree `~/git/src/worktrees/gems/feature-waypoint`), batch 202612271713
+- [x] 00286-waypoint-decisions-v1.md (done 2026-12-28, 2 cycles, lane full, design run, default_model opus): first of eleven waypoint PRDs (00286 to 00296, one chain, in number order). New gems tool `waypoint`, CLI only: the decision store of the Herdr script `~/.config/herdr-app/bin/decision-inbox.mjs` ported to Python on the same SQLite file. The reference script keeps working on that store, so columns are only added (`project`, `answered`) and each sentence, limit and state must match it.
+- Source of the chain: `intake/processed/00286-waypoint-plans-and-decisions/discovery.md` (D1 to D5 are this PRD). gems is public: no text of the person's plans, decisions or repository names in a fixture, test or document.
+- The branch starts at origin/master 0a856227. Review converged, no deferred items, no follow-up PRDs. 00287 to 00296 are not part of this batch.
 
 ### bugfix/dot-root-shell-quoting, batch 202612201530
 - [x] 00275-dot-run-root-unquoted-v1.md (done 2026-12-22, 1 cycle, fast-track lane): quotes the dotfiles root in the `dot run` alias so a path with spaces or shell metacharacters passes through unexpanded; follow-up 00276 covers the shell adapter's `CommandRun` path (now in backlog, see 00276).
@@ -194,6 +224,8 @@ Observations: Batch drained; all four tasks completed, including the cycle-2 Tai
 
 2026-12-25: PRD 00278. Engram query skipped (the PRD names its own source review, `reviews/00276-shell-adapter-expands-env-inside-alias-quotes-v1-review-1.md`); no hits, no staleness stamp. GitHub: 3 open issues (#349, #347, #308); PR #374 open, none touches this work.
 
+2026-12-27: topic `waypoint / Waypoint 1 of 11: decisions`. Repo and portfolio queries returned only unrelated "Decision gate" sections of old review files (00109, 00098, doogat/ddb 00200, agent-skills 00131; 0.0154-0.0164), so no related prior work is indexed. The word "decisions" matches the review format, not the inbox. Review harvest not run: this branch has no new review files. Staleness (`engram status --scope portfolio`, exit 1): memory stale=20 dead=1; transcripts stale=1 dead=28110; prd stale=9 dead=901; code stale=189 dead=747, skipped=3860, excluded=12710.
+
 2026-12-12: topic `bim source links / bim create: fill named sections and report the resources folder`. Repo and portfolio queries returned the PRD itself, indexed from the master checkout (`prds/backlog/00257-…:8-11`, `:124-181`, `:68-69`, `:48-49`, 0.0156-0.0164), plus:
 - `prds/done/00120-bim-create-vault-links-v1.md:81-105` — 0.0154, the PRD that added contact links and the daily log to `bim create`; `_link_contacts` and `vault_links.link_contacts` come from it.
 - one cellar transcript of a gems session (0.0164, portfolio only), not opened.
@@ -245,6 +277,7 @@ Staleness (`engram status --scope portfolio`, exit 1): memory stale=5; transcrip
 Previous (2026-10-29): No topic this session: catchup ran on master with no `prds/wip/` directory, so no engram query was made. Review harvest ran: 13 review files upserted, the rest (audits, task logs, backlog reviews, `docs/dev/tmp` scratch) rejected for missing or incomplete frontmatter, which is expected for those formats. `engram status --scope portfolio` (exit 1, 2026-10-29): memory 192/stale 24/dead 1; prd 11485/dead 3063; discovery 554/dead 50; transcripts 17713/dead 17604; code 62674/stale 69/dead 1466, skipped 5840; findings 49747; decision 29. The dead rows are the staleness stamp any later portfolio hit should be read against.
 
 ## GitHub State
+- 2026-12-27 (00286 catchup): 3 open issues (#349 engram tree-sitter-language-pack v2, #347 pre-commit ruff hook vs lock, #308 bim tests). Open PRs: #382 (dot quoting follow-ups) and 12 dependency PRs, one of them security (#357 soupsieve 4, CVE-2026-126190); none touches waypoint. A lock or `pyproject.toml` change here can conflict with the dependency PRs. 114 unreleased master commits since `gems-v0.21.0`. Last two master Test failures (51883662244, 51821881628): the read log of 51883662244 says `TOOLS_RESULT: abandoned`, a runner cancel, not a test failure. A master Test run is queued. No runs on this branch.
 - 2026-12-12 (00257 catchup): 4 open issues, unchanged (#349, #347, #327, #308). Open PRs: #354, #353, #352, #351 (Dependabot), #346, #336 (Renovate), #332 (draft, backup #327); none touches bim create. No PR for this branch yet (ship gate: 00257, 00260, 00261 first). 88 unreleased master commits since `gems-v0.21.0`. Master failures are four Dependabot updater runs (2026-12-11/12, the updater job, not the Test workflow) and the known Deploy Documentation race 48646260611. No failed runs on this branch.
 - 2026-12-11 (00256 catchup): 4 open issues (#349 engram tree-sitter-language-pack v2, blocks #336; #347 pre-commit ruff hook v0.16.3 vs lock 0.17.6; #327; #308). Open PRs: #346, #342 (walkdir 3), #340, #336, #322 (deps), #332 (draft, backup #327). No PR for this branch yet. 82 unreleased master commits since `gems-v0.21.0`. Latest master failure is Deploy Documentation 48646260611 (gh-pages push rejected, fetch first: a race, not a build failure); a master Test run is queued. No failed runs on this branch.
 - 2026-12-08 (00248 catchup): 2 open issues (#327, #308). Open PRs: #334 (this branch), #332 (draft), #336, #322, #340, #341 (deps). 54 unreleased master commits since `gems-v0.21.0`. Master Test 47938342735 (7b4949f0) failed with `TOOLS_RESULT: abandoned`, a runner cancel, not a test failure. No failures on this branch; a run is queued.

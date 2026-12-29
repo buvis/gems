@@ -1,0 +1,42 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "With `--force`, a readable existing destination that is also listed as an input is not replaced. This contradicts must-have 3 and the PRD test \"same setup with a readable destination; the file is replaced\". Reproduced with `[<id>.md, writer]`: the destination is unchanged, `success` is False, and the warning is \"is an input of this import\". The shipped test passes only `[writer]` (tests/tools/bim/test_import_note_skipped_unreadable.py:76), so it avoids the specified case. CHANGELOG.md:52 documents the protection as intended, so the PRD and that behavior conflict",
+    "file": "src/tools/bim/commands/import_note/import_note.py:152",
+    "reason": "single-voice; the protection is the shipped design of 0dab13fa, pinned by tests in test_import_note_identity.py"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "With `--force`, one listed input that cannot be stat'ed (unsearchable parent folder, or a symlink loop) blocks overwriting an unrelated, readable, unlisted destination. Reproduced both cases: the valid note fails with `writer.md: [Errno 13]` or `[Errno 62]` naming the other file, nothing is imported, and `success` is False. `_is_any_of` re-raises for any candidate once the destination exists. No data is lost, but `--force` no longer does its job for that batch",
+    "file": "src/tools/bim/commands/import_note/import_note.py:181",
+    "reason": "single-voice; fail-closed refusal is the shipped design of 0dab13fa, pinned by tests in test_import_note_identity.py"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The non-force path scans every listed input for each destination and reads matching destinations again. An unrelated symlink loop can replace the required warning with a resolution error. Remove the early return in `_scan_unreadable_inputs`, update its docstring, and delete both `is_unforced_input` blocks as Task 1 specifies.",
+    "file": "src/tools/bim/commands/import_note/import_note.py:138",
+    "reason": "single-voice; only the wording of the refusal differs, the destination is never overwritten without --force"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The new destination read can forget an earlier read failure. If the skipped file becomes readable before the collision, the command reports `already exists` instead of the required warning. Add a regression test with a transient read failure and preserve the skipped path in `unreadable_paths`.",
+    "file": "src/tools/bim/commands/import_note/import_note.py:146",
+    "reason": "single-voice; needs a transient read failure, and the destination is never overwritten without --force"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Four parameterized force cases pass against the base revision. Task 1 explicitly requires these existing-behavior checks because commit `0dab13fa` already protects forced imports. Both non-force regression cases fail against the base as intended.",
+    "file": "tests/tools/bim/test_import_note_skipped_unreadable.py:48",
+    "reason": "single-voice; the force tests pin behavior that 0dab13fa already shipped, so they pass on the base by design"
+  }
+]
