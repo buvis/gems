@@ -31,6 +31,34 @@ def expect(ok: bool, message: str) -> None:
         raise SystemExit(f"Check failed: {message}")
 
 
+def check_nested_types(home: Path, path: Path, flag: bool | None) -> str | None:
+    original = compare.reference
+
+    def reference(root: Path, text: str) -> dict[str, object]:
+        data = original(root, text)
+        rows = data["parse"]
+        assert isinstance(rows, list)
+        if flag is None:
+            return {**data, "parse": [dict(reversed(row.items())) for row in rows]}
+        index = next(i for i, row in enumerate(rows) if i and row.get("here") is flag)
+        changed = {**rows[index], "here": int(flag)}
+        return {**data, "parse": [*rows[:index], changed, *rows[index + 1 :]]}
+
+    compare.reference = reference
+    try:
+        status, lines = run(home, path)
+    finally:
+        compare.reference = original
+    case = "reversed keys" if flag is None else f"here {flag} vs {int(flag)}"
+    expected = [
+        f"{path} {name} {'different' if flag is not None and name == 'parse' else 'equal'}"
+        for name in compare.FUNCTIONS
+    ]
+    if status != int(flag is not None) or lines != expected:
+        return f"{case} returned {status}: {lines}"
+    return None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--herdr-home", required=True, type=Path)
@@ -49,6 +77,11 @@ def main() -> int:
             compare.library = original
         expect(status == 1, "a difference must exit 1")
         expect(f"{path} lint different" in lines, "different line")
+        empty = Path(work) / "plan-empty.md"
+        empty.touch()
+        expect(run(home, empty) == (0, [f"{empty} {name} equal" for name in compare.FUNCTIONS]), "empty plan")
+        errors = [error for flag in (None, True, False) if (error := check_nested_types(home, path, flag))]
+        expect(not errors, "\n".join(errors))
     print("ok")
     return 0
 
