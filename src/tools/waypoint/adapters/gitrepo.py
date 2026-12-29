@@ -9,8 +9,9 @@ from pathlib import Path
 from typing import Literal
 
 from waypoint.domain.inbox import ProjectRef, project_id
+from waypoint.domain.plan import plan_path
 
-__all__ = ["PROJECT_TREE", "Root", "describe", "project_root"]
+__all__ = ["PROJECT_TREE", "PlanRef", "Root", "describe", "locate", "project_root"]
 
 PROJECT_TREE = "docs/dev/project-management"
 
@@ -21,6 +22,16 @@ class Root:
 
     path: Path
     kind: Literal["git", "tree", "folder"]
+
+
+@dataclass(frozen=True)
+class PlanRef:
+    """The plan location for one checkout or project tree."""
+
+    root: Path
+    branch: str | None
+    git: bool
+    file: Path
 
 
 def project_root(folder: Path) -> Root:
@@ -34,6 +45,21 @@ def project_root(folder: Path) -> Root:
         if os.path.isdir(candidate / PROJECT_TREE):
             return Root(path=candidate, kind="tree")
     return Root(path=real, kind="folder")
+
+
+def locate(folder: Path) -> PlanRef | None:
+    """Locate the project's plan even when the file does not exist yet."""
+    root = project_root(folder)
+    if root.kind == "folder":
+        return None
+    git = root.kind == "git"
+    branch = None
+    if git:
+        output = _git(root.path, "branch", "--show-current")
+        if output is None:
+            raise ValueError(f"Cannot read the current branch in {root.path}")
+        branch = os.fsdecode(output) or None
+    return PlanRef(root=root.path, branch=branch, git=git, file=Path(plan_path(str(root.path), branch)))
 
 
 def describe(root: Path) -> ProjectRef:
