@@ -56,7 +56,7 @@ def main() -> int:
         text = path.read_bytes().decode("utf-8")
         mine, theirs = library(text), reference(args.herdr_home, text)
         for name in FUNCTIONS:
-            same = mine[name] == theirs[name]
+            same = json.dumps(mine[name], sort_keys=True) == json.dumps(theirs[name], sort_keys=True)
             print(f"{path} {name} {'equal' if same else 'different'}")
             status |= not same
     return status
