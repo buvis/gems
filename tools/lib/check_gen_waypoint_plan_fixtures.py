@@ -23,11 +23,15 @@ class TestRecord:
         [
             (0, b"", "before", "missing input"),
             (0, RULES + CORPUS[:-2], "after", "truncated output"),
+            (0, RULES + b"{]\n", "beforeEach", "neplatný záznam"),
+            (0, RULES + b"{]\n", "afterEach", "invalid entry"),
+            (0, RULES + CORPUS + CORPUS, "after", "extra record"),
             (7, b"", "beforeEach", "driver stopped"),
+            (3, RULES + CORPUS, "after", "cleanup failed"),
         ],
     )
     def test_failed_recording_reports_the_hook_and_error(self, mocker, capsys, status, data, hook, error):
-        tap = f"not ok 1 - {hook} hook\n  error: '{error}'\n# fail 1\n".encode()
+        tap = f"TAP version 13\nok 1 - sample\nnot ok 2 - {hook} hook\n  error: '{error}'\n# fail 1\n".encode()
         mocker.patch("subprocess.run", return_value=subprocess.CompletedProcess([], status, data, tap))
         with pytest.raises(SystemExit) as stop:
             _mod.record(Path("synthetic-home"))
@@ -36,7 +40,7 @@ class TestRecord:
             assert stop.value.code == status
         out, err = capsys.readouterr()
         assert out == ""
-        assert f"not ok 1 - {hook} hook" in err
+        assert f"not ok 2 - {hook} hook" in err
         assert error in err
 
     @pytest.mark.parametrize(
