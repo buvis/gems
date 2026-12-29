@@ -60,10 +60,12 @@
 
 <style>
 	form {
+		--free: max(0.5rem, var(--bottom));
 		position: sticky;
 		bottom: 0;
-		margin-top: auto;
-		padding: 0.5rem 0 max(0.5rem, var(--bottom));
+		/* At the end of the page the free space lies over the padding of the page or over the note. */
+		margin: auto 0 calc(-1 * var(--free));
+		padding: 0.5rem 0 var(--free);
 		background: var(--bg);
 	}
 

@@ -58,6 +58,21 @@ body {
 	padding-left: max(1rem, env(safe-area-inset-left));
 }
 
+/* The note stands on the bottom edge of the screen. */
+.app:has(.connection-note) {
+	padding-bottom: 0;
+}
+
+/* The page scrolls below the notch and the clock: no text shows there. */
+.app::before {
+	content: '';
+	position: fixed;
+	inset: 0 0 auto;
+	z-index: 1;
+	height: env(safe-area-inset-top);
+	background: var(--bg);
+}
+
 .app main {
 	flex: 1;
 	display: flex;

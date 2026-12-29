@@ -25,12 +25,17 @@
 </section>
 
 <style>
-	/* The padding keeps the text below the notch when the heading is at the top of the screen. */
+	/* The text of the heading stays below the notch, and its padding of 1rem can go behind it. */
+	section {
+		--top: max(0px, env(safe-area-inset-top) - 1rem);
+		scroll-margin-top: var(--top);
+	}
+
 	h2 {
 		position: sticky;
-		top: 0;
+		top: var(--top);
 		margin: 0;
-		padding: max(1rem, env(safe-area-inset-top)) 0 0.5rem;
+		padding: 1rem 0 0.5rem;
 		overflow: hidden;
 		background: var(--bg);
 		font-size: 1rem;

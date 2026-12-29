@@ -13,10 +13,12 @@ export interface Layout {
 	smallText: string[];
 }
 
-/** Open a page, wait until it shows the text, and measure it. */
-export async function checkLayout(page: Page, path: string, text: string): Promise<Layout> {
+/** Open a page, wait until it shows each of the texts, and measure it. */
+export async function checkLayout(page: Page, path: string, ...texts: string[]): Promise<Layout> {
 	await page.goto(path);
-	await expect(page.getByText(text, { exact: true })).toBeVisible();
+	for (const text of texts) {
+		await expect(page.getByText(text, { exact: true })).toBeVisible();
+	}
 	return page.evaluate(measure, page.viewportSize()!.width);
 }
 
