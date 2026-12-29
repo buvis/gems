@@ -322,7 +322,8 @@ Type-specific frontmatter:
   `job-title`, `email`; rarely `birthday`, `location`, `socials`.
 - `book`: `summary`, `author`, `last-read` (`9999-12-31` means unread).
 - YouTube note: `origin: youtube`, `source` (watch URL), `author`, `summary`.
-- `snippet`: `language` (the fence language). `course`: `provider`, `length`,
+- `snippet`: `language` (the fence language; pass `-a language=<lang>` to
+  `bim create`). `course`: `provider`, `length`,
   `status`.
 
 Body shapes:
@@ -396,5 +397,6 @@ Body shapes:
    `notes/system/scripts/`, Kanban board structure or Excalidraw JSON unless
    asked.
 5. Write UTF-8 with LF line endings and one trailing newline.
+   Give every fenced code block a language (`text` for plain output).
 6. The vault is private. Do not copy note content into shared repos, tickets
    or third-party services unless asked.
