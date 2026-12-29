@@ -27,20 +27,23 @@ def no_git_configuration(monkeypatch):
 
 
 class TestLocate:
-    def test_branch_slash_becomes_dash(self, tmp_path):
+    @pytest.mark.parametrize(
+        ("branch", "filename"), [("Feature/ABC", "next-Feature-ABC.md"), ("feature/one/two", "next-feature-one-two.md")]
+    )
+    def test_branch_slash_becomes_dash(self, tmp_path, branch, filename):
         root = make_repository(tmp_path / "new")
-        git(root, "symbolic-ref", "HEAD", "refs/heads/feature/one/two")
+        git(root, "symbolic-ref", "HEAD", f"refs/heads/{branch}")
 
         ref = locate(make_folder(root / "src"))
 
-        assert ref == PlanRef(
-            root=root, branch="feature/one/two", git=True, file=root / PLANS / "next-feature-one-two.md"
-        )
+        assert ref == PlanRef(root=root, branch=branch, git=True, file=root / PLANS / filename)
         with pytest.raises(AttributeError):
             ref.branch = "other"
 
     def test_detached_head_uses_next_md(self, tmp_path):
         root = make_checkout(tmp_path / "project", "trunk")
+        assert locate(root) == PlanRef(root=root, branch="trunk", git=True, file=root / PLANS / "next-trunk.md")
+
         git(root, "checkout", "--detach")
 
         assert locate(root) == PlanRef(root=root, branch=None, git=True, file=root / PLANS / "next.md")
@@ -55,12 +58,14 @@ class TestLocate:
         root = make_checkout(tmp_path / "project", "trunk")
         linked = add_worktree(root, tmp_path / "linked", "feature/read")
         plans = make_folder(linked / PLANS)
-        for name in ("next-feature-read-more.md", "next-feature-read.md", "next.md"):
-            (plans / name).touch()
+        (plans / "next.md").touch()
+        expected = PlanRef(root=linked, branch="feature/read", git=True, file=plans / "next-feature-read.md")
+        assert locate(linked) == expected
 
-        assert locate(plans) == PlanRef(
-            root=linked, branch="feature/read", git=True, file=plans / "next-feature-read.md"
-        )
+        (plans / "next-feature-read-more.md").touch()
+        expected.file.touch()
+
+        assert locate(plans) == expected
         assert locate(root) == PlanRef(root=root, branch="trunk", git=True, file=root / PLANS / "next-trunk.md")
 
     def test_folder_outside_a_project_gives_nothing(self, tmp_path):
@@ -80,6 +85,7 @@ class TestLocate:
 
     def test_git_branch_query_has_a_timeout_and_disables_optional_locks(self, tmp_path, monkeypatch):
         root = make_checkout(tmp_path / "checkout", "release")
+        other = make_checkout(tmp_path / "other", "other-branch")
         run = subprocess.run
         queries = []
 
@@ -89,6 +95,8 @@ class TestLocate:
             return run(command, **kwargs)
 
         monkeypatch.setenv("GIT_OPTIONAL_LOCKS", "1")
+        monkeypatch.setenv("GIT_DIR", str(other / ".git"))
+        monkeypatch.setenv("GIT_WORK_TREE", str(other))
         monkeypatch.setattr(subprocess, "run", record_query)
 
         assert locate(root).branch == "release"

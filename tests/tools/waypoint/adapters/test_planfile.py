@@ -8,7 +8,9 @@ from waypoint.adapters.planfile import read_plan
 
 
 class TestReadPlan:
-    @pytest.mark.parametrize("text", ["", "one\ntwo", "žluťoučký\r\nsecond\r\n"])
+    @pytest.mark.parametrize(
+        "text", ["", "one\ntwo", "žluťoučký\r\nsecond\r\n", " \tstep\t ", pytest.param("x" * 4097, id="4097-bytes")]
+    )
     def test_sum_is_sha256_of_the_bytes(self, tmp_path, text):
         path = tmp_path / "next-feature.md"
         data = text.encode("utf-8")
@@ -18,8 +20,10 @@ class TestReadPlan:
 
     def test_missing_plan_gives_no_text_and_no_sum(self, tmp_path):
         (tmp_path / "next.md.old").write_bytes(b"old")
+        path = tmp_path / "next.md"
 
-        assert read_plan(tmp_path / "next.md") == (None, None)
+        assert read_plan(path) == (None, None)
+        assert not path.exists()
 
     def test_directory_error_reaches_the_caller(self, tmp_path):
         path = tmp_path / "next.md"
@@ -50,7 +54,9 @@ class TestReadPlan:
                 replacement.replace(path)
             return stream
 
-        monkeypatch.setattr(io, "open", open_and_replace)
-        monkeypatch.setattr("builtins.open", open_and_replace)
+        with monkeypatch.context() as patch:
+            patch.setattr(io, "open", open_and_replace)
+            patch.setattr("builtins.open", open_and_replace)
+            assert read_plan(path) == ("first", hashlib.sha256(b"first").hexdigest())
 
-        assert read_plan(path) == ("first", hashlib.sha256(b"first").hexdigest())
+        assert read_plan(path) == ("second", hashlib.sha256(b"second").hexdigest())
