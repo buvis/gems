@@ -16,7 +16,6 @@
 	/** After this time in the background, the return is a fresh visit. */
 	const LONG_TIME = 10 * 60_000;
 
-	/** Why the last read failed. */
 	let reason = $state<string | null>(null);
 	let hiddenSince: number | null = null;
 

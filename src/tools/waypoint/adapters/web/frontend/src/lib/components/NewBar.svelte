@@ -1,6 +1,5 @@
 <script lang="ts">
 	interface Props {
-		/** The number of new items that are not in the list on the screen. */
 		count: number;
 		onclick: () => void;
 	}
@@ -14,7 +13,6 @@
 	button {
 		position: sticky;
 		bottom: calc(var(--bottom) + 0.5rem);
-		z-index: 1;
 		align-self: center;
 		margin-top: 1rem;
 		padding: 0.5rem 1.5rem;
