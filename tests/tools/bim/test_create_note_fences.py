@@ -41,6 +41,15 @@ class TestSnippetLanguage:
         assert frontmatter_language(result) == "javascript"
         assert result.warnings == []
 
+    def test_same_language_in_other_case_counts_once(self, scratch_vault: ScratchVault) -> None:
+        result = create(scratch_vault, "snippet", "```JS\na\n```\n\n```js\nb\n```\n")
+        assert frontmatter_language(result) == "JS"
+        assert result.warnings == []
+
+    def test_language_from_fence_in_list_item(self, scratch_vault: ScratchVault) -> None:
+        result = create(scratch_vault, "snippet", "1. Run it:\n\n    ```bash\n    ls\n    ```\n")
+        assert frontmatter_language(result) == "bash"
+
     def test_given_language_wins_over_fence(self, scratch_vault: ScratchVault) -> None:
         result = create(scratch_vault, "snippet", JS_BODY, language="typescript")
         assert frontmatter_language(result) == "typescript"
@@ -50,6 +59,7 @@ class TestSnippetLanguage:
         [
             ("No code here.", "none"),
             ("```bash\nls\n```\n\n```python\nprint()\n```\n", "bash, python"),
+            ("```bash\nls\n```\n\n```JS\nx\n```\n", "bash, JS"),
         ],
     )
     def test_warns_when_language_cannot_be_derived(self, scratch_vault: ScratchVault, body: str, found: str) -> None:
@@ -66,6 +76,10 @@ class TestBareFences:
             ("~~~\nplain\n~~~\n\n```text\nok\n```\n\n```\nagain\n```\n", 2),
             ("````markdown\n```\nnested\n```\n````\n", 0),
             ("Inline ```code``` only.\n", 0),
+            ("1. Step\n\n   ```\n   ls\n   ```\n", 1),
+            ("> ```\n> quoted\n> ```\n", 1),
+            ("```\nnever closed\n", 1),
+            ("~~~\n```python\n~~~\n", 1),
         ],
     )
     def test_counts_code_blocks_without_language(self, scratch_vault: ScratchVault, body: str, bare: int) -> None:

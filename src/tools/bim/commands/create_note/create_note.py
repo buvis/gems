@@ -307,7 +307,8 @@ class CommandCreateNote:
         raise FileExistsError(f"No available trash destination for {source} after {MAX_TRASH_ATTEMPTS} attempts")
 
 
-_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+# Any indentation and blockquote markers: fences also sit in list items and quotes.
+_FENCE = re.compile(r"^[ \t]*(?:>[ \t]*)*(`{3,}|~{3,})(.*)$")
 
 
 def _fence_languages(text: str) -> list[str]:
@@ -336,7 +337,11 @@ def _check_fences(template: Any, answers: dict[str, Any], texts: list[str]) -> l
     bare = languages.count("")
     if bare:
         warnings.append(f"{bare} code block(s) have no language after the opening fence")
-    named = sorted({language for language in languages if language})
+    first_spelling: dict[str, str] = {}
+    for language in languages:
+        if language:
+            first_spelling.setdefault(language.lower(), language)
+    named = sorted(first_spelling.values(), key=str.lower)
     asks_language = any(q.key == "language" for q in template.questions())
     if asks_language and not str(answers.get("language") or "").strip():
         if len(named) == 1:
