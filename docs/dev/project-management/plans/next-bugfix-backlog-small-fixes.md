@@ -73,7 +73,7 @@ Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/mer
    Check: the review file has a result from Eve on Fable.
    Result 2026-12-28: Eve ran on claude-fable-5-2 (checked in the transcript of the run). The `## Eve` section of the review file has the model and a disposition per finding.
    Result: 1 medium and 1 low finding, both fixed with tests in 9761264d: a long server text is cut after 500 characters, and a token from a lower-case env name is masked. The other findings are closed already or dropped.
->>> 8. Run the full test suite on the merge commit
+8. Run the full test suite on the merge commit DONE 2026-12-29.
    Do: `uv run pytest`, then `uv run ruff check` and `uv run mypy src/tools/`.
    Check: 0 failed. Report the skipped count.
    Result 2026-12-28 at efbc4b2d: `pytest` on Python 3.15: 12865 passed, 0 failed, 16 skipped, 1 xfailed. Python 3.11, 3.12 and 3.13: the same counts.
@@ -87,7 +87,7 @@ Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/mer
    Run used `GIT_CONFIG_GLOBAL` with `gpgsign = false`, a scratch `CARGO_HOME` and `BUVIS_SKIP_FRONTEND=1`.
    Verified 2026-12-29 at 3bad532d: `git diff --stat a6459a55 HEAD` showed only this plan. `uv run ruff check` passed. `uv run mypy src/tools/` found no issues in 478 files.
    No code changed, so the pytest result at a6459a55 applies. Step 9 must check Python 3.11 to 3.13 in CI.
-9. Open the pull request and check CI
+>>> 9. Open the pull request and check CI
    Do: the repository is public and this branch was never pushed. Before the first push, search `origin/master..HEAD` for secrets and private data that `master` does not have.
    Order: steps 2 to 8 change or test the branch, so they come first.
 10. Merge the pull request and clean up the lane
