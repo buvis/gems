@@ -514,8 +514,8 @@ shows the new message and this text:
 
     The agent added to its question. Read it, then send again.
 
-Your text stays in the field. Change it if necessary, then send it again. For a
-dismissal, the text ends with ``then dismiss again.``
+For a dismissal, the text ends with ``then dismiss again.`` Your text stays in
+the field.
 
 A request can also be closed in another place. Its page then shows ``Answered.``
 with the reply, or ``Dismissed.`` While you write, the page does not show this
@@ -523,9 +523,9 @@ until you send. Your text is then below ``Your text was not sent:``. Copy that
 text if you need it. The app does not keep it after you leave the page.
 
 When the connection to the server is lost, a note at the bottom of the screen
-shows ``No connection. Trying again.`` The app tries again by itself. After the connection is back, it reads
-the inbox again. When a reply or a dismissal fails, the page shows the reason and
-your text stays in the field.
+shows ``No connection. Trying again.`` After the connection is back, the app
+reads the inbox again. When a reply or a dismissal fails, the page shows the
+reason and your text stays in the field.
 
 The app keeps the draft of each reply on the device, in the storage of the
 browser. You can leave the page and continue later. The app removes the draft
