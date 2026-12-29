@@ -126,5 +126,165 @@
     "disposition": "discarded",
     "severity": "low",
     "reason": "Single-voice. No mutation observed. The timing constraint and prior decision still apply."
+  },
+  {
+    "issue": "The `_Path` prefix tree and `_Group` wrapper add indirection that nothing measured calls for (the reference scans linearly, and its unchanged test file adds no parallel stress case); keep a `list[(step_index, line, lowercased_paths)]` per group, find the first overlapping line with `next(...)` over `covers` in both directions, check adjacency with `earlier[-1]`, and report a singleton with `len(members) == 1` instead of `steps[members.last].line + 1`",
+    "file": "src/tools/waypoint/domain/plan/parallel.py:83",
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "reason": "The scan makes overlap detection quadratic. For 3,000 disjoint paths the index took 0.00107 s and the scan took 0.322 s. Keep the index and existing singleton check. No reported output difference."
+  },
+  {
+    "issue": "The recorded corpus is 96.3 MB by the file reader's measure, just under GitHub's 100 MiB push limit. The driver records the reference's performance test (200,000-character lines, up to 400,000-line plans), and `test_corpus.py:48` loads the whole file at pytest collection. Each new corpus entry, which the PRD requires for every difference found, moves it closer to a rejected push.",
+    "file": "tests/tools/waypoint/fixtures/reference/plan_corpus.json:1",
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "high",
+    "reason": "Cycle 1 R3 still holds. The remote already contains this exact 100,973,301-byte file. Collection and replay passed. Dropping portable stress calls would violate the PRD."
+  },
+  {
+    "issue": "The required trap entry for an astral character at position 159 of a `verdict` error is missing. At index 159 the cut leaves a lone surrogate, the filter at line 132 drops the entry, and `test_corpus.py:227` asserts that it is absent. The split-pair result is checked only by a hand-written expectation, not against the reference.",
+    "file": "tools/lib/waypoint_reference_driver.mjs:66",
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "reason": "single-voice"
+  },
+  {
+    "issue": "`TestLongLines` puts a 3 s wall-clock limit on each case, including `lint` of 400,000 lines in CPython, which parses them twice. The reference set that limit for V8. From the code I expect it to fail or flake on slower CI or under coverage; I did not measure it.",
+    "file": "tests/tools/waypoint/domain/plan/test_shape_rules.py:336",
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "reason": "single-voice"
+  },
+  {
+    "issue": "This session had no shell, so pytest, mypy, ruff, the generator's `--check` and the comparison tool did not run. B15 and B16 fail as unverified, not because a failure was seen. The corpus was too large to read, so \"no plan of the person\" is unchecked. `docs/dev/project-management/plans/next-master.md` is absent here. Reading the port against `plan.js` showed no output difference.",
+    "file": "N/A",
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "reason": "single-voice"
+  },
+  {
+    "issue": "FIX: Parallel lint has no regression test for the PRD command in a step title, an empty check, or an unfit check. The existing PRD case changes the run declaration, so removing the title check still passes. Add these cases with run: session and assert the exact fault.",
+    "file": "tests/tools/waypoint/domain/plan/test_parallel.py:102",
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "reason": "single-voice"
+  },
+  {
+    "issue": "In `test_failed_recording_reports_the_hook_and_error`, every case puts a `not ok 2` line in the TAP output. The new `not ok` check therefore stops each run before the generator reads the output data. The `data` cases (\"missing input\", \"truncated output\", \"extra record\") never reach the data checks. The new stderr echo on unexpected driver output (`tools/lib/gen_waypoint_plan_fixtures.py:46`) has no test. An extra record after the corpus is accepted without an error, but the case names say the test covers it.",
+    "file": "tests/dev/check_gen_waypoint_plan_fixtures.py:21",
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "reason": "single-voice"
+  },
+  {
+    "issue": "The PRD says an export that the test run never calls gets one call with a made-up plan. The driver has no such fallback and throws \"Missing reference call\" instead, so a new uncalled export stops generation.",
+    "file": "tools/lib/waypoint_reference_driver.mjs:145",
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "reason": "single-voice"
+  },
+  {
+    "issue": "The traps require `\\x1c` to `\\x1f` \"at the ends of a line\", but the driver only appends them at the end. No entry covers them at the start, where JavaScript and Python trimming also differ.",
+    "file": "tools/lib/waypoint_reference_driver.mjs:53",
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "reason": "single-voice"
+  },
+  {
+    "issue": "`check_compare_waypoint_reference.py` is an extra tool that the PRD does not list. The Phase 2 ruff exit criterion does not name it, and the docs announce \"Three developer tools\" before describing it as well.",
+    "file": "tools/lib/check_compare_waypoint_reference.py:1",
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "reason": "single-voice"
+  },
+  {
+    "issue": "The PRD's repository structure lists `domain/plan/__init__.py` under the tests, and the file does not exist.",
+    "file": "tests/tools/waypoint/domain/plan/__init__.py",
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "reason": "single-voice"
+  },
+  {
+    "issue": "The corpus header has an extra `exports` key beyond the three hashes and the Node version that the PRD specifies.",
+    "file": "tools/lib/waypoint_reference_driver.mjs:146",
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "reason": "single-voice"
+  },
+  {
+    "issue": "`LINE_BREAK` backtracks quadratically on a long run of blanks with no newline, which reaches `retitle`, `add` and `set_wait`. The reference has the same pattern, but CPython will probably be much slower on it, which matters once PRD 00293 passes typed text to these functions.",
+    "file": "src/tools/waypoint/domain/plan/edit.py:43",
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "reason": "single-voice"
+  },
+  {
+    "issue": "`parallel` and `runner_lines` are imported inside the `parallel` branch of the test body. The other library names are imported at the top of the module.",
+    "file": "tests/tools/waypoint/test_spec_examples.py:50",
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "reason": "single-voice"
+  },
+  {
+    "issue": "The two new CHANGELOG lines list changes to the internal plan library under \"Fixed\". No command calls `verdict` or `lint` yet (PRDs 00292 and 00293), and parallel lint is new behavior, not a fix.",
+    "file": "CHANGELOG.md:50",
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "reason": "single-voice"
+  },
+  {
+    "issue": "Four verdict cases already pass on base. They cover exit zero, boolean results, absent results and false, zero or literal error text.",
+    "file": "tests/tools/waypoint/domain/plan/test_check_rules.py",
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "reason": "single-voice"
+  },
+  {
+    "issue": "The packaged document matches the recorded digest on base.",
+    "file": "tests/tools/waypoint/domain/plan/test_corpus.py",
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "reason": "single-voice"
+  },
+  {
+    "issue": "Two examples with valid parallel group names pass on base.",
+    "file": "tests/tools/waypoint/domain/plan/test_parallel.py",
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "reason": "single-voice"
+  },
+  {
+    "issue": "The check for a test name or later task in each row passes on base.",
+    "file": "tests/tools/waypoint/domain/plan/test_rule_table.py",
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "reason": "single-voice"
+  },
+  {
+    "issue": "The five older example blocks still pass on base.",
+    "file": "tests/tools/waypoint/test_spec_examples.py",
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "reason": "single-voice"
   }
 ]

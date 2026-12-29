@@ -3937,3 +3937,11 @@
 {"id":"4279e1a7","kind":"ivan","task":"12","queued_at":1798576230,"prompt_bytes":9723}
 {"id":"4279e1a7","ended_at":1798576263,"elapsed_s":33,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1798576725,"phase":"review","prd":"00291-waypoint-plan-library-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798576777,"phase":"review","prd":"00291-waypoint-plan-library-v1.md"}
+{"id":"aedd4210","kind":"bob","task":"review-wp291c2","queued_at":1798577158,"prompt_bytes":21673}
+{"id":"373788eb","kind":"carl","task":"review-wp291c2","queued_at":1798577158,"prompt_bytes":14839}
+{"id":"373788eb","ended_at":1798577182,"elapsed_s":24,"outcome":"error","detail":"exit 3"}
+{"id":"aedd4210","ended_at":1798577246,"elapsed_s":88,"outcome":"ok","detail":null}
+{"id":"aedd4210","ended_at":1798577553,"elapsed_s":395,"outcome":"ok","detail":null}
+{"id":"373788eb","ended_at":1798577553,"elapsed_s":395,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798577583,"phase":"done","prd":"00291-waypoint-plan-library-v1.md"}
