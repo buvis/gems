@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -129,7 +129,7 @@ def js_string(value: Any) -> str:
     return "[object Object]" if isinstance(value, dict) else str(value)
 
 
-def verdict(result: Any, threw: bool = False) -> Verdict:
+def verdict(result: dict[str, object] | str | BaseException | None, threw: bool = False) -> Verdict:
     """Say what the result of a wait check means.
 
     Exit code 0 ends the wait. Each other result leaves the step waiting, and a thrown value never
@@ -144,13 +144,14 @@ def verdict(result: Any, threw: bool = False) -> Verdict:
     """
     if isinstance(result, BaseException):
         result = {"message": str(result)}
-    record = result if isinstance(result, Mapping) else {}
+    record = result if isinstance(result, dict) else {}
     code = None if threw else record.get("code")
     number = isinstance(code, int | float) and not isinstance(code, bool)
     if number and code == 0:
         return Verdict(over=True, text="the wait is over")
     if number:
-        raw = js_string(record.get("stderr", UNDEFINED))
+        stderr = record.get("stderr")
+        raw = "" if stderr is None else js_string(stderr)
     elif record.get("message") is not None:
         raw = js_string(record["message"])
     else:
@@ -160,11 +161,11 @@ def verdict(result: Any, threw: bool = False) -> Verdict:
     return Verdict(over=False, text=f"still waiting ({why}{f': {said}' if said else ''})")
 
 
-def nudge(plan: Any, problems: Sequence[str] = (), stale: bool = True, unsaved: bool = False) -> str:
+def nudge(plan: dict[str, object], problems: Sequence[str] = (), stale: bool = True, unsaved: bool = False) -> str:
     """Word what an agent is told about its plan, as one line.
 
     Args:
-        plan: The plan: a mapping or an object with ``file``, and ``git`` set to False outside git.
+        plan: A dictionary with ``file``, and ``git`` set to False outside git.
         problems: The lines that break the format, from lint.
         stale: Whether commits came after the plan last changed.
         unsaved: Whether the plan has edits that no commit holds.
@@ -172,8 +173,8 @@ def nudge(plan: Any, problems: Sequence[str] = (), stale: bool = True, unsaved: 
     Returns:
         The words, with no line break.
     """
-    file = plan.get("file", UNDEFINED) if isinstance(plan, Mapping) else getattr(plan, "file", UNDEFINED)
-    git = plan.get("git") if isinstance(plan, Mapping) else getattr(plan, "git", None)
+    file = plan.get("file", UNDEFINED)
+    git = plan.get("git")
     name = f"The worktree plan {js_string(file)}"
     rule = 'the "Worktree plan" rule in AGENTS.md'
     if not problems and not stale and unsaved:

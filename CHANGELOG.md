@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **waypoint**: failed wait checks show only the exit code when there is no error text
 - **waypoint**: plan checks now match Herdr for parallel steps, emoji in brackets and large step numbers
 - **bim**: `bim doc rules test` prints a matching rule's regexes in full, instead of a traceback or missing bracketed text
 - **bim**: `bim create` errors show bracketed text such as file names and unknown `-a` keys in full, instead of dropping it or crashing

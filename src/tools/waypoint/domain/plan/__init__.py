@@ -1,6 +1,17 @@
 """Pure worktree plan readers."""
 
-from waypoint.domain.plan.checks import Verdict, literal, nudge, unfit, unhidden, unpointed, verdict, visible
+from waypoint.domain.plan.checks import (
+    CHECK_MAX,
+    WAIT_MS,
+    Verdict,
+    literal,
+    nudge,
+    unfit,
+    unhidden,
+    unpointed,
+    verdict,
+    visible,
+)
 from waypoint.domain.plan.edit import (
     Move,
     add,
@@ -20,6 +31,8 @@ from waypoint.domain.plan.parallel import covers, parallel, runner_lines
 from waypoint.domain.plan.shape import content, current, details, outline, parse, plan_path, waits
 
 __all__ = [
+    "CHECK_MAX",
+    "WAIT_MS",
     "Move",
     "Verdict",
     "add",
