@@ -325,6 +325,27 @@ it('nothing_needs_you_stands_below_the_items_that_are_done', async () => {
 	]);
 	const last = sections()[1];
 	expect(isAfter(screen.getByText('Nothing needs you.'), last)).toBe(true);
+
+	// All items on the screen are done, but a new one waits behind the bar.
+	await changeInbox(live([GARDEN, SHED]));
+	expect(barText()).toBe('1 new');
+	expect(screen.queryByText('Nothing needs you.')).toBeNull();
+});
+
+it('age_moves_while_the_inbox_is_open', async () => {
+	// The clock of the ages ticks with setInterval. waitFor needs it too, so this test does without.
+	vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: NOW });
+	const ages = () => shownGroups().flatMap(({ items }) => items.map(({ mark }) => mark));
+	serve(list(live([GARDEN, GATE, FENCE])));
+	render(InboxPage);
+	await wait();
+	expect(ages()).toEqual(['12 min', '3 h']);
+
+	vi.advanceTimersByTime(5 * MINUTE);
+	await wait();
+
+	expect(ages()).toEqual(['17 min', '3 h']);
+	expect(reads).toBe(1);
 });
 
 it('item_that_is_gone_stays_in_its_place_as_done', async () => {
@@ -344,6 +365,8 @@ it('item_that_is_gone_stays_in_its_place_as_done', async () => {
 it('new_decision_waits_behind_bar', async () => {
 	await openInbox(live([GARDEN, GATE]));
 	const before = shownGroups();
+	const row = screen.getAllByRole('link')[0];
+	row.focus();
 
 	await changeInbox(live([WEATHER, MAST], [GARDEN, FENCE, GATE]));
 
@@ -357,6 +380,23 @@ it('new_decision_waits_behind_bar', async () => {
 	await changeInbox(live([WEATHER, MAST], [GARDEN, FENCE, GATE], [NO_PROJECT, SHED]));
 	expect(barText()).toBe('3 new');
 	expect(shownGroups()).toEqual(before);
+	// The row is the same element, so the focus and a tap in progress are not lost.
+	expect(screen.getAllByRole('link')[0]).toBe(row);
+	expect(document.activeElement).toBe(row);
+});
+
+it('first_decision_of_an_empty_inbox_waits_behind_bar', async () => {
+	await openInbox(live());
+
+	await changeInbox(live([GARDEN, GATE]));
+
+	expect(barText()).toBe('1 new');
+	expect(screen.queryByText('Nothing needs you.')).toBeNull();
+	expect(sections()).toEqual([]);
+
+	await fireEvent.click(bar() as HTMLElement);
+	expect(shownTitles()).toEqual([GATE.title]);
+	expect(bar()).toBeNull();
 });
 
 it('tap_on_the_bar_shows_the_live_list', async () => {
@@ -374,7 +414,8 @@ it('tap_on_the_bar_shows_the_live_list', async () => {
 it('change_event_reads_inbox_again', async () => {
 	await openInbox(live([GARDEN, GATE, FENCE]));
 	const newTitle = 'Which colour for the gate and the post?';
-	serve(list(live([GARDEN, { ...GATE, title: newTitle }, FENCE])));
+	const newGarden = { ...GARDEN, branch: 'feature/post' };
+	serve(list(live([newGarden, { ...GATE, title: newTitle }, FENCE])));
 
 	stream().change('plans', 'inbox-archive');
 	await wait();
@@ -383,6 +424,7 @@ it('change_event_reads_inbox_again', async () => {
 
 	stream().change('plans', 'inbox');
 	await waitFor(() => expect(shownTitles()).toEqual([newTitle, FENCE.title]));
+	expect(shownGroups()[0].heading).toBe('garden-tools (feature/post)');
 	expect(reads).toBe(3);
 	expect(bar()).toBeNull();
 });
@@ -400,6 +442,15 @@ it('page_that_is_gone_reads_no_more', async () => {
 
 	expect(onChange).toHaveBeenCalledTimes(calls + 1);
 	expect(reads).toBe(2);
+
+	// A long time away from another page is not for the inbox.
+	scrollScreen(300);
+	setVisibility('hidden');
+	pass(20 * MINUTE);
+	setVisibility('visible');
+	await wait();
+	expect(reads).toBe(2);
+	expect(window.scrollY).toBe(300);
 });
 
 it('titles_have_the_count_of_the_live_list', async () => {
@@ -568,9 +619,13 @@ it('return_after_ten_minutes_shows_the_live_list_from_the_top', async () => {
 
 	setVisibility('hidden');
 	pass(10 * MINUTE);
+	const answer = hold();
 	setVisibility('visible');
 
 	// No stream is open yet: the page reads by itself.
+	await waitFor(() => expect(screen.queryByText('Loading...')).not.toBeNull());
+	expect(sections()).toEqual([]);
+	answer.resolve(await list(live([GARDEN, SHED], [WEATHER, MAST]))());
 	await waitFor(() => expect(shownTitles()).toEqual([SHED.title, MAST.title]));
 	expect(bar()).toBeNull();
 	expect(window.scrollY).toBe(0);
@@ -659,6 +714,20 @@ it.each([
 
 	await waitFor(() => expect(window.scrollY).toBe(position));
 	expect(shownTitles()).toEqual([GATE.title, FENCE.title]);
+});
+
+it('back_to_the_inbox_reads_what_changed_in_between', async () => {
+	// The layout holds the stream open, so no new "open" makes the page read.
+	stops.push(connect(() => {}));
+	const { unmount: leave } = await openInbox(live([GARDEN, GATE, FENCE]));
+	openDecision(leave);
+	serve(list(live([GARDEN, FENCE, SHED])));
+
+	returnToInbox('/', 'link', 0);
+
+	await waitFor(() => expect(reads).toBe(3));
+	await waitFor(() => expect(shownTitles()).toEqual([`Done: ${GATE.title}`, FENCE.title]));
+	expect(barText()).toBe('1 new');
 });
 
 it('address_with_a_hash_keeps_its_own_scroll_position', async () => {
