@@ -1,0 +1,171 @@
+from __future__ import annotations
+
+from dataclasses import FrozenInstanceError
+from hashlib import sha256
+from importlib.resources import files
+
+import pytest
+from buvis.pybase.result import CommandResult
+from waypoint.adapters.gitrepo import PlanRef
+from waypoint.adapters.planfile import read_plan
+from waypoint.commands.plan import CommandCheck, CommandShow, CommandSpec, CommandView
+from waypoint.domain.plan.shape import outline, waits
+from waypoint.params.plan import PlanParams
+
+# Output from plan.mjs in a temporary checkout on feature/x.
+CLEAN = "1. [x] Read café notes\n2. Read café\n   Detail one\n   Detail two\n3. Finish\n"
+NESTED = "1. Parent\n   >>> - Child\n       More\n2. Finish\n"
+FAULTY = "1. >>> One\n2. >>> Two\n"
+FAULTS = [
+    'line 1: write ">>> 1. text", not "1. >>> text" (">>>" goes before the marker)',
+    'line 2: remove the ">>>" behind "2. " (there it is text, not the pointer)',
+]
+
+
+@pytest.fixture
+def plan(tmp_path):
+    path = tmp_path / "docs/dev/project-management/plans/next-feature-x.md"
+    path.parent.mkdir(parents=True)
+    return PlanRef(root=tmp_path, branch="feature/x", git=True, file=path)
+
+
+def execute(command, plan):
+    folder = plan.root / "docs"
+    return command(PlanParams(folder), {folder: plan}.__getitem__, read_plan).execute()
+
+
+def view(plan):
+    result = execute(CommandView, plan)
+    assert result.success is True
+    assert result.error is None
+    return result.metadata["value"]
+
+
+class TestShowAndCheck:
+    @pytest.mark.parametrize(
+        ("text", "content"),
+        [
+            (CLEAN, "Read café\n\nDetail one\nDetail two"),
+            (NESTED, "Child\n\nMore"),
+            ("1. [x] Finished\n", "no open step"),
+            ("", "no open step"),
+        ],
+    )
+    def test_show_gives_current_step_and_details(self, plan, text, content):
+        plan.file.write_bytes(text.encode())
+        assert execute(CommandShow, plan) == CommandResult(success=True, output=f"{content}\nfile: {plan.file}\n")
+
+    def test_show_succeeds_and_lists_each_fault_after_the_file(self, plan):
+        plan.file.write_bytes(FAULTY.encode())
+        output = f">>> One\nfile: {plan.file}\nfault: {FAULTS[0]}\nfault: {FAULTS[1]}\n"
+        assert execute(CommandShow, plan) == CommandResult(success=True, output=output)
+
+    def test_check_fails_with_reference_sentences(self, plan):
+        plan.file.write_bytes(FAULTY.encode())
+        assert execute(CommandCheck, plan) == CommandResult(success=False, output=f"{FAULTS[0]}\n{FAULTS[1]}\n")
+
+    @pytest.mark.parametrize("text", [CLEAN, NESTED, "1. [x] Finished\n", ""])
+    def test_check_is_silent_on_success(self, plan, text):
+        plan.file.write_bytes(text.encode())
+        result = execute(CommandCheck, plan)
+        assert result.success is True
+        assert result.error is None
+        assert not result.output
+
+    @pytest.mark.parametrize("command", [CommandShow, CommandCheck])
+    def test_reports_missing_plan_and_outside_checkout_separately(self, command, plan):
+        plan.file.with_name("next-feature-xy.md").write_bytes(CLEAN.encode())
+        error = f"plan: no plan at {plan.file} (do not create one unasked)"
+        assert execute(command, plan) == CommandResult(success=False, error=error)
+        assert not plan.file.exists()
+        outside = command(PlanParams(plan.root), lambda _: None, read_plan).execute()
+        assert outside == CommandResult(success=False, error="plan: not inside a project checkout")
+
+
+class TestView:
+    @pytest.mark.parametrize(
+        ("text", "current"),
+        [(CLEAN.replace("\n", "\r\n"), 1), (NESTED, 0), ("1. [x] Finished\n", None), ("", None)],
+    )
+    def test_view_has_sum_and_steps(self, plan, text, current):
+        data = text.encode()
+        plan.file.write_bytes(data)
+        assert view(plan) == {
+            "file": str(plan.file),
+            "exists": True,
+            "sum": sha256(data).hexdigest(),
+            "steps": [row.to_json() for row in outline(text)],
+            "current": current,
+            "faults": [],
+            "fixable": False,
+            "waits": [],
+        }
+
+    def test_view_says_fixable_for_a_fault_that_repair_removes(self, plan):
+        plan.file.write_bytes(FAULTY.encode())
+        value = view(plan)
+        assert value["faults"] == FAULTS
+        assert value["fixable"] is True
+        assert plan.file.read_bytes() == FAULTY.encode()
+
+    def test_missing_check_is_a_fault_that_repair_cannot_fix(self, plan):
+        plan.file.write_bytes(b"1. Review (waiting for CI)\n")
+        value = view(plan)
+        assert len(value["faults"]) == 1
+        assert value["fixable"] is False
+
+    def test_view_lists_waits_without_running_them(self, plan):
+        marker = plan.root / "ran"
+        text = (
+            f"1. Build (waiting for CI)\n   Wait check: `touch '{marker}'`\n"
+            ">>> 2. Review (waiting for Pat)\n   Wait check: ask: Read the report.\n"
+        )
+        plan.file.write_bytes(text.encode())
+        value = view(plan)
+        assert value["current"] == 1
+        assert value["waits"] == [wait.to_json() for wait in waits(text)]
+        assert not marker.exists()
+
+    @pytest.mark.parametrize("outside", [False, True])
+    def test_view_of_missing_plan_says_exists_false(self, plan, outside):
+        projects = {} if outside else {plan.root: plan}
+        result = CommandView(PlanParams(plan.root), projects.get, read_plan).execute()
+        assert result.success is True
+        assert result.metadata["value"] == {
+            "file": None if outside else str(plan.file),
+            "exists": False,
+            "sum": None,
+            "steps": [],
+            "current": None,
+            "faults": [],
+            "fixable": False,
+            "waits": [],
+        }
+        assert not plan.file.exists()
+
+
+class TestReadErrors:
+    @pytest.mark.parametrize("command", [CommandShow, CommandCheck, CommandView])
+    @pytest.mark.parametrize("error", [OSError("cannot read"), ValueError("invalid encoding")])
+    def test_unreadable_plan_is_a_failure(self, command, plan, error):
+        def refuse_read(path):
+            assert path == plan.file
+            raise error
+
+        result = command(PlanParams(plan.root), lambda _: plan, refuse_read).execute()
+        assert result == CommandResult(success=False, error=str(error))
+
+    def test_params_refuse_a_change_of_folder(self, tmp_path):
+        with pytest.raises(FrozenInstanceError):
+            PlanParams(tmp_path).folder = tmp_path / "other"
+
+
+class TestSpec:
+    def test_spec_gives_the_rules(self):
+        rules = files("waypoint").joinpath("spec", "worktree-plan.md").read_bytes()
+        assert CommandSpec().execute() == CommandResult(success=True, output=rules.decode("utf-8"))
+
+    def test_reports_unreadable_rules(self, mocker):
+        rules = files("waypoint").joinpath("spec", "worktree-plan.md")
+        mocker.patch.object(type(rules), "read_bytes", side_effect=OSError("cannot read rules"))
+        assert CommandSpec().execute() == CommandResult(success=False, error="cannot read rules")
