@@ -606,7 +606,7 @@ class TestUsage:
     @pytest.mark.parametrize(
         ("arguments", "expected"),
         [
-            ([], [r"decision\b", r"serve\b", r"token\b"]),
+            ([], [r"check\b", r"decision\b", r"serve\b", r"show\b", r"spec\b", r"token\b", r"view\b"]),
             (["serve"], [r"--host TEXT\b", r"--port INTEGER\b"]),
             (["token"], [r"rotate\b", r"show\b"]),
         ],

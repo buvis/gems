@@ -34,11 +34,21 @@ def run(runner, *args, status=0, error=""):
 
 
 class TestText:
-    def test_show_prints_current_step_and_details(self, runner, plan, monkeypatch):
-        plan.write_bytes("1. [x] Done\n>>> 2. Read café\n   Detail one\n   Detail two\n3. More\n".encode())
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            (
+                "1. [x] Done\n>>> 2. Read café\n   Detail one\n   Detail two\n3. More\n",
+                "Read café\n\nDetail one\nDetail two",
+            ),
+            ("1. [x] Done\n2. Start\n3. More\n", "Start"),
+        ],
+    )
+    def test_show_prints_current_step_and_details(self, runner, plan, monkeypatch, text, expected):
+        plan.write_bytes(text.encode())
         monkeypatch.chdir(plan.parent)
 
-        assert run(runner, "show") == f"Read café\n\nDetail one\nDetail two\nfile: {plan}\n".encode()
+        assert run(runner, "show") == f"{expected}\nfile: {plan}\n".encode()
         assert run(runner, "check") == b""
 
     @pytest.mark.parametrize("data", [b"", b"1. [x] Done\n"])
@@ -49,14 +59,14 @@ class TestText:
         assert run(runner, "show", "--folder", folder) == f"no open step\nfile: {plan}\n".encode()
         assert run(runner, "check", "--folder", folder) == b""
 
-    def test_check_exits_1_with_reference_sentences(self, runner, plan):
-        plan.write_bytes(MISPLACED)
+    @pytest.mark.parametrize(("data", "faults"), [(b"1. >>> One\n", FAULTS[:1]), (MISPLACED, FAULTS)])
+    def test_check_exits_1_with_reference_sentences(self, runner, plan, data, faults):
+        plan.write_bytes(data)
         folder = str(plan.parent)
 
-        assert run(runner, "check", "--folder", folder, status=1) == f"{FAULTS[0]}\n{FAULTS[1]}\n".encode()
-        assert run(runner, "show", "--folder", folder) == (
-            f">>> One\nfile: {plan}\nfault: {FAULTS[0]}\nfault: {FAULTS[1]}\n".encode()
-        )
+        assert run(runner, "check", "--folder", folder, status=1) == ("\n".join(faults) + "\n").encode()
+        expected = f">>> One\nfile: {plan}\n" + "".join(f"fault: {fault}\n" for fault in faults)
+        assert run(runner, "show", "--folder", folder) == expected.encode()
 
     @pytest.mark.parametrize("command", ["show", "check"])
     def test_missing_plan_answers_as_the_reference(self, runner, plan, command):
@@ -72,13 +82,8 @@ class TestText:
         data = b"1. Read the plan\n2. Broken \xff\n"
         plan.write_bytes(data)
 
-        result = runner.invoke(cli, [*args, "--folder", str(plan.parent)])
-
-        assert result.exit_code == 1
-        assert result.stdout_bytes == b""
-        assert plan.name in result.stderr
-        assert "Traceback" not in result.stderr
-        assert result.stderr_bytes.endswith(b"\n")
+        error = f"Plan is not valid UTF-8: {plan}\n"
+        assert run(runner, *args, "--folder", str(plan.parent), status=1, error=error) == b""
         assert plan.read_bytes() == data
 
     def test_spec_prints_the_rules(self, runner, plan):
@@ -94,7 +99,8 @@ class TestView:
         ).encode()
         plan.write_bytes(data)
 
-        output = run(runner, "view", "--json", "--folder", str(plan.parent))
+        checkout = plan.parents[4]
+        output = run(runner, "view", "--json", "--folder", str(checkout))
         value = json.loads(output)
 
         assert output == (json.dumps(value, separators=(",", ":"), ensure_ascii=output.isascii()) + "\n").encode()
@@ -118,15 +124,28 @@ class TestView:
         monkeypatch.chdir(plan.parent)
 
         output = run(runner, "view")
+        compact = run(runner, "view", "--json")
         value = json.loads(output)
 
         assert output == (json.dumps(value, indent=2, ensure_ascii=output.isascii()) + "\n").encode()
+        assert compact == (json.dumps(value, separators=(",", ":"), ensure_ascii=compact.isascii()) + "\n").encode()
+        assert value["exists"] is True
+        assert [row["text"] for row in value["steps"] if row.get("step")] == [">>> One", ">>> Two"]
         assert value["sum"] == sha256(MISPLACED).hexdigest()
         assert value["current"] == 0
         assert value["faults"] == FAULTS
         assert value["fixable"] is True
         assert value["waits"] == []
         assert plan.read_bytes() == MISPLACED
+
+    def test_view_reports_an_empty_file_as_present(self, runner, plan):
+        plan.write_bytes(b"")
+
+        value = json.loads(run(runner, "view", "--json", "--folder", str(plan.parent)))
+
+        assert value["exists"] is True
+        assert value["sum"] == sha256(b"").hexdigest()
+        assert value["current"] is None
 
     @pytest.mark.parametrize("outside", [False, True])
     def test_view_reports_absence_without_creating_a_plan(self, runner, plan, outside):
