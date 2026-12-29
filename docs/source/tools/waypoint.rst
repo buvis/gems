@@ -8,7 +8,7 @@ Decision requests between agents and a person. An agent asks a question with
 pending requests, then replies to a request or dismisses it. All requests are
 in one SQLite file, the store. ``waypoint inbox`` lists what needs the person.
 ``waypoint serve`` runs a web server that offers the decisions over HTTP. It also
-has a web app for the phone, which does not show the decisions yet.
+has a web app, in which you answer the requests from the phone.
 
 The ``decision`` commands, ``waypoint inbox`` and the web server need SQLite 3.35
 or later.
@@ -236,13 +236,8 @@ Run the web server
 ``waypoint serve`` runs a web server on ``http://127.0.0.1:8642``. A client with
 a login can read, answer and dismiss the decisions over HTTP.
 
-The server also has a web app. Today the app has a login page and an empty first
-page.
-
-.. warning::
-
-    The first page always shows ``Nothing needs you.``, also when requests wait.
-    Do not trust that text. ``waypoint inbox`` gives the true list.
+The server also has a web app. It shows the inbox, and you reply to a request or
+dismiss it there. See `Answer from the phone`_.
 
 The server needs the ``waypoint-web`` extra:
 
@@ -481,6 +476,62 @@ To put the app on the home screen of an iPhone:
    login of Safari.
 
 From the home screen, the app opens without the bars of the browser.
+
+Answer from the phone
+~~~~~~~~~~~~~~~~~~~~~
+
+The app opens with the inbox. It shows the pending requests under the heading of
+their project, each with its age. The title has the number of pending requests,
+for example ``Inbox (2)``. When no request waits, the inbox shows
+``Nothing needs you.``
+
+The list stays still while you read:
+
+- ``Done`` marks a request that is closed. It stays in its place.
+- A bar with ``2 new`` tells that two new requests wait. Tap the bar to show
+  them.
+
+When you leave the app on the inbox and come back after 10 minutes or more, the
+inbox shows the latest list from the top.
+
+To answer a request:
+
+1. Tap the request in the inbox. Its page shows all messages of the agent.
+2. Write your reply.
+3. Tap ``Reply``.
+
+To close the request without a reply, tap ``Dismiss``. The app then asks
+``Dismiss this question? The agent gets no answer.`` Confirm it.
+
+After a reply or a dismissal, the app opens the next request of the same project.
+When the project has no more requests, the app goes back to the inbox.
+
+The agent can add to its question while you write. The page does not change under
+your text. When you then send the reply, the app does not close the request. It
+shows the new message and this text:
+
+.. code-block:: text
+
+    The agent added to its question. Read it, then send again.
+
+Your text stays in the field. Change it if necessary, then send it again. For a
+dismissal, the text ends with ``then dismiss again.``
+
+A request can also be closed in another place. Its page then shows ``Answered.``
+with the reply, or ``Dismissed.`` While you write, the page does not show this
+until you send. Your text is then below ``Your text was not sent:``. Copy that
+text if you need it. The app does not keep it after you leave the page.
+
+When the connection to the server is lost, a note at the bottom of the screen
+shows ``No connection. Trying again.`` The app tries again by itself. After the connection is back, it reads
+the inbox again. When a reply or a dismissal fails, the page shows the reason and
+your text stays in the field.
+
+The app keeps the draft of each reply on the device, in the storage of the
+browser. You can leave the page and continue later. The app removes the draft
+when you send the reply, or when it sees that the request is closed. It does not
+keep the token on the device, only the login cookie. When the browser refuses the
+storage, the draft is lost when you leave the page.
 
 When the app is not built
 ~~~~~~~~~~~~~~~~~~~~~~~~~
