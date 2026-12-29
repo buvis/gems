@@ -240,7 +240,7 @@ Observations: Batch drained; all four tasks completed, including the cycle-2 Tai
 - 00292:49 (0.0156) specifies the output.
 - 00291:7 (0.0154) supplies the parser.
 
-Portfolio status after a lock retry exited 1 with 5 stale and 1093 dead PRDs.
+Portfolio status at the task 4 refresh exited 1 with 5 stale and 1111 dead PRDs.
 
 2026-12-29, repo and portfolio returned the same gems PRDs for `waypoint web Waypoint 6 of 11: plan format library`.
 - 00291:7 (0.0164) defines parity.
@@ -312,6 +312,7 @@ Staleness (`engram status --scope portfolio`, exit 1): memory stale=5; transcrip
 Previous (2026-10-29): No topic this session: catchup ran on master with no `prds/wip/` directory, so no engram query was made. Review harvest ran: 13 review files upserted, the rest (audits, task logs, backlog reviews, `docs/dev/tmp` scratch) rejected for missing or incomplete frontmatter, which is expected for those formats. `engram status --scope portfolio` (exit 1, 2026-10-29): memory 192/stale 24/dead 1; prd 11485/dead 3063; discovery 554/dead 50; transcripts 17713/dead 17604; code 62674/stale 69/dead 1466, skipped 5840; findings 49747; decision 29. The dead rows are the staleness stamp any later portfolio hit should be read against.
 
 ## GitHub State
+- 2026-12-29 22:11 UTC. PR #386 at e4a813b4 had two checks running, two successful and one neutral. Auto-merge was off. Used branch statistics for 192 changed files.
 - 2026-12-29 21:35 UTC. PR #386 has auto-merge off, no reviews and no unsuccessful checks. Issues #349, #347 and #308 remain open. Used branch statistics for 182 changed files.
 - 2026-12-29 (00291 resume catchup): 3 open issues, unchanged. PR #386 open with no reviews, its Test run queued, no failed runs on this branch. origin/master moved to 6fe94977 (Python 3.11 floor). Last master Test failure 52299600931 is `LIB_RESULT: abandoned`, a runner cancel. The recorded plan corpus is 100 MB in the tree and 2 MB packed.
 - 2026-12-29 14:04 UTC, PR #386 tracks 00287 to 00296. Auto-merge off, 22 successful checks, 16 pending. Open issues #349, #347 and #308 are outside Waypoint. Catchup used the diff statistics for 150 files and 27,230 additions.
