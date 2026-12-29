@@ -33,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **waypoint**: decisions are kept in `decisions.sqlite` in the state folder, readable only by its owner; with `decision_store` set to the file of the Herdr decision inbox both programs work on the same requests, and the first write adds the columns `project` and `answered` to that file
 - **waypoint**: `waypoint serve` runs a web server on `127.0.0.1:8642` (change it with `--host` and `--port`, or `serve_host` and `serve_port`) with a login; it needs the `waypoint-web` extra, and it refuses to start outside the agent sandbox when the sandbox launcher exists; `waypoint token show` prints the login token, and `waypoint token rotate` replaces it and ends each login
 - **waypoint**: `waypoint inbox [--json]` lists the pending decisions of all projects, grouped by project with the oldest first, as text or as one line of JSON
-- **waypoint**: `waypoint show` prints the current plan step, `check` reports faults, `view [--json]` prints the plan as JSON and `spec` prints the plan rules. These commands preserve UTF-8 text and file names even when the terminal uses ASCII
+- **waypoint**: `waypoint show` prints the current plan step, `check` reports faults, `view [--json]` prints the plan as JSON and `spec` prints the plan rules. These commands preserve UTF-8 text and file names even when the terminal uses ASCII. Before reading a plan, `show`, `check` and `view` reject a missing path or file passed to `--folder`
 - **waypoint**: `waypoint serve` offers the decisions over HTTP to a client with a login: `GET /api/inbox` and `GET /api/decisions/{id}` read them, and `POST /api/actions/decision_reply` and `POST /api/actions/decision_dismiss` answer or dismiss one
 - **waypoint**: `GET /api/events` of `waypoint serve` is an event stream that tells a client with a login when the pending decisions change; `waypoint token rotate` also ends open streams, and the server stops at once while a stream is open
 - **waypoint**: `waypoint serve` shows a web app for the phone, with a login page; without a login it opens the login page and then goes back to the page that you wanted, and the Back control of the login page keeps that page; added to the home screen it has its own icon and opens without the browser bars, and no text shows behind the clock or the notch; a request without an answer ends after 15 seconds with "No connection."; while the connection to the server is lost, a note at the bottom says so and the app tries again by itself
@@ -48,7 +48,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **waypoint**: `show`, `check` and `view` reject a missing path or file passed to `--folder` before reading a plan
 - **waypoint**: failed wait checks show only the exit code when there is no error text
 - **waypoint**: plan checks now match Herdr for parallel steps, emoji in brackets and large step numbers
 - **bim**: `bim doc rules test` prints a matching rule's regexes in full, instead of a traceback or missing bracketed text
