@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-_script = Path(__file__).with_name("gen_waypoint_plan_fixtures.py")
+_script = Path(__file__).resolve().parents[2] / "tools/lib/gen_waypoint_plan_fixtures.py"
 _spec = importlib.util.spec_from_file_location(_script.stem, _script)
 _mod = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_mod)
@@ -47,7 +47,11 @@ class TestRecord:
         ("rules", "corpus", "summary"),
         [
             (RULES, CORPUS, b"# tests 1\n# pass 1\n# fail 0\n# skipped 0\n"),
-            (b'["one", "two"]\n', b'{"header":{}, "entries":[{},{}]}\n', b"# tests 3\n# pass 2\n# fail 0\n# skipped 1\n"),
+            (
+                b'["one", "two"]\n',
+                b'{"header":{}, "entries":[{},{}]}\n',
+                b"# tests 3\n# pass 2\n# fail 0\n# skipped 1\n",
+            ),
         ],
     )
     def test_success_preserves_bytes_and_reports_only_counts(self, mocker, capsys, rules, corpus, summary):
