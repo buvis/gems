@@ -538,8 +538,9 @@ uses half the console width to keep columns balanced.</p>
 <li><p><strong>failure_msg</strong> – Fallback message on failure (default: “Failed”).</p></li>
 <li><p><strong>on_success</strong> – Custom handler called instead of default success output.</p></li>
 <li><p><strong>on_failure</strong> – Custom handler called instead of default failure output.</p></li>
-<li><p><strong>literal</strong> – Preserve markup and emoji codes in standard messages.
-Custom callbacks still receive the original result.</p></li>
+<li><p><strong>literal</strong> – Keep emoji codes (<code class="docutils literal notranslate"><span class="pre">:name:</span></code>) as text in standard messages.
+Square brackets print as written in both modes. Custom callbacks
+still receive the original result.</p></li>
 <li><p><strong>exit_on_failure</strong> – Exit with code 1 after reporting a failed result.</p></li>
 </ul>
 </dd>

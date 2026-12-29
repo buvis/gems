@@ -255,7 +255,10 @@ prints formatted Markdown. Use spaces and align all top-level list items.</p>
 <p>The batch commands (<code class="docutils literal notranslate"><span class="pre">edit</span></code>, <code class="docutils literal notranslate"><span class="pre">archive</span></code>, <code class="docutils literal notranslate"><span class="pre">delete</span></code>, <code class="docutils literal notranslate"><span class="pre">show</span></code>, <code class="docutils literal notranslate"><span class="pre">format</span></code>, <code class="docutils literal notranslate"><span class="pre">import</span></code>, <code class="docutils literal notranslate"><span class="pre">sync</span></code>) warn
 <code class="docutils literal notranslate"><span class="pre">&lt;file&gt;:</span> <span class="pre">&lt;error&gt;</span></code> and go on with the other notes, and the file stays
 unchanged. Per-file commands show the YAML error. Bulk reads such as <code class="docutils literal notranslate"><span class="pre">query</span></code>
-list only the skipped paths. To remove such a note, fix or delete it outside bim.</p>
+list only the skipped paths. A warm filtered query reads the metadata cache and
+can leave out a note that fails to parse, while a <code class="docutils literal notranslate"><span class="pre">bim</span></code> read with no filter,
+and the run that rebuilds the cache, list it. To remove such a note, fix or
+delete it outside bim.</p>
 <section id="bim-create">
 <h3>bim create<a class="headerlink" href="#bim-create" title="Link to this heading"></a></h3>
 <p>Create a new zettel from a template.</p>
@@ -481,7 +484,9 @@ taken it fails with <code class="docutils literal notranslate"><span class="pre"
 <p>Every note command (<code class="docutils literal notranslate"><span class="pre">create</span></code>, <code class="docutils literal notranslate"><span class="pre">import</span></code>, <code class="docutils literal notranslate"><span class="pre">edit</span></code>, <code class="docutils literal notranslate"><span class="pre">archive</span></code>,
 <code class="docutils literal notranslate"><span class="pre">delete</span></code>, <code class="docutils literal notranslate"><span class="pre">format</span></code>, <code class="docutils literal notranslate"><span class="pre">sync</span></code>, <code class="docutils literal notranslate"><span class="pre">show</span></code>, and <code class="docutils literal notranslate"><span class="pre">query</span></code> without a spec)
 exits 1 when it fails. Earlier releases exited 0 and only printed the <code class="docutils literal notranslate"><span class="pre">✘</span></code>
-line.</p>
+line. Interactive <code class="docutils literal notranslate"><span class="pre">bim</span> <span class="pre">import</span></code> exits 1 for a missing path, a note with no
+ID, and a note that cannot be read or formatted. It still exits 0 when you
+cancel.</p>
 </section>
 </section>
 <section id="bim-query">
@@ -493,7 +498,7 @@ bim<span class="w"> </span>query<span class="w"> </span>-q<span class="w"> </spa
 <span class="c1"># filter by type, pick columns</span>
 bim<span class="w"> </span>query<span class="w"> </span>-q<span class="w"> </span><span class="s1">'{</span>
 <span class="s1">  columns: [{field: title}, {field: tags}],</span>
-<span class="s1">  filter: {field: type, op: eq, value: project},</span>
+<span class="s1">  filter: {type: {eq: project}},</span>
 <span class="s1">  output: {format: table}</span>
 <span class="s1">}'</span>
 
@@ -504,7 +509,7 @@ bim<span class="w"> </span>query<span class="w"> </span>-Q<span class="w"> </spa
 bim<span class="w"> </span>query<span class="w"> </span>-l
 
 <span class="c1"># pick result with fzf, open in nvim</span>
-bim<span class="w"> </span>query<span class="w"> </span>-q<span class="w"> </span><span class="s1">'{filter: {field: type, op: eq, value: note}}'</span><span class="w"> </span>-e
+bim<span class="w"> </span>query<span class="w"> </span>-q<span class="w"> </span><span class="s1">'{filter: {type: {eq: note}}}'</span><span class="w"> </span>-e
 
 <span class="c1"># interactive TUI</span>
 bim<span class="w"> </span>query<span class="w"> </span>-q<span class="w"> </span><span class="s1">'{output: {limit: 20}}'</span><span class="w"> </span>--tui
@@ -597,14 +602,14 @@ matches more than one), <code class="docutils literal notranslate"><span class="
 ignores <code class="docutils literal notranslate"><span class="pre">-o</span></code>.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>bim<span class="w"> </span>format<span class="w"> </span>~/bim/notes/my-note.md
 bim<span class="w"> </span>format<span class="w"> </span>~/bim/notes/my-note.md<span class="w"> </span>-d<span class="w">    </span><span class="c1"># show diff</span>
-bim<span class="w"> </span>format<span class="w"> </span>~/bim/notes/my-note.md<span class="w"> </span>-h<span class="w">    </span><span class="c1"># highlight output</span>
+bim<span class="w"> </span>format<span class="w"> </span>~/bim/notes/my-note.md<span class="w"> </span>--highlight<span class="w">    </span><span class="c1"># highlight output</span>
 bim<span class="w"> </span>format<span class="w"> </span>~/bim/notes/my-note.md<span class="w"> </span>-o<span class="w"> </span>formatted.md
 bim<span class="w"> </span>format<span class="w"> </span>~/bim/notes/my-note.md<span class="w"> </span>-o<span class="w"> </span>~/bim/notes/my-note.md<span class="w">   </span><span class="c1"># rewrite in place</span>
 </pre></div>
 </div>
 <p>Options:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">-h,</span> <span class="pre">--highlight</span></code> — highlight formatted content</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--highlight</span></code> — highlight formatted content</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">-d,</span> <span class="pre">--diff</span></code> — show side-by-side diff if content changed</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">-o,</span> <span class="pre">--output</span> <span class="pre">FILE</span></code> — write the formatted note to FILE; give the note’s own path to rewrite it in place</p></li>
 </ul>
@@ -666,10 +671,10 @@ bim<span class="w"> </span>delete<span class="w"> </span>--force<span class="w">
 <section id="bim-sync">
 <h3>bim sync<a class="headerlink" href="#bim-sync" title="Link to this heading"></a></h3>
 <p>Synchronize a note with an external system (currently Jira).</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>bim<span class="w"> </span>sync<span class="w"> </span>~/bim/notes/project-note.md<span class="w"> </span>jira
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>bim<span class="w"> </span>sync<span class="w"> </span>~/bim/notes/project-note.md<span class="w"> </span>-t<span class="w"> </span>jira
 </pre></div>
 </div>
-<p>Arguments: <code class="docutils literal notranslate"><span class="pre">PATH_TO_NOTE</span></code>, <code class="docutils literal notranslate"><span class="pre">TARGET_SYSTEM</span></code>.</p>
+<p>Argument: <code class="docutils literal notranslate"><span class="pre">PATHS</span></code> (one or more notes). Option: <code class="docutils literal notranslate"><span class="pre">-t,</span> <span class="pre">--target</span> <span class="pre">TEXT</span></code> (required) — the target system.</p>
 </section>
 <section id="bim-serve">
 <h3>bim serve<a class="headerlink" href="#bim-serve" title="Link to this heading"></a></h3>
@@ -783,10 +788,11 @@ bim<span class="w"> </span>doc<span class="w"> </span>ingest<span class="w"> </s
 <code class="docutils literal notranslate"><span class="pre">scan</span></code>, <code class="docutils literal notranslate"><span class="pre">download</span></code>, <code class="docutils literal notranslate"><span class="pre">issuer-inbox</span></code>, <code class="docutils literal notranslate"><span class="pre">backfill-canonical</span></code>,
 <code class="docutils literal notranslate"><span class="pre">backfill-noncanonical</span></code>. Default: <code class="docutils literal notranslate"><span class="pre">download</span></code>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--issuer</span></code> — pre-pin an issuer slug. Honoured when <code class="docutils literal notranslate"><span class="pre">--source</span> <span class="pre">issuer-inbox</span></code>.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">--strict</span></code> — exit 1 on pipeline failure (for scripting). Default exit
-code is 0 even on <code class="docutils literal notranslate"><span class="pre">success=False</span></code>, matching the rest of the bim CLI.
-Triaged and duplicate outcomes are not failures and remain exit 0
-regardless of this flag.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--strict</span></code> — exit 1 on pipeline failure (for scripting). Without it, a
+pipeline failure exits 0. A failure before the pipeline starts exits 1 with
+or without this flag: a missing file, a missing <code class="docutils literal notranslate"><span class="pre">doc</span></code> config section, an
+unreachable model server, or a bad <code class="docutils literal notranslate"><span class="pre">issuers.yml</span></code>. Triaged and duplicate
+outcomes are not failures and remain exit 0 regardless of this flag.</p></li>
 </ul>
 <p>Outcomes (printed to console and recorded in <code class="docutils literal notranslate"><span class="pre">state.db</span></code>):</p>
 <ul class="simple">
@@ -874,8 +880,10 @@ from the staged PDF and ignores user-edited OCR text in the proposal.</p>
 whose sibling <code class="docutils literal notranslate"><span class="pre">&lt;basename&gt;.pdf</span></code> exists.</p>
 <p>Options:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">--strict</span></code> — exit 1 on promote failure (for scripting). Default exit
-code is 0 on failure to match the rest of the bim CLI.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--strict</span></code> — exit 1 on promote failure (for scripting). Without it, a
+promote failure exits 0. A failure before the promote starts exits 1 with or
+without this flag: a missing file, a missing <code class="docutils literal notranslate"><span class="pre">doc</span></code> config section, or a
+failed dependency check.</p></li>
 </ul>
 <p>The proposal must have <code class="docutils literal notranslate"><span class="pre">approved:</span> <span class="pre">true</span></code> and a slug present in the issuer
 registry (or <code class="docutils literal notranslate"><span class="pre">register_issuer:</span> <span class="pre">true</span></code> to add a new issuer entry under flock).
@@ -1099,9 +1107,10 @@ nothing on disk.</p></li>
 <p>Behaviour:</p>
 <ul class="simple">
 <li><p><strong>Dry-run by default.</strong> Nothing is moved unless <code class="docutils literal notranslate"><span class="pre">--apply</span></code> is passed.</p></li>
-<li><p><strong>Atomic per file.</strong> Each zettel is written to its per-issuer target via
-the atomic-write helper (tempfile + fsync + replace), then the legacy file
-is removed — never a truncate-in-place.</p></li>
+<li><p><strong>Atomic per file.</strong> Each zettel is hard-linked to its per-issuer target,
+then the legacy name is removed. An existing target is never overwritten. The
+vault’s filesystem must support hard links; without them, each zettel is
+skipped with a <code class="docutils literal notranslate"><span class="pre">move</span> <span class="pre">failed</span></code> warning and stays in place.</p></li>
 <li><p><strong>Skip and report, never partial.</strong> A legacy zettel whose frontmatter is
 unparseable, whose <code class="docutils literal notranslate"><span class="pre">file-path</span></code> is missing so the issuer slug cannot be
 derived, or whose per-issuer target already exists, is skipped and reported
