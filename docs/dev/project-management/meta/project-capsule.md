@@ -28,8 +28,16 @@ Generated: 2026-12-29 (feature/waypoint-web, Autopilot batch 202612291502, PRD 0
 ## Active Work
 
 ### feature/waypoint-web, batch 202612291502
-- 00291 in work. The synthetic Herdr calls were committed in f86c99a2 before the Python port. Keep real plan comparisons local. The Herdr export `probe` returns a Promise and can run a check. Only 00293 implements check execution.
-- This session covers step 1 only. The plan requires a fresh review and closure before 00292.
+- [x] 00291-waypoint-plan-library-v1.md (2 cycles). All 1,072 recorded calls cover 31 pure Herdr exports. The [second review](../reviews/00291-waypoint-plan-library-v1-review-2.md) records 15,871 passes, 16 skips and one expected failure at 9cce869d. No deferred items.
+- [ ] 00292-waypoint-plan-read-v1.md
+- [ ] 00293-waypoint-plan-edits-v1.md
+- [ ] 00294-waypoint-projects-v1.md
+- [ ] 00295-waypoint-serve-projects-v1.md
+- [ ] 00296-waypoint-web-projects-v1.md
+
+Follow the [worktree plan](../plans/next-feature-waypoint-web.md) by filename. The repository backlog also contains unrelated PRDs.
+Keep real plan comparisons local. Herdr's `probe` can run a check. Only 00293 implements check execution.
+The batch report labels the second doubt review `fable`. Kiro served Claude Opus 5.5 for that review.
 
 ### feature/waypoint-web (worktree `~/git/src/worktrees/gems/feature-waypoint-web`), batch 202612281434
 - [x] 00287-waypoint-serve-access-v1.md (done 2026-12-28, 2 cycles, lane full, design run, default_model opus): `waypoint serve` with the sandbox rule, token login, host and origin rules, and app files. No data routes. The last review gate recorded 14,015 passed, 22 skipped and 0 failed at f63a25cd. No deferred items.

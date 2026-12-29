@@ -8,12 +8,12 @@ Use the [discovery](../intake/processed/00286-waypoint-plans-and-decisions/disco
 Run each PRD in order with `/autopilot:run-autopilot`. Follow its prerequisites and exit criteria.
 Finish the fresh-session review and verify the PRD is in `prds/done/` before starting the next one.
 
->>> - [ ] Run PRD 00291 to match the Herdr plan format
+- [x] Run PRD 00291 to match the Herdr plan format
   run: prd 00291
   Confirm Node 22.15+ and the Herdr reference files. Record the synthetic corpus before porting the pure functions.
   Check every export and example. Compare real plans locally and keep their content out of the fixtures.
 
-- [ ] Run PRD 00292 to read the plan of a checkout
+>>> - [ ] Run PRD 00292 to read the plan of a checkout
   run: prd 00292
   Match Herdr's `show` and `check` output and exit codes. Verify the branch, detached HEAD and missing plan cases.
   Check `view --json` against the file bytes and read `spec` from the installed wheel.
