@@ -81,6 +81,9 @@ Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/mer
    Result: `mypy src/tools/` clean (478 files). `ruff check src tests` and `ruff format --check src/ tests/` (the CI lint) clean.
    Result: plain `ruff check` exits 1 with 352 errors, in `hatch_build.py` and `docs/dev/project-management/`. This branch changes none of those Python files.
    Baseline 2026-12-29: the same ruff (0.17.7) gives the same 352 diagnostics on origin/master 0e9c5ef8. See `reviews/ruff-baseline-2026-12-29.md`.
+   Fixed 2026-12-29 (a6459a55), on the user's word. At that commit: plain `ruff check`, the CI format check and `mypy src/tools/` are clean.
+   At a6459a55: `pytest` on 3.15: 12865 passed, 0 failed, 16 skipped, 1 xfailed; the spike tests: 135 passed. 3.11 to 3.13 were not run again.
+   `ruff` now allows `assert` in the spike test files, as in `tests/`. All other errors are fixed in the code.
    Run used `GIT_CONFIG_GLOBAL` with `gpgsign = false`, a scratch `CARGO_HOME` and `BUVIS_SKIP_FRONTEND=1`.
 9. Open the pull request and check CI
    Do: the repository is public and this branch was never pushed. Before the first push, search `origin/master..HEAD` for secrets and private data that `master` does not have.
