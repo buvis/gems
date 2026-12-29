@@ -3862,3 +3862,23 @@
 {"id":"8b62e110","kind":"pat","task":"1","queued_at":1798554140,"prompt_bytes":33001}
 {"id":"8b62e110","ended_at":1798554204,"elapsed_s":64,"outcome":"ok","detail":"Pat Claude Sonnet high session 163703d1-4983-437a-8af1-6e4547fa1f34"}
 {"kind":"handoff","site":"build","edge":"leave","at":1798554271,"phase":"build","prd":"00291-waypoint-plan-library-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798554366,"phase":"build","prd":"00291-waypoint-plan-library-v1.md"}
+{"id":"baf1d51d","kind":"tess","task":"2","queued_at":1798554477,"prompt_bytes":17711}
+{"id":"baf1d51d","ended_at":1798556755,"elapsed_s":null,"outcome":"lost","detail":"open at build/resume handoff"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798556755,"phase":"build","prd":"00291-waypoint-plan-library-v1.md"}
+{"id":"baf1d51d","ended_at":1798556773,"elapsed_s":null,"outcome":"error","detail":"spans handoff; Claude Code t35d Opus high HTTP 429 before Tess report. Partial tests kept."}
+{"id":"991c1552","kind":"tess","task":"2","queued_at":1798556773,"detail":"retry of baf1d51d"}
+{"id":"991c1552","ended_at":1798556849,"elapsed_s":76,"outcome":"ok","detail":"native Codex gpt-6.3-astra high /root/tess2 attempt 1, evidence dispatch and task tests"}
+{"id":"87c7deaf","kind":"devon","task":"2","queued_at":1798556850,"prompt_bytes":19127}
+{"id":"87c7deaf","ended_at":1798556938,"elapsed_s":88,"outcome":"ok","detail":"native Codex gpt-6.3-astra high /root/devon2 attempt 1, evidence dispatch and task tests"}
+{"id":"6d66a95f","kind":"tess","task":"2","queued_at":1798556938,"prompt_bytes":8021}
+{"id":"6d66a95f","ended_at":1798556969,"elapsed_s":31,"outcome":"ok","detail":"native Codex gpt-6.3-astra high /root/tess2 retry attempt 1, evidence dispatch and task tests"}
+{"id":"80b3a3fc","kind":"ivan","task":"2","queued_at":1798556970,"prompt_bytes":26378}
+{"id":"80b3a3fc","ended_at":1798557119,"elapsed_s":149,"outcome":"ok","detail":"native Codex gpt-6.3-astra high /root/ivan2 attempt 1, evidence dispatch and task tests"}
+{"id":"bfac00a7","kind":"deslop","task":"2","queued_at":1798557129,"prompt_bytes":10803}
+{"id":"bfac00a7","ended_at":1798557152,"elapsed_s":23,"outcome":"ok","detail":"native Codex gpt-6.3-astra high /root/clean2 attempt 1, evidence dispatch and task tests"}
+{"id":"f0aec1b5","kind":"pat","task":"2","queued_at":1798557153,"prompt_bytes":29455}
+{"id":"f0aec1b5","ended_at":1798557180,"elapsed_s":27,"outcome":"error","detail":"Copilot Claude Sonnet 5.6 high monthly quota exhausted before output"}
+{"id":"431a8131","kind":"pat","task":"2","queued_at":1798557180,"detail":"retry of f0aec1b5"}
+{"id":"431a8131","ended_at":1798557276,"elapsed_s":96,"outcome":"ok","detail":"Kiro CLI claude-sonnet-5.6 high sess_2d782036-9150-4f40-8a52-d732608758cf tools=[] verified session modelId, 6 findings"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798557326,"phase":"build","prd":"00291-waypoint-plan-library-v1.md"}

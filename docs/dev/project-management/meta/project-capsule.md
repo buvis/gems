@@ -28,7 +28,7 @@ Generated: 2026-12-29 (feature/waypoint-web, Autopilot batch 202612291502, PRD 0
 ## Active Work
 
 ### feature/waypoint-web, batch 202612291502
-- 00291 in work. Record synthetic Herdr calls before the Python port. Keep real plan comparisons local. The Herdr export `probe` returns a Promise and can run a check. Only 00293 implements check execution.
+- 00291 in work. The synthetic Herdr calls were committed in f86c99a2 before the Python port. Keep real plan comparisons local. The Herdr export `probe` returns a Promise and can run a check. Only 00293 implements check execution.
 - This session covers step 1 only. The plan requires a fresh review and closure before 00292.
 
 ### feature/waypoint-web (worktree `~/git/src/worktrees/gems/feature-waypoint-web`), batch 202612281434
@@ -295,6 +295,7 @@ Staleness (`engram status --scope portfolio`, exit 1): memory stale=5; transcrip
 Previous (2026-10-29): No topic this session: catchup ran on master with no `prds/wip/` directory, so no engram query was made. Review harvest ran: 13 review files upserted, the rest (audits, task logs, backlog reviews, `docs/dev/tmp` scratch) rejected for missing or incomplete frontmatter, which is expected for those formats. `engram status --scope portfolio` (exit 1, 2026-10-29): memory 192/stale 24/dead 1; prd 11485/dead 3063; discovery 554/dead 50; transcripts 17713/dead 17604; code 62674/stale 69/dead 1466, skipped 5840; findings 49747; decision 29. The dead rows are the staleness stamp any later portfolio hit should be read against.
 
 ## GitHub State
+- 2026-12-29 (00291 resume catchup): 3 open issues, unchanged. PR #386 open with no reviews, its Test run queued, no failed runs on this branch. origin/master moved to 6fe94977 (Python 3.11 floor). Last master Test failure 52299600931 is `LIB_RESULT: abandoned`, a runner cancel. The recorded plan corpus is 100 MB in the tree and 2 MB packed.
 - 2026-12-29 14:04 UTC, PR #386 tracks 00287 to 00296. Auto-merge off, 22 successful checks, 16 pending. Open issues #349, #347 and #308 are outside Waypoint. Catchup used the diff statistics for 150 files and 27,230 additions.
 - 2026-12-28 (00290 catchup): no change in the 3 open issues. 14 open PRs, none touches waypoint; #381 (Renovate, all non-major) can touch a frontend lock. Master is 1 commit ahead of this branch's base (ee0ad21a, PRDs only). Last master failure is still 52299600931, a runner cancel. No runs on this branch.
 - 2026-12-28 (00289 catchup): 3 open issues, unchanged (#349, #347, #308). PR #384 (bim last heading) and the dependency PRs are open. Master has `@sveltejs/kit` 3.7.0 (#379), the version of the postup frontend here too.
