@@ -14,7 +14,13 @@ from waypoint.params.plan import PlanParams
 
 # Output from plan.mjs in a temporary checkout on feature/x.
 CLEAN = "1. [x] Read café notes\n2. Read café\n   Detail one\n   Detail two\n3. Finish\n"
+POINTER = "1. First\n>>> 2. Read café\n   Detail one\n   Detail two\n"
 NESTED = "1. Parent\n   >>> - Child\n       More\n2. Finish\n"
+MISSING_CHECK = "1. Wait (waiting for CI)\n"
+CHECK_FAULT = (
+    'line 1: a step that waits needs the line "Wait check: <command>" in its details '
+    '(exit 0: the wait is over), or "Wait check: ask: <instructions>" when only a person can check it'
+)
 FAULTY = "1. >>> One\n2. >>> Two\n"
 FAULTS = [
     'line 1: write ">>> 1. text", not "1. >>> text" (">>>" goes before the marker)',
@@ -46,6 +52,7 @@ class TestShowAndCheck:
         ("text", "content"),
         [
             (CLEAN, "Read café\n\nDetail one\nDetail two"),
+            (POINTER, "Read café\n\nDetail one\nDetail two"),
             (NESTED, "Child\n\nMore"),
             ("1. [x] Finished\n", "no open step"),
             ("", "no open step"),
@@ -54,15 +61,19 @@ class TestShowAndCheck:
     def test_show_gives_current_step_and_details(self, plan, text, content):
         plan.file.write_bytes(text.encode())
         assert execute(CommandShow, plan) == CommandResult(success=True, output=f"{content}\nfile: {plan.file}\n")
+        assert plan.file.read_bytes() == text.encode()
 
     def test_show_succeeds_and_lists_each_fault_after_the_file(self, plan):
         plan.file.write_bytes(FAULTY.encode())
         output = f">>> One\nfile: {plan.file}\nfault: {FAULTS[0]}\nfault: {FAULTS[1]}\n"
         assert execute(CommandShow, plan) == CommandResult(success=True, output=output)
 
-    def test_check_fails_with_reference_sentences(self, plan):
-        plan.file.write_bytes(FAULTY.encode())
-        assert execute(CommandCheck, plan) == CommandResult(success=False, output=f"{FAULTS[0]}\n{FAULTS[1]}\n")
+    @pytest.mark.parametrize(
+        ("text", "output"), [(FAULTY, f"{FAULTS[0]}\n{FAULTS[1]}\n"), (MISSING_CHECK, f"{CHECK_FAULT}\n")]
+    )
+    def test_check_fails_with_reference_sentences(self, plan, text, output):
+        plan.file.write_bytes(text.encode())
+        assert execute(CommandCheck, plan) == CommandResult(success=False, output=output)
 
     @pytest.mark.parametrize("text", [CLEAN, NESTED, "1. [x] Finished\n", ""])
     def test_check_is_silent_on_success(self, plan, text):
@@ -84,10 +95,19 @@ class TestShowAndCheck:
 
 class TestView:
     @pytest.mark.parametrize(
-        ("text", "current"),
-        [(CLEAN.replace("\n", "\r\n"), 1), (NESTED, 0), ("1. [x] Finished\n", None), ("", None)],
+        ("text", "current", "checkout"),
+        [
+            (CLEAN.replace("\n", "\r\n"), 1, "branch"),
+            (NESTED, 0, "branch"),
+            ("1. [x] Finished\n", None, "branch"),
+            ("", None, "branch"),
+            ("1. [x] Start\n2. [x] Build\n3. Review\n", 2, "detached"),
+            (POINTER, 1, "tree"),
+        ],
     )
-    def test_view_has_sum_and_steps(self, plan, text, current):
+    def test_view_has_sum_and_steps(self, plan, text, current, checkout):
+        if checkout != "branch":
+            plan = PlanRef(root=plan.root, branch=None, git=checkout == "detached", file=plan.file.with_name("next.md"))
         data = text.encode()
         plan.file.write_bytes(data)
         assert view(plan) == {
@@ -101,12 +121,28 @@ class TestView:
             "waits": [],
         }
 
-    def test_view_says_fixable_for_a_fault_that_repair_removes(self, plan):
-        plan.file.write_bytes(FAULTY.encode())
+    @pytest.mark.parametrize(
+        ("text", "faults", "fixable"),
+        [
+            (FAULTY, FAULTS, True),
+            (
+                "1. Start\n2. >>> text\n",
+                ['line 2: write ">>> 2. text", not "2. >>> text" (">>>" goes before the marker)'],
+                True,
+            ),
+            (
+                MISSING_CHECK + "2. Review (waiting for Pat)\n",
+                [CHECK_FAULT, CHECK_FAULT.replace("line 1:", "line 2:")],
+                False,
+            ),
+        ],
+    )
+    def test_view_says_fixable_for_a_fault_that_repair_removes(self, plan, text, faults, fixable):
+        plan.file.write_bytes(text.encode())
         value = view(plan)
-        assert value["faults"] == FAULTS
-        assert value["fixable"] is True
-        assert plan.file.read_bytes() == FAULTY.encode()
+        assert value["faults"] == faults
+        assert value["fixable"] is fixable
+        assert plan.file.read_bytes() == text.encode()
 
     def test_missing_check_is_a_fault_that_repair_cannot_fix(self, plan):
         plan.file.write_bytes(b"1. Review (waiting for CI)\n")
@@ -123,6 +159,7 @@ class TestView:
         plan.file.write_bytes(text.encode())
         value = view(plan)
         assert value["current"] == 1
+        assert value["sum"] == sha256(text.encode()).hexdigest()
         assert value["waits"] == [wait.to_json() for wait in waits(text)]
         assert not marker.exists()
 
@@ -145,6 +182,14 @@ class TestView:
 
 
 class TestReadErrors:
+    @pytest.mark.parametrize("command", [CommandShow, CommandCheck, CommandView])
+    def test_lookup_error_is_a_failure(self, command, plan):
+        def refuse_lookup(folder):
+            raise ValueError(f"cannot determine branch at {folder}")
+
+        result = command(PlanParams(plan.root), refuse_lookup, read_plan).execute()
+        assert result == CommandResult(success=False, error=f"cannot determine branch at {plan.root}")
+
     @pytest.mark.parametrize("command", [CommandShow, CommandCheck, CommandView])
     @pytest.mark.parametrize("error", [OSError("cannot read"), ValueError("invalid encoding")])
     def test_unreadable_plan_is_a_failure(self, command, plan, error):
