@@ -68,6 +68,20 @@ class TestLocate:
         assert locate(plans) == expected
         assert locate(root) == PlanRef(root=root, branch="trunk", git=True, file=root / PLANS / "next-trunk.md")
 
+    @pytest.mark.parametrize("name", ["src", "src-missing"])
+    def test_file_or_missing_folder_raises_and_names_the_path(self, tmp_path, name):
+        root = make_checkout(tmp_path / "project", "feature/read")
+        plans = make_folder(root / PLANS)
+        (plans / "next.md").write_bytes(b"1. Fallback\n")
+        (plans / "next-feature-read.md").write_bytes(b"1. Branch\n2. More\n")
+        (root / "src").touch()
+        folder = root / name
+
+        with pytest.raises(ValueError) as error:
+            locate(folder)
+
+        assert str(folder) in str(error.value)
+
     def test_folder_outside_a_project_gives_nothing(self, tmp_path):
         make_folder(tmp_path / "docs/dev/project-management-old/plans")
 

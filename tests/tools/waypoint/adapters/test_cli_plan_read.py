@@ -79,6 +79,18 @@ class TestText:
         assert not plan.exists()
 
     @pytest.mark.parametrize("args", [("show",), ("check",), ("view", "--json")])
+    @pytest.mark.parametrize("name", ["src", "src-missing"])
+    def test_invalid_folder_rejects_both_branch_and_fallback_plans(self, runner, plan, args, name):
+        plan.write_bytes(b"1. Branch\n2. More\n")
+        plan.with_name("next.md").write_bytes(b"1. Fallback\n")
+        checkout = plan.parents[4]
+        (checkout / "src").touch()
+        folder = checkout / name
+
+        error = f"plan: not a directory: {folder}\n"
+        assert run(runner, *args, "--folder", str(folder), status=1, error=error) == b""
+
+    @pytest.mark.parametrize("args", [("show",), ("check",), ("view", "--json")])
     def test_invalid_utf8_names_the_file_and_leaves_it_unchanged(self, runner, plan, args):
         data = b"1. Read the plan\n2. Broken \xff\n"
         plan.write_bytes(data)
