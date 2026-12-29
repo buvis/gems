@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import hashlib
 import importlib
 import json
 import re
@@ -18,11 +19,12 @@ REFERENCE = Path(__file__).resolve().parents[2] / "fixtures" / "reference"
 CORPUS = REFERENCE / "plan_corpus.json"
 PURE_EXPORTS = (
     "parse current outline content details waits planPath lint repair tidy toggle point retitle add "
-    "redetail remove shift moved follow setWait endWait unfit visible unhidden literal unpointed verdict nudge"
+    "redetail remove shift moved follow setWait endWait unfit visible unhidden literal unpointed verdict nudge "
+    "runnerLines parallel covers"
 ).split()
 
 
-PYTHON_NAMES = {"planPath": "plan_path", "setWait": "set_wait", "endWait": "end_wait"}
+PYTHON_NAMES = {"planPath": "plan_path", "setWait": "set_wait", "endWait": "end_wait", "runnerLines": "runner_lines"}
 SHORT = reprlib.Repr()
 SHORT.maxlevel = SHORT.maxlist = SHORT.maxdict = 2
 SHORT.maxstring = SHORT.maxother = 80
@@ -122,6 +124,12 @@ def corpus():
 
 
 class TestReference:
+    def test_packaged_spec_matches_the_recorded_source_after_one_comment(self, corpus):
+        spec = Path(__file__).resolve().parents[5] / "src" / "tools" / "waypoint" / "spec" / "worktree-plan.md"
+        comment, body = spec.read_bytes().split(b"\n", 1)
+        assert re.fullmatch(rb"<!--.*-->", comment)
+        assert hashlib.sha256(body).hexdigest() == corpus["header"]["sha256"]["docs/worktree-plan.md"]
+
     def test_records_the_node_version_source_digests_and_pure_exports(self, corpus):
         header = corpus["header"]
         assert re.fullmatch(r"v\d+\.\d+\.\d+", header["node"])
@@ -250,11 +258,11 @@ class TestReplay:
             if found is not None:
                 pytest.fail(f"{case}: {call.__name__} {what}{found}", pytrace=False)
 
-    def test_has_one_uniquely_named_case_for_each_entry_of_the_28_functions(self, corpus):
+    def test_has_one_uniquely_named_case_for_each_entry_of_the_31_functions(self, corpus):
         assert len(CASE_IDS) == len(corpus["entries"])
         assert len(set(CASE_IDS)) == len(CASE_IDS)
         assert {case.rsplit("-", 1)[0] for case in CASE_IDS} == set(PURE_EXPORTS)
-        assert len(PURE_EXPORTS) == 28
+        assert len(PURE_EXPORTS) == 31
 
     def test_numbers_the_cases_of_each_function_from_zero(self):
         entries = [{"fn": fn} for fn in ("parse", "parse", "waits", "parse")]

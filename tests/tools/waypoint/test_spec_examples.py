@@ -9,10 +9,10 @@ import re
 from pathlib import Path
 
 import pytest
-from waypoint.domain.plan import current, lint, parse, waits
+from waypoint.domain.plan import current, lint, outline, parse, waits
 
 SPEC = Path(__file__).parents[3] / "src" / "tools" / "waypoint" / "spec" / "worktree-plan.md"
-MARKS = ("good", "bad", "done", "open", "wait")
+MARKS = ("good", "bad", "done", "open", "wait", "parallel")
 BLOCK = re.compile(r"^```(" + "|".join(MARKS) + r")\n(.*?)\n```$", re.DOTALL | re.MULTILINE)
 
 
@@ -46,6 +46,22 @@ class TestSpecExamples:
         elif mark == "open":
             for line in lines:
                 assert parse(line)[0].done is False, line
+        elif mark == "parallel":
+            from waypoint.domain.plan import parallel, runner_lines
+
+            assert lint(body) == []
+            first, second, review = outline(body)
+            for step, path in zip((first, second), ("tests/list.test.mjs", "tests/tree.test.mjs"), strict=True):
+                group = parallel(step.details)
+                assert group is not None
+                assert group.to_json() == {"name": "panels", "paths": [path]}
+                assert runner_lines(step.details).to_json() == {
+                    "run": ["session"],
+                    "check": [f"node --test {path}"],
+                    "agent": [],
+                    "parallel": [f"panels {path}"],
+                }
+            assert parallel(review.details) is None
         else:
             assert lint(body) == []
             assert [(w.label, w.who, w.hand) for w in waits(body)] == [

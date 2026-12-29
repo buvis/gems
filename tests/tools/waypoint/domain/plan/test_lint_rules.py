@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 
 from waypoint.domain.plan import (
+    add,
     current,
     end_wait,
     lint,
@@ -49,6 +50,12 @@ def only(plan):
 
 
 class TestLint:
+    def test_only_one_utf16_code_unit_can_look_like_a_bad_box_mark(self):
+        assert lint("- [😀] text") == []
+        assert lint("- [𝄞] text") == []
+        for mark in ("!", "※"):
+            assert re.match(r'^line 1: .*"\[ \]" or "\[x\]"', only(f"- [{mark}] text"))
+
     def test_reports_nothing_for_a_plan_in_the_right_format(self):
         """a plan in the right format has no problem to report"""
         plans = [
@@ -172,6 +179,15 @@ leaves a sound plan"""
 
 
 class TestTidy:
+    def test_formats_large_markers_as_javascript_numbers(self):
+        assert tidy("9007199254740993. x") == "9007199254740992. x"
+        assert tidy("9" * 4301 + ". x") == "Infinity. x"
+        assert tidy("9007199254740993. x\n1. y") == "9007199254740992. x\n9007199254740992. y"
+
+    def test_adding_a_step_uses_javascript_rounding_for_the_next_label(self):
+        assert add("9007199254740993. x", "y") == "9007199254740992. x\n9007199254740992. y"
+        assert add("9" * 4301 + ". a", "b") == "Infinity. a\nInfinity. b"
+
     def test_puts_labels_in_order_per_list(self):
         """labels are put in order per list: sub-steps and the list below a heading count on their own"""
         plan = "1. a\n   5. x\n   5a. y\n2. b\n\n## Later\n\n8. c\n8a. d"

@@ -64,9 +64,12 @@ class TestRuleTable:
         assert unexpected_rows(load_rules(), load_table()) == []
 
     def test_names_a_python_test_or_the_later_task_in_each_row(self):
-        for name, value in load_table().items():
+        table = load_table()
+        later = {name for name, value in table.items() if value == LATER}
+        for name in table.keys() - later:
+            value = table[name]
             assert isinstance(value, str), name
-            assert value == LATER or value.startswith("tests/tools/waypoint/"), name
+            assert value.startswith("tests/tools/waypoint/"), name
 
     def test_each_ported_row_names_a_real_test(self):
         table = load_table()
@@ -123,7 +126,7 @@ class TestCorpusExports:
         used = {entry["fn"] for entry in corpus["entries"]}
         assert export_gaps(PURE_EXPORTS, used) == ([], [])
         assert export_gaps(PURE_EXPORTS, corpus["header"]["exports"]) == ([], [])
-        assert len(PURE_EXPORTS) == len(set(PURE_EXPORTS)) == 28
+        assert len(PURE_EXPORTS) == len(set(PURE_EXPORTS)) == 31
 
     def test_has_a_public_function_for_each_pure_export_and_no_other_function(self):
         names = sorted(PYTHON_NAMES.get(fn, fn) for fn in PURE_EXPORTS)
