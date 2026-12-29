@@ -6,6 +6,7 @@ export const LOGIN_PATH = '/login';
 const LIMIT = 15_000; // milliseconds for a request and the read of its body
 // The constant CHANGED in domain/decisions.py.
 const CHANGED = 'The request changed. Review the latest version before trying again.';
+const STATES = ['pending', 'answered', 'dismissed'];
 
 export interface Project {
 	id: string; // "none" for items without a project
@@ -130,12 +131,17 @@ export const api = {
 	}
 };
 
-export function readInbox(): Promise<Inbox> {
-	return api.get('/api/inbox');
+export async function readInbox(): Promise<Inbox> {
+	const answer = await api.get<Inbox | null>('/api/inbox');
+	if (typeof answer?.count !== 'number' || !Array.isArray(answer.groups)) throw unreadable(200);
+	return answer;
 }
 
-export function readDecision(id: string): Promise<Decision> {
-	return api.get(`/api/decisions/${encodeURIComponent(id)}`);
+export async function readDecision(id: string): Promise<Decision> {
+	const answer = await api.get<Decision | null>(`/api/decisions/${encodeURIComponent(id)}`);
+	// The page removes the draft of a closed decision, so no other answer may pass for one.
+	if (answer?.id !== id || !STATES.includes(answer.state)) throw unreadable(200);
+	return answer;
 }
 
 async function closeDecision(name: string, args: Record<string, unknown>): Promise<void> {

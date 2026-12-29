@@ -277,6 +277,26 @@ it.each([...FAILED_ANSWERS, [200, '{}', UNREADABLE] as const])(
 	}
 );
 
+// The page removes the draft of a closed decision, so no other answer may pass for one.
+it.each<[string, unknown]>([
+	['null', null],
+	['empty', {}],
+	['other id', { ...PENDING, id: 'b2' }],
+	['unknown state', { ...PENDING, state: 'open' }]
+])('answer_that_is_not_the_decision_is_unreadable: %s', async (_name, body) => {
+	serveJson(200, body);
+	expect(await failure(readDecision('a1'))).toEqual({ message: UNREADABLE, status: 200 });
+});
+
+it.each<[string, unknown]>([
+	['null', null],
+	['no groups', { count: 0 }],
+	['no count', { groups: [] }]
+])('answer_that_is_no_inbox_is_unreadable: %s', async (_name, body) => {
+	serveJson(200, body);
+	expect(await failure(readInbox())).toEqual({ message: UNREADABLE, status: 200 });
+});
+
 // The server can have the first request, so a second one is not safe.
 it.each([...READS, ...CLOSING_CALLS])(
 	'call_without_a_connection_fails_and_is_sent_one_time: %s',

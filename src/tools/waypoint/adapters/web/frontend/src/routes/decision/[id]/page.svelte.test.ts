@@ -426,6 +426,19 @@ it('closed_decision_drops_its_draft_and_shows_the_text', async () => {
 	expect(isAfter(screen.getByText('Green'), screen.getByText(NOT_SENT))).toBe(true);
 });
 
+it('answer_that_is_no_decision_keeps_the_draft', async () => {
+	saveDraft('a1', 'Green', 1);
+	serve(readOf(GATE), () => new Response('{}'));
+	open(GATE);
+	await waitFor(() => expect(alertText()).toBe('The app cannot read the answer of the server.'));
+	expect(loadDraft('a1')).toEqual({ text: 'Green', revision: 1 });
+
+	serve(readOf(GATE), show(GATE));
+	await press('Try again');
+	await seen(GATE);
+	expect(field().value).toBe('Green');
+});
+
 it('follow_up_shows_by_itself_when_the_field_is_empty', async () => {
 	serveAll(GATE, FENCE);
 	await openSeen(GATE);
