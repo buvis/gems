@@ -12,10 +12,14 @@ tui = false
 web = true
 
 [tool.commands]
+check = "Check the worktree plan for faults"
 decision = "Ask the person a question and get the reply"
 inbox = "List what needs the person"
 serve = "Run the web server in the agent sandbox"
+show = "Show the current step of the worktree plan"
+spec = "Print the rules for worktree plans"
 token = "Show or replace the login token of the web server"
+view = "Print the worktree plan as JSON"
 
 [tool.requirements]
 python = ">=3.11"

@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 
 # A text may start with a dash, as a Markdown list does.
 _TEXT_WITH_DASH = {"ignore_unknown_options": True}
+_plan_folder = click.option("--folder", type=click.Path(path_type=Path), default=".", help="Folder in the checkout")
 
 
 def _print_result(ctx: click.Context, result: CommandResult) -> None:
@@ -28,6 +29,20 @@ def _print_result(ctx: click.Context, result: CommandResult) -> None:
     line = json.dumps(result.metadata["value"], ensure_ascii=False, separators=(",", ":"))
     # Another writer can store a lone surrogate, which has no UTF-8 form: print its JSON escape.
     click.echo(line.encode("utf-8", "backslashreplace"))
+
+
+def _print_plan(ctx: click.Context, result: CommandResult, *, compact: bool = False) -> None:
+    # Keep the plan's text and line endings intact. Check reports faults on stdout even on failure.
+    if result.output:
+        console.console.file.write(result.output)
+    if result.error:
+        console.err_console.file.write(f"{result.error}\n")
+    if not result.success:
+        ctx.exit(1)
+    if "value" in result.metadata:
+        value = result.metadata["value"]
+        text = json.dumps(value, separators=(",", ":")) if compact else json.dumps(value, indent=2)
+        console.console.file.write(text + "\n")
 
 
 def _print_token(result: CommandResult) -> None:
@@ -58,6 +73,49 @@ def _print_inbox(value: dict[str, Any]) -> None:
 @click.pass_context
 def cli(ctx: click.Context) -> None:
     pass
+
+
+@cli.command("show", help="Show the current step of the worktree plan")
+@_plan_folder
+@click.pass_context
+def show_plan(ctx: click.Context, folder: Path) -> None:
+    from waypoint.commands.plan.read import CommandShow
+    from waypoint.dependencies import get_plan_locator, get_plan_reader
+    from waypoint.params.plan import PlanParams
+
+    _print_plan(ctx, CommandShow(PlanParams(folder), get_plan_locator(), get_plan_reader()).execute())
+
+
+@cli.command("check", help="Check the worktree plan for faults")
+@_plan_folder
+@click.pass_context
+def check(ctx: click.Context, folder: Path) -> None:
+    from waypoint.commands.plan.read import CommandCheck
+    from waypoint.dependencies import get_plan_locator, get_plan_reader
+    from waypoint.params.plan import PlanParams
+
+    _print_plan(ctx, CommandCheck(PlanParams(folder), get_plan_locator(), get_plan_reader()).execute())
+
+
+@cli.command("view", help="Print the worktree plan as JSON")
+@_plan_folder
+@click.option("--json", "as_json", is_flag=True, help="Print one line of JSON")
+@click.pass_context
+def view(ctx: click.Context, folder: Path, as_json: bool) -> None:
+    from waypoint.commands.plan.read import CommandView
+    from waypoint.dependencies import get_plan_locator, get_plan_reader
+    from waypoint.params.plan import PlanParams
+
+    result = CommandView(PlanParams(folder), get_plan_locator(), get_plan_reader()).execute()
+    _print_plan(ctx, result, compact=as_json)
+
+
+@cli.command("spec", help="Print the rules for worktree plans")
+@click.pass_context
+def spec(ctx: click.Context) -> None:
+    from waypoint.commands.plan.read import CommandSpec
+
+    _print_plan(ctx, CommandSpec().execute())
 
 
 @cli.group("decision", help="Ask the person a question and get the reply")

@@ -8,7 +8,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
-    from waypoint.adapters.gitrepo import Root
+    from waypoint.adapters.gitrepo import PlanRef, Root
     from waypoint.adapters.sandbox import Route
     from waypoint.adapters.store import DecisionStore
     from waypoint.adapters.token_file import TokenFile
@@ -27,6 +27,18 @@ def get_project_root() -> Callable[[Path], Root]:
     from waypoint.adapters.gitrepo import project_root
 
     return project_root
+
+
+def get_plan_locator() -> Callable[[Path], PlanRef | None]:
+    from waypoint.adapters.gitrepo import locate
+
+    return locate
+
+
+def get_plan_reader() -> Callable[[Path], tuple[str | None, str | None]]:
+    from waypoint.adapters.planfile import read_plan
+
+    return read_plan
 
 
 def get_project_describer() -> Callable[[Path], ProjectRef]:
