@@ -17,6 +17,7 @@ from buvis.pybase.result import CommandResult
 from rich.columns import Columns
 from rich.console import Group, Text
 from rich.markdown import Markdown
+from rich.markup import escape
 from rich.status import Status
 
 
@@ -47,6 +48,97 @@ class TestConsoleAdapterFormatting:
             "Details:\n\n Failure details"
         )
         assert console_adapter.format_failure(message, details) == expected_with_details
+
+
+class TestControlCharReplacement:
+    def test_replace_control_chars_replaces_c0_del_and_c1_and_keeps_tab_and_newline(self) -> None:
+        from buvis.pybase.adapters.console.console import replace_control_chars
+
+        assert replace_control_chars("a\x1b[31mb\x00\x07\x7f\x9bc\td\ne") == "a?[31mb????c\td\ne"
+        assert replace_control_chars("") == ""
+        assert replace_control_chars("plain [bold] ? ~ \u00a0\u00e9\u2714") == "plain [bold] ? ~ \u00a0\u00e9\u2714"
+
+        replaced = {*range(0x00, 0x09), *range(0x0B, 0x20), *range(0x7F, 0xA0)}
+        every_char = "".join(map(chr, range(0x100)))
+        expected = "".join("?" if code in replaced else chr(code) for code in range(0x100))
+        assert replace_control_chars(every_char) == expected
+
+    @pytest.mark.parametrize(
+        ("method", "marker"),
+        [("success", "\u2714"), ("warning", "\u26a0"), ("failure", "\u2718"), ("info", "")],
+    )
+    def test_status_messages_never_print_escape_bytes(
+        self, capsys: Any, console_adapter: ConsoleAdapter, method: str, marker: str
+    ) -> None:
+        report = getattr(console_adapter, method)
+
+        report("\x1b]0;TITLE\x1b[31mRED\x1b[0m")
+        first = capsys.readouterr().out
+        report("one\x9b2J two\x7f")
+        second = capsys.readouterr().out
+
+        assert "\x1b" not in first
+        assert first.strip() == f"{marker} ?]0;TITLE?[31mRED?[0m".strip()
+        assert second.strip() == f"{marker} one?2J two?".strip()
+
+    def test_failure_details_never_hold_escape_bytes(self, console_adapter: ConsoleAdapter) -> None:
+        formatted = console_adapter.format_failure("m", "d\x1b[2K")
+        both = console_adapter.format_failure("head\x1b[1A", "line1\x9b\nline2\x1b")
+
+        assert "\x1b" not in formatted
+        assert formatted.endswith("Details:\n\n d?[2K")
+        assert "\x1b" not in both
+        assert "\x9b" not in both
+        assert "head?[1A" in both
+        assert both.endswith("line1?\nline2?")
+
+    def test_literal_report_result_never_prints_escape_bytes(
+        self, capsys: Any, console_adapter: ConsoleAdapter
+    ) -> None:
+        console_adapter.report_result(CommandResult(success=False, error="x\x1b[31my"), literal=True)
+        failed = capsys.readouterr().out
+        console_adapter.report_result(
+            CommandResult(success=True, info=["i\x1b[1A"], warnings=["[bold]\x9bw"], output="o\x7fk"),
+            literal=True,
+        )
+        succeeded = capsys.readouterr().out
+
+        assert "\x1b" not in failed
+        assert failed.strip() == "\u2718 x?[31my"
+        lines = [line.strip() for line in succeeded.splitlines() if line.strip()]
+        assert lines == ["\u2714 i?[1A", "\u26a0 [bold]?w", "\u2714 o?k"]
+
+    @pytest.mark.parametrize(
+        ("text", "printed"),
+        [("a[\x1b/b].txt", "a[?/b].txt"), ("c[\x00red]d.md", "c[?red]d.md")],
+    )
+    def test_control_char_inside_brackets_never_becomes_markup(
+        self, capsys: Any, console_adapter: ConsoleAdapter, text: str, printed: str
+    ) -> None:
+        console_adapter.failure(escape(text))
+
+        assert capsys.readouterr().out.strip() == f"\u2718 {printed}"
+
+    def test_formatted_message_keeps_tab_and_newline(self, console_adapter: ConsoleAdapter) -> None:
+        formatted = console_adapter.format_warning("col1\tcol2\nrow2\x1b")
+
+        assert "col1\tcol2\nrow2?" in formatted
+        assert formatted.startswith(" [bold orange3]\u26a0[/bold orange3] ")
+
+    def test_prompts_and_spinner_never_hold_escape_bytes(self, mocker, console_adapter: ConsoleAdapter) -> None:
+        import importlib
+
+        console_module = importlib.import_module("buvis.pybase.adapters.console.console")
+        confirm = mocker.patch.object(console_module.Confirm, "ask", return_value=True)
+        choose = mocker.patch.object(console_module.Prompt, "ask", return_value="a")
+
+        console_adapter.confirm("Delete \x1b[2Kx.md?")
+        console_adapter.choose("Pick \x9b2J", ["a"])
+        console_adapter.choose("Pick \x07", ["a"], default="a")
+
+        assert confirm.call_args.args == ("Delete ?[2Kx.md?",)
+        assert [call.args for call in choose.call_args_list] == [("Pick ?2J",), ("Pick ?",)]
+        assert console_adapter.status("Strip \x1b[1A").status == "Strip ?[1A"
 
 
 class TestConsoleAdapterOutput:
@@ -313,6 +405,44 @@ class TestReportResult:
             CommandResult(success=False, error="Path not found: a", warnings=["Path not found: a"])
         )
         assert capsys.readouterr().out.count("Path not found: a") == 1
+
+    def test_square_brackets_in_a_failure_print_verbatim_and_do_not_raise(
+        self, capsys: Any, console_adapter: ConsoleAdapter
+    ) -> None:
+        console_adapter.report_result(CommandResult(success=False, error="a[/b] [live]", warnings=["a[/b] [live]"]))
+        assert capsys.readouterr().out.strip() == "\u2718 a[/b] [live]"
+
+        console_adapter.report_result(CommandResult(success=False, error="[red]c.md[/red]"))
+        assert capsys.readouterr().out.strip() == "\u2718 [red]c.md[/red]"
+
+        console_adapter.report_result(CommandResult(success=False), failure_msg="d[/e] [bold]")
+        assert capsys.readouterr().out.strip() == "\u2718 d[/e] [bold]"
+
+    def test_square_brackets_in_a_warning_print_verbatim(self, capsys: Any, console_adapter: ConsoleAdapter) -> None:
+        result = CommandResult(
+            success=False,
+            error="No file could be renamed",
+            warnings=["Album [live]/Song [remaster].txt", "x[/y].txt"],
+        )
+
+        console_adapter.report_result(result)
+
+        lines = [line.strip() for line in capsys.readouterr().out.splitlines() if line.strip()]
+        assert lines == [
+            "\u26a0 Album [live]/Song [remaster].txt",
+            "\u26a0 x[/y].txt",
+            "\u2718 No file could be renamed",
+        ]
+
+    def test_square_brackets_in_success_and_info_print_verbatim(
+        self, capsys: Any, console_adapter: ConsoleAdapter
+    ) -> None:
+        console_adapter.report_result(CommandResult(success=True, output="done a[/b]", info=["i [live]", "j[/k]"]))
+        lines = [line.strip() for line in capsys.readouterr().out.splitlines() if line.strip()]
+        assert lines == ["\u2714 i [live]", "\u2714 j[/k]", "\u2714 done a[/b]"]
+
+        console_adapter.report_result(CommandResult(success=True, output="unused"), success_msg="saved [draft]")
+        assert capsys.readouterr().out.strip() == "\u2714 saved [draft]"
 
     def test_on_success_callback(self, console_adapter: ConsoleAdapter) -> None:
         result = CommandResult(success=True, metadata={"count": 3})

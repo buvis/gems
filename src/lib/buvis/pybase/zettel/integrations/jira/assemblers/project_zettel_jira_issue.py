@@ -14,6 +14,11 @@ def _get_field(source: ProjectZettel, key: str, default: Any = None) -> Any:
     return val if val is not None else default
 
 
+def get_issue_section(source: ProjectZettel) -> str:
+    """Return the name of the defaults section that describes the issue of this project."""
+    return "enhancements" if _get_field(source, "deliverable") == "enhancement" else "bugs"
+
+
 class ProjectZettelJiraIssueDTOAssembler:
     def __init__(self, defaults: dict[str, Any] | None = None) -> None:
         self.defaults = defaults or {}
@@ -31,16 +36,11 @@ class ProjectZettelJiraIssueDTOAssembler:
         user = self._require_default("user")
         team = self._require_default("team")
 
-        if _get_field(source, "deliverable") == "enhancement":
-            issue_type = self.defaults["enhancements"]["issue_type"]
-            feature = self.defaults["enhancements"]["feature"]
-            labels = self.defaults["enhancements"]["labels"].split(",")
-            priority = self.defaults["enhancements"]["priority"]
-        else:
-            issue_type = self.defaults["bugs"]["issue_type"]
-            feature = self.defaults["bugs"]["feature"]
-            labels = self.defaults["bugs"]["labels"].split(",")
-            priority = self.defaults["bugs"]["priority"]
+        issue = self.defaults[get_issue_section(source)]
+        issue_type = issue["issue_type"]
+        feature = issue["feature"]
+        labels = issue["labels"].split(",")
+        priority = issue["priority"]
 
         description = "No description provided"
 

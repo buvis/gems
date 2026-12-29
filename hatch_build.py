@@ -25,6 +25,7 @@ class RustBuildHook(BuildHookInterface):
     PLUGIN_NAME = "rust-ext"
 
     def initialize(self, version: str, build_data: dict) -> None:
+        del version  # part of hatch's hook signature
         if self.target_name != "wheel":
             return
 

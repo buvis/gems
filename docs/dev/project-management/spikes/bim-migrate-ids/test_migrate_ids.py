@@ -46,7 +46,7 @@ def _snapshot(root: Path) -> dict[Path, bytes | None]:
     return {p: (p.read_bytes() if p.is_file() else None) for p in root.rglob("*")}
 
 
-def _moves(plan) -> list[tuple[Path, Path, str]]:
+def _moves(plan: _mod.Plan) -> list[tuple[Path, Path, str]]:
     return [(c.path, c.new_path, c.new_id) for c in plan.changes]
 
 

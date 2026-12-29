@@ -27,6 +27,31 @@ Generated: 2026-12-27 (catchup: feature/waypoint, autopilot batch 202612271713, 
 
 ## Active Work
 
+### bugfix/backlog-small-fixes, batch 202612270031
+- [x] 00163-missing-input-stops-whole-batch-v1 (1 cycle, fast-track): a missing input path warns and the rest goes on (e480a92b). Suite 11820 passed, 16 skipped. Eve and Gemini did not report (quota). The [review](../reviews/00163-missing-input-stops-whole-batch-v1-review-1.md) lists 7 medium/low findings, none fixed.
+- [x] 00164-terminal-escape-bytes-reach-terminal-v1 (1 cycle, fast-track): console status messages replace terminal control characters (cd863e2e). Eve and Carl did not report (quota). `console.confirm` and the status spinner still pass them; deferred in `autopilot/deferred/202612270031-deferred.json`, needs a backlog PRD after the loop ends.
+- [x] 00167-debug-flag-shows-no-tool-records-v1 (1 cycle, fast-track): `--debug` logs config files read and shell commands (c7a20511). Eve and Gemini did not run. A URL with a token can print under `--debug`; deferred in the same JSON.
+- [x] 00168-log-record-path-hard-wrapped-v1 (1 cycle, fast-track): `--debug` log records stay on one line (20875aa5). Suite 11855 passed, 16 skipped. Eve and Gemini did not report. The [review](../reviews/00168-log-record-path-hard-wrapped-v1-review-1.md) lists 8 medium/low test and comment findings, none fixed.
+- [x] 00208-changelog-omits-nohup-sighup-change-v1 (1 cycle, solo lane): the `bim serve` SIGHUP changelog entry now says a server under `nohup` keeps running (e5e8852c).
+- [x] 00209-bim-docs-stale-exit-rule-v1 (1 cycle, solo lane): `bim.rst` now states the current exit rule for `doc ingest --strict` and `doc promote --strict` (e9b63510, f612c7b2).
+- [x] 00211-jira-sync-failure-dumps-traceback-v1 (1 cycle, fast-track): jira sync failures are reported as a failed result, not a traceback (08cbc185, 067fff65).
+- [x] 00212-interactive-import-failure-exits-zero-v1 (1 cycle, fast-track): a failed interactive import exits 1 (a232159b, 77053b21, 22fe11e3). The unreadable-note case is follow-up PRD 00280.
+- [x] 00213-doc-rules-validate-mangled-error-v1 (1 cycle, fast-track): doc rules errors with square brackets print in full (dd531d4b). Eve and Carl did not report. Follow-up PRD 00281.
+- [x] 00216-square-brackets-crash-failure-message-v1 (1 cycle, fast-track): square brackets in result messages print as written (57376a92). Suite 11890 passed, 16 skipped. Eve and Gemini did not report.
+- [x] 00236-full-suite-order-dependent-failures-v1 (1 cycle, solo lane): diagnosis only, in `audit-results/00236-order-dependent-failures.md`.
+- [x] 00268-bim-body-summary-file-errors-name-file-v1 (1 cycle, fast-track): `bim create` body and summary file read errors name the file (f3082c18, ea59bda7). Follow-up PRD 00282 (brackets in the name).
+- [x] 00270-bim-unreadable-note-guard-gaps-v1 (2 cycles, full lane): unreadable or unsearchable notes are skipped with their error in import and migrate-layout. Review converged; single-voice medium/low rows discarded (see the batch report).
+- 00271-bim-import-force-keeps-skipped-input-v1: undone on 2026-12-27 and the PRD deleted. PR 378 fixed its main problem on `master`, and PRD 00285 changes the same function.
+- [x] 00274-bim-scanner-cache-refresh-counts-unparseable-v1 (2 cycles, full lane): the cache refresh counts an unparseable note once, as an error, and no longer rewrites the cache each run; cache version 7. Gate at c9fa76b2: 12085 passed, 0 failed, 17 skipped.
+- [x] 00279-ci-audit-covers-docs-group-v1 (1 cycle, fast-track): the CI dependency audit now covers the docs group; docutils upgraded (187323bc). Gate at 187323bc: 12086 passed, 0 failed, 17 skipped.
+- [x] 00280-interactive-import-unreadable-note-exits-zero-v1 (1 cycle, fast-track): an interactive import that cannot read or format a note exits 1 (83c2e6e4, 2ec9a8a5). Gate at 2ec9a8a5: 12086 passed, 0 failed, 17 skipped.
+- [x] 00281-doc-rules-test-match-output-markup-v1 (1 cycle, fast-track): `bim doc rules test` prints match output literally (c7e67edc). Gate at c7e67edc: 12088 passed, 0 failed, 17 skipped. Medium/low review rows not fixed.
+- [x] 00282-bim-create-error-output-markup-v1 (1 cycle, full lane): `bim create` errors print square brackets literally (tail at d35db0a3). Full suite 12091 passed, 0 failed, 17 skipped. Per-task reviews ran on native pat because `sonnet-run.sh` could not authenticate.
+- 2026-12-27 catchup: open issues #349, #347, #308; no PR for this branch; 109 unreleased master commits since `gems-v0.21.0`; last master Test failure 51883662244 was `TOOLS_RESULT: abandoned` (runner), no failures on this branch. Engram topic `bim create error output square brackets markup` (repo scope only): bracket tests in `test_interactive_import_unreadable.py:370-403`.
+- [ ] 00252-00255 (wait on `eligibility:`)
+
+Observations: the 00269 code was undone on 2026-12-27, because it could delete the last copy of a note. The PRD is in `prds/hold/` with constraints for a new design; it owns the findings of the deleted stubs 00283 and 00284. The older archive code on `master` (PR 374, not in 0.21.0) also loses the note when the source unlink takes effect and then raises: `_rollback_copy` does not check the source.
+
 ### feature/waypoint (worktree `~/git/src/worktrees/gems/feature-waypoint`), batch 202612271713
 - [x] 00286-waypoint-decisions-v1.md (done 2026-12-28, 2 cycles, lane full, design run, default_model opus): first of eleven waypoint PRDs (00286 to 00296, one chain, in number order). New gems tool `waypoint`, CLI only: the decision store of the Herdr script `~/.config/herdr-app/bin/decision-inbox.mjs` ported to Python on the same SQLite file. The reference script keeps working on that store, so columns are only added (`project`, `answered`) and each sentence, limit and state must match it.
 - Source of the chain: `intake/processed/00286-waypoint-plans-and-decisions/discovery.md` (D1 to D5 are this PRD). gems is public: no text of the person's plans, decisions or repository names in a fixture, test or document.

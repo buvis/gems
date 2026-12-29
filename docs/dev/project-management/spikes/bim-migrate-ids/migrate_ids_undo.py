@@ -1,6 +1,6 @@
 """Undo of migrate_ids.py (spike, PRD 00162).
 
-migrate_ids.py loads this module by path and sets `_m` to itself before it runs this code, so every
+migrate_ids.py loads this module by path as `<its name>_undo`, and `_m` is that module, so every
 write and rename goes through the globals of the migrate_ids module that loaded it.
 
 Design: docs/dev/project-management/designs/00162-bim-migrate-ids-to-utc-v1-design.md
@@ -10,26 +10,26 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from types import ModuleType
 
 from migrate_ids_text import _unprotected, stem_pattern  # migrate_ids.py registers the text module
 
-_m: ModuleType  # the loading migrate_ids module, set before this module runs
+_m = sys.modules[__name__.removesuffix("_undo")]  # the loading migrate_ids module
 
 MAP_VERSION = _m.MAP_VERSION
 TEMP_SUFFIX = _m.TEMP_SUFFIX
 MigrationError = _m.MigrationError
 UndoReport = _m.UndoReport
-_Op = _m._Op
-_execute = _m._execute
-_read_inbox = _m._read_inbox
-_read_notes = _m._read_notes
-_reverse = _m._reverse
-_rewriter = _m._rewriter
-_sha = _m._sha
+Op = _m.Op
+execute = _m.execute
+read_inbox = _m.read_inbox
+read_notes = _m.read_notes
+reverse = _m.reverse
+rewriter = _m.rewriter
+sha = _m.sha
 
 _HEX = re.compile(r"[0-9a-f]{64}")
 _RUN_ID = re.compile(r"\d{8}T\d{6}Z")
@@ -121,15 +121,14 @@ def _classify(e: _Entry, owner_before: str | None, moved_onto: bool) -> _State:
     if any(p is not None and p.is_symlink() for p in (e.old, e.new, e.temp, e.undo_temp)):
         return _State("skip", None, _read(e.new), ())
     old, new, undo, temp = _read(e.old), _read(e.new), _read(e.undo_temp), _read(e.temp)
-    temp_done = (e.temp,) if temp is not None and _sha(temp) == e.before else ()
-    if old is not None and _sha(old) == e.before and not moved_onto:
-        undo_done = (e.undo_temp,) if undo is not None and _sha(undo) == e.after else ()
+    temp_done = (e.temp,) if temp is not None and sha(temp) == e.before else ()
+    if old is not None and sha(old) == e.before and not moved_onto:
+        undo_done = (e.undo_temp,) if undo is not None and sha(undo) == e.after else ()
         return _State("unchanged", None, old, temp_done + undo_done)
-    if new is not None and _sha(new) == e.after:
-        return _State("restore", e.new, new, temp_done)
-    if undo is not None and _sha(undo) == e.after:
-        return _State("restore", e.undo_temp, undo, temp_done)
-    if new is not None and _sha(new) != owner_before:
+    for source, found in ((e.new, new), (e.undo_temp, undo)):
+        if found is not None and sha(found) == e.after:
+            return _State("restore", source, found, temp_done)
+    if new is not None and sha(new) != owner_before:
         return _State("skip", None, new, ())
     if temp_done:
         return _State("temp", e.temp, temp, temp_done)
@@ -156,13 +155,13 @@ def _settle(entries: list[_Entry], states: list[_State], unmapped: list[bytes]) 
     skipped = {i for i, s in enumerate(states) if s.kind == "skip"}
     while True:
         live = [i for i, e in enumerate(entries) if i not in skipped and e.old != e.new]
-        inverse = _rewriter({entries[i].new.stem: entries[i].old.stem for i in live})
+        inverse = rewriter({entries[i].new.stem: entries[i].old.stem for i in live})
         restoring = [i for i, s in enumerate(states) if s.kind in ("restore", "temp") and i not in skipped]
         out = {
-            i: states[i].data if states[i].kind == "temp" else _reverse(states[i].data, inverse, entries[i].note)
+            i: states[i].data if states[i].kind == "temp" else reverse(states[i].data, inverse, entries[i].note)
             for i in restoring
         }
-        add = {i for i in restoring if _sha(out[i]) != entries[i].before}
+        add = {i for i in restoring if sha(out[i]) != entries[i].before}
         targets = {entries[i].new.stem: i for i in restoring if i in live}
         # only skipped and unmapped files keep their after-state links; unchanged files still link old stems
         blobs = [s.data for i, s in enumerate(states) if i in skipped] + unmapped
@@ -174,10 +173,10 @@ def _settle(entries: list[_Entry], states: list[_State], unmapped: list[bytes]) 
         skipped |= add
 
 
-def _undo_op(e: _Entry, s: _State, data: bytes) -> _Op:
+def _undo_op(e: _Entry, s: _State, data: bytes) -> Op:
     stage = (e.new, e.undo_temp) if s.source == e.new and e.old != e.new else None
     via_undo_temp = stage is not None or s.source == e.undo_temp
-    return _Op(e.old, data, e.old != e.new, stage, ((e.undo_temp,) if via_undo_temp else ()) + s.cleanup)
+    return Op(e.old, data, e.old != e.new, stage, ((e.undo_temp,) if via_undo_temp else ()) + s.cleanup)
 
 
 def undo_migration(vault: Path, map_file: Path) -> UndoReport:
@@ -189,14 +188,14 @@ def undo_migration(vault: Path, map_file: Path) -> UndoReport:
     mapped = {p for e in entries for p in (e.old, e.new)}
     try:
         states = [_classify(e, owners.get(e.new), (e.old, e.before) in moved_in) for e in entries]
-        live = _read_notes(vault / "notes")[0] | _read_inbox(vault)
+        live = read_notes(vault / "notes")[0] | read_inbox(vault)
         unmapped = [d for p, d in live.items() if p not in mapped]
     except OSError as exc:
         raise MigrationError(f"{exc.filename}: {exc}") from exc
     restoring, out = _settle(entries, states, unmapped)
     unchanged = [i for i, s in enumerate(states) if s.kind == "unchanged"]
     ops = [_undo_op(entries[i], states[i], out[i]) for i in restoring]
-    _execute(ops, map_file, [p for i in unchanged for p in states[i].cleanup])
+    execute(ops, map_file, [p for i in unchanged for p in states[i].cleanup])
     return UndoReport(
         restored=tuple(entries[i].old for i in restoring),
         unchanged=tuple(entries[i].old for i in unchanged),

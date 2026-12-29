@@ -19,5 +19,6 @@ summary = next((line for line in reversed(result.stdout.splitlines()) if re.sear
 counts = {kind: int(value) for value, kind in re.findall(r'(\d+) (passed|failed|skipped)', summary)}
 if not counts:
     raise SystemExit(result.returncode or 2)
-print(f'PASS {counts.get("passed", 0)} FAIL {counts.get("failed", 0)} SKIP {counts.get("skipped", 0)} EXIT {result.returncode}')
+passed, failed, skipped = (counts.get(kind, 0) for kind in ('passed', 'failed', 'skipped'))
+print(f'PASS {passed} FAIL {failed} SKIP {skipped} EXIT {result.returncode}')
 raise SystemExit(result.returncode)

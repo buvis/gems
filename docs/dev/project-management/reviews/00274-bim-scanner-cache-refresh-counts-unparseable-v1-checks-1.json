@@ -1,0 +1,18 @@
+[
+  {
+    "cycle": 1,
+    "finding": "The supplied verification record omits the required type check. Run `uv run mypy src/lib/ src/tools/` and confirm exit 0.",
+    "file": null,
+    "command": "uv run --no-sync mypy src/lib/ src/tools/",
+    "source": "bob",
+    "result": {"exit": 0}
+  },
+  {
+    "cycle": 1,
+    "finding": "The supplied verification record omits the documentation build. Run `sphinx-build -b html docs/source docs/build/html` and confirm exit 0.",
+    "file": "docs/source/tools/bim.rst:143",
+    "command": "uv run --no-sync sphinx-build -b html docs/source docs/build/html",
+    "source": "bob",
+    "result": {"exit": 0}
+  }
+]

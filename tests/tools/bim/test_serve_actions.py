@@ -8,6 +8,7 @@ import pytest
 pytest.importorskip("fastapi")
 pytest.importorskip("httpx2")
 
+import requests
 from buvis.pybase.result import CommandResult
 from starlette.testclient import TestClient
 
@@ -128,6 +129,31 @@ class TestServeActions:
         assert response.status_code == 200
         built_with = mock_command.call_args.kwargs["jira_adapter_config"]
         assert built_with == {"server": "https://jira.configured.example", "token": "configured"}
+
+    def test_sync_note_action_returns_failed_result_when_jira_is_unreachable(
+        self, client: TestClient, tmp_path: Path
+    ) -> None:
+        client.app.state.buvis_token = "test-token"
+        client.app.state.jira_config = {"server": "https://jira.configured.example", "token": "configured"}
+        note = tmp_path / "zettels" / "note.md"
+        note.write_text("placeholder", encoding="utf-8")
+
+        with patch(
+            "bim.commands.sync_note.sync_note.ZettelJiraAdapter",
+            side_effect=requests.ConnectionError("refused"),
+        ):
+            response = client.post(
+                "/api/actions/sync_note",
+                json={"file_path": str(note), "args": {}, "row": {}},
+                headers={"X-Buvis-Token": "test-token"},
+            )
+
+        assert response.status_code == 422
+        body = response.json()
+        assert body["success"] is False
+        assert body["error"] == (
+            "Jira sync failed for https://jira.configured.example: connection failed (ConnectionError)"
+        )
 
     def test_sync_note_runs_off_the_event_loop_thread(self, tmp_path: Path) -> None:
         import asyncio

@@ -814,7 +814,7 @@ output:
 Any format can be rendered in an interactive Textual app using `--tui`:
 
 ```bash
-bim query --tui -f my_query
+bim query --tui -Q my_query
 ```
 
 ## Query from File

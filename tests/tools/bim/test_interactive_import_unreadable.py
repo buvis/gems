@@ -93,8 +93,9 @@ class TestInteractiveImportUnreadableSource:
         console.confirm.return_value = True
 
         with _parser(use_rust):
-            interactive_import(path_note, zettels, _settings(zettels))
+            outcome = interactive_import(path_note, zettels, _settings(zettels))
 
+        assert outcome is False
         console.failure.assert_called_once()
         assert console.failure.call_args.args[0].startswith(f"{name}:")
         console.confirm.assert_not_called()
@@ -117,8 +118,8 @@ class TestInteractiveImportUnreadableSource:
         with _parser(use_rust):
             result = CliRunner().invoke(cli, ["import", str(path_note)])
 
-        assert result.exception is None
-        assert result.exit_code == 0
+        assert isinstance(result.exception, SystemExit)
+        assert result.exit_code == 1
         assert "Traceback" not in result.output
         console.failure.assert_called_once()
         assert console.failure.call_args.args[0].startswith("b.md:")
@@ -140,7 +141,7 @@ class TestInteractiveImportUnreadableSource:
         console.confirm.return_value = True
         mocker.patch(FIND_BY_LOCATION, side_effect=error)
 
-        interactive_import(path_note, zettels, _settings(zettels))
+        assert interactive_import(path_note, zettels, _settings(zettels)) is False
 
         console.failure.assert_called_once_with(escape(f"b.md: {error}"))
         console.confirm.assert_not_called()
@@ -154,7 +155,7 @@ class TestInteractiveImportUnreadableSource:
         console = mocker.patch("bim.shared.import_helpers.console")
         console.confirm.side_effect = [True, False]
 
-        interactive_import(path_note, zettels, _settings(zettels))
+        assert interactive_import(path_note, zettels, _settings(zettels)) is True
 
         console.failure.assert_not_called()
         assert [p.name for p in zettels.iterdir()] == [DEST_NAME]
@@ -181,8 +182,9 @@ class TestInteractiveImportMalformedFrontMatter:
 
         with _parser(use_rust):
             detail = load_error(path_note)
-            interactive_import(path_note, zettels, _settings(zettels))
+            outcome = interactive_import(path_note, zettels, _settings(zettels))
 
+        assert outcome is False
         console.failure.assert_called_once()
         message = console.failure.call_args.args[0]
         assert message.startswith(f"{name}:")
@@ -208,8 +210,8 @@ class TestInteractiveImportMalformedFrontMatter:
             detail = load_error(path_note)
             result = CliRunner().invoke(cli, ["import", str(path_note)])
 
-        assert result.exception is None
-        assert result.exit_code == 0
+        assert isinstance(result.exception, SystemExit)
+        assert result.exit_code == 1
         assert "Traceback" not in result.output
         console.failure.assert_called_once()
         assert console.failure.call_args.args[0].startswith("b.md:")
@@ -358,7 +360,7 @@ class TestUnreadableNoteMarkupEscaping:
         path_note.write_bytes(original)
         confirm = mocker.patch.object(import_helpers.console, "confirm")
 
-        interactive_import(path_note, zettels, _settings(zettels))
+        assert interactive_import(path_note, zettels, _settings(zettels)) is False
 
         captured = capfd.readouterr()
         assert "Failed to parse reference:" in captured.out + captured.err
@@ -376,7 +378,7 @@ class TestUnreadableNoteMarkupEscaping:
         mocker.patch(FIND_BY_LOCATION, side_effect=OSError("[bad] denied"))
         confirm = mocker.patch.object(import_helpers.console, "confirm", return_value=True)
 
-        interactive_import(path_note, zettels, _settings(zettels))
+        assert interactive_import(path_note, zettels, _settings(zettels)) is False
 
         captured = capfd.readouterr()
         assert "b.md: [bad] denied" in captured.out + captured.err

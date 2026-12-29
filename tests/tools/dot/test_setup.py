@@ -144,6 +144,14 @@ class TestCommandSetupOutcomes:
         assert result.info == [f"cloned {URL}", "checked out", "linked .x"]
         assert result.warnings == ["m warn"]
 
+    def test_clone_line_masks_the_credentials_of_the_url(self, tmp_path: Path, materialize: MagicMock) -> None:
+        shell = scripted_shell()
+
+        result = CommandSetup(shell, str(tmp_path), "https://me:TOKEN-MARKER@git.test/d.git").execute()
+
+        assert result.info[0] == "cloned https://***@git.test/d.git"
+        assert "https://me:TOKEN-MARKER@git.test/d.git" in commands(shell)[0]
+
     def test_materialize_installs_hooks_with_the_setup_service(self, tmp_path: Path, materialize: MagicMock) -> None:
         shell = scripted_shell()
 

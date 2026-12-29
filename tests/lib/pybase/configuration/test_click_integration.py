@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -242,6 +243,115 @@ class TestLogSettingsTakeEffect:
 
         assert "debug-probe-7c1e" in result.stderr
         assert result.stderr.count("twice-probe-4d2a") == 1
+
+    def test_debug_record_with_a_long_path_is_not_hard_wrapped(self, runner: CliRunner) -> None:
+        path = "/tmp/" + 285 * "a" + "/bad.yaml/"
+        assert len(path) == 300
+
+        @click.command()
+        @buvis_options
+        def cmd() -> None:
+            logging.getLogger("probe.tool").debug("template %s", path)
+
+        result = runner.invoke(cmd, ["--debug"])
+
+        assert result.exit_code == 0
+        assert f"DEBUG    probe.tool: template {path}" in result.stderr.splitlines()
+        assert path not in result.stdout
+
+    @staticmethod
+    def _isolate_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+        for name in list(os.environ):
+            if name.upper().startswith("BUVIS_"):
+                monkeypatch.delenv(name)
+        monkeypatch.setenv("BUVIS_DEV_MODE", "1")
+        home = tmp_path / "home"
+        home.mkdir()
+        monkeypatch.setenv("HOME", str(home))
+        monkeypatch.chdir(tmp_path)
+        return home
+
+    @staticmethod
+    def _config_records(stderr: str) -> list[str]:
+        return [line for line in stderr.splitlines() if "config file read" in line]
+
+    def test_isolated_config_keeps_the_auto_update_guard(
+        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Without the guard these tests query PyPI and can upgrade the dev venv."""
+        self._isolate_config(tmp_path, monkeypatch)
+
+        with patch("buvis.pybase.updater.detect_installer", side_effect=RuntimeError) as detect_installer:
+            result = self._invoke(runner, ["--debug"])
+
+        assert result.exit_code == 0
+        detect_installer.assert_not_called()
+
+    @pytest.mark.parametrize("flags", [["--debug"], ["--log-level", "debug"]])
+    def test_debug_names_each_config_file_and_its_layer_on_stderr(
+        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, flags: list[str]
+    ) -> None:
+        home = self._isolate_config(tmp_path, monkeypatch)
+        shared = home / ".config" / "buvis" / "config.yaml"
+        shared.parent.mkdir(parents=True)
+        shared.write_text("debug: false\n")
+        override = tmp_path / "override" / "config.yaml"
+        override.parent.mkdir()
+        override.write_text("debug: false\n")
+
+        result = self._invoke(runner, [*flags, "--config-dir", str(override.parent)])
+
+        assert result.exit_code == 0
+        prefix = "DEBUG    buvis.pybase.configuration.click_integration: config file read:"
+        assert self._config_records(result.stderr) == [
+            f"{prefix} {shared} (layer: shared)",
+            f"{prefix} {override} (layer: override)",
+        ]
+        assert "config file read" not in result.stdout
+
+    def test_debug_says_when_no_config_file_was_read(
+        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._isolate_config(tmp_path, monkeypatch)
+
+        result = self._invoke(runner, ["--debug"])
+
+        assert result.exit_code == 0
+        assert self._config_records(result.stderr) == [
+            "DEBUG    buvis.pybase.configuration.click_integration: no config file read"
+        ]
+        assert "config file read" not in result.stdout
+
+    @pytest.mark.parametrize("flags", [[], ["--log-level", "info"]])
+    @pytest.mark.parametrize("has_file", [True, False])
+    def test_config_file_records_are_silent_without_debug(
+        self,
+        runner: CliRunner,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        has_file: bool,
+        flags: list[str],
+    ) -> None:
+        self._isolate_config(tmp_path, monkeypatch)
+        if has_file:
+            (tmp_path / "config.yaml").write_text("debug: false\n")
+
+        result = self._invoke(runner, [*flags, "--config-dir", str(tmp_path)])
+
+        assert result.exit_code == 0
+        assert "config file read" not in result.stdout + result.stderr
+
+    def test_config_file_records_hold_no_config_values(
+        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._isolate_config(tmp_path, monkeypatch)
+        (tmp_path / "config.yaml").write_text("adapters: {jira: {token: s3cret-7c1e}}\n")
+
+        result = self._invoke(runner, ["--debug", "--config-dir", str(tmp_path)])
+
+        assert result.exit_code == 0
+        assert len(self._config_records(result.stderr)) == 1
+        assert "s3cret-7c1e" not in result.stdout + result.stderr
 
 
 class TestBuvisOptionsParameterized:
@@ -1432,6 +1542,28 @@ class TestConsoleWarningBridge:
         assert rendered[0] == console_module.format_warning(escape("dup [msg]"))
         assert rendered[1] == console_module.format_warning(escape("other [msg]"))
         assert all(call.kwargs.get("soft_wrap") is True for call in mock_print.call_args_list)
+
+    def test_warning_bridge_replaces_escape_bytes_before_printing(self) -> None:
+        """Control characters are replaced before the dedupe check, so two messages
+        that print the same line are printed once."""
+        from buvis.pybase.adapters import console as console_module
+
+        handler = _ConsoleWarningHandler()
+
+        def record(msg: str, *args: object) -> logging.LogRecord:
+            return logging.LogRecord("test.logger", logging.WARNING, __file__, 1, msg, args, None)
+
+        with patch.object(console_module.err_console, "print") as mock_print:
+            handler.emit(record("key '\x1b[2K\x1b[1ATRUDY-KEY'"))
+            handler.emit(record("key '\x07[2K\x9b[1ATRUDY-KEY'"))
+            handler.emit(record("path %s", "/tmp/\x1b[31mOTHER"))
+
+        rendered = [call.args[0] for call in mock_print.call_args_list]
+        assert all("\x1b" not in line for line in rendered)
+        assert rendered == [
+            console_module.format_warning(escape("key '?[2K?[1ATRUDY-KEY'")),
+            console_module.format_warning(escape("path /tmp/?[31mOTHER")),
+        ]
 
     def test_install_console_warning_bridge_is_idempotent(self) -> None:
         """Calling the installer twice attaches exactly one handler and leaves propagate True."""

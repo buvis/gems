@@ -2785,6 +2785,448 @@
 {"id":"0dfc2173","ended_at":1798209337,"elapsed_s":85,"outcome":"ok","detail":"native-pat"}
 {"kind":"handoff","site":"review","edge":"leave","at":1798209471,"phase":"done","prd":"00210-archive-deletes-already-archived-note-v2.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798209472,"phase":"done","prd":"00210-archive-deletes-already-archived-note-v2.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798327874,"phase":"build","prd":"00163-missing-input-stops-whole-batch-v1.md"}
+{"id":"59cb4e51","kind":"fast-track:tess","task":"00163-missing-input-stops-whole-batch-v1-c1","queued_at":1798327920,"prompt_bytes":22987}
+{"id":"59cb4e51","ended_at":1798328010,"elapsed_s":90,"outcome":"ok","detail":null}
+{"id":"7691f3f3","kind":"fast-track:ivan","task":"00163-missing-input-stops-whole-batch-v1-c1","queued_at":1798328021,"prompt_bytes":41472}
+{"id":"7691f3f3","ended_at":1798328059,"elapsed_s":38,"outcome":"ok","detail":null}
+{"id":"85ac2a11","kind":"fast-track:fanout","task":"00163-missing-input-stops-whole-batch-v1-c1","queued_at":1798328317,"prompt_bytes":6263}
+{"id":"97cf1db5","kind":"fast-track:blake","task":"00163-missing-input-stops-whole-batch-v1-c1","queued_at":1798328318,"prompt_bytes":13119}
+{"id":"60a409b9","kind":"fast-track:eve","task":"00163-missing-input-stops-whole-batch-v1-c1","queued_at":1798328319,"prompt_bytes":16667}
+{"id":"357b0260","kind":"fast-track:bob","task":"00163-missing-input-stops-whole-batch-v1-c1","queued_at":1798328320,"prompt_bytes":8930}
+{"id":"f21becb0","kind":"fast-track:carl","task":"00163-missing-input-stops-whole-batch-v1-c1","queued_at":1798328321,"prompt_bytes":6619}
+{"id":"60a409b9","ended_at":1798328355,"elapsed_s":36,"outcome":"error","detail":"native Fable limit, HTTP 429, resets 10am Europe/Prague"}
+{"id":"92c48a45","kind":"fast-track:eve","task":"00163-missing-input-stops-whole-batch-v1-c1","queued_at":1798328371,"prompt_bytes":16667}
+{"id":"85ac2a11","ended_at":1798328379,"elapsed_s":62,"outcome":"ok","detail":null}
+{"id":"92c48a45","ended_at":1798328387,"elapsed_s":16,"outcome":"error","detail":"copilot claude-fable-5.2: monthly quota exceeded, exit 1; kiro-cli blocked by warden"}
+{"id":"f21becb0","ended_at":1798328388,"elapsed_s":67,"outcome":"error","detail":"exit 1 twice: gemini-3.8-flash unavailable, then gemini-4-carbon retry (copilot quota exhausted)"}
+{"id":"357b0260","ended_at":1798328424,"elapsed_s":104,"outcome":"ok","detail":null}
+{"id":"31b3ea31","kind":"fast-track:bob","task":"00163-missing-input-stops-whole-batch-v1-c1","queued_at":1798328430,"prompt_bytes":30645}
+{"id":"31b3ea31","ended_at":1798328487,"elapsed_s":57,"outcome":"ok","detail":null}
+{"id":"97cf1db5","ended_at":1798328487,"elapsed_s":169,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798328548,"phase":"done","prd":"00163-missing-input-stops-whole-batch-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798328563,"phase":"done","prd":"00163-missing-input-stops-whole-batch-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798328598,"phase":"build","prd":"00163-missing-input-stops-whole-batch-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798328604,"phase":"build","prd":"00164-terminal-escape-bytes-reach-terminal-v1.md"}
+{"id":"dcc7842b","kind":"fast-track:tess","task":"00164-terminal-escape-bytes-reach-terminal-v1-c1","queued_at":1798328654,"prompt_bytes":43419}
+{"id":"dcc7842b","ended_at":1798328713,"elapsed_s":59,"outcome":"ok","detail":null}
+{"id":"72977c7e","kind":"fast-track:ivan","task":"00164-terminal-escape-bytes-reach-terminal-v1-c1","queued_at":1798328721,"prompt_bytes":26723}
+{"id":"72977c7e","ended_at":1798328778,"elapsed_s":57,"outcome":"ok","detail":null}
+{"id":"eb1c0998","kind":"fast-track:fanout","task":"00164-terminal-escape-bytes-reach-terminal-v1-c1","queued_at":1798329230,"prompt_bytes":4051}
+{"id":"3ac93949","kind":"fast-track:blake","task":"00164-terminal-escape-bytes-reach-terminal-v1-c1","queued_at":1798329231,"prompt_bytes":8930}
+{"id":"0de85177","kind":"fast-track:eve","task":"00164-terminal-escape-bytes-reach-terminal-v1-c1","queued_at":1798329232,"prompt_bytes":7528}
+{"id":"69da07e4","kind":"fast-track:bob","task":"00164-terminal-escape-bytes-reach-terminal-v1-c1","queued_at":1798329233,"prompt_bytes":25431}
+{"id":"3d846a5c","kind":"fast-track:carl","task":"00164-terminal-escape-bytes-reach-terminal-v1-c1","queued_at":1798329234,"prompt_bytes":6629}
+{"id":"eb1c0998","ended_at":1798329383,"elapsed_s":153,"outcome":"ok","detail":null}
+{"id":"3ac93949","ended_at":1798329383,"elapsed_s":152,"outcome":"ok","detail":null}
+{"id":"69da07e4","ended_at":1798329384,"elapsed_s":151,"outcome":"ok","detail":null}
+{"id":"3d846a5c","ended_at":1798329384,"elapsed_s":150,"outcome":"error","detail":"exit 1: gemini-3.8-flash not available on copilot"}
+{"id":"0de85177","ended_at":1798329385,"elapsed_s":153,"outcome":"error","detail":"Fable limit on native route"}
+{"id":"68f22658","kind":"fast-track:carl","task":"00164-terminal-escape-bytes-reach-terminal-v1-c1","queued_at":1798329386,"prompt_bytes":6629}
+{"id":"1c8c3867","kind":"fast-track:eve","task":"00164-terminal-escape-bytes-reach-terminal-v1-c1","queued_at":1798329387,"prompt_bytes":7528}
+{"id":"68f22658","ended_at":1798329404,"elapsed_s":18,"outcome":"error","detail":"exit 1: copilot monthly quota exceeded"}
+{"id":"1c8c3867","ended_at":1798329404,"elapsed_s":17,"outcome":"error","detail":"exit 1: copilot monthly quota exceeded; kiro-cli blocked by warden"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798329449,"phase":"done","prd":"00164-terminal-escape-bytes-reach-terminal-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798329463,"phase":"done","prd":"00164-terminal-escape-bytes-reach-terminal-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798329509,"phase":"build","prd":"00164-terminal-escape-bytes-reach-terminal-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798329515,"phase":"build","prd":"00167-debug-flag-shows-no-tool-records-v1.md"}
+{"id":"b3dc389a","kind":"fast-track:tess","task":"00167-debug-flag-shows-no-tool-records-v1-c1","queued_at":1798329563,"prompt_bytes":88974}
+{"id":"b3dc389a","ended_at":1798329642,"elapsed_s":79,"outcome":"ok","detail":null}
+{"id":"71a35169","kind":"fast-track:ivan","task":"00167-debug-flag-shows-no-tool-records-v1-c1","queued_at":1798329648,"prompt_bytes":40620}
+{"id":"71a35169","ended_at":1798329706,"elapsed_s":58,"outcome":"ok","detail":null}
+{"id":"254728dc","kind":"fast-track:alice","task":"00167-debug-flag-shows-no-tool-records-v1-c1","queued_at":1798329942,"prompt_bytes":6265}
+{"id":"fb53eea3","kind":"fast-track:blake","task":"00167-debug-flag-shows-no-tool-records-v1-c1","queued_at":1798329943,"prompt_bytes":19065}
+{"id":"6749a9c0","kind":"fast-track:eve","task":"00167-debug-flag-shows-no-tool-records-v1-c1","queued_at":1798329944,"prompt_bytes":18033}
+{"id":"e8aa1634","kind":"fast-track:bob","task":"00167-debug-flag-shows-no-tool-records-v1-c1","queued_at":1798329945,"prompt_bytes":73052}
+{"id":"b5e0d5ac","kind":"fast-track:carl","task":"00167-debug-flag-shows-no-tool-records-v1-c1","queued_at":1798329946,"prompt_bytes":6621}
+{"id":"6749a9c0","ended_at":1798329999,"elapsed_s":55,"outcome":"error","detail":"native Fable limit until 10:00; copilot claude-fable-5.2 monthly quota; kiro-cli blocked by warden"}
+{"id":"b5e0d5ac","ended_at":1798330000,"elapsed_s":54,"outcome":"error","detail":"gemini-3.8-flash unavailable; retry: copilot monthly quota"}
+{"id":"e8aa1634","ended_at":1798330027,"elapsed_s":82,"outcome":"ok","detail":null}
+{"id":"254728dc","ended_at":1798330101,"elapsed_s":159,"outcome":"ok","detail":null}
+{"id":"fb53eea3","ended_at":1798330102,"elapsed_s":159,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798330142,"phase":"done","prd":"00167-debug-flag-shows-no-tool-records-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798333414,"phase":"done","prd":"00167-debug-flag-shows-no-tool-records-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798333456,"phase":"build","prd":"00167-debug-flag-shows-no-tool-records-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798333471,"phase":"build","prd":"00168-log-record-path-hard-wrapped-v1.md"}
+{"id":"e9abb1ba","kind":"fast-track:tess","task":"00168-log-record-path-hard-wrapped-v1-c1","queued_at":1798333541,"prompt_bytes":37084}
+{"id":"e9abb1ba","ended_at":1798333637,"elapsed_s":96,"outcome":"ok","detail":null}
+{"id":"6892f50d","kind":"fast-track:ivan","task":"00168-log-record-path-hard-wrapped-v1-c1","queued_at":1798333653,"prompt_bytes":23167}
+{"id":"6892f50d","ended_at":1798333697,"elapsed_s":44,"outcome":"ok","detail":null}
+{"id":"fa7bf51f","kind":"fast-track:alice","task":"00168-log-record-path-hard-wrapped-v1-c1","queued_at":1798334817,"prompt_bytes":6613}
+{"id":"573b521f","kind":"fast-track:blake","task":"00168-log-record-path-hard-wrapped-v1-c1","queued_at":1798334817,"prompt_bytes":8580}
+{"id":"d7534309","kind":"fast-track:eve","task":"00168-log-record-path-hard-wrapped-v1-c1","queued_at":1798334818,"prompt_bytes":7235}
+{"id":"2ec51f2a","kind":"fast-track:bob","task":"00168-log-record-path-hard-wrapped-v1-c1","queued_at":1798334821,"prompt_bytes":20553}
+{"id":"e9ba4a85","kind":"fast-track:carl","task":"00168-log-record-path-hard-wrapped-v1-c1","queued_at":1798334822,"prompt_bytes":6613}
+{"id":"d7534309","ended_at":1798334843,"elapsed_s":25,"outcome":"error","detail":"Fable limit until 10:00 Europe/Prague"}
+{"id":"fa7bf51f","ended_at":1798335443,"elapsed_s":626,"outcome":"ok","detail":null}
+{"id":"573b521f","ended_at":1798335444,"elapsed_s":627,"outcome":"ok","detail":null}
+{"id":"2ec51f2a","ended_at":1798335444,"elapsed_s":623,"outcome":"ok","detail":null}
+{"id":"e9ba4a85","ended_at":1798335444,"elapsed_s":622,"outcome":"error","detail":"exit 1: gemini-3.8-flash not available, retried once"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798335499,"phase":"done","prd":"00168-log-record-path-hard-wrapped-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798335521,"phase":"done","prd":"00168-log-record-path-hard-wrapped-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798335576,"phase":"build","prd":"00168-log-record-path-hard-wrapped-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798335589,"phase":"build","prd":"00208-changelog-omits-nohup-sighup-change-v1.md"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798336920,"phase":"done","prd":"00208-changelog-omits-nohup-sighup-change-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798336946,"phase":"done","prd":"00208-changelog-omits-nohup-sighup-change-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798336976,"phase":"build","prd":"00208-changelog-omits-nohup-sighup-change-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798336984,"phase":"build","prd":"00209-bim-docs-stale-exit-rule-v1.md"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798338212,"phase":"done","prd":"00209-bim-docs-stale-exit-rule-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798338235,"phase":"done","prd":"00209-bim-docs-stale-exit-rule-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798338273,"phase":"build","prd":"00209-bim-docs-stale-exit-rule-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798338280,"phase":"build","prd":"00211-jira-sync-failure-dumps-traceback-v1.md"}
+{"id":"efbf0319","kind":"fast-track:tess","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798338355,"prompt_bytes":42483}
+{"id":"efbf0319","ended_at":1798338581,"elapsed_s":226,"outcome":"ok","detail":null}
+{"id":"0c4466bd","kind":"fast-track:ivan","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798338593,"prompt_bytes":32372}
+{"id":"0c4466bd","ended_at":1798338640,"elapsed_s":47,"outcome":"ok","detail":null}
+{"id":"e4d622d2","kind":"fast-track:fanout","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798339326,"prompt_bytes":6029}
+{"id":"2d78ab71","kind":"fast-track:blake","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798339328,"prompt_bytes":12179}
+{"id":"e2f38a44","kind":"fast-track:eve","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798339330,"prompt_bytes":11704}
+{"id":"73da92fd","kind":"fast-track:bob","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798339332,"prompt_bytes":38521}
+{"id":"c75b10bb","kind":"fast-track:carl","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798339334,"prompt_bytes":6385}
+{"id":"e2f38a44","ended_at":1798339381,"elapsed_s":51,"outcome":"error","detail":"native fable quota exhausted until 10:00; rerouted to copilot claude-fable-5.2"}
+{"id":"46b25867","kind":"fast-track:eve","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798339383,"prompt_bytes":11704}
+{"id":"e4d622d2","ended_at":1798340150,"elapsed_s":824,"outcome":"ok","detail":null}
+{"id":"2d78ab71","ended_at":1798340151,"elapsed_s":823,"outcome":"ok","detail":null}
+{"id":"73da92fd","ended_at":1798340151,"elapsed_s":819,"outcome":"ok","detail":null}
+{"id":"c75b10bb","ended_at":1798340152,"elapsed_s":818,"outcome":"error","detail":"exit 1: copilot gemini model unavailable, retry hit monthly quota"}
+{"id":"46b25867","ended_at":1798340153,"elapsed_s":770,"outcome":"error","detail":"exit 1: copilot monthly quota; rerun native on opus"}
+{"id":"9e151562","kind":"fast-track:eve","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798340155,"prompt_bytes":11704}
+{"id":"9e151562","ended_at":1798340326,"elapsed_s":171,"outcome":"ok","detail":"opus, fable quota exhausted"}
+{"id":"da731039","kind":"fast-track:victor","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798340337,"prompt_bytes":1047}
+{"id":"da731039","ended_at":1798340351,"elapsed_s":14,"outcome":"ok","detail":null}
+{"id":"0fa932ba","kind":"fast-track:ivan","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798340359,"prompt_bytes":24041}
+{"id":"0fa932ba","ended_at":1798340405,"elapsed_s":46,"outcome":"ok","detail":null}
+{"id":"a810bc52","kind":"fast-track:delta","task":"00211-jira-sync-failure-dumps-traceback-v1-c1","queued_at":1798340429,"prompt_bytes":3897}
+{"id":"a810bc52","ended_at":1798340561,"elapsed_s":132,"outcome":"ok","detail":"opus, fable quota exhausted"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798341746,"phase":"done","prd":"00211-jira-sync-failure-dumps-traceback-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798342826,"phase":"done","prd":"00211-jira-sync-failure-dumps-traceback-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798342861,"phase":"build","prd":"00211-jira-sync-failure-dumps-traceback-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798342873,"phase":"build","prd":"00212-interactive-import-failure-exits-zero-v1.md"}
+{"id":"0b978f36","kind":"fast-track:tess","task":"00212-interactive-import-failure-exits-zero-v1-c1","queued_at":1798342980,"prompt_bytes":62642}
+{"id":"0b978f36","ended_at":1798343060,"elapsed_s":80,"outcome":"ok","detail":null}
+{"id":"4ae76dc9","kind":"fast-track:ivan","task":"00212-interactive-import-failure-exits-zero-v1-c1","queued_at":1798343143,"prompt_bytes":46940}
+{"id":"4ae76dc9","ended_at":1798343189,"elapsed_s":46,"outcome":"ok","detail":null}
+{"id":"ae207eee","kind":"fast-track:fanout","task":"00212-interactive-import-failure-exits-zero-v1-c1","queued_at":1798346696,"prompt_bytes":6275}
+{"id":"359c3de6","kind":"fast-track:blake","task":"00212-interactive-import-failure-exits-zero-v1-c1","queued_at":1798346698,"prompt_bytes":8538}
+{"id":"4d556909","kind":"fast-track:eve","task":"00212-interactive-import-failure-exits-zero-v1-c1","queued_at":1798346699,"prompt_bytes":12767}
+{"id":"7b647580","kind":"fast-track:bob","task":"00212-interactive-import-failure-exits-zero-v1-c1","queued_at":1798346700,"prompt_bytes":8954}
+{"id":"ef64c41c","kind":"fast-track:carl","task":"00212-interactive-import-failure-exits-zero-v1-c1","queued_at":1798346701,"prompt_bytes":6631}
+{"id":"4d556909","ended_at":1798346795,"elapsed_s":96,"outcome":"error","detail":"Fable unavailable: agent quota, CLI auth, copilot quota, kiro blocked; Eve missing"}
+{"id":"ef64c41c","ended_at":1798346796,"elapsed_s":95,"outcome":"error","detail":"exit 1 twice: gemini-3.8-flash not available on copilot"}
+{"id":"7b647580","ended_at":1798346797,"elapsed_s":97,"outcome":"ok","detail":null}
+{"id":"ae207eee","ended_at":1798346808,"elapsed_s":112,"outcome":"ok","detail":null}
+{"id":"359c3de6","ended_at":1798346809,"elapsed_s":111,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798347497,"phase":"done","prd":"00212-interactive-import-failure-exits-zero-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798347522,"phase":"done","prd":"00212-interactive-import-failure-exits-zero-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798347560,"phase":"build","prd":""}
+{"kind":"handoff","site":"build","edge":"resume","at":1798347567,"phase":"build","prd":"00213-doc-rules-validate-mangled-error-v1.md"}
+{"id":"875ccad0","kind":"fast-track:tess","task":"00213-doc-rules-validate-mangled-error-v1-c1","queued_at":1798347623,"prompt_bytes":21348}
+{"id":"875ccad0","ended_at":1798347671,"elapsed_s":48,"outcome":"ok","detail":null}
+{"id":"9998bd68","kind":"fast-track:ivan","task":"00213-doc-rules-validate-mangled-error-v1-c1","queued_at":1798347686,"prompt_bytes":28943}
+{"id":"9998bd68","ended_at":1798347728,"elapsed_s":42,"outcome":"ok","detail":null}
+{"id":"787a45c7","kind":"fast-track:fanout","task":"00213-doc-rules-validate-mangled-error-v1-c1","queued_at":1798349632,"prompt_bytes":6265}
+{"id":"ea85592a","kind":"fast-track:blake","task":"00213-doc-rules-validate-mangled-error-v1-c1","queued_at":1798349633,"prompt_bytes":7452}
+{"id":"4135463f","kind":"fast-track:eve","task":"00213-doc-rules-validate-mangled-error-v1-c1","queued_at":1798349634,"prompt_bytes":6013}
+{"id":"8c1abe73","kind":"fast-track:bob","task":"00213-doc-rules-validate-mangled-error-v1-c1","queued_at":1798349634,"prompt_bytes":8934}
+{"id":"cbf5b93b","kind":"fast-track:carl","task":"00213-doc-rules-validate-mangled-error-v1-c1","queued_at":1798349634,"prompt_bytes":6621}
+{"id":"4135463f","ended_at":1798349671,"elapsed_s":37,"outcome":"error","detail":"fable limit; copilot quota spent"}
+{"id":"cbf5b93b","ended_at":1798349691,"elapsed_s":57,"outcome":"error","detail":"exit 1: model not available"}
+{"id":"787a45c7","ended_at":1798349740,"elapsed_s":108,"outcome":"ok","detail":null}
+{"id":"ea85592a","ended_at":1798349741,"elapsed_s":108,"outcome":"ok","detail":null}
+{"id":"8c1abe73","ended_at":1798349741,"elapsed_s":107,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798349945,"phase":"done","prd":"00213-doc-rules-validate-mangled-error-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798349977,"phase":"done","prd":"00213-doc-rules-validate-mangled-error-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798350014,"phase":"build","prd":"00213-doc-rules-validate-mangled-error-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798350027,"phase":"build","prd":"00216-square-brackets-crash-failure-message-v1.md"}
+{"id":"1fc8a57b","kind":"fast-track:tess","task":"00216-square-brackets-crash-failure-message-v1-c1","queued_at":1798350096,"prompt_bytes":51480}
+{"id":"1fc8a57b","ended_at":1798350148,"elapsed_s":52,"outcome":"ok","detail":null}
+{"id":"62efd3fc","kind":"fast-track:ivan","task":"00216-square-brackets-crash-failure-message-v1-c1","queued_at":1798350161,"prompt_bytes":22036}
+{"id":"62efd3fc","ended_at":1798350199,"elapsed_s":38,"outcome":"ok","detail":null}
+{"id":"2a7e57d4","kind":"fast-track:fanout","task":"00216-square-brackets-crash-failure-message-v1-c1","queued_at":1798355111,"prompt_bytes":6275}
+{"id":"415764fe","kind":"fast-track:blake","task":"00216-square-brackets-crash-failure-message-v1-c1","queued_at":1798355112,"prompt_bytes":8026}
+{"id":"3ed48901","kind":"fast-track:eve","task":"00216-square-brackets-crash-failure-message-v1-c1","queued_at":1798355112,"prompt_bytes":6607}
+{"id":"cc274e15","kind":"fast-track:bob","task":"00216-square-brackets-crash-failure-message-v1-c1","queued_at":1798355112,"prompt_bytes":24567}
+{"id":"88fb0099","kind":"fast-track:carl","task":"00216-square-brackets-crash-failure-message-v1-c1","queued_at":1798355113,"prompt_bytes":6631}
+{"id":"3ed48901","ended_at":1798355144,"elapsed_s":32,"outcome":"error","detail":"Fable limit, resets 10am Europe/Prague"}
+{"id":"2a7e57d4","ended_at":1798355721,"elapsed_s":610,"outcome":"ok","detail":null}
+{"id":"415764fe","ended_at":1798355723,"elapsed_s":611,"outcome":"ok","detail":null}
+{"id":"cc274e15","ended_at":1798355724,"elapsed_s":612,"outcome":"ok","detail":null}
+{"id":"88fb0099","ended_at":1798355742,"elapsed_s":629,"outcome":"error","detail":"exit 1: gemini-3.8-flash not available on copilot, two attempts"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798355995,"phase":"done","prd":"00216-square-brackets-crash-failure-message-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798356017,"phase":"done","prd":"00216-square-brackets-crash-failure-message-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798356055,"phase":"build","prd":"00216-square-brackets-crash-failure-message-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798356064,"phase":"build","prd":"00236-full-suite-order-dependent-failures-v1.md"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798360415,"phase":"done","prd":"00236-full-suite-order-dependent-failures-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798364323,"phase":"done","prd":"00236-full-suite-order-dependent-failures-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798364349,"phase":"build","prd":"00236-full-suite-order-dependent-failures-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798364355,"phase":"build","prd":"00251-env-alias-nested-overlay-v1.md"}
+{"id":"35c76693","kind":"fast-track:tess","task":"00251-env-alias-nested-overlay-v1-c1","queued_at":1798364411,"prompt_bytes":54637}
+{"id":"35c76693","ended_at":1798364519,"elapsed_s":108,"outcome":"ok","detail":"blocked: card premise false"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798364540,"phase":"build","prd":"00251-env-alias-nested-overlay-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798364550,"phase":"build","prd":"00268-bim-body-summary-file-errors-name-file-v1.md"}
+{"id":"affe91c4","kind":"fast-track:tess","task":"00268-bim-body-summary-file-errors-name-file-v1-c1","queued_at":1798364606,"prompt_bytes":47046}
+{"id":"affe91c4","ended_at":1798364638,"elapsed_s":32,"outcome":"ok","detail":null}
+{"id":"a1f7d77e","kind":"fast-track:ivan","task":"00268-bim-body-summary-file-errors-name-file-v1-c1","queued_at":1798364643,"prompt_bytes":40505}
+{"id":"a1f7d77e","ended_at":1798364675,"elapsed_s":32,"outcome":"ok","detail":null}
+{"id":"ede00c44","kind":"fast-track:fanout","task":"00268-bim-body-summary-file-errors-name-file-v1-c1","queued_at":1798364726,"prompt_bytes":6039}
+{"id":"89203c1c","kind":"fast-track:blake","task":"00268-bim-body-summary-file-errors-name-file-v1-c1","queued_at":1798364727,"prompt_bytes":7549}
+{"id":"3d079722","kind":"fast-track:eve","task":"00268-bim-body-summary-file-errors-name-file-v1-c1","queued_at":1798364728,"prompt_bytes":4578}
+{"id":"46884c3e","kind":"fast-track:bob","task":"00268-bim-body-summary-file-errors-name-file-v1-c1","queued_at":1798364729,"prompt_bytes":7551}
+{"id":"446cab69","kind":"fast-track:carl","task":"00268-bim-body-summary-file-errors-name-file-v1-c1","queued_at":1798364730,"prompt_bytes":6395}
+{"id":"ede00c44","ended_at":1798364871,"elapsed_s":145,"outcome":"ok","detail":null}
+{"id":"89203c1c","ended_at":1798364871,"elapsed_s":144,"outcome":"ok","detail":null}
+{"id":"46884c3e","ended_at":1798364872,"elapsed_s":143,"outcome":"ok","detail":null}
+{"id":"3d079722","ended_at":1798364885,"elapsed_s":157,"outcome":"error","detail":"sandbox denied all reads"}
+{"id":"446cab69","ended_at":1798364886,"elapsed_s":156,"outcome":"error","detail":"exit 1: model gemini-3.8-flash not available"}
+{"id":"59acc329","kind":"fast-track:bob","task":"00268-bim-body-summary-file-errors-name-file-v1-c1","queued_at":1798364887,"prompt_bytes":15359}
+{"id":"59acc329","ended_at":1798364908,"elapsed_s":21,"outcome":"ok","detail":null}
+{"id":"3d079722","ended_at":1798365115,"elapsed_s":387,"outcome":"error","detail":"sandbox denied all reads"}
+{"id":"3d079722","ended_at":1798365123,"elapsed_s":395,"outcome":"error","detail":"sandbox denied all reads"}
+{"id":"3d079722","ended_at":1798365136,"elapsed_s":408,"outcome":"ok","detail":"eve reported; earlier error rows on this id were meant for the first codex run"}
+{"id":"2e31737f","kind":"fast-track:ivan","task":"00268-bim-body-summary-file-errors-name-file-v1-c1","queued_at":1798365145,"prompt_bytes":22183}
+{"id":"2e31737f","ended_at":1798365174,"elapsed_s":29,"outcome":"ok","detail":null}
+{"id":"128f84ea","kind":"fast-track:delta","task":"00268-bim-body-summary-file-errors-name-file-v1-c1","queued_at":1798365239,"prompt_bytes":4659}
+{"id":"128f84ea","ended_at":1798365633,"elapsed_s":394,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798366359,"phase":"done","prd":"00268-bim-body-summary-file-errors-name-file-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798366382,"phase":"done","prd":"00268-bim-body-summary-file-errors-name-file-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798366427,"phase":"build","prd":"00268-bim-body-summary-file-errors-name-file-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798366431,"phase":"build","prd":"00269-bim-archive-no-hardlink-and-source-edit-safe-v1.md"}
+{"id":"4196d35b","kind":"tess","task":"1","queued_at":1798367511,"prompt_bytes":14718}
+{"id":"4196d35b","ended_at":1798367645,"elapsed_s":134,"outcome":"ok","detail":null}
+{"id":"c247126c","kind":"devon","task":"1","queued_at":1798367660,"prompt_bytes":14933}
+{"id":"c247126c","ended_at":1798367814,"elapsed_s":154,"outcome":"ok","detail":null}
+{"id":"904cbbb6","kind":"ivan","task":"1","queued_at":1798368003,"prompt_bytes":23936}
+{"id":"904cbbb6","ended_at":1798368092,"elapsed_s":89,"outcome":"ok","detail":null}
+{"id":"873f86a3","kind":"deslop","task":"1","queued_at":1798368138,"prompt_bytes":19536}
+{"id":"873f86a3","ended_at":1798368164,"elapsed_s":26,"outcome":"ok","detail":null}
+{"id":"97c4969d","kind":"pat","task":"1","queued_at":1798368183,"prompt_bytes":38322}
+{"id":"97c4969d","ended_at":1798368239,"elapsed_s":56,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798368272,"phase":"build","prd":"00269-bim-archive-no-hardlink-and-source-edit-safe-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798368277,"phase":"build","prd":"00269-bim-archive-no-hardlink-and-source-edit-safe-v1.md"}
+{"id":"47bc3cb5","kind":"tess","task":"2","queued_at":1798368305,"prompt_bytes":31162}
+{"id":"47bc3cb5","ended_at":1798368450,"elapsed_s":145,"outcome":"ok","detail":null}
+{"id":"620c705a","kind":"tess","task":"2","queued_at":1798368460,"prompt_bytes":17553}
+{"id":"620c705a","ended_at":1798368559,"elapsed_s":99,"outcome":"ok","detail":null}
+{"id":"1dffd2c8","kind":"devon","task":"2","queued_at":1798368570,"prompt_bytes":1858}
+{"id":"1dffd2c8","ended_at":1798368709,"elapsed_s":139,"outcome":"ok","detail":null}
+{"id":"b0da1000","kind":"tess","task":"2","queued_at":1798368715,"prompt_bytes":18614}
+{"id":"b0da1000","ended_at":1798368942,"elapsed_s":227,"outcome":"ok","detail":null}
+{"id":"c73238df","kind":"ivan","task":"2","queued_at":1798368952,"prompt_bytes":17104}
+{"id":"c73238df","ended_at":1798369118,"elapsed_s":166,"outcome":"ok","detail":null}
+{"id":"2b6f40ad","kind":"deslop","task":"2","queued_at":1798369132,"prompt_bytes":1872}
+{"id":"2b6f40ad","ended_at":1798369162,"elapsed_s":30,"outcome":"ok","detail":null}
+{"id":"c993cbad","kind":"pat","task":"2","queued_at":1798369172,"prompt_bytes":28830}
+{"id":"c993cbad","ended_at":1798369244,"elapsed_s":72,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798369493,"phase":"review","prd":"00269-bim-archive-no-hardlink-and-source-edit-safe-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798369510,"phase":"review","prd":"00269-bim-archive-no-hardlink-and-source-edit-safe-v1.md"}
+{"id":"11f05bfe","kind":"bob","task":"review-20261227-00269-1","queued_at":1798369583,"prompt_bytes":13300}
+{"id":"5252429d","kind":"carl","task":"review-20261227-00269-1","queued_at":1798369583,"prompt_bytes":6660}
+{"id":"11f05bfe","ended_at":1798370233,"elapsed_s":650,"outcome":"ok","detail":null}
+{"id":"5252429d","ended_at":1798370234,"elapsed_s":651,"outcome":"error","detail":"exit 1"}
+{"id":"0cb356d1","kind":"carl","task":"review-20261227-00269-1","queued_at":1798370235,"detail":"retry of 5252429d"}
+{"id":"0cb356d1","ended_at":1798370244,"elapsed_s":9,"outcome":"error","detail":"retry: exit 1"}
+{"id":"11f05bfe","ended_at":1798370270,"elapsed_s":687,"outcome":"ok","detail":null}
+{"id":"0cb356d1","ended_at":1798370270,"elapsed_s":35,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798370289,"phase":"review","prd":"00269-bim-archive-no-hardlink-and-source-edit-safe-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798370304,"phase":"build","prd":"00269-bim-archive-no-hardlink-and-source-edit-safe-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798370308,"phase":"review","prd":"00269-bim-archive-no-hardlink-and-source-edit-safe-v1.md"}
+{"id":"5456b0e5","kind":"pat","task":"3","queued_at":1798370381,"prompt_bytes":11176}
+{"id":"5456b0e5","ended_at":1798370409,"elapsed_s":28,"outcome":"ok","detail":null}
+{"id":"dd90e986","kind":"pat","task":"4","queued_at":1798370464,"prompt_bytes":10984}
+{"id":"dd90e986","ended_at":1798370486,"elapsed_s":22,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798370734,"phase":"review","prd":"00269-bim-archive-no-hardlink-and-source-edit-safe-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798370749,"phase":"review","prd":"00269-bim-archive-no-hardlink-and-source-edit-safe-v1.md"}
+{"id":"f94c6bc9","kind":"bob","task":"review-20261227-00269-2","queued_at":1798370788,"prompt_bytes":38281}
+{"id":"75edb521","kind":"carl","task":"review-20261227-00269-2","queued_at":1798370788,"prompt_bytes":31299}
+{"id":"75edb521","ended_at":1798370911,"elapsed_s":123,"outcome":"error","detail":"exit 1"}
+{"id":"6b75a21a","kind":"carl","task":"review-20261227-00269-2","queued_at":1798370912,"detail":"retry of 75edb521"}
+{"id":"f94c6bc9","ended_at":1798370918,"elapsed_s":130,"outcome":"ok","detail":null}
+{"id":"6b75a21a","ended_at":1798370920,"elapsed_s":8,"outcome":"error","detail":"retry: exit 1"}
+{"kind":"handoff","site":"review","edge":"leave","at":1798372092,"phase":"build","prd":"00269-bim-archive-no-hardlink-and-source-edit-safe-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798372102,"phase":"build","prd":"00270-bim-unreadable-note-guard-gaps-v1.md"}
+{"id":"5f118fc2","kind":"tess","task":"1","queued_at":1798372179,"prompt_bytes":19006}
+{"id":"5f118fc2","ended_at":1798372279,"elapsed_s":100,"outcome":"ok","detail":null}
+{"id":"5b0bc6bd","kind":"ivan","task":"1","queued_at":1798372306,"prompt_bytes":15441}
+{"id":"5b0bc6bd","ended_at":1798372384,"elapsed_s":78,"outcome":"ok","detail":null}
+{"id":"188632da","kind":"deslop","task":"1","queued_at":1798372406,"prompt_bytes":2176}
+{"id":"188632da","ended_at":1798372420,"elapsed_s":14,"outcome":"ok","detail":null}
+{"id":"9e3a5be4","kind":"pat","task":"1","queued_at":1798372434,"prompt_bytes":27107}
+{"id":"9e3a5be4","ended_at":1798372475,"elapsed_s":41,"outcome":"ok","detail":"native autopilot:pat, external lane had no auth"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798372742,"phase":"review","prd":"00270-bim-unreadable-note-guard-gaps-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798372758,"phase":"review","prd":"00270-bim-unreadable-note-guard-gaps-v1.md"}
+{"id":"94b44fa0","kind":"bob","task":"review-00270c1","queued_at":1798372801,"prompt_bytes":13627}
+{"id":"1a5e01f8","kind":"carl","task":"review-00270c1","queued_at":1798372801,"prompt_bytes":6633}
+{"id":"1a5e01f8","ended_at":1798372946,"elapsed_s":145,"outcome":"error","detail":"exit 1"}
+{"id":"02710d28","kind":"carl","task":"review-00270c1","queued_at":1798372947,"detail":"retry of 1a5e01f8"}
+{"id":"94b44fa0","ended_at":1798372953,"elapsed_s":152,"outcome":"ok","detail":null}
+{"id":"02710d28","ended_at":1798372956,"elapsed_s":9,"outcome":"error","detail":"retry: exit 1"}
+{"id":"94b44fa0","ended_at":1798373032,"elapsed_s":231,"outcome":"ok","detail":null}
+{"id":"02710d28","ended_at":1798373032,"elapsed_s":85,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798373050,"phase":"review","prd":"00270-bim-unreadable-note-guard-gaps-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798373069,"phase":"review","prd":"00270-bim-unreadable-note-guard-gaps-v1.md"}
+{"id":"aebf8697","kind":"pat","task":"2","queued_at":1798373115,"prompt_bytes":7384}
+{"id":"aebf8697","ended_at":1798373129,"elapsed_s":14,"outcome":"ok","detail":null}
+{"id":"d588c944","kind":"pat","task":"3","queued_at":1798373173,"prompt_bytes":8450}
+{"id":"d588c944","ended_at":1798373189,"elapsed_s":16,"outcome":"ok","detail":null}
+{"id":"0b4a0a6f","kind":"pat","task":"4","queued_at":1798373246,"prompt_bytes":9266}
+{"id":"0b4a0a6f","ended_at":1798373262,"elapsed_s":16,"outcome":"ok","detail":null}
+{"id":"e59d1733","kind":"pat","task":"5","queued_at":1798373285,"prompt_bytes":6440}
+{"id":"e59d1733","ended_at":1798373298,"elapsed_s":13,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798373523,"phase":"review","prd":"00270-bim-unreadable-note-guard-gaps-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798373541,"phase":"review","prd":"00270-bim-unreadable-note-guard-gaps-v1.md"}
+{"id":"a73a1308","kind":"bob","task":"review-00270c2","queued_at":1798373579,"prompt_bytes":25499}
+{"id":"65c3d87b","kind":"carl","task":"review-00270c2","queued_at":1798373579,"prompt_bytes":18612}
+{"id":"65c3d87b","ended_at":1798373719,"elapsed_s":140,"outcome":"error","detail":"exit 1"}
+{"id":"a73a1308","ended_at":1798373720,"elapsed_s":141,"outcome":"ok","detail":null}
+{"id":"4b835ffb","kind":"carl","task":"review-00270c2","queued_at":1798373721,"detail":"retry of 65c3d87b"}
+{"id":"4b835ffb","ended_at":1798373729,"elapsed_s":8,"outcome":"error","detail":"retry: exit 1"}
+{"id":"a73a1308","ended_at":1798373782,"elapsed_s":203,"outcome":"ok","detail":null}
+{"id":"4b835ffb","ended_at":1798373782,"elapsed_s":61,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798373796,"phase":"done","prd":"00270-bim-unreadable-note-guard-gaps-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798373818,"phase":"done","prd":"00270-bim-unreadable-note-guard-gaps-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798373849,"phase":"build","prd":"00270-bim-unreadable-note-guard-gaps-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798373856,"phase":"build","prd":"00271-bim-import-force-keeps-skipped-input-v1.md"}
+{"id":"84dc727f","kind":"tess","task":"1","queued_at":1798373932,"prompt_bytes":17720}
+{"id":"84dc727f","ended_at":1798374002,"elapsed_s":70,"outcome":"ok","detail":null}
+{"id":"d7778158","kind":"ivan","task":"1","queued_at":1798374014,"prompt_bytes":9112}
+{"id":"d7778158","ended_at":1798374043,"elapsed_s":29,"outcome":"ok","detail":null}
+{"id":"e6c74057","kind":"pat","task":"1","queued_at":1798374061,"prompt_bytes":12019}
+{"id":"e6c74057","ended_at":1798374087,"elapsed_s":26,"outcome":"ok","detail":"native fallback: sonnet-run OAuth refresh failed"}
+{"id":"a0ab9376","kind":"ivan","task":"1","queued_at":1798374192,"prompt_bytes":5696}
+{"id":"a0ab9376","ended_at":1798374248,"elapsed_s":56,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798374499,"phase":"review","prd":"00271-bim-import-force-keeps-skipped-input-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798374514,"phase":"review","prd":"00271-bim-import-force-keeps-skipped-input-v1.md"}
+{"id":"91f70d41","kind":"bob","task":"review-00271c1","queued_at":1798374560,"prompt_bytes":13347}
+{"id":"098da3ac","kind":"carl","task":"review-00271c1","queued_at":1798374560,"prompt_bytes":6633}
+{"id":"098da3ac","ended_at":1798374650,"elapsed_s":90,"outcome":"error","detail":"exit 1"}
+{"id":"e7dab98e","kind":"carl","task":"review-00271c1","queued_at":1798374650,"detail":"retry of 098da3ac"}
+{"id":"91f70d41","ended_at":1798374656,"elapsed_s":96,"outcome":"ok","detail":null}
+{"id":"e7dab98e","ended_at":1798374660,"elapsed_s":10,"outcome":"error","detail":"retry: exit 1"}
+{"id":"91f70d41","ended_at":1798374823,"elapsed_s":263,"outcome":"ok","detail":null}
+{"id":"e7dab98e","ended_at":1798374823,"elapsed_s":173,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798374838,"phase":"done","prd":"00271-bim-import-force-keeps-skipped-input-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798374855,"phase":"done","prd":"00271-bim-import-force-keeps-skipped-input-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798374881,"phase":"build","prd":"00271-bim-import-force-keeps-skipped-input-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798374887,"phase":"build","prd":"00274-bim-scanner-cache-refresh-counts-unparseable-v1.md"}
+{"id":"2f7dc6c9","kind":"tess","task":"1","queued_at":1798374955,"prompt_bytes":9988}
+{"id":"2f7dc6c9","ended_at":1798375037,"elapsed_s":82,"outcome":"ok","detail":null}
+{"id":"793169ce","kind":"devon","task":"1","queued_at":1798375057,"prompt_bytes":2586}
+{"id":"793169ce","ended_at":1798375136,"elapsed_s":79,"outcome":"ok","detail":null}
+{"id":"8890b890","kind":"ivan","task":"1","queued_at":1798375226,"prompt_bytes":24880}
+{"id":"8890b890","ended_at":1798375279,"elapsed_s":53,"outcome":"ok","detail":null}
+{"id":"5aa329ff","kind":"pat","task":"1","queued_at":1798375553,"prompt_bytes":41885}
+{"id":"5aa329ff","ended_at":1798375577,"elapsed_s":24,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798375599,"phase":"review","prd":"00274-bim-scanner-cache-refresh-counts-unparseable-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798375620,"phase":"review","prd":"00274-bim-scanner-cache-refresh-counts-unparseable-v1.md"}
+{"id":"6fe01d77","kind":"bob","task":"review-00274-c1-20261227","queued_at":1798375661,"prompt_bytes":13618}
+{"id":"88bd71c3","kind":"carl","task":"review-00274-c1-20261227","queued_at":1798375661,"prompt_bytes":6663}
+{"id":"6fe01d77","ended_at":1798376283,"elapsed_s":622,"outcome":"ok","detail":null}
+{"id":"88bd71c3","ended_at":1798376284,"elapsed_s":623,"outcome":"error","detail":"exit 1"}
+{"id":"ae6ebc94","kind":"carl","task":"review-00274-c1-20261227","queued_at":1798376285,"detail":"retry of 88bd71c3"}
+{"id":"ae6ebc94","ended_at":1798376296,"elapsed_s":11,"outcome":"error","detail":"retry: exit 1"}
+{"id":"ae6ebc94","ended_at":1798376321,"elapsed_s":36,"outcome":"error","detail":"retry: exit 1"}
+{"id":"6fe01d77","ended_at":1798376369,"elapsed_s":708,"outcome":"ok","detail":null}
+{"id":"ae6ebc94","ended_at":1798376369,"elapsed_s":84,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798376383,"phase":"review","prd":"00274-bim-scanner-cache-refresh-counts-unparseable-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798376401,"phase":"review","prd":"00274-bim-scanner-cache-refresh-counts-unparseable-v1.md"}
+{"id":"6c195242","kind":"ivan","task":"2","queued_at":1798376426,"prompt_bytes":19880}
+{"id":"6c195242","ended_at":1798376490,"elapsed_s":64,"outcome":"ok","detail":null}
+{"id":"694d8cfc","kind":"pat","task":"2","queued_at":1798376516,"prompt_bytes":8677}
+{"id":"694d8cfc","ended_at":1798376542,"elapsed_s":26,"outcome":"ok","detail":null}
+{"id":"6107cea2","kind":"pat","task":"3","queued_at":1798376580,"prompt_bytes":5255}
+{"id":"6107cea2","ended_at":1798376592,"elapsed_s":12,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798376830,"phase":"review","prd":"00274-bim-scanner-cache-refresh-counts-unparseable-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798376845,"phase":"review","prd":"00274-bim-scanner-cache-refresh-counts-unparseable-v1.md"}
+{"id":"5a864419","kind":"bob","task":"review-00274-c2-20261227","queued_at":1798376874,"prompt_bytes":25259}
+{"id":"8d2973f1","kind":"carl","task":"review-00274-c2-20261227","queued_at":1798376874,"prompt_bytes":18302}
+{"id":"5a864419","ended_at":1798376976,"elapsed_s":102,"outcome":"ok","detail":null}
+{"id":"8d2973f1","ended_at":1798376977,"elapsed_s":103,"outcome":"error","detail":"exit 1"}
+{"id":"ac99f6fe","kind":"carl","task":"review-00274-c2-20261227","queued_at":1798376979,"detail":"retry of 8d2973f1"}
+{"id":"ac99f6fe","ended_at":1798376987,"elapsed_s":8,"outcome":"error","detail":"retry: exit 1"}
+{"id":"5a864419","ended_at":1798377052,"elapsed_s":178,"outcome":"ok","detail":null}
+{"id":"8d2973f1","ended_at":1798377052,"elapsed_s":178,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798377060,"phase":"done","prd":"00274-bim-scanner-cache-refresh-counts-unparseable-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798377081,"phase":"done","prd":"00274-bim-scanner-cache-refresh-counts-unparseable-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798377103,"phase":"build","prd":"00274-bim-scanner-cache-refresh-counts-unparseable-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798377108,"phase":"build","prd":"00279-ci-audit-covers-docs-group-v1.md"}
+{"id":"f163ee65","kind":"fast-track:tess","task":"00279-ci-audit-covers-docs-group-v1-c1","queued_at":1798377153,"prompt_bytes":17136}
+{"id":"f163ee65","ended_at":1798377186,"elapsed_s":33,"outcome":"ok","detail":null}
+{"id":"28c40abb","kind":"fast-track:ivan","task":"00279-ci-audit-covers-docs-group-v1-c1","queued_at":1798377201,"prompt_bytes":22918}
+{"id":"28c40abb","ended_at":1798377235,"elapsed_s":34,"outcome":"ok","detail":null}
+{"id":"e1f2ed21","kind":"fast-track:fanout","task":"00279-ci-audit-covers-docs-group-v1-c1","queued_at":1798377306,"prompt_bytes":6015}
+{"id":"67ce5b21","kind":"fast-track:blake","task":"00279-ci-audit-covers-docs-group-v1-c1","queued_at":1798377307,"prompt_bytes":7300}
+{"id":"bd47ccb4","kind":"fast-track:eve","task":"00279-ci-audit-covers-docs-group-v1-c1","queued_at":1798377308,"prompt_bytes":5946}
+{"id":"32cf947d","kind":"fast-track:bob","task":"00279-ci-audit-covers-docs-group-v1-c1","queued_at":1798377309,"prompt_bytes":22810}
+{"id":"918197e8","kind":"fast-track:carl","task":"00279-ci-audit-covers-docs-group-v1-c1","queued_at":1798377310,"prompt_bytes":20617}
+{"id":"67ce5b21","ended_at":1798377432,"elapsed_s":125,"outcome":"ok","detail":null}
+{"id":"e1f2ed21","ended_at":1798377432,"elapsed_s":126,"outcome":"ok","detail":null}
+{"id":"32cf947d","ended_at":1798377433,"elapsed_s":124,"outcome":"ok","detail":null}
+{"id":"918197e8","ended_at":1798377450,"elapsed_s":140,"outcome":"error","detail":"exit 1: gemini-3.8-flash unavailable; retry gemini-4-carbon over Copilot monthly quota"}
+{"id":"bd47ccb4","ended_at":1798377712,"elapsed_s":404,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798378009,"phase":"done","prd":"00279-ci-audit-covers-docs-group-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798378023,"phase":"done","prd":"00279-ci-audit-covers-docs-group-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798378052,"phase":"build","prd":"00279-ci-audit-covers-docs-group-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798378058,"phase":"build","prd":"00280-interactive-import-unreadable-note-exits-zero-v1.md"}
+{"id":"29dce259","kind":"fast-track:tess","task":"00280-interactive-import-unreadable-note-exits-zero-v1-c1","queued_at":1798378114,"prompt_bytes":30773}
+{"id":"29dce259","ended_at":1798378145,"elapsed_s":31,"outcome":"ok","detail":null}
+{"id":"4ae69451","kind":"fast-track:ivan","task":"00280-interactive-import-unreadable-note-exits-zero-v1-c1","queued_at":1798378155,"prompt_bytes":26027}
+{"id":"4ae69451","ended_at":1798378192,"elapsed_s":37,"outcome":"ok","detail":null}
+{"id":"b6bccba9","kind":"fast-track:fanout","task":"00280-interactive-import-unreadable-note-exits-zero-v1-c1","queued_at":1798378535,"prompt_bytes":6446}
+{"id":"8e78f457","kind":"fast-track:blake","task":"00280-interactive-import-unreadable-note-exits-zero-v1-c1","queued_at":1798378536,"prompt_bytes":8358}
+{"id":"6f1536c1","kind":"fast-track:eve","task":"00280-interactive-import-unreadable-note-exits-zero-v1-c1","queued_at":1798378537,"prompt_bytes":4410}
+{"id":"0d5fcf49","kind":"fast-track:bob","task":"00280-interactive-import-unreadable-note-exits-zero-v1-c1","queued_at":1798378538,"prompt_bytes":8527}
+{"id":"b6bccba9","ended_at":1798378694,"elapsed_s":159,"outcome":"ok","detail":null}
+{"id":"8e78f457","ended_at":1798378694,"elapsed_s":158,"outcome":"ok","detail":null}
+{"id":"0d5fcf49","ended_at":1798378696,"elapsed_s":158,"outcome":"ok","detail":null}
+{"id":"aa3366c5","kind":"fast-track:bob","task":"00280-interactive-import-unreadable-note-exits-zero-v1-c1","queued_at":1798378703,"prompt_bytes":22047}
+{"id":"aa3366c5","ended_at":1798378758,"elapsed_s":55,"outcome":"ok","detail":null}
+{"id":"6f1536c1","ended_at":1798379337,"elapsed_s":800,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798379376,"phase":"done","prd":"00280-interactive-import-unreadable-note-exits-zero-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798379399,"phase":"done","prd":"00280-interactive-import-unreadable-note-exits-zero-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798379426,"phase":"build","prd":"00280-interactive-import-unreadable-note-exits-zero-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798379433,"phase":"build","prd":"00281-doc-rules-test-match-output-markup-v1.md"}
+{"id":"94936048","kind":"fast-track:tess","task":"00281-doc-rules-test-match-output-markup-v1-c1","queued_at":1798379481,"prompt_bytes":22193}
+{"id":"94936048","ended_at":1798379507,"elapsed_s":26,"outcome":"ok","detail":null}
+{"id":"9e498186","kind":"fast-track:ivan","task":"00281-doc-rules-test-match-output-markup-v1-c1","queued_at":1798379516,"prompt_bytes":29851}
+{"id":"9e498186","ended_at":1798379545,"elapsed_s":29,"outcome":"ok","detail":null}
+{"id":"4d69bb3f","kind":"fast-track:fanout","task":"00281-doc-rules-test-match-output-markup-v1-c1","queued_at":1798380086,"prompt_bytes":6424}
+{"id":"b921b13b","kind":"fast-track:blake","task":"00281-doc-rules-test-match-output-markup-v1-c1","queued_at":1798380087,"prompt_bytes":7008}
+{"id":"a4e29b55","kind":"fast-track:eve","task":"00281-doc-rules-test-match-output-markup-v1-c1","queued_at":1798380088,"prompt_bytes":5972}
+{"id":"efafe669","kind":"fast-track:bob","task":"00281-doc-rules-test-match-output-markup-v1-c1","queued_at":1798380089,"prompt_bytes":14250}
+{"id":"4d69bb3f","ended_at":1798380134,"elapsed_s":48,"outcome":"ok","detail":null}
+{"id":"efafe669","ended_at":1798380141,"elapsed_s":52,"outcome":"ok","detail":null}
+{"id":"b921b13b","ended_at":1798380151,"elapsed_s":64,"outcome":"ok","detail":null}
+{"id":"a4e29b55","ended_at":1798380435,"elapsed_s":347,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798380469,"phase":"done","prd":"00281-doc-rules-test-match-output-markup-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798380483,"phase":"done","prd":"00281-doc-rules-test-match-output-markup-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798380509,"phase":"build","prd":"00281-doc-rules-test-match-output-markup-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798380515,"phase":"build","prd":"00282-bim-create-error-output-markup-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798380524,"phase":"build","prd":"00282-bim-create-error-output-markup-v1.md"}
+{"id":"58d983d5","kind":"tess","task":"1","queued_at":1798380637,"prompt_bytes":37667}
+{"id":"58d983d5","ended_at":1798380677,"elapsed_s":40,"outcome":"ok","detail":null}
+{"id":"268d0f5c","kind":"ivan","task":"1","queued_at":1798380692,"prompt_bytes":36575}
+{"id":"268d0f5c","ended_at":1798380727,"elapsed_s":35,"outcome":"ok","detail":null}
+{"id":"9c7b0d1b","kind":"pat","task":"1","queued_at":1798380744,"prompt_bytes":8967}
+{"id":"9c7b0d1b","ended_at":1798380764,"elapsed_s":20,"outcome":"ok","detail":"native pat route: sonnet-run.sh OAuth refresh failed"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798381025,"phase":"review","prd":"00282-bim-create-error-output-markup-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798381041,"phase":"review","prd":"00282-bim-create-error-output-markup-v1.md"}
+{"id":"44c64216","kind":"bob","task":"review-00282c1","queued_at":1798381082,"prompt_bytes":13462}
+{"id":"a1565586","kind":"carl","task":"review-00282c1","queued_at":1798381082,"prompt_bytes":6633}
+{"id":"44c64216","ended_at":1798381694,"elapsed_s":612,"outcome":"ok","detail":null}
+{"id":"a1565586","ended_at":1798381695,"elapsed_s":613,"outcome":"error","detail":"exit 1"}
+{"id":"988255d5","kind":"carl","task":"review-00282c1","queued_at":1798381695,"detail":"retry of a1565586"}
+{"id":"988255d5","ended_at":1798381707,"elapsed_s":12,"outcome":"error","detail":"retry: exit 1"}
+{"id":"44c64216","ended_at":1798381736,"elapsed_s":654,"outcome":"ok","detail":null}
+{"id":"988255d5","ended_at":1798381736,"elapsed_s":41,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798381754,"phase":"review","prd":"00282-bim-create-error-output-markup-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798381772,"phase":"review","prd":"00282-bim-create-error-output-markup-v1.md"}
+{"id":"4a6dd224","kind":"pat","task":"2","queued_at":1798381812,"prompt_bytes":7527}
+{"id":"4a6dd224","ended_at":1798381849,"elapsed_s":37,"outcome":"ok","detail":null}
+{"id":"5a0ecf1d","kind":"pat","task":"3","queued_at":1798381882,"prompt_bytes":6242}
+{"id":"5a0ecf1d","ended_at":1798381892,"elapsed_s":10,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798382129,"phase":"done","prd":"00282-bim-create-error-output-markup-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798382143,"phase":"done","prd":"00282-bim-create-error-output-markup-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798382170,"phase":"done","prd":"00282-bim-create-error-output-markup-v1.md"}
 {"kind":"handoff","site":"build","edge":"resume","at":1797795819,"phase":"build","prd":"00160-dotfiles-root-runs-extra-commands-v1.md"}
 {"id":"79bc3d5a","kind":"fast-track:tess","task":"00160-dotfiles-root-runs-extra-commands-v1-c1","queued_at":1797795865,"prompt_bytes":136783}
 {"id":"79bc3d5a","ended_at":1797795942,"elapsed_s":77,"outcome":"ok","detail":null}

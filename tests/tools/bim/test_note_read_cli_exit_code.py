@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+import requests
 from bim.cli import cli
 from buvis.pybase.result import CommandResult
 from click.testing import CliRunner
@@ -74,6 +75,28 @@ class TestSyncExitCode:
             result = runner.invoke(cli, ["sync", str(note), "-t", "jira"], catch_exceptions=False)
 
         assert result.exit_code == 0
+
+    def test_sync_with_unreachable_jira_prints_one_error_line_and_exits_1(
+        self, runner: CliRunner, tmp_path: Path
+    ) -> None:
+        note = tmp_path / "note.md"
+        note.write_text("# Test")
+        settings = MagicMock(adapters={"jira": {"server": "http://127.0.0.1:9"}})
+
+        with (
+            patch("bim.note_read_cli.get_settings", return_value=settings),
+            patch(
+                "bim.commands.sync_note.sync_note.ZettelJiraAdapter",
+                side_effect=requests.ConnectionError("refused"),
+            ),
+        ):
+            result = runner.invoke(cli, ["sync", str(note), "-t", "jira"], catch_exceptions=False)
+
+        assert result.exit_code == 1
+        assert len([line for line in result.output.splitlines() if " ✘ " in line]) == 1
+        expected = "Jira sync failed for http://127.0.0.1:9: connection failed (ConnectionError)"
+        assert expected in " ".join(result.output.split())
+        assert "Traceback" not in result.output
 
 
 class TestShowExitCode:

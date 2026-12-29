@@ -11,6 +11,7 @@ from buvis.pybase.zettel.application.use_cases.delete_zettel_use_case import Del
 from buvis.pybase.zettel.application.use_cases.update_zettel_use_case import UpdateZettelUseCase
 
 from bim.params.archive_note import ArchiveNoteParams
+from bim.shared.note_files import note_file_problem
 
 if TYPE_CHECKING:
     from buvis.pybase.zettel.domain.entities.zettel.zettel import Zettel
@@ -42,8 +43,8 @@ class CommandArchiveNote:
         destination = self.path_archive if archive else self.path_zettelkasten
 
         for path in self.params.paths:
-            if not path.is_file():
-                warnings.append(f"{path} doesn't exist")
+            if (problem := note_file_problem(path)) is not None:
+                warnings.append(problem)
                 continue
             try:
                 if path.resolve() == (destination / path.name).resolve():

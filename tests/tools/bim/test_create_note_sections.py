@@ -403,3 +403,29 @@ class TestSectionOption:
         mock_app.assert_not_called()
         params = mock_cmd.call_args.kwargs["params"]
         assert (params.zettel_type, params.sections) == ("project", {"Plan": "Plan."})
+
+
+class TestInputFileErrors:
+    @pytest.mark.parametrize("as_json", [True, False])
+    @pytest.mark.parametrize("file", ["~nosuchuserxyz/in.md", "latin1.md"])
+    @pytest.mark.parametrize("option", ["--body-file", "--summary-file"])
+    def test_unreadable_input_file_fails_with_one_error_naming_the_file(
+        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, option: str, file: str, as_json: bool
+    ) -> None:
+        (tmp_path / "latin1.md").write_bytes(b"caf\xe9 au lait")
+        monkeypatch.chdir(tmp_path)
+        message = f"cannot read {option} {file}: "
+        args = ["-t", "article", "--title", "A", option, file]
+        if as_json:
+            args.append("--json")
+
+        with patched_create(tmp_path) as (mock_cmd, _):
+            result = runner.invoke(create_note, args, catch_exceptions=False)
+
+        assert result.exit_code == 1
+        if as_json:
+            assert json.loads(result.output)["error"].startswith(message)
+        else:
+            assert message in " ".join(result.output.split())
+        assert "Traceback" not in result.output
+        mock_cmd.assert_not_called()

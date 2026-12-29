@@ -8,6 +8,7 @@ from buvis.pybase.zettel import ReadZettelUseCase
 from buvis.pybase.zettel.application.use_cases.print_zettel_use_case import PrintZettelUseCase
 
 from bim.params.format_note import FormatNoteParams
+from bim.shared.note_files import note_file_problem
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -32,8 +33,8 @@ class CommandFormatNote:
         warnings: list[str] = []
         formatted_count = 0
         for path in self.params.paths:
-            if not path.is_file():
-                warnings.append(f"{path} doesn't exist")
+            if (problem := note_file_problem(path)) is not None:
+                warnings.append(problem)
                 continue
             try:
                 zettel = reader.execute(str(path))
@@ -62,8 +63,8 @@ class CommandFormatNote:
             return self._format_many(reader, printer)
 
         path = self.params.paths[0]
-        if not path.is_file():
-            return CommandResult(success=False, error=f"{path} doesn't exist")
+        if (problem := note_file_problem(path)) is not None:
+            return CommandResult(success=False, error=problem)
 
         try:
             original_content = path.read_text(encoding="utf-8")

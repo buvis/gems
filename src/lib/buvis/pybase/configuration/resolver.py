@@ -217,6 +217,19 @@ def _record_yaml_sources(
         sources[field] = [path]
 
 
+def _layer_label(path: Path, config_dir: str | None, config_path: Path | None) -> str:
+    """Name the configuration layer a loaded file belongs to."""
+    if config_path is not None:
+        return "explicit"
+    parent = os.path.abspath(path.parent)
+    override = config_dir if config_dir is not None else os.environ.get("BUVIS_CONFIG_DIR")
+    layers = (("override", override), ("local", "~/.local/.config/buvis"), ("shared", "~/.config/buvis"))
+    for label, directory in layers:
+        if directory and parent == os.path.abspath(os.path.expanduser(directory)):
+            return label
+    return "cwd"
+
+
 class ConfigResolver:
     """Unified configuration loader with precedence handling.
 
@@ -267,6 +280,7 @@ class ConfigResolver:
         self._sources: dict[str, ConfigSource] = {}
         self._yaml_sources: dict[tuple[str, ...], list[Path]] = {}
         self._own_fields: set[str] = set()
+        self._files_read: list[tuple[Path, str]] = []
         logger.debug("ConfigResolver initialized")
 
     def _load_yaml(
@@ -282,6 +296,7 @@ class ConfigResolver:
         if config_dir is not None:
             logger.debug("Using config_dir override: %s", config_dir)
         self._yaml_sources.clear()
+        self._files_read.clear()
         discovered_files = (
             [config_path]
             if config_path is not None
@@ -311,6 +326,7 @@ class ConfigResolver:
             except (OSError, UnicodeError) as exc:
                 raise ConfigurationError(f"{path}: cannot read config: {exc}") from exc
             _record_yaml_sources(layer, path, self._yaml_sources)
+            self._files_read.append((path, _layer_label(path, config_dir, config_path)))
         return merged
 
     @staticmethod
@@ -445,3 +461,8 @@ class ConfigResolver:
     def sources(self) -> dict[str, ConfigSource]:
         """Get copy of source tracking dict."""
         return self._sources.copy()
+
+    @property
+    def files_read(self) -> list[tuple[Path, str]]:
+        """Copy of the YAML files the last resolve() loaded, lowest precedence first, with layer labels."""
+        return self._files_read.copy()
