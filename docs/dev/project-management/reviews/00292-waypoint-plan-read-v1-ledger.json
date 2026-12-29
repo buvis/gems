@@ -62,5 +62,29 @@
     "issue": "In a non-Git project tree, the root comes from `os.path.realpath`. The reference uses the shell's `$PWD`. Under a symlinked path (on macOS, `/tmp` and `/var` are symlinks), the `file:` line and the \"no plan at\" path can differ from Herdr. smoke.py lists no symlinked case.",
     "file": "src/tools/waypoint/adapters/gitrepo.py:39",
     "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The indented JSON test uses only ASCII plan text and checkout names. On an ASCII temporary path, disabling escaping for `view` alone still passes. The supplied negative control added a Unicode temporary root. Put a non-ASCII character in the checkout fixture or the indented test’s plan so the check works on every runner.",
+    "file": "tests/tools/waypoint/adapters/test_cli_plan_read.py:155",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The fail-first replay lists `test_view_json_has_sum_and_steps` and `test_view_indents_faults_and_keeps_the_file_unchanged` as passing against the pre-change code. Both are test-only rework for prior R2. They pin behavior that already shipped with `ensure_ascii=True`, so they pass by design. The recorded negative control shows they fail when JSON escaping is off.",
+    "file": "tests/tools/waypoint/adapters/test_cli_plan_read.py:139",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The fail-first replay lists the 4 rows of `test_view_says_fixable_for_a_fault_that_repair_removes` as passing against the pre-change code. This is the prior R3 change: a case moved into the parameter table. It keeps existing behavior, so the rows pass by design. The recorded negative control with wrong lint messages made all four rows fail.",
+    "file": "tests/tools/waypoint/commands/test_plan_read.py:133",
+    "reason": "single-voice"
   }
 ]

@@ -4024,3 +4024,13 @@
 {"id":"29a97b62","kind":"ivan","task":"8","queued_at":1798584221,"prompt_bytes":19240}
 {"id":"29a97b62","ended_at":1798584251,"elapsed_s":30,"outcome":"ok","detail":"native Codex gpt-6.3-astra medium /root/ivan8 attempt 1 docs/dev/tmp/00292/ivan8.md"}
 {"kind":"handoff","site":"review","edge":"leave","at":1798584564,"phase":"review","prd":"00292-waypoint-plan-read-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798584621,"phase":"review","prd":"00292-waypoint-plan-read-v1.md"}
+{"id":"710594b2","kind":"bob","task":"review-00292-c2","queued_at":1798585238,"prompt_bytes":20720}
+{"id":"85e11599","kind":"carl","task":"review-00292-c2","queued_at":1798585238,"prompt_bytes":13846}
+{"id":"85e11599","ended_at":1798585263,"elapsed_s":25,"outcome":"error","detail":"exit 3"}
+{"id":"710594b2","ended_at":1798585320,"elapsed_s":82,"outcome":"ok","detail":null}
+{"id":"710594b2","ended_at":1798585463,"elapsed_s":225,"outcome":"ok","detail":null}
+{"id":"85e11599","ended_at":1798585463,"elapsed_s":225,"outcome":"error","detail":null}
+{"id":"ad789aaa","kind":"ivan","task":"9","queued_at":1798585485,"prompt_bytes":29365}
+{"id":"ad789aaa","ended_at":1798585516,"elapsed_s":31,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798585865,"phase":"done","prd":"00292-waypoint-plan-read-v1.md"}
