@@ -4036,3 +4036,5 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1798585865,"phase":"done","prd":"00292-waypoint-plan-read-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798585927,"phase":"done","prd":"00292-waypoint-plan-read-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798585957,"phase":"build","prd":"00292-waypoint-plan-read-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798587101,"phase":"build","prd":"00293-waypoint-plan-edits-v1.md"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798588209,"phase":"review","prd":"00293-waypoint-plan-edits-v1.md"}
