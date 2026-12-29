@@ -32,8 +32,9 @@ def expect(ok: bool, message: str) -> None:
 
 
 def check_change(
-    home: Path, path: Path, name: str, value: object, case: str, *, library: bool = False, equal: bool = False
+    home: Path, path: Path, change: tuple[str, object, str], *, library: bool = False, equal: bool = False
 ) -> None:
+    name, value, case = change
     mine, theirs = compare.library, compare.reference
     if library:
         compare.library = lambda text: {**mine(text), name: value}
@@ -50,9 +51,10 @@ def check_change(
 def check_nested_types(home: Path, path: Path) -> None:
     data = compare.reference(home, PLAN)
     parse, outline = data["parse"], data["outline"]
-    assert isinstance(parse, list) and isinstance(outline, list)
-    check_change(home, path, "parse", [dict(reversed(row.items())) for row in parse], "reversed keys", equal=True)
-    check_change(home, path, "outline", outline[::-1], "reversed rows")
+    if not isinstance(parse, list) or not isinstance(outline, list):
+        raise SystemExit("Check failed: parse and outline must be lists")
+    check_change(home, path, ("parse", [dict(reversed(row.items())) for row in parse], "reversed keys"), equal=True)
+    check_change(home, path, ("outline", outline[::-1], "reversed rows"))
     current = next(i for i, row in enumerate(parse) if i and row.get("here") is True)
     other = next(i for i, row in enumerate(parse) if i and row.get("here") is False)
     for name, rows, index, field, value, library in (
@@ -66,7 +68,7 @@ def check_nested_types(home: Path, path: Path) -> None:
     ):
         changed = {**rows[index], field: value}
         case = f"{name}[{index}].{field}={value!r} ({library=})"
-        check_change(home, path, name, [*rows[:index], changed, *rows[index + 1 :]], case, library=library)
+        check_change(home, path, (name, [*rows[:index], changed, *rows[index + 1 :]], case), library=library)
 
 
 def main() -> int:
@@ -79,11 +81,11 @@ def main() -> int:
         status, lines = run(home, path)
         expect(status == 0, "equal plan must exit 0")
         expect(lines == [f"{path} {name} equal" for name in compare.FUNCTIONS], "equal lines")
-        check_change(home, path, "lint", ["different"], "lint difference", library=True)
+        check_change(home, path, ("lint", ["different"], "lint difference"), library=True)
         empty = Path(work) / "plan-empty.md"
         empty.touch()
         expect(run(home, empty) == (0, [f"{empty} {name} equal" for name in compare.FUNCTIONS]), "empty plan")
-        check_change(home, empty, "lint", ["different"], "empty plan lint difference", library=True)
+        check_change(home, empty, ("lint", ["different"], "empty plan lint difference"), library=True)
         check_nested_types(home, path)
     print("ok")
     return 0
