@@ -13,6 +13,8 @@ from rich.markup import escape
 from waypoint.settings import WaypointSettings
 
 if TYPE_CHECKING:
+    from typing import IO
+
     from buvis.pybase.result import CommandResult
 
 # A text may start with a dash, as a Markdown list does.
@@ -31,18 +33,27 @@ def _print_result(ctx: click.Context, result: CommandResult) -> None:
     click.echo(line.encode("utf-8", "backslashreplace"))
 
 
+def _write_plan(stream: IO[str], text: str) -> None:
+    data = text.encode("utf-8", "backslashreplace")
+    buffer = getattr(stream, "buffer", None)
+    if buffer is None:
+        stream.write(data.decode("utf-8"))
+    else:
+        buffer.write(data)
+
+
 def _print_plan(ctx: click.Context, result: CommandResult, *, compact: bool = False) -> None:
     # Keep the plan's text and line endings intact. Check reports faults on stdout even on failure.
     if result.output:
-        console.console.file.write(result.output)
+        _write_plan(console.console.file, result.output)
     if result.error:
-        console.err_console.file.write(f"{result.error}\n")
+        _write_plan(console.err_console.file, f"{result.error}\n")
     if not result.success:
         ctx.exit(1)
     if "value" in result.metadata:
         value = result.metadata["value"]
         text = json.dumps(value, separators=(",", ":")) if compact else json.dumps(value, indent=2)
-        console.console.file.write(text + "\n")
+        _write_plan(console.console.file, text + "\n")
 
 
 def _print_token(result: CommandResult) -> None:
