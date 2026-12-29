@@ -80,6 +80,7 @@ Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/mer
    Skips: 14 snapshot tests and 2 wheel build tests. The earlier 17 is these 16 plus the xfail, which a junit report counts as a skip.
    Result: `mypy src/tools/` clean (478 files). `ruff check src tests` and `ruff format --check src/ tests/` (the CI lint) clean.
    Result: plain `ruff check` exits 1 with 352 errors, in `hatch_build.py` and `docs/dev/project-management/`. This branch changes none of those Python files.
+   Baseline 2026-12-29: the same ruff (0.17.7) gives the same 352 diagnostics on origin/master 0e9c5ef8. See `reviews/ruff-baseline-2026-12-29.md`.
    Run used `GIT_CONFIG_GLOBAL` with `gpgsign = false`, a scratch `CARGO_HOME` and `BUVIS_SKIP_FRONTEND=1`.
 9. Open the pull request and check CI
    Do: the repository is public and this branch was never pushed. Before the first push, search `origin/master..HEAD` for secrets and private data that `master` does not have.
