@@ -13,12 +13,12 @@ Finish the fresh-session review and verify the PRD is in `prds/done/` before sta
   Confirm Node 22.15+ and the Herdr reference files. Record the synthetic corpus before porting the pure functions.
   Check every export and example. Compare real plans locally and keep their content out of the fixtures.
 
->>> - [ ] Run PRD 00292 to read the plan of a checkout
+- [x] Run PRD 00292 to read the plan of a checkout
   run: prd 00292
   Match Herdr's `show` and `check` output and exit codes. Verify the branch, detached HEAD and missing plan cases.
   Check `view --json` against the file bytes and read `spec` from the installed wheel.
 
-- [ ] Run PRD 00293 to edit plans safely and check waits
+>>> - [ ] Run PRD 00293 to edit plans safely and check waits
   run: prd 00293
   Reject stale edits, replace files atomically and preserve staged work in a plan-only commit. CLI edits never commit.
   Verify manual checks launch nothing and command checks use the sandbox and timeout. Close every deferred rule.

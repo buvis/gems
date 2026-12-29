@@ -1,0 +1,22 @@
+{
+  "batch_id": "202612291502",
+  "items": [
+    {
+      "issue": "R1 The rework removed one `Fixed` bullet (prior R4) and added another of the same kind. `--folder` rejection is a fix to `show`, `check` and `view`, which are new in this unreleased version, so no released command had the bug. Delete the bullet, and if the behaviour should be noted, add it to the plan commands' `Added` bullet.",
+      "severity": "low",
+      "cycle": 2,
+      "action": "tail sweep",
+      "reason": "Two reviewers found a second Fixed entry for unreleased commands. Keep folder validation in Added.",
+      "research": {
+        "protocol": "B",
+        "previous_fix": "Task 8 folded the UTF-8 note into Added.",
+        "root_cause": "Task 5 added a separate mandatory fix entry for folder validation. Task 8 addressed only the original note.",
+        "alternative": "Consolidate all plan command behavior in the release entry after rework.",
+        "recurrence_count": 1,
+        "verdict": "proceed"
+      },
+      "type": "autonomous_research",
+      "prd": "00292-waypoint-plan-read-v1.md"
+    }
+  ]
+}
