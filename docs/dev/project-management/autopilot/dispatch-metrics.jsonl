@@ -4011,3 +4011,16 @@
 {"id":"0de5ee69","kind":"pat","task":"5","queued_at":1798583956,"prompt_bytes":8446}
 {"id":"0de5ee69","ended_at":1798583987,"elapsed_s":31,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1798584038,"phase":"review","prd":"00292-waypoint-plan-read-v1.md"}
+{"id":"2e2b75dd","kind":"ivan","task":"6","queued_at":1798584120,"prompt_bytes":19395}
+{"id":"2e2b75dd","ended_at":1798584152,"elapsed_s":32,"outcome":"ok","detail":"native Codex gpt-6.3-astra medium /root/ivan6 attempt 1 docs/dev/tmp/00292/ivan6.md"}
+{"id":"09cf69fc","kind":"pat","task":"6","queued_at":1798584162,"prompt_bytes":5689}
+{"id":"09cf69fc","ended_at":1798584181,"elapsed_s":19,"outcome":"ok","detail":"Kiro inspect claude-sonnet-5.6 high sess_2357aa12-ad3a-47ad-9f01-28dbc402f3b7 attempt 1 resolved docs/dev/tmp/00292/pat6.jsonl"}
+{"id":"3cb6cf88","kind":"ivan","task":"7","queued_at":1798584185,"prompt_bytes":19321}
+{"id":"3cb6cf88","ended_at":1798584198,"elapsed_s":null,"outcome":"lost","detail":"open at review/resume handoff"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798584198,"phase":"review","prd":"00292-waypoint-plan-read-v1.md"}
+{"id":"3cb6cf88","ended_at":1798584208,"elapsed_s":null,"outcome":"ok","detail":"spans handoff; native Codex gpt-6.3-astra medium /root/ivan7 attempt 1 docs/dev/tmp/00292/ivan7.md"}
+{"id":"403cdbbf","kind":"pat","task":"7","queued_at":1798584209,"prompt_bytes":5258}
+{"id":"403cdbbf","ended_at":1798584221,"elapsed_s":12,"outcome":"ok","detail":"Kiro inspect claude-sonnet-5.6 high sess_cfb7d867-4d48-46ce-9ede-6e5cd7660637 attempt 1 resolved docs/dev/tmp/00292/pat7.jsonl"}
+{"id":"29a97b62","kind":"ivan","task":"8","queued_at":1798584221,"prompt_bytes":19240}
+{"id":"29a97b62","ended_at":1798584251,"elapsed_s":30,"outcome":"ok","detail":"native Codex gpt-6.3-astra medium /root/ivan8 attempt 1 docs/dev/tmp/00292/ivan8.md"}
+{"kind":"handoff","site":"review","edge":"leave","at":1798584564,"phase":"review","prd":"00292-waypoint-plan-read-v1.md"}
