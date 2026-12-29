@@ -3398,3 +3398,61 @@
 {"id":"2053e2e6","ended_at":1798457948,"elapsed_s":212,"outcome":"error","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1798457963,"phase":"done","prd":"00286-waypoint-decisions-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798458006,"phase":"done","prd":"00286-waypoint-decisions-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797974927,"phase":"build","prd":"00276-shell-adapter-expands-env-inside-alias-quotes-v1.md"}
+{"id":"8d24dc70","kind":"fast-track:tess","task":"00276-shell-adapter-expands-env-inside-alias-quotes-v1-c1","queued_at":1797974978,"prompt_bytes":47647}
+{"id":"8d24dc70","ended_at":1797975051,"elapsed_s":73,"outcome":"ok","detail":null}
+{"id":"5bbb5f65","kind":"fast-track:ivan","task":"00276-shell-adapter-expands-env-inside-alias-quotes-v1-c1","queued_at":1797975057,"prompt_bytes":23329}
+{"id":"5bbb5f65","ended_at":1797975142,"elapsed_s":85,"outcome":"ok","detail":null}
+{"id":"e6b67aa1","kind":"fast-track:fanout","task":"00276-shell-adapter-expands-env-inside-alias-quotes-v1-c1","queued_at":1797975655,"prompt_bytes":6298}
+{"id":"73e5cb61","kind":"fast-track:blake","task":"00276-shell-adapter-expands-env-inside-alias-quotes-v1-c1","queued_at":1797975656,"prompt_bytes":7962}
+{"id":"d96b95db","kind":"fast-track:eve","task":"00276-shell-adapter-expands-env-inside-alias-quotes-v1-c1","queued_at":1797975657,"prompt_bytes":6699}
+{"id":"2fb75ee5","kind":"fast-track:bob","task":"00276-shell-adapter-expands-env-inside-alias-quotes-v1-c1","queued_at":1797975658,"prompt_bytes":9000}
+{"id":"21dd06d2","kind":"fast-track:carl","task":"00276-shell-adapter-expands-env-inside-alias-quotes-v1-c1","queued_at":1797975658,"prompt_bytes":6654}
+{"id":"21dd06d2","ended_at":1797975707,"elapsed_s":49,"outcome":"error","detail":"exit 1: model gemini-3.8-flash not available on copilot"}
+{"id":"2fb75ee5","ended_at":1797975768,"elapsed_s":110,"outcome":"ok","detail":null}
+{"id":"2fdd085c","kind":"fast-track:bob","task":"00276-shell-adapter-expands-env-inside-alias-quotes-v1-c1","queued_at":1797975781,"prompt_bytes":31610}
+{"id":"2fdd085c","ended_at":1797975820,"elapsed_s":39,"outcome":"ok","detail":null}
+{"id":"73e5cb61","ended_at":1797975914,"elapsed_s":258,"outcome":"ok","detail":null}
+{"id":"e6b67aa1","ended_at":1797975945,"elapsed_s":290,"outcome":"ok","detail":null}
+{"id":"d96b95db","ended_at":1798011588,"elapsed_s":35931,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798011696,"phase":"done","prd":"00276-shell-adapter-expands-env-inside-alias-quotes-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798013327,"phase":"build","prd":"00276-shell-adapter-expands-env-inside-alias-quotes-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798013345,"phase":"done","prd":"00276-shell-adapter-expands-env-inside-alias-quotes-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798013388,"phase":"build","prd":"00276-shell-adapter-expands-env-inside-alias-quotes-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798113712,"phase":"build","prd":"00277-dot-git-service-unquoted-branch-and-temp-path-v1.md"}
+{"id":"d3940fa4","kind":"fast-track:tess","task":"00277-dot-git-service-unquoted-branch-and-temp-path-v1-c1","queued_at":1798113782,"prompt_bytes":137647}
+{"id":"d3940fa4","ended_at":1798113848,"elapsed_s":66,"outcome":"ok","detail":null}
+{"id":"3b568eb1","kind":"fast-track:ivan","task":"00277-dot-git-service-unquoted-branch-and-temp-path-v1-c1","queued_at":1798113864,"prompt_bytes":6288}
+{"id":"3b568eb1","ended_at":1798113892,"elapsed_s":28,"outcome":"ok","detail":null}
+{"id":"7f899d30","kind":"fast-track:alice","task":"00277-dot-git-service-unquoted-branch-and-temp-path-v1-c1","queued_at":1798114062,"prompt_bytes":6112}
+{"id":"f094f65f","kind":"fast-track:blake","task":"00277-dot-git-service-unquoted-branch-and-temp-path-v1-c1","queued_at":1798114063,"prompt_bytes":7569}
+{"id":"1a70a0ec","kind":"fast-track:eve","task":"00277-dot-git-service-unquoted-branch-and-temp-path-v1-c1","queued_at":1798114064,"prompt_bytes":3897}
+{"id":"1ddfb74c","kind":"fast-track:bob","task":"00277-dot-git-service-unquoted-branch-and-temp-path-v1-c1","queued_at":1798114065,"prompt_bytes":8105}
+{"id":"1b6c69e1","kind":"fast-track:carl","task":"00277-dot-git-service-unquoted-branch-and-temp-path-v1-c1","queued_at":1798114065,"prompt_bytes":6468}
+{"id":"1b6c69e1","ended_at":1798114095,"elapsed_s":30,"outcome":"error","detail":"exit 1: copilot backend model gemini-3.8-flash not available (retried once)"}
+{"id":"7f899d30","ended_at":1798114100,"elapsed_s":38,"outcome":"ok","detail":null}
+{"id":"f094f65f","ended_at":1798114105,"elapsed_s":42,"outcome":"ok","detail":null}
+{"id":"1ddfb74c","ended_at":1798114215,"elapsed_s":150,"outcome":"error","detail":"codex sandbox denied every file read; no review produced"}
+{"id":"f96d882d","kind":"fast-track:bob","task":"00277-dot-git-service-unquoted-branch-and-temp-path-v1-c1","queued_at":1798114216,"prompt_bytes":11961}
+{"id":"f96d882d","ended_at":1798114254,"elapsed_s":38,"outcome":"ok","detail":null}
+{"id":"1a70a0ec","ended_at":1798114512,"elapsed_s":448,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798114564,"phase":"done","prd":"00277-dot-git-service-unquoted-branch-and-temp-path-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798122654,"phase":"done","prd":"00277-dot-git-service-unquoted-branch-and-temp-path-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798122690,"phase":"done","prd":"00277-dot-git-service-unquoted-branch-and-temp-path-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798159379,"phase":"build","prd":"00278-alias-expansion-docs-and-root-quoting-tests-v1.md"}
+{"id":"a5ecd903","kind":"ivan","task":"1","queued_at":1798159501,"prompt_bytes":19979}
+{"id":"a5ecd903","ended_at":1798159536,"elapsed_s":35,"outcome":"ok","detail":null}
+{"id":"a77d2128","kind":"ivan","task":"2","queued_at":1798159553,"prompt_bytes":21059}
+{"id":"a77d2128","ended_at":1798159598,"elapsed_s":45,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798159820,"phase":"review","prd":"00278-alias-expansion-docs-and-root-quoting-tests-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798200348,"phase":"review","prd":"00278-alias-expansion-docs-and-root-quoting-tests-v1.md"}
+{"id":"2c812796","kind":"bob","task":"review-278c1","queued_at":1798200391,"prompt_bytes":12840}
+{"id":"2c812796","ended_at":1798200469,"elapsed_s":78,"outcome":"ok","detail":null}
+{"id":"2c812796","ended_at":1798200516,"elapsed_s":125,"outcome":"ok","detail":null}
+{"id":"d8be4420","kind":"pat","task":"3","queued_at":1798200550,"prompt_bytes":5309}
+{"id":"d8be4420","ended_at":1798200571,"elapsed_s":21,"outcome":"error","detail":"exit 1: cli oauth refresh failed, rerun on native autopilot:pat"}
+{"id":"30bff5ba","kind":"pat","task":"4","queued_at":1798200606,"prompt_bytes":4990}
+{"id":"30bff5ba","ended_at":1798200616,"elapsed_s":10,"outcome":"ok","detail":"native autopilot:pat"}
+{"kind":"handoff","site":"review","edge":"leave","at":1798200845,"phase":"done","prd":"00278-alias-expansion-docs-and-root-quoting-tests-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1798219889,"phase":"done","prd":"00278-alias-expansion-docs-and-root-quoting-tests-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1798219938,"phase":"done","prd":"00278-alias-expansion-docs-and-root-quoting-tests-v1.md"}

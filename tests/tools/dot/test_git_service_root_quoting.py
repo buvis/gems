@@ -73,6 +73,25 @@ class TestDotfilesRootQuoting:
         # No upstream is set, so `@{u}` fails and the `origin/<branch>` fallback decides.
         assert service.has_unpushed_commits() is False
 
+    @pytest.mark.parametrize("name", ["x$EVIL", "y${EVIL}"])
+    def test_root_holding_a_dollar_name_is_used_literally(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+    ) -> None:
+        monkeypatch.setenv("EVIL", "a';touch pwned_env;'")
+        root = tmp_path / name
+        _make_bare_repository(root)
+        bare_root = tmp_path / f"no-repo-{name}"
+        bare_root.mkdir()
+
+        service = DotGitService(shell=ShellAdapter(suppress_logging=True), dotfiles_root=str(root))
+        hooks_path = service.hooks_path()
+        # Without a repository there is no setup, but a later `cfg` call still runs.
+        DotGitService(shell=ShellAdapter(suppress_logging=True), dotfiles_root=str(bare_root)).fetch()
+
+        assert hooks_path == root / ".config/buvis/hooks"
+        assert list(root.iterdir()) == [root / ".buvis"]
+        assert list(bare_root.iterdir()) == []
+
     def test_root_without_a_repository_runs_no_setup_command(self, tmp_path: Path) -> None:
         root = tmp_path / "dr2;touch pwned_root"
         root.mkdir()

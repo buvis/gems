@@ -27,6 +27,15 @@ Generated: 2026-12-27 (catchup: feature/waypoint, autopilot batch 202612271713, 
 
 ## Active Work
 
+### bugfix/dot-root-shell-quoting, batch 202612250142
+- [x] 00278-alias-expansion-docs-and-root-quoting-tests-v1.md (done 2026-12-25, 1 cycle, full lane: the fast-track card dropped the PRD requirements). Docstrings and tests only; suite 10586 passed, 17 skipped. Batch ended on this PRD. Do not push while PR 366 is open.
+
+### bugfix/dot-root-shell-quoting, batch 202612222228
+- [x] 00276-shell-adapter-expands-env-inside-alias-quotes-v1.md (done 2026-12-23, 1 cycle, fast-track lane): the shell adapter no longer expands a `$` inside the dot git alias (e5fc4bf3, tests d5b3d5b5); suite 10581 passed, 16 skipped.
+- [x] 00277-dot-git-service-unquoted-branch-and-temp-path-v1.md (done 2026-12-24, 1 cycle, fast-track lane): dot git service quotes the branch range and temp path (a8229c15); suite 10585 passed, 16 skipped. Carl (gemini) lane missing: copilot has no pinned model. Batch ended on this PRD so the loop does not drain unrelated backlog onto this branch.
+- [x] 00278-alias-expansion-docs-and-root-quoting-tests-v1.md (done 2026-12-25 in batch 202612250142)
+- Ship 00276-00278 in a later PR, after PR 366 merges. Do not push before that. Run each by explicit filename.
+
 ### bugfix/backlog-small-fixes, batch 202612270031
 - [x] 00163-missing-input-stops-whole-batch-v1 (1 cycle, fast-track): a missing input path warns and the rest goes on (e480a92b). Suite 11820 passed, 16 skipped. Eve and Gemini did not report (quota). The [review](../reviews/00163-missing-input-stops-whole-batch-v1-review-1.md) lists 7 medium/low findings, none fixed.
 - [x] 00164-terminal-escape-bytes-reach-terminal-v1 (1 cycle, fast-track): console status messages replace terminal control characters (cd863e2e). Eve and Carl did not report (quota). `console.confirm` and the status spinner still pass them; deferred in `autopilot/deferred/202612270031-deferred.json`, needs a backlog PRD after the loop ends.
@@ -212,6 +221,8 @@ Observations: batch 202611131903 drained (4 PRDs done: 00136, 00138, 00139, 0014
 Observations: Batch drained; all four tasks completed, including the cycle-2 Tail sweep. Both provider rosters and the original and companion implementation audits passed the host evidence gate. Final isolated suite: 6654 passed, 16 skipped, 1 xfailed; backup ruff and mypy passed. Earlier host-dependent test isolation failures remain in the deferred ledger. Evidence: `autopilot/reports/202611040755-report.md` and `autopilot/reports/00117-tail-sweep-work.md`.
 
 ## Related context
+
+2026-12-25: PRD 00278. Engram query skipped (the PRD names its own source review, `reviews/00276-shell-adapter-expands-env-inside-alias-quotes-v1-review-1.md`); no hits, no staleness stamp. GitHub: 3 open issues (#349, #347, #308); PR #374 open, none touches this work.
 
 2026-12-27: topic `waypoint / Waypoint 1 of 11: decisions`. Repo and portfolio queries returned only unrelated "Decision gate" sections of old review files (00109, 00098, doogat/ddb 00200, agent-skills 00131; 0.0154-0.0164), so no related prior work is indexed. The word "decisions" matches the review format, not the inbox. Review harvest not run: this branch has no new review files. Staleness (`engram status --scope portfolio`, exit 1): memory stale=20 dead=1; transcripts stale=1 dead=28110; prd stale=9 dead=901; code stale=189 dead=747, skipped=3860, excluded=12710.
 

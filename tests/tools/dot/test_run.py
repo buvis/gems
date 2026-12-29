@@ -21,19 +21,20 @@ class TestCommandRunInit:
         shell.alias.assert_called_once_with(
             "cfg",
             f"git --git-dir={root}/.buvis/ --work-tree={root}",
+            expand_env=False,
         )
         assert cmd.args == ("log",)
 
-    def test_run_alias_quotes_a_root_with_a_space(self, tmp_path: Path, monkeypatch) -> None:
-        root = tmp_path / "u s" / "dots"
-        monkeypatch.setenv("DOTFILES_ROOT", str(root))
+    def test_run_alias_quotes_a_root_with_a_space(self, monkeypatch) -> None:
+        monkeypatch.setenv("DOTFILES_ROOT", "/home/u s/dots")
         shell = MagicMock()
 
         CommandRun(shell=shell, args=("log",))
 
         shell.alias.assert_called_once_with(
             "cfg",
-            f"git --git-dir='{root}/.buvis/' --work-tree='{root}'",
+            "git --git-dir='/home/u s/dots/.buvis/' --work-tree='/home/u s/dots'",
+            expand_env=False,
         )
 
 
