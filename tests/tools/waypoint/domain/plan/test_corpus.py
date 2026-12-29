@@ -1,7 +1,15 @@
 from __future__ import annotations
 
+import copy
+import dataclasses
+import importlib
 import json
 import re
+import reprlib
+from bisect import bisect_left
+from collections import Counter
+from functools import cache
+from itertools import count
 from pathlib import Path
 
 import pytest
@@ -14,10 +22,103 @@ PURE_EXPORTS = (
 ).split()
 
 
-@pytest.fixture(scope="module")
-def corpus():
+PYTHON_NAMES = {"planPath": "plan_path", "setWait": "set_wait", "endWait": "end_wait"}
+SHORT = reprlib.Repr()
+SHORT.maxlevel = SHORT.maxlist = SHORT.maxdict = 2
+SHORT.maxstring = SHORT.maxother = 80
+
+
+@cache
+def load_corpus():
     with CORPUS.open(encoding="utf-8") as source:
         return json.load(source)
+
+
+def number_cases(entries):
+    seen = Counter()
+    ids = []
+    for entry in entries:
+        ids.append(f"{entry['fn']}-{seen[entry['fn']]}")
+        seen[entry["fn"]] += 1
+    return ids
+
+
+CASE_IDS = number_cases(load_corpus()["entries"])
+
+
+def key_difference(expected, actual):
+    for key in expected:
+        if key not in actual:
+            return f"[{SHORT.repr(key)}]: missing, expected {SHORT.repr(expected[key])}"
+    for key in actual:
+        if key not in expected:
+            return f"[{SHORT.repr(key)}]: unexpected, got {SHORT.repr(actual[key])}"
+    return None
+
+
+def text_difference(expected, actual):
+    shared = range(min(len(expected), len(actual)))
+    at = bisect_left(shared, True, key=lambda i: expected[: i + 1] != actual[: i + 1])
+    near = slice(max(0, at - 40), at + 40)
+    return f": character {at}: expected {expected[near]!r}, got {actual[near]!r}"
+
+
+def child_difference(children):
+    for key, expected, actual in children:
+        found = first_difference(expected, actual)
+        if found is not None:
+            return f"[{SHORT.repr(key)}]{found}"
+    return None
+
+
+def first_difference(expected, actual):
+    """Say where two JSON values differ, or return None.
+
+    The text is short for values of any size, and repr escapes the lone surrogates in it.
+    """
+    found = None
+    if type(expected) is type(actual) and isinstance(expected, dict):
+        found = key_difference(expected, actual)
+        if found is None:
+            found = child_difference((key, value, actual[key]) for key, value in expected.items())
+    elif type(expected) is type(actual) and isinstance(expected, list):
+        found = child_difference(zip(count(), expected, actual, strict=False))
+        if found is None and len(expected) != len(actual):
+            index = min(len(expected), len(actual))
+            if index < len(expected):
+                found = f"[{index}]: missing, expected {SHORT.repr(expected[index])}"
+            else:
+                found = f"[{index}]: unexpected, got {SHORT.repr(actual[index])}"
+    elif type(expected) is not type(actual) or expected != actual:
+        if isinstance(expected, str) and isinstance(actual, str):
+            found = text_difference(expected, actual)
+        else:
+            found = f": expected {SHORT.repr(expected)}, got {SHORT.repr(actual)}"
+    return found
+
+
+def to_recorded(result):
+    if isinstance(result, list):
+        return [to_recorded(item) for item in result]
+    if isinstance(result, dict):
+        raise TypeError("the library returned a plain dict, not a record with to_json()")
+    return result.to_json() if dataclasses.is_dataclass(result) else result
+
+
+def find_public(fn, case):
+    name = PYTHON_NAMES.get(fn, fn)
+    try:
+        plan = importlib.import_module("waypoint.domain.plan")
+    except ImportError as error:
+        pytest.fail(f"{case}: no function {name}, waypoint.domain.plan does not import: {error}", pytrace=False)
+    if name not in getattr(plan, "__all__", ()) or not hasattr(plan, name):
+        pytest.fail(f"{case}: waypoint.domain.plan has no public function {name}", pytrace=False)
+    return getattr(plan, name)
+
+
+@pytest.fixture(scope="module")
+def corpus():
+    return load_corpus()
 
 
 class TestReference:
@@ -123,3 +224,102 @@ class TestReference:
             entry["fn"] == "verdict" and entry["args"] == [{"code": 1, "stderr": "x" * 159 + "😀"}]
             for entry in corpus["entries"]
         )
+
+
+class TestReplay:
+    @pytest.mark.parametrize("position", range(len(CASE_IDS)), ids=CASE_IDS)
+    def test_gives_the_recorded_result(self, position):
+        entry, case = load_corpus()["entries"][position], CASE_IDS[position]
+        fn = entry["fn"]
+        call = find_public(fn, case)
+        # The reference called lines.map(repair), so some repair entries also hold an index and the array.
+        recorded = entry["args"][:1] if fn == "repair" else entry["args"]
+        args = copy.deepcopy(recorded)
+        result = to_recorded(call(*args))
+        for what, expected, actual in (("result", entry["result"], result), ("arguments", recorded, args)):
+            found = first_difference(expected, actual)
+            if found is not None:
+                pytest.fail(f"{case}: {call.__name__} {what}{found}", pytrace=False)
+
+    def test_has_one_uniquely_named_case_for_each_entry_of_the_28_functions(self, corpus):
+        assert len(CASE_IDS) == len(corpus["entries"])
+        assert len(set(CASE_IDS)) == len(CASE_IDS)
+        assert {case.rsplit("-", 1)[0] for case in CASE_IDS} == set(PURE_EXPORTS)
+        assert len(PURE_EXPORTS) == 28
+
+    def test_numbers_the_cases_of_each_function_from_zero(self):
+        entries = [{"fn": fn} for fn in ("parse", "parse", "waits", "parse")]
+        assert number_cases(entries) == ["parse-0", "parse-1", "waits-0", "parse-2"]
+        assert number_cases([]) == []
+
+
+@dataclasses.dataclass
+class Record:
+    line: int
+
+    def to_json(self):
+        return {"at": self.line}
+
+
+class TestComparison:
+    @pytest.mark.parametrize(
+        ("expected", "actual", "message"),
+        [
+            pytest.param(True, 1, ": expected True, got 1", id="true and 1"),
+            pytest.param(0, False, ": expected 0, got False", id="0 and false"),
+            pytest.param(1, 1.0, ": expected 1, got 1.0", id="1 and 1.0"),
+            pytest.param(3, 4, ": expected 3, got 4", id="two numbers"),
+            pytest.param(None, "", ": expected None, got ''", id="null and empty text"),
+            pytest.param([1], (1,), ": expected [1], got (1,)", id="list and tuple"),
+            pytest.param({"at": 1, "ask": None}, {"at": 1}, "['ask']: missing, expected None", id="null and no key"),
+            pytest.param({"at": 1}, {"at": 1, "ask": None}, "['ask']: unexpected, got None", id="extra key"),
+            pytest.param([{"at": 1}, {"at": 2}], [{"at": 1}], "[1]: missing, expected {'at': 2}", id="one row fewer"),
+            pytest.param(["a"], ["a", "b"], "[1]: unexpected, got 'b'", id="one row more"),
+            pytest.param([], [""], "[0]: unexpected, got ''", id="no row and one row"),
+            pytest.param(
+                [{"here": True}, {"here": True}],
+                [{"here": True}, {"here": 1}],
+                "[1]['here']: expected True, got 1",
+                id="nested in the last row",
+            ),
+            pytest.param("plan", "plan\n", ": character 4: expected 'plan', got 'plan\\n'", id="longer text"),
+            pytest.param("😀", "\ud83d\ude00", r": character 0: expected '😀', got '\ud83d\ude00'", id="split pair"),
+        ],
+    )
+    def test_says_where_two_values_differ(self, expected, actual, message):
+        assert first_difference(expected, actual) == message
+
+    @pytest.mark.parametrize(
+        ("expected", "actual"),
+        [
+            pytest.param({"a": 1, "b": [None, "x"]}, {"b": [None, "x"], "a": 1}, id="another key order"),
+            pytest.param([], [], id="empty lists"),
+            pytest.param("a\ud800", "a\ud800", id="lone surrogates"),
+            pytest.param(None, None, id="null"),
+        ],
+    )
+    def test_accepts_equal_values(self, expected, actual):
+        assert first_difference(expected, actual) is None
+
+    def test_shows_only_the_place_of_a_change_at_the_end_of_a_long_text(self):
+        same = "x" * 1_000_000
+        message = first_difference([same + "a"], [same + "\ud800"])
+        context = "x" * 40
+        assert message == rf"[0]: character 1000000: expected '{context}a', got '{context}\ud800'"
+
+    def test_keeps_the_message_short_when_huge_values_have_different_types(self):
+        rows = [{"text": "x" * 1_000_000, "at": 1}] * 100_000
+        for expected, actual in ((rows, None), (None, rows), ({"rows": rows}, {}), ({}, {"rows": rows})):
+            message = first_difference(expected, actual)
+            assert message is not None
+            assert len(message) < 500
+
+    def test_converts_a_record_alone_or_in_a_list_but_refuses_a_plain_dict(self):
+        assert to_recorded(Record(3)) == {"at": 3}
+        assert to_recorded([Record(3), Record(5)]) == [{"at": 3}, {"at": 5}]
+        assert to_recorded(["a", "b"]) == ["a", "b"]
+        assert to_recorded([]) == []
+        assert to_recorded(None) is None
+        for result in ({"at": 3}, [Record(3), {"at": 5}]):
+            with pytest.raises(TypeError, match="plain dict"):
+                to_recorded(result)
