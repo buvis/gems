@@ -31,32 +31,42 @@ def expect(ok: bool, message: str) -> None:
         raise SystemExit(f"Check failed: {message}")
 
 
-def check_nested_types(home: Path, path: Path, flag: bool | None) -> str | None:
-    original = compare.reference
-
-    def reference(root: Path, text: str) -> dict[str, object]:
-        data = original(root, text)
-        rows = data["parse"]
-        assert isinstance(rows, list)
-        if flag is None:
-            return {**data, "parse": [dict(reversed(row.items())) for row in rows]}
-        index = next(i for i, row in enumerate(rows) if i and row.get("here") is flag)
-        changed = {**rows[index], "here": int(flag)}
-        return {**data, "parse": [*rows[:index], changed, *rows[index + 1 :]]}
-
-    compare.reference = reference
+def check_change(
+    home: Path, path: Path, name: str, value: object, case: str, *, library: bool = False, equal: bool = False
+) -> None:
+    mine, theirs = compare.library, compare.reference
+    if library:
+        compare.library = lambda text: {**mine(text), name: value}
+    else:
+        compare.reference = lambda root, text: {**theirs(root, text), name: value}
     try:
         status, lines = run(home, path)
     finally:
-        compare.reference = original
-    case = "reversed keys" if flag is None else f"here {flag} vs {int(flag)}"
-    expected = [
-        f"{path} {name} {'different' if flag is not None and name == 'parse' else 'equal'}"
-        for name in compare.FUNCTIONS
-    ]
-    if status != int(flag is not None) or lines != expected:
-        return f"{case} returned {status}: {lines}"
-    return None
+        compare.library, compare.reference = mine, theirs
+    expected = [f"{path} {key} {'different' if key == name and not equal else 'equal'}" for key in compare.FUNCTIONS]
+    expect(status == int(not equal) and lines == expected, f"{case} returned {status}: {lines}")
+
+
+def check_nested_types(home: Path, path: Path) -> None:
+    data = compare.reference(home, PLAN)
+    parse, outline = data["parse"], data["outline"]
+    assert isinstance(parse, list) and isinstance(outline, list)
+    check_change(home, path, "parse", [dict(reversed(row.items())) for row in parse], "reversed keys", equal=True)
+    check_change(home, path, "outline", outline[::-1], "reversed rows")
+    current = next(i for i, row in enumerate(parse) if i and row.get("here") is True)
+    other = next(i for i, row in enumerate(parse) if i and row.get("here") is False)
+    for name, rows, index, field, value, library in (
+        ("parse", parse, current, "here", 1, False),
+        ("parse", parse, other, "here", 0, False),
+        ("parse", parse, 0, "here", int(parse[0]["here"]), False),
+        ("parse", parse, current, "here", 1, True),
+        ("parse", parse, current, "here", False, False),
+        ("parse", parse, current, "done", int(parse[current]["done"]), False),
+        ("outline", outline, 0, "done", int(outline[0]["done"]), False),
+    ):
+        changed = {**rows[index], field: value}
+        case = f"{name}[{index}].{field}={value!r} ({library=})"
+        check_change(home, path, name, [*rows[:index], changed, *rows[index + 1 :]], case, library=library)
 
 
 def main() -> int:
@@ -69,19 +79,12 @@ def main() -> int:
         status, lines = run(home, path)
         expect(status == 0, "equal plan must exit 0")
         expect(lines == [f"{path} {name} equal" for name in compare.FUNCTIONS], "equal lines")
-        original = compare.library
-        compare.library = lambda text: {**original(text), "lint": ["different"]}
-        try:
-            status, lines = run(home, path)
-        finally:
-            compare.library = original
-        expect(status == 1, "a difference must exit 1")
-        expect(f"{path} lint different" in lines, "different line")
+        check_change(home, path, "lint", ["different"], "lint difference", library=True)
         empty = Path(work) / "plan-empty.md"
         empty.touch()
         expect(run(home, empty) == (0, [f"{empty} {name} equal" for name in compare.FUNCTIONS]), "empty plan")
-        errors = [error for flag in (None, True, False) if (error := check_nested_types(home, path, flag))]
-        expect(not errors, "\n".join(errors))
+        check_change(home, empty, "lint", ["different"], "empty plan lint difference", library=True)
+        check_nested_types(home, path)
     print("ok")
     return 0
 
