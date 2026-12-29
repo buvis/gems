@@ -29,7 +29,7 @@ Generated: 2026-12-29 (feature/waypoint-web, Autopilot batch 202612291502, PRD 0
 
 ### feature/waypoint-web, batch 202612291502
 - [x] 00291-waypoint-plan-library-v1.md (2 cycles). All 1,072 recorded calls cover 31 pure Herdr exports. The [second review](../reviews/00291-waypoint-plan-library-v1-review-2.md) records 15,871 passes, 16 skips and one expected failure at 9cce869d. No deferred items.
-- [ ] 00292-waypoint-plan-read-v1.md (in progress). Herdr prints faults to stdout. A clean check emits no bytes.
+- [x] 00292-waypoint-plan-read-v1.md (2 cycles). The [second review](../reviews/00292-waypoint-plan-read-v1-review-2.md) records 120 installed-wheel comparisons and 24 file digests. Herdr prints faults to stdout. A clean check emits no bytes.
 - [ ] 00293-waypoint-plan-edits-v1.md
 - [ ] 00294-waypoint-projects-v1.md
 - [ ] 00295-waypoint-serve-projects-v1.md
