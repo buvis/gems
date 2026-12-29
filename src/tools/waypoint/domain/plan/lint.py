@@ -3,25 +3,35 @@
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 
 from waypoint.domain.decisions import JS_TRIM
-from waypoint.domain.plan.shape import CHECK, SPACE, Row, one_line, parse, shape, told, unfit, wait_at
+from waypoint.domain.plan.parallel import parallel_faults
+from waypoint.domain.plan.shape import (
+    CHECK,
+    MARKER,
+    POINTER,
+    SPACE,
+    STRAY,
+    Row,
+    one_line,
+    parse,
+    point,
+    told,
+    unfit,
+    unstray,
+    wait_at,
+)
 
-_LIST = r"(?:[0-9]+(?:[a-z]*\.|\))|[-*+])"
 # A box with no marker before it, and a box that is neither `[ ]` nor `[x]`.
 BARE_BOX = re.compile(rf"{SPACE}*(?:>>>{SPACE}*)?\[[ xX]?\](?:{SPACE}|\Z)")
 BAD_BOX = re.compile(
-    rf"{SPACE}*(?:>>>{SPACE}*)?{_LIST}{SPACE}+"
-    rf"(?:\[[^\]A-Za-z0-9_{JS_TRIM}]?\](?:{SPACE}|\Z)"
+    rf"{SPACE}*(?:>>>{SPACE}*)?{MARKER}{SPACE}+"
+    rf"(?:\[[^\]A-Za-z0-9_{JS_TRIM}\U00010000-\U0010ffff]?\](?:{SPACE}|\Z)"
     rf"|\[[ xX]\](?=[^{JS_TRIM}(\[])"
     rf"|\[(?:{SPACE}{{2,3}}|{SPACE}+[xX]{SPACE}*|[xX]{SPACE}+)\])"
 )
-# `>>>` behind the marker of a step, with the indent, the marker and the box before it.
-STRAY = re.compile(rf"({SPACE}*(?:>>>{SPACE}*)?{_LIST}{SPACE}+(?:\[[ xX]\]{SPACE}+)?)>>>[ \t]*")
-STRAYS = re.compile(rf"({SPACE}*(?:>>>{SPACE}*)?{_LIST}{SPACE}+(?:\[[ xX]\]{SPACE}+)?)((?:>>>{SPACE}*)+)")
-POINTER = re.compile(rf"{SPACE}*>>>")
 WAITING = re.compile(r"\(waiting for\b", re.ASCII | re.IGNORECASE)
-POINT_LEAD = re.compile(rf"({SPACE}*)>>>({SPACE}*)")
 DIGIT = re.compile("[0-9]")
 COUNTED = re.compile(r"[0-9]+[.)]")
 NUMBER = re.compile(r"[0-9]+")
@@ -50,38 +60,10 @@ def spanless(text: str) -> str:
     return "".join(out)
 
 
-def _unmark(line: str) -> str:
-    if not shape(line).here:
-        return line
-    return POINT_LEAD.sub(lambda m: m.group(1) + m.group(2)[1:], line, count=1)
-
-
-def _unstray(line: str) -> str:
-    while STRAYS.match(line):
-        line = STRAYS.sub(lambda m: m.group(1) + re.sub(r">>>[ \t]*", "", m.group(2)), line, count=1)
-    return line
-
-
-def _mark(line: str) -> str:
-    line = _unstray(line)
-    lead = line[: len(line) - len(line.lstrip(JS_TRIM))]
-    return f"{lead}>>> {line[len(lead) :]}"
-
-
-def _point(text: str, i: int) -> str:
-    rows = parse(text)
-    if not 0 <= i < len(rows) or not rows[i].step:
-        return text
-    lines = text.split("\n")
-    return "\n".join(
-        line if rows[j].code else _mark(_unmark(line)) if j == i else _unmark(line) for j, line in enumerate(lines)
-    )
-
-
 def _strays(lines: list[str], rows: list[Row]) -> tuple[list[int], str, int | None]:
     had = [i for i, line in enumerate(lines) if STRAY.match(line) and not rows[i].code]
     pointed = any(row.here and POINTER.match(lines[i]) for i, row in enumerate(rows))
-    clean = "\n".join(line if rows[i].code else _unstray(line) for i, line in enumerate(lines))
+    clean = "\n".join(line if rows[i].code else unstray(line) for i, line in enumerate(lines))
     now = parse(clean)
     keep = None if pointed else next((i for i in had if now[i].step and not now[i].done), None)
     return had, clean, keep
@@ -201,6 +183,8 @@ def lint(text: str) -> list[str]:
             )
             continue
         out.extend(_check_faults(rows, i))
+    if "parallel:" in text:
+        out.extend(parallel_faults(text))
     return out
 
 
@@ -209,7 +193,14 @@ def repair(text: str) -> str:
     had, clean, keep = _strays(text.split("\n"), parse(text))
     if not had:
         return text
-    return clean if keep is None else _point(clean, keep)
+    return clean if keep is None else point(clean, keep)
+
+
+def format_label(value: float) -> str:
+    """Expand the shortest decimal below the JavaScript exponential notation threshold."""
+    if value >= 1e21:
+        return "Infinity" if value == float("inf") else str(value)
+    return format(Decimal(str(value)), "f").removesuffix(".0")
 
 
 def tidy(text: str) -> str:
@@ -238,12 +229,12 @@ def tidy(text: str) -> str:
             continue
         counted = any(COUNTED.fullmatch(rows[i].marker) for i in at)
         first_number = NUMBER.match(rows[at[first]].marker)
-        start = int(first_number.group()) if first_number else 0
+        start = float(first_number.group()) if first_number else 0.0
         for place, i in enumerate(at):
             row = rows[i]
             if not DIGIT.search(row.marker):
                 continue
-            number = str(start + place - first)
+            number = format_label(start + place - first)
             following = NUMBER_PART.sub(lambda _m: number, row.marker, count=1) if counted else "-"
             lines[i] = row.prefix.replace(row.marker, following, 1) + row.text
     return "\n".join(lines)

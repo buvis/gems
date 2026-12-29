@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **waypoint**: plan checks now match Herdr for parallel steps, emoji in brackets and large step numbers
 - **bim**: `bim doc rules test` prints a matching rule's regexes in full, instead of a traceback or missing bracketed text
 - **bim**: `bim create` errors show bracketed text such as file names and unknown `-a` keys in full, instead of dropping it or crashing
 - **bim**: `bim doc migrate-layout` skips a legacy note that is not UTF-8, and `bim show`, `delete`, `format`, `archive`, `edit`, `import` and `sync` skip a note whose folder cannot be searched, with a warning instead of a traceback; on Python 3.14 and later the warning names the permission error instead of saying that the note doesn't exist

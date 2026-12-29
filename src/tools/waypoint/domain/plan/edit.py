@@ -6,7 +6,21 @@ import re
 from dataclasses import dataclass
 
 from waypoint.domain.decisions import JS_TRIM
-from waypoint.domain.plan.shape import MARKER, SPACE, Row, below, end, one_line, parse, shape, told, unstamp, wait_at
+from waypoint.domain.plan.lint import format_label, tidy
+from waypoint.domain.plan.shape import (
+    SPACE,
+    Row,
+    below,
+    end,
+    mark,
+    one_line,
+    parse,
+    point,
+    told,
+    unmark,
+    unstamp,
+    wait_at,
+)
 
 __all__ = [
     "Move",
@@ -23,8 +37,6 @@ __all__ = [
     "toggle",
 ]
 
-POINTER = re.compile(rf"({SPACE}*)>>>({SPACE}*)")
-STRAYS = re.compile(rf"({SPACE}*(?:>>>{SPACE}*)?{MARKER}{SPACE}+(?:\[[ xX]\]{SPACE}+)?)((?:>>>{SPACE}*)+)")
 BOX_TEXT = re.compile(rf"\[[ xX]\](?:{SPACE}|\Z)")
 OPEN_BOX = re.compile(r"\[[xX]\]")
 LEADING_BLANK_LINES = re.compile(r"\A(?:[ \t]*\n)+")
@@ -51,26 +63,6 @@ def _row(rows: list[Row], i: int) -> Row | None:
 def _flat(text: str) -> str:
     """Make typed text one line: a line break becomes one blank, inner blanks stay."""
     return LINE_BREAK.sub(" ", text).strip(JS_TRIM)
-
-
-def _unmark(line: str) -> str:
-    """Take the pointer off a line. Text that starts with ``>>>`` but is no pointer stays."""
-    if not shape(line).here or not (match := POINTER.match(line)):
-        return line
-    return match.group(1) + match.group(2)[1:] + line[match.end() :]
-
-
-def _unstray(line: str) -> str:
-    """Remove each ``>>>`` behind the marker of a step."""
-    while match := STRAYS.match(line):
-        line = match.group(1) + re.sub(r">>>[ \t]*", "", match.group(2)) + line[match.end() :]
-    return line
-
-
-def _mark(line: str) -> str:
-    line = _unstray(line)
-    lead = line[: len(line) - len(line.lstrip(JS_TRIM))]
-    return f"{lead}>>> {line[len(lead) :]}"
 
 
 def _span(command: str) -> str:
@@ -111,8 +103,8 @@ def toggle(text: str, i: int, date: str) -> str:
     mine = any(row.here for row in rows[i:stop])
     for j in range(i + 1, stop):
         if rows[j].here:
-            lines[j] = _unmark(lines[j])
-    lines[i] = _unmark(
+            lines[j] = unmark(lines[j])
+    lines[i] = unmark(
         me.prefix.replace("[ ]", "[x]", 1) + me.text if me.box else f"{lines[i].rstrip(JS_TRIM)} DONE {date}."
     )
     for j in range(stop, len(rows) if mine else 0):
@@ -123,21 +115,9 @@ def toggle(text: str, i: int, date: str) -> str:
             break
         if not row.step or row.done:
             continue
-        lines[j] = _mark(_unmark(lines[j]))
+        lines[j] = mark(unmark(lines[j]))
         break
     return "\n".join(lines)
-
-
-def point(text: str, i: int) -> str:
-    """Make a step the current one: ``>>>`` stands before it and nowhere else."""
-    rows = parse(text)
-    row = _row(rows, i)
-    if row is None or not row.step:
-        return text
-    return "\n".join(
-        line if rows[j].code else _mark(_unmark(line)) if j == i else _unmark(line)
-        for j, line in enumerate(text.split("\n"))
-    )
 
 
 def retitle(text: str, i: int, body: str) -> str:
@@ -155,8 +135,6 @@ def retitle(text: str, i: int, body: str) -> str:
 
 def add(text: str, body: str, before: int | None = None) -> str:
     """Insert a sibling step before line ``before``, else append it like the last outer step."""
-    from waypoint.domain.plan.lint import tidy
-
     clean = _flat(body)
     lines = text.split("\n")
     rows = parse(text)
@@ -175,7 +153,7 @@ def add(text: str, body: str, before: int | None = None) -> str:
     depth = min(steps)
     at = max(j for j, row in enumerate(rows) if row.step and row.indent == depth)
     last = rows[at]
-    marker = ASCII_DIGITS.sub(lambda found: str(int(found.group()) + 1), last.marker, count=1)
+    marker = ASCII_DIGITS.sub(lambda found: format_label(float(found.group()) + 1), last.marker, count=1)
     box = "[ ] " if last.box else ""
     lines.insert(end(rows, at), f"{' ' * depth}{marker} {box}{clean}")
     return tidy("\n".join(lines))
@@ -262,7 +240,7 @@ def follow(base: str, i: int, fresh: str) -> int:
                 result.append("")
                 continue
             kind = "step" if row.step else "code" if row.code else "line"
-            result.append(f"{kind}\n" + "\n".join([_unmark(lines[j]), *lines[j + 1 : end(rows, j)]]))
+            result.append(f"{kind}\n" + "\n".join([unmark(lines[j]), *lines[j + 1 : end(rows, j)]]))
         return result
 
     was = blocks(base)

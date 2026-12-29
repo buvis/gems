@@ -10,6 +10,10 @@ from waypoint.domain.decisions import JS_TRIM
 # Keep JavaScript whitespace even where ASCII mode restricts word boundaries and case folding.
 SPACE = f"[{JS_TRIM}]"
 MARKER = r"(?:[0-9]+(?:[a-z]*\.|\))|[-*+])"
+POINTER = re.compile(rf"({SPACE}*)>>>({SPACE}*)")
+BEFORE_STRAY = rf"\A({SPACE}*(?:>>>{SPACE}*)?{MARKER}{SPACE}+(?:\[[ xX]\]{SPACE}+)?)"
+STRAY = re.compile(rf"{BEFORE_STRAY}>>>[ \t]*")
+STRAYS = re.compile(rf"{BEFORE_STRAY}((?:>>>{SPACE}*)+)")
 PARTS = re.compile(
     rf"({SPACE}*)(>>>{SPACE}*)?((?:#{{1,6}}|{MARKER}){SPACE}+)?(\[[ xX]\](?:{SPACE}+|\Z))?(.*)", re.DOTALL
 )
@@ -273,6 +277,37 @@ def parse(text: str) -> list[Row]:
                     child.current = not child.blank
                 break
     return rows
+
+
+def unmark(line: str) -> str:
+    """Take the pointer off a line. Text that starts with ``>>>`` but is no pointer stays."""
+    if not shape(line).here or not (match := POINTER.match(line)):
+        return line
+    return match.group(1) + match.group(2)[1:] + line[match.end() :]
+
+
+def unstray(line: str) -> str:
+    """Remove each ``>>>`` behind the marker of a step."""
+    while match := STRAYS.match(line):
+        line = match.group(1) + re.sub(r">>>[ \t]*", "", match.group(2)) + line[match.end() :]
+    return line
+
+
+def mark(line: str) -> str:
+    line = unstray(line)
+    lead = line[: len(line) - len(line.lstrip(JS_TRIM))]
+    return f"{lead}>>> {line[len(lead) :]}"
+
+
+def point(text: str, i: int) -> str:
+    """Make a step the current one: ``>>>`` stands before it and nowhere else."""
+    rows = parse(text)
+    if not 0 <= i < len(rows) or not rows[i].step:
+        return text
+    return "\n".join(
+        line if rows[j].code else mark(unmark(line)) if j == i else unmark(line)
+        for j, line in enumerate(text.split("\n"))
+    )
 
 
 def current(text: str) -> str | None:

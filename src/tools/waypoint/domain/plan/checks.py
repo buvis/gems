@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from waypoint.domain.plan.shape import CHECK_MAX, MARKER, SPACE, fenced, one_line, unfit
+from waypoint.domain.plan.shape import CHECK_MAX, MARKER, SPACE, STRAY, fenced, one_line, unfit
 
 __all__ = [
     "CHECK_MAX",
@@ -37,7 +37,6 @@ HIDDEN = re.compile(
     f"|{chr(0xDB40)}[{chr(0xDC00)}-{chr(0xDDEF)}]"
 )
 POINT = re.compile(rf"\A({SPACE}*)>>>{SPACE}?(?={MARKER}{SPACE})")
-STRAY = re.compile(rf"\A({SPACE}*(?:>>>{SPACE}*)?{MARKER}{SPACE}+(?:\[[ xX]\]{SPACE}+)?)>>>[ \t]*")
 LEAD = re.compile(rf"\A({SPACE}*)(>{{3,}})")
 QUOTES = re.compile(r"\A>{3,}")
 UNDEFINED = object()

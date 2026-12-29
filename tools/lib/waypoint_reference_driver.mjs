@@ -63,6 +63,31 @@ function exerciseExamples(p, doc) {
     p.visible("x".repeat(size));
   }
   for (const size of [158, 159]) p.verdict({ code: 1, stderr: "x".repeat(size) + "😀" });
+  for (const mark of ["😀", "𝄞", "!", "※"]) p.lint(`- [${mark}] text`);
+  for (const label of ["9007199254740993", "1000000000000000128", "1" + "0".repeat(21), "9".repeat(4301)]) {
+    p.tidy(label + ". x");
+    p.tidy(label + ". x\n1. y");
+    p.add(label + ". x", "y");
+  }
+  for (const details of [
+    "", " parallel: hidden src", "~~~\nparallel: hidden src\n~~~",
+    "run: session\ncheck: `npm test`\nagent: codex high\nparallel: panels src/list tests/list\nparallel: docs README.md",
+    "~~~~\n~~~\nrun: hidden\n~~~~\nparallel: `docs\ufeffREADME.md`\nrun: hidden\r",
+  ]) {
+    p.runnerLines(details);
+    p.parallel(details);
+  }
+  for (const file of ["src/ui", "src/ui/list", "src/uix", "src/UI/list"]) p.covers("src/ui", file);
+  const first = "1. List\n   run: session\n   check: true\n   parallel: panels src/list";
+  const second = first.replace("1. List", "2. Tree").replace("src/list", "src/tree");
+  for (const path of ["SRC/list", "Src", "src/list/item", "src/listing", ".GiT/config", "docs/dev", "src/../lib"]) {
+    p.lint(first + "\n" + second.replace("src/tree", path));
+  }
+  p.lint(first + "\n>>> " + second);
+  p.lint(first + "\n- Review\n" + second.replace("src/tree", "src/list"));
+  p.lint(first.replace("session", "prd 00231"));
+  p.lint(first + "\n   parallel: panels tests");
+  p.lint(first.replace("List", "List (waiting for review)") + "\n   Wait check: `true`");
 }
 
 async function record() {

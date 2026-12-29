@@ -16,6 +16,7 @@ from waypoint.domain.plan.edit import (
     toggle,
 )
 from waypoint.domain.plan.lint import lint, repair, tidy
+from waypoint.domain.plan.parallel import covers, parallel, runner_lines
 from waypoint.domain.plan.shape import content, current, details, outline, parse, plan_path, waits
 
 __all__ = [
@@ -23,6 +24,7 @@ __all__ = [
     "Verdict",
     "add",
     "content",
+    "covers",
     "current",
     "details",
     "end_wait",
@@ -32,6 +34,7 @@ __all__ = [
     "moved",
     "nudge",
     "outline",
+    "parallel",
     "parse",
     "plan_path",
     "point",
@@ -39,6 +42,7 @@ __all__ = [
     "remove",
     "repair",
     "retitle",
+    "runner_lines",
     "set_wait",
     "shift",
     "tidy",
