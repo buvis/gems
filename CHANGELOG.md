@@ -63,6 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: imports preserve sources already at their destination, including through hard links or case aliases, also when another input in the same batch has the same id, in either order; forced imports never write over another file listed in the same command, preserve unreadable batch inputs, skip destinations whose file identity cannot be checked, and report destination symlink loops while continuing with other notes.
 - **bim**: `bim archive` on a note that is already in the archive, and `bim archive --undo` on a note that is already in the zettelkasten, now fails with an error and leaves the note in place. Before, both reported success and deleted the note. The web UI's archive action is covered too.
 - **bim**: archive and undo keep the source note when it changes before removal, and rollback keeps a destination that changed.
+- **bim**: a heading on the last line of a note, for example an empty `## Solution` before the backmatter, is read as a section; a note with only a title is no longer saved with extra blank lines
+- **bim**: a project note with a repeated `## Description`, `## Log` or `## Actions buffer` keeps the text of each one when it is saved
 - **bim**: show backmatter errors with brackets as plain text during create and interactive import
 - **bim**: format, import, sync and create previews now check that BIM can read the backmatter they produce before any write or source removal
 - **bim**: keep indented source lists and refuse to erase bare URL bullets, times or comment-only text after a final rule

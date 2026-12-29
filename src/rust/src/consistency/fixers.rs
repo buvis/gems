@@ -94,16 +94,21 @@ pub fn normalize_sections_order(data: &mut ZettelData) {
     let mut others: Vec<(String, String)> = Vec::new();
 
     for section in &data.sections {
-        let (heading, _) = section;
-        if heading.starts_with("# ") && title_sec.is_none() {
-            title_sec = Some(section.clone());
-        } else if heading == "## Description" {
-            desc_sec = Some(section.clone());
-        } else if heading == "## Log" {
-            log_sec = Some(section.clone());
-        } else if heading == "## Actions buffer" {
-            actions_sec = Some(section.clone());
-        } else {
+        let slot = match section.0.as_str() {
+            h if h.starts_with("# ") && title_sec.is_none() => &mut title_sec,
+            "## Description" => &mut desc_sec,
+            "## Log" => &mut log_sec,
+            "## Actions buffer" => &mut actions_sec,
+            _ => {
+                others.push(section.clone());
+                continue;
+            }
+        };
+        let has_text = |s: &(String, String)| !s.1.trim().is_empty();
+        if !slot.as_ref().is_some_and(has_text) {
+            *slot = Some(section.clone());
+        } else if has_text(section) {
+            // Both hold text: keep both.
             others.push(section.clone());
         }
     }
@@ -215,5 +220,38 @@ mod tests {
         ));
         fix_lists_bullets(&mut data);
         assert_eq!(data.sections[0].1, "- a\n  - b\n    detail\n- c");
+    }
+
+    #[test]
+    fn test_normalize_sections_order_keeps_text_of_repeated_sections() {
+        let section = |h: &str, c: &str| (h.to_string(), c.to_string());
+        for heading in ["## Description", "## Log", "## Actions buffer"] {
+            let sections = vec![
+                section("# T", ""),
+                section(heading, "first"),
+                section("## Other", "x"),
+                section(heading, "second"),
+            ];
+            let mut data = ZettelData::new();
+            data.sections = sections.clone();
+            normalize_sections_order(&mut data);
+            assert_eq!(data.sections, sections);
+        }
+    }
+
+    #[test]
+    fn test_normalize_sections_order_merges_an_empty_repeated_section() {
+        for bodies in [["\n", "entry"], ["entry", "\n"]] {
+            let mut data = ZettelData::new();
+            data.sections = bodies
+                .iter()
+                .map(|body| ("## Log".to_string(), body.to_string()))
+                .collect();
+            normalize_sections_order(&mut data);
+            assert_eq!(
+                data.sections,
+                vec![("## Log".to_string(), "entry".to_string())]
+            );
+        }
     }
 }
