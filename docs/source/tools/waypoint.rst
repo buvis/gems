@@ -25,6 +25,10 @@ Usage
     waypoint decision pending                  # list the pending requests
     waypoint decision reply ID REVISION TEXT   # reply to a pending request
     waypoint decision dismiss ID REVISION      # close a pending request without a reply
+    waypoint show [--folder PATH]              # show the current plan step
+    waypoint check [--folder PATH]             # check the plan for faults
+    waypoint view [--folder PATH] [--json]     # print the plan as JSON
+    waypoint spec                              # print the plan format rules
     waypoint inbox [--json]                    # list what needs the person
     waypoint serve [OPTIONS]                   # run the web server
     waypoint token show                        # print the login token of the web server
@@ -161,6 +165,41 @@ Dismiss a request
     {"id":"8b1d4f70-2c6e-4a35-9e8b-7f0c5a3d1e62","terminal":"term-1","title":"Pick a size","messages":["Small or large?"],"created":1798454913007,"revision":1,"state":"dismissed","reply":null,"project":"/path/to/project","answered":1798454926141}
 
 ``REVISION`` has the same meaning as in ``reply``.
+
+Read a worktree plan
+~~~~~~~~~~~~~~~~~~~~
+
+Run ``waypoint show`` in the checkout to see what to do next. To read another
+checkout, use ``--folder`` with ``show``, ``check`` or ``view``. These commands
+never change the plan or run wait checks. ``waypoint spec`` prints the bundled
+plan rules even outside a checkout.
+
+Waypoint looks in ``docs/dev/project-management/plans/`` under the project root.
+It replaces each slash in the branch name with a dash. For example, branch
+``feature/search`` uses ``next-feature-search.md``. A project outside Git or a
+checkout with a detached HEAD uses ``next.md``.
+
+``waypoint show`` prints the first step marked ``>>>``, even a nested step.
+Without a marker it prints the first open step. If none is open, it prints
+``no open step``. Next comes ``file: <absolute path>``, then one ``fault:`` line
+per fault. Faults do not change its exit code of 0.
+
+Use ``waypoint check`` in scripts. It prints each fault on its own line on
+stdout and exits with code 1. A clean plan gives no output and exit code 0.
+Outside a project or with no plan, both ``show`` and ``check`` write an error
+to stderr and exit with code 1.
+
+``waypoint view`` prints indented JSON. Use ``waypoint view --json`` for one
+compact line. The ``steps`` list contains the outline and step details.
+``current`` is the index in ``steps``, starting at 0, or ``null`` if no step
+is current. For a nested step it points to the enclosing outline row.
+``sum`` is the SHA-256 hash of the file. ``faults`` lists the problems,
+``fixable`` says whether automatic repair would change the file, and ``waits``
+lists the waits.
+
+If the plan is missing, ``view`` succeeds with ``exists`` and ``fixable`` false,
+``sum`` and ``current`` null, and empty lists. ``file`` gives the absolute path
+or ``null`` outside a project. An empty file counts as an existing plan.
 
 Show the inbox
 ~~~~~~~~~~~~~~
