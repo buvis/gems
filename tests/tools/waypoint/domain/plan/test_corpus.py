@@ -226,6 +226,15 @@ class TestReference:
         )
 
 
+class TestPlanPath:
+    def test_plan_path_preserves_the_checkout_root(self):
+        from waypoint.domain.plan import plan_path
+
+        for root in ("/r", "/work/second checkout"):
+            assert plan_path(root, "feature/a") == f"{root}/docs/dev/project-management/plans/next-feature-a.md"
+            assert plan_path(root, None) == f"{root}/docs/dev/project-management/plans/next.md"
+
+
 class TestReplay:
     @pytest.mark.parametrize("position", range(len(CASE_IDS)), ids=CASE_IDS)
     def test_gives_the_recorded_result(self, position):
