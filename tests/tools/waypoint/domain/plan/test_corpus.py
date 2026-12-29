@@ -102,14 +102,24 @@ class TestReference:
         for fn, sizes in lengths.items():
             assert sizes == {300, 301}, fn
 
-    def test_records_the_high_surrogate_at_the_verdict_cut(self, corpus):
+    def test_records_the_last_complete_pair_at_the_verdict_cut(self, corpus):
         found = False
         for entry in corpus["entries"]:
             match entry["args"]:
                 case [{"code": 1, "stderr": str(error)}] if entry["fn"] == "verdict":
-                    if re.match(r"[\x00-\x7f]{159}[\U00010000-\U0010ffff]", error):
-                        cut = error.encode("utf-16-le")[:320].decode("utf-16-le", errors="surrogatepass")
+                    if re.match(r"[\x00-\x7f]{158}[\U00010000-\U0010ffff]", error):
+                        cut = error.encode("utf-16-le")[:320].decode("utf-16-le")
                         assert entry["result"] == {"over": False, "text": f"still waiting (exit 1: {cut})"}
                         assert entry["result"]["over"] is False
                         found = True
         assert found
+
+    def test_records_only_interoperable_unicode(self, corpus):
+        # A lone surrogate in either direction makes jq reject the whole corpus.
+        for entry in corpus["entries"]:
+            if entry["fn"] in {"verdict", "visible"}:
+                json.dumps(entry, ensure_ascii=False).encode("utf-8")
+        assert not any(
+            entry["fn"] == "verdict" and entry["args"] == [{"code": 1, "stderr": "x" * 159 + "😀"}]
+            for entry in corpus["entries"]
+        )
