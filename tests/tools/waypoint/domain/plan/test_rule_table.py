@@ -138,6 +138,7 @@ class TestCorpusExports:
 
     def test_exports_the_wait_check_limits(self):
         assert {"CHECK_MAX", "WAIT_MS"} <= set(library.__all__)
+        assert type(library.CHECK_MAX) is type(library.WAIT_MS) is int
         assert library.CHECK_MAX == 300
         assert library.WAIT_MS == 30000
 

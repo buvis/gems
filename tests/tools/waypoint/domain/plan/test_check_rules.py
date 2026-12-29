@@ -7,12 +7,20 @@ from waypoint.domain.plan.checks import CHECK_MAX, WAIT_MS, Verdict
 class TestVerdict:
     def test_ends_the_wait_only_on_exit_code_zero(self):
         assert verdict({"code": 0, "stdout": "", "stderr": ""}).to_json() == {"over": True, "text": "the wait is over"}
+        assert verdict({"code": 1, "stdout": "ok"}).over is False
+        assert verdict({"code": 0, "stderr": "warning"}).over is True
+        for code in (-9, False, "0"):
+            assert verdict({"code": code}).over is False
+        assert verdict({"code": 0}, True).over is False
         assert verdict({"code": 0, "message": "killed"}, True).to_json() == {
             "over": False,
             "text": "still waiting (no result: killed)",
         }
 
-    def test_reports_over_as_false_with_the_exact_type(self):
+    def test_reports_over_as_a_boolean_on_success_and_failure(self):
+        success = verdict({"code": 0})
+        assert success.over is True
+        assert success.to_json()["over"] is True
         result = verdict({"code": 1, "stderr": ""})
         assert isinstance(result, Verdict)
         assert result.over is False
@@ -52,6 +60,7 @@ class TestVerdict:
 
     def test_leaves_the_step_waiting_when_there_is_no_result(self):
         waiting = {"over": False, "text": "still waiting (no result)"}
+        assert verdict({}).over is False
         for result in (None, {"code": None, "stdout": "", "stderr": ""}):
             assert verdict(result).to_json() == waiting
         assert verdict("boom").text == "still waiting (no result: boom)"
