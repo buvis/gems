@@ -1,6 +1,6 @@
 # Project Capsule: buvis-gems
 
-Generated: 2026-12-12 (catchup: feature/bim-source-links, autopilot batch 202612110007, PRD 00257)
+Generated: 2026-12-27 (catchup: feature/waypoint, autopilot batch 202612271713, PRD 00286)
 
 ## Key Invariants
 - Commands return `CommandResult`; only `cli.py`/adapters render via `console`. No print/click.echo/logging.
@@ -26,6 +26,11 @@ Generated: 2026-12-12 (catchup: feature/bim-source-links, autopilot batch 202612
 - sysup step shape normalization (string/list/object -> argv + `label`) is a config-layer concern (`StepSpec`); `runner.py` only sees resolved argv, the child env and the label used for dry-run and the run log. The timeout ceiling above lives in the runner because that is where the spawn seam is.
 
 ## Active Work
+
+### feature/waypoint (worktree `~/git/src/worktrees/gems/feature-waypoint`), batch 202612271713
+- [x] 00286-waypoint-decisions-v1.md (done 2026-12-28, 2 cycles, lane full, design run, default_model opus): first of eleven waypoint PRDs (00286 to 00296, one chain, in number order). New gems tool `waypoint`, CLI only: the decision store of the Herdr script `~/.config/herdr-app/bin/decision-inbox.mjs` ported to Python on the same SQLite file. The reference script keeps working on that store, so columns are only added (`project`, `answered`) and each sentence, limit and state must match it.
+- Source of the chain: `intake/processed/00286-waypoint-plans-and-decisions/discovery.md` (D1 to D5 are this PRD). gems is public: no text of the person's plans, decisions or repository names in a fixture, test or document.
+- The branch starts at origin/master 0a856227. Review converged, no deferred items, no follow-up PRDs. 00287 to 00296 are not part of this batch.
 
 ### bugfix/dot-root-shell-quoting, batch 202612201530
 - [x] 00275-dot-run-root-unquoted-v1.md (done 2026-12-22, 1 cycle, fast-track lane): quotes the dotfiles root in the `dot run` alias so a path with spaces or shell metacharacters passes through unexpanded; follow-up 00276 covers the shell adapter's `CommandRun` path (now in backlog, see 00276).
@@ -183,6 +188,8 @@ Observations: Batch drained; all four tasks completed, including the cycle-2 Tai
 
 ## Related context
 
+2026-12-27: topic `waypoint / Waypoint 1 of 11: decisions`. Repo and portfolio queries returned only unrelated "Decision gate" sections of old review files (00109, 00098, doogat/ddb 00200, agent-skills 00131; 0.0154-0.0164), so no related prior work is indexed. The word "decisions" matches the review format, not the inbox. Review harvest not run: this branch has no new review files. Staleness (`engram status --scope portfolio`, exit 1): memory stale=20 dead=1; transcripts stale=1 dead=28110; prd stale=9 dead=901; code stale=189 dead=747, skipped=3860, excluded=12710.
+
 2026-12-12: topic `bim source links / bim create: fill named sections and report the resources folder`. Repo and portfolio queries returned the PRD itself, indexed from the master checkout (`prds/backlog/00257-…:8-11`, `:124-181`, `:68-69`, `:48-49`, 0.0156-0.0164), plus:
 - `prds/done/00120-bim-create-vault-links-v1.md:81-105` — 0.0154, the PRD that added contact links and the daily log to `bim create`; `_link_contacts` and `vault_links.link_contacts` come from it.
 - one cellar transcript of a gems session (0.0164, portfolio only), not opened.
@@ -234,6 +241,7 @@ Staleness (`engram status --scope portfolio`, exit 1): memory stale=5; transcrip
 Previous (2026-10-29): No topic this session: catchup ran on master with no `prds/wip/` directory, so no engram query was made. Review harvest ran: 13 review files upserted, the rest (audits, task logs, backlog reviews, `docs/dev/tmp` scratch) rejected for missing or incomplete frontmatter, which is expected for those formats. `engram status --scope portfolio` (exit 1, 2026-10-29): memory 192/stale 24/dead 1; prd 11485/dead 3063; discovery 554/dead 50; transcripts 17713/dead 17604; code 62674/stale 69/dead 1466, skipped 5840; findings 49747; decision 29. The dead rows are the staleness stamp any later portfolio hit should be read against.
 
 ## GitHub State
+- 2026-12-27 (00286 catchup): 3 open issues (#349 engram tree-sitter-language-pack v2, #347 pre-commit ruff hook vs lock, #308 bim tests). Open PRs: #382 (dot quoting follow-ups) and 12 dependency PRs, one of them security (#357 soupsieve 4, CVE-2026-126190); none touches waypoint. A lock or `pyproject.toml` change here can conflict with the dependency PRs. 114 unreleased master commits since `gems-v0.21.0`. Last two master Test failures (51883662244, 51821881628): the read log of 51883662244 says `TOOLS_RESULT: abandoned`, a runner cancel, not a test failure. A master Test run is queued. No runs on this branch.
 - 2026-12-12 (00257 catchup): 4 open issues, unchanged (#349, #347, #327, #308). Open PRs: #354, #353, #352, #351 (Dependabot), #346, #336 (Renovate), #332 (draft, backup #327); none touches bim create. No PR for this branch yet (ship gate: 00257, 00260, 00261 first). 88 unreleased master commits since `gems-v0.21.0`. Master failures are four Dependabot updater runs (2026-12-11/12, the updater job, not the Test workflow) and the known Deploy Documentation race 48646260611. No failed runs on this branch.
 - 2026-12-11 (00256 catchup): 4 open issues (#349 engram tree-sitter-language-pack v2, blocks #336; #347 pre-commit ruff hook v0.16.3 vs lock 0.17.6; #327; #308). Open PRs: #346, #342 (walkdir 3), #340, #336, #322 (deps), #332 (draft, backup #327). No PR for this branch yet. 82 unreleased master commits since `gems-v0.21.0`. Latest master failure is Deploy Documentation 48646260611 (gh-pages push rejected, fetch first: a race, not a build failure); a master Test run is queued. No failed runs on this branch.
 - 2026-12-08 (00248 catchup): 2 open issues (#327, #308). Open PRs: #334 (this branch), #332 (draft), #336, #322, #340, #341 (deps). 54 unreleased master commits since `gems-v0.21.0`. Master Test 47938342735 (7b4949f0) failed with `TOOLS_RESULT: abandoned`, a runner cancel, not a test failure. No failures on this branch; a run is queued.

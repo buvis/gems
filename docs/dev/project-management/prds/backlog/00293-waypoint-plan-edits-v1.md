@@ -61,6 +61,7 @@ gives gems the same commands and the same safe write, commit and wait check, so 
 - **Inputs**: The root of the checkout, the command, and the answer of `route` in `src/tools/waypoint/adapters/sandbox.py` (PRD 00287).
 - **Outputs**: `{"over", "text"}` from `verdict` of the library.
 - **Behavior**: As `probe` of the reference (`plan.js`, lines 599 to 639):
+  - Nothing runs for a check that a person makes (the library's `hand`: `ask: <instructions>`, or the older `false`): the instructions are text for a person, and `sh` would read them as a command. The text says `still waiting (not run: a person makes this check)`.
   - Nothing runs for a check that the library's rule for an unfit check (PRD 00291) refuses, with no launcher and outside the sandbox, or through a launcher whose path is not absolute or holds `=`. The text then says `still waiting (not run: <reason>)`.
   - Direct (in the sandbox): `/bin/sh -c <RUN> sh <root> <command>` with the root as the working folder.
   - Through the launcher: `/usr/bin/env GIT_DIR=/dev/null <launcher> /bin/sh -c <RUN> sh <root> <command>`. The working folder is `/var/empty` as in the reference where that folder exists (macOS), else `/` (Linux has no such folder, and the tests run on both).
@@ -72,9 +73,9 @@ gives gems the same commands and the same safe write, commit and wait check, so 
 
 #### Feature: The commands of `plan.mjs`
 - **Description**: Six commands with the reference's arguments, texts and exit codes (L1).
-- **Inputs**: `waypoint fix`, `waypoint done [N]`, `waypoint point N`, `waypoint add "text" [--before N]`, `waypoint wait N "<who>" --check "<command>"`, `waypoint wait N --end`, `waypoint waits`. N is a label (2) or a file line (the letter L and the line number: L52).
+- **Inputs**: `waypoint fix`, `waypoint done [N]`, `waypoint point N`, `waypoint add "text" [--before N]`, `waypoint wait N "<who>" --check "<command>"`, `waypoint wait N "<who>" --ask "<instructions>"`, `waypoint wait N --end`, `waypoint waits`. N is a label (2) or a file line (the letter L and the line number: L52).
 - **Outputs**: As `bin/plan.mjs` of the Herdr home for the same plan and arguments.
-- **Behavior**: A label that names several steps lists their lines and changes nothing. The commands never create a plan and never commit. `done` uses today's date. `waits` runs the check of each step that waits, by "Run one check", and prints what each says. Each edit command reads, edits with the library and writes by "Write over the text that was read" with the sum that it read itself.
+- **Behavior**: A label that names several steps lists their lines and changes nothing. The commands never create a plan and never commit. `--ask` writes `Wait check: ask: <instructions>`, a check that a person makes; `--check false` is refused with the words of the reference, because it gives the person no instructions. `done` uses today's date. `waits` runs the check of each step that waits, by "Run one check", and prints what each says. Each edit command reads, edits with the library and writes by "Write over the text that was read" with the sum that it read itself.
 
 #### Feature: Sum for clients
 - **Description**: A client that drew a plan says which text it saw (L2).
@@ -184,8 +185,8 @@ No dependencies - built first.
 **Goal**: Checks run by the sandbox rule, and each command works as a class.
 
 **Tasks**:
-- [ ] Write `run_check` with `RUN` and `KEEP` copied from the reference (depends on: Phase 0). Premise: `~/.config/herdr-app/mods/tab-notes/plan.js` holds `const KEEP` and `const RUN`; when it does not, stop this task and report it - Acceptance: `uv run pytest tests/tools/waypoint/adapters/test_checks.py` passes, with tests named "exit_0_ends_the_wait", "other_exit_code_keeps_waiting_with_its_text", "no_launcher_means_no_run", "runs_through_launcher_outside_sandbox", "launcher_path_with_equals_sign_is_refused", "unfit_check_never_runs", "check_sees_only_kept_variables", "check_cannot_open_a_terminal", "check_is_ended_after_the_time_limit". The tests give each run its own time limit and use a stand-in launcher script; the test that needs a controlling terminal starts a helper process with the pty module of the standard library (the same code on macOS and Linux), with its input from the null device.
-- [ ] Write the six command classes with the sum rule (depends on: Phase 0 and the task above) - Acceptance: `uv run pytest tests/tools/waypoint/commands/test_plan_edit.py` passes, with tests named "label_of_two_steps_changes_nothing", "done_moves_the_pointer", "add_before_moves_later_labels", "wait_end_removes_wait_and_check_line", "given_old_sum_is_refused", "never_creates_a_plan".
+- [ ] Write `run_check` with `RUN` and `KEEP` copied from the reference (depends on: Phase 0). Premise: `~/.config/herdr-app/mods/tab-notes/plan.js` holds `const KEEP` and `const RUN`; when it does not, stop this task and report it - Acceptance: `uv run pytest tests/tools/waypoint/adapters/test_checks.py` passes, with tests named "exit_0_ends_the_wait", "other_exit_code_keeps_waiting_with_its_text", "no_launcher_means_no_run", "runs_through_launcher_outside_sandbox", "launcher_path_with_equals_sign_is_refused", "unfit_check_never_runs", "check_of_a_person_never_runs", "check_sees_only_kept_variables", "check_cannot_open_a_terminal", "check_is_ended_after_the_time_limit". The tests give each run its own time limit and use a stand-in launcher script; the test that needs a controlling terminal starts a helper process with the pty module of the standard library (the same code on macOS and Linux), with its input from the null device.
+- [ ] Write the six command classes with the sum rule (depends on: Phase 0 and the task above) - Acceptance: `uv run pytest tests/tools/waypoint/commands/test_plan_edit.py` passes, with tests named "label_of_two_steps_changes_nothing", "done_moves_the_pointer", "add_before_moves_later_labels", "wait_end_removes_wait_and_check_line", "wait_ask_writes_the_instructions", "wait_check_false_is_refused", "given_old_sum_is_refused", "never_creates_a_plan".
 
 **Exit Criteria**: The two test files pass.
 

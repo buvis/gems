@@ -54,6 +54,7 @@ src/
     ├── readerctl/              # Readwise Reader CLI
     ├── sysup/                  # system update tools
     ├── vuc/                    # video utility collection
+    ├── waypoint/               # decision inbox for agents (same store format as Herdr)
     └── zseq/                   # Zettelsequence utilities
 tests/
 ├── lib/                        # library tests
@@ -167,8 +168,9 @@ def create(ctx):
 - Recoverable: `console.failure(msg)` — prints, continues
 - Status: `console.success()`, `console.warning()`, `console.info()`
 - All user-facing output must route through `console`. No `print()`, `sys.stdout.write()`, `sys.stderr.write()`, `click.echo()`, `click.secho()`, or the Python logging module. Plain writes bypass the buvis prefix markers (`✘`, `✓`, etc.) and become indistinguishable from stray output, which is what makes a missed `console.panic` look like a print statement to the user.
-- Three sanctioned exceptions, all machine-read payloads that a console marker or Rich's wrapping would corrupt: the `dot filter` clean/smudge plumbing, which writes git's blob payload as raw bytes on stdout and at most one error line on stderr because git owns both streams (discovery R12), and `bim create --json`, which prints its one-line JSON object (or `{"error": ...}`) through `click.echo` (PRD 00118, scripting contract v1).
+- Four sanctioned exceptions, all machine-read payloads that a console marker or Rich's wrapping would corrupt: the `dot filter` clean/smudge plumbing, which writes git's blob payload as raw bytes on stdout and at most one error line on stderr because git owns both streams (discovery R12), and `bim create --json`, which prints its one-line JSON object (or `{"error": ...}`) through `click.echo` (PRD 00118, scripting contract v1).
 - `engram` (third exception): Engram's machine-read surfaces (query, status, harvest, lookup, memory and pack stdout lines, nudge hook JSON, MCP stdio JSON-RPC, and the `not inside a registered repo` stderr line) keep the standalone byte-exact writes (port plan 00161 contract).
+- `waypoint decision` (fourth exception): each command prints one compact JSON line as UTF-8 on stdout, or the bare rule sentence on stderr with exit code 1, through `click.echo`, because agents and clients read both (PRD 00286).
 - Never let raw exceptions (stack traces) reach the user.
 
 ## Invariants (evolution guardrails)

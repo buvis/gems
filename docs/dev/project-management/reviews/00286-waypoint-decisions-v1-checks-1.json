@@ -1,0 +1,12 @@
+[
+  {
+    "cycle": 1,
+    "finding": "Check the documentation acceptance criterion with `uv run sphinx-build -b html docs/source docs/build/html` and compare warnings with the base revision.",
+    "file": "docs/source/tools/waypoint.rst",
+    "command": "uv run sphinx-build -b html docs/source docs/build/html",
+    "source": "bob",
+    "result": {
+      "exit": 0
+    }
+  }
+]
