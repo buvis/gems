@@ -90,5 +90,7 @@ Merge order of the gems lanes: PR 366 is merged, this lane is next, `feature/mer
 >>> 9. Open the pull request and check CI
    Do: the repository is public and this branch was never pushed. Before the first push, search `origin/master..HEAD` for secrets and private data that `master` does not have.
    Order: steps 2 to 8 change or test the branch, so they come first.
+   Search 2026-12-29 of `origin/master..HEAD` (0e9c5ef8..3a87e0b4), in the patch and message of each of the 225 commits, also the undone ones: clean.
+   Search: gitleaks 8.30.1 found no leak. A pattern search for keys, emails, hosts, home paths, IP addresses, phone numbers and IBANs found only test values and data that `master` has too.
 10. Merge the pull request and clean up the lane
    Do: copy the QA report and its `.json` to `audit-results/` of the main checkout first. Then delete this plan, the branch and the worktree.
