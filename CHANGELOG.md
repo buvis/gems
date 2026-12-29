@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **bim**: `create` fills an empty snippet `language` from the note's code blocks and warns about code blocks without a language.
 - **dot**: seed missing host-specific files from tracked defaults without overwriting existing settings.
 - **engram**: engram extra with the ported Engram library; the engram command arrives with the cutover release
 - **engram**: read settings from buvis-engram.yaml through the gems config layers; a machine with only the old config.toml gets the equivalent YAML printed and exit 1
