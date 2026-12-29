@@ -231,3 +231,7 @@ Orchestrator:
 - The non-ASCII digit is in a numbered marker. Each control character ends a line with text.
 - The driver reads one plan from stdin with `--compare HERDR_HOME`. It returns one object with the five read results.
 - The position-159 example has 158 preceding letters. A second example splits the surrogate pair. The JSON reader rejects that result and one lone-surrogate input to `visible`. Test both directly in task 5.
+
+## 9: Match the current Herdr plan rules
+
+- The source note uses one HTML comment. The packaged spec already used this form.
