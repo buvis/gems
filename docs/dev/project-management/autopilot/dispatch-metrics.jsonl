@@ -3378,3 +3378,15 @@
 {"id":"a3669ccf","kind":"deslop","task":"9","queued_at":1798539067,"prompt_bytes":10879}
 {"id":"a3669ccf","ended_at":1798539115,"elapsed_s":48,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1798539449,"phase":"review","prd":"00290-waypoint-web-inbox-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798539468,"phase":"review","prd":"00290-waypoint-web-inbox-v1.md"}
+{"id":"afafacd8","kind":"bob","task":"review-00290-c1-20261229","queued_at":1798539550,"prompt_bytes":13684}
+{"id":"8a1147e2","kind":"carl","task":"review-00290-c1-20261229","queued_at":1798539550,"prompt_bytes":6645}
+{"id":"8a1147e2","ended_at":1798539663,"elapsed_s":113,"outcome":"error","detail":"exit 1"}
+{"id":"afafacd8","ended_at":1798539741,"elapsed_s":191,"outcome":"ok","detail":null}
+{"id":"afafacd8","ended_at":1798539970,"elapsed_s":420,"outcome":"ok","detail":null}
+{"id":"8a1147e2","ended_at":1798539970,"elapsed_s":420,"outcome":"error","detail":null}
+{"id":"585a0c7b","kind":"pat","task":"10","queued_at":1798540096,"prompt_bytes":11707}
+{"id":"585a0c7b","ended_at":1798540120,"elapsed_s":24,"outcome":"ok","detail":null}
+{"id":"f30c56e9","kind":"pat","task":"11","queued_at":1798540175,"prompt_bytes":13286}
+{"id":"f30c56e9","ended_at":1798540205,"elapsed_s":30,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798540578,"phase":"review","prd":"00290-waypoint-web-inbox-v1.md"}

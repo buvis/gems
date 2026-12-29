@@ -76,3 +76,12 @@
 - The manual says "request", as the rest of the page does; the quoted texts of the app say "question".
 - C13 says "no token" is kept on the device. The manual adds that the login cookie stays there. The cookie holds a random value and a keyed hash of it, not the token.
 - The orchestrator changed four sentences after the agent: the names of the buttons, the text of the connection note and the login cookie.
+
+## 10: Rework of review 1: an unreadable answer keeps the draft
+
+- A decision is readable when it has the asked id and a known state; an inbox when it has a number `count` and a list `groups`. The other fields are not checked, because the server is part of the same package.
+
+## 11: Rework of review 1: the warning about a refused storage
+
+- An empty field shows no warning, also when the device refuses to remove the old draft: there is no text to lose.
+- The warning goes away with the next write that the device takes, and at the next decision.

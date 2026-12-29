@@ -1,0 +1,226 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The auto-grow of the reply field (two lines up to 8rem, set by an effect on `scrollHeight`) is new behavior with no unit or WebKit test, so removing the effect fails nothing. Add a case that types several lines and asserts that the field gets taller and stops at the limit",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/components/DecisionForm.svelte:22",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "A first visit of the inbox can show an old list. A decision page opened directly (deep link, reload, login `next`) calls refresh(), which builds the view from the live list. The later first visit of \"/\" only reconciles it, so decisions that arrived meanwhile hide behind \"N new\" and closed ones show as \"Done\". The PRD says a fresh visit shows the newer list.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/routes/decision/[id]/+page.svelte:108",
+    "reason": "single-voice; the design (C3) says that a return to the inbox from a decision is never a fresh visit, and the bar shows the new items"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "A decision closed elsewhere keeps the reply field and both buttons while the field has text, including a draft loaded earlier. mustWait() skips the read or drops its answer until the person presses Reply or Dismiss. The PRD says a decision that is no longer pending shows its state and no field. The person can type a long answer to a question that is already closed.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/routes/decision/[id]/+page.svelte:102",
+    "reason": "settled in the design (C11 Reads): the question does not change under a person who writes; the send then finds the change and the text stays"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Unspecified 10-minute rule: on return to the inbox the app replaces the still list and scrolls to the top without a tap on the bar. forget() also drops the list before the new read succeeds, so a failed read on resume leaves only the reason and \"Try again\" until a later read works.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/routes/+page.svelte:43",
+    "reason": "settled in the design (C3 fresh visit, C10): the 10 minutes are its recorded reading of a fresh visit"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`openNext()` interpolates the next decision ID without encoding it. An ID containing `?`, `#`, or `/` produces a different address from the inbox link. Apply `encodeURIComponent()` and test automatic navigation with the existing special-character fixtures.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/routes/decision/[id]/+page.svelte:195",
+    "reason": "single-voice; each decision id is a UUID of the store (store.py:65), so the address is the same with and without the encoding"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "A queued decision read can start after its visit ends. `read()` checks `mine.over` only after calling the API. Return immediately when the visit is over and test leaving with one running read and one queued read.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/routes/decision/[id]/+page.svelte:113",
+    "reason": "single-voice; the answer of such a read changes nothing, because the visit is over"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "A rejected `goto()` after a successful action leaves the pending form available again despite the server having accepted the action. Handle navigation failure separately, show the recorded decision state, and test a rejected navigation.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/routes/decision/[id]/+page.svelte:195",
+    "reason": "single-voice; the next send gets the changed request and the page then shows the recorded state"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`nextInProject()` creates two slices and a combined array to find one item. Search the existing array with `find()` for a pending item after the handled index, then before it. Preserve the missing-item fallback.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/inbox.ts:60",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`reply()` captures the same text that `act()` captures as `sent`. Pass the action verb to `act()` and use its single captured text for the reply and conditional draft removal.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/routes/decision/[id]/+page.svelte:150",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The API test suites duplicate the fetch setup, response builders, request inspection and error extraction. Move the identical helpers into one test-only module and retain the separate behavior tests.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/api-decisions.test.ts:88",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The timing test calls `finish()` twice on the second run when `before === 1`, decrementing the simulated open count twice. Finish the third run only when `before === 2`.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/reads.test.ts:148",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The changed network-failure assertions count requests that the previous API client already sent once. Bind these cases to the new deadline by checking the supplied abort signal while retaining the single-request assertions.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/api.test.ts:272",
+    "reason": "single-voice; the deadline has its own test"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`startApp()` replaces `Element.prototype.scrollIntoView` directly. `stopApp()` does not restore that assignment. Save and restore its original property descriptor so the test helper leaves the DOM unchanged.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/fake-decision.ts:180",
+    "reason": "single-voice; each test file has its own DOM"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The layout tests measure simulated safe-area insets without a raised keyboard. Run WebKit at both configured widths with a reduced visual viewport, a full-height reply field and the connection note. Scroll to the end and check that the final message remains readable and both buttons remain above the keyboard.",
+    "file": "src/tools/waypoint/adapters/web/frontend/e2e/layout.spec.ts:285",
+    "reason": "single-voice; it names no exact command, and the PRD gives the keyboard to the first run on the phone"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The sticky form hides links that have the keyboard focus. Tabbing through a long question with links at 390 by 844 (desktop WebKit, Alt+Tab), the browser did not scroll. The focused links 14 to 16 were completely behind the form (link 14 at y 751 to 769, form top at 678), so no focus was visible on the screen. The sticky project heading of the inbox does the same in part with Shift+Tab (row top at 0, heading down to 48). Fix: a `scroll-padding-bottom` with the height of the form, and a `scroll-padding-top` or `scroll-margin-top` on the rows for the heading.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/components/DecisionForm.svelte:62",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "A failed or refused send drops the focus. `<fieldset disabled>` removes it from the button or field, and nothing gives it back. Confirmed in WebKit: `document.activeElement` was BODY during the send, after a 500 answer, and after the changed-request case. A keyboard or screen reader user must go through the whole question again to correct or resend. Fix: after a failure put the focus back on the control that had it. After a changed request, focus the \"New\" line that the page already scrolls to.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/components/DecisionForm.svelte:37",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "A draft of a decision closed elsewhere is removed only if its decision page is read again. The inbox sees the item gone but does not clear the draft, and the \"Done\" row has no link, so the draft can stay on the device for good. This misses the PRD risk mitigation \"removed when its decision is seen as not pending\".",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/inbox.ts:89",
+    "reason": "settled in the design (Risks): the inbox removes no draft, because an empty answer of another store would delete texts that the person still needs"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "When the app starts with the server unreachable, the session check fails into \"No connection.\" with a \"Try again\" button. It shows no \"No connection. Trying again.\" note and does not retry by itself.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/routes/+layout.svelte:62",
+    "reason": "single-voice; the failed session check with its button is the contract of PRD 00289"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Exported signatures differ from the PRD: saveDraft requires a third argument (revision) and stores JSON with it, clearDraft takes an extra `sent`, and nextInProject takes an extra `projectId`.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/drafts.ts:12",
+    "reason": "settled in the design (C3, C4): the added parameters are recorded with their reasons"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Behavior beyond the PRD on the decision page: a \"New\" divider with auto-scroll, the \"The agent added to its question.\" notice without any send, and a \"Your text was not sent:\" block.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/routes/decision/[id]/+page.svelte:135",
+    "reason": "settled in the design (C11 New messages, Shows)"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Zooming above 1.01 disables keyboard compensation. The design explicitly accepts this limitation and assigns the physical iPhone check to the cutover trial.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/keyboard.ts:11",
+    "reason": "accepted in the design (Risks); the reviewer calls it a known limit"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "A slow inbox read can exceed the five-second update target. The design review explicitly accepted this limitation to preserve ordered reads and avoid repeated cancellation.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/inbox.ts:82",
+    "reason": "accepted in the design (Risks); the reviewer calls it a known limit"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Screen readers hear the same page name for every decision. SvelteKit's announcer reads the title at the end of the navigation, before the decision is read. Confirmed: `#svelte-announcer` held \"Decision - Waypoint\" after opening one from the inbox and again after a reply opened the next, while `document.title` later had the real title. The heading also changes from \"Decision\" to the title on the screen. The inbox store usually has the title already: use it as the fallback before \"Decision\".",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/routes/decision/[id]/+page.svelte:54",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "A tap on \"1 new\" can show no new item. The server sorts by `created` ascending (domain/inbox.py:74), so a new item lands at the end of its group. With 31 items and the page at the top, the bar went away, the scroll stayed at 0 and the new row was at y 2532 on an 844 px screen, without a mark. The focus also fell to BODY, and the bar is in no live region. The kept scroll position is a recorded assumption, so this is a design point: scroll to the first new item, or mark the new items.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/routes/+page.svelte:85",
+    "reason": "single-voice; the kept scroll position is a recorded assumption"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Large text cuts the connection note. The note has a fixed height of 2.5rem for one line. With a root font size of 32px at 390 px width its text wraps, and the second line (\"again.\") was at y 865 to 903 on an 844 px screen. At 24px, and at widths of 320 and 250 px (page zoom), it fits. Fix: let the note grow, or use a smaller text or a shorter line there.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/components/ConnectionNote.svelte:13",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "While the connection is lost, Dismiss and Reply touch the dark note with a gap of 0 px (Reply bottom 468, note top 468; also in the desktop screenshot). Without the note the form keeps at least 0.5rem free. Fix: add 0.5rem to `--free` while the note shows. The layout test expects exactly 53 + 40 px there, so it needs the same change.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/components/DecisionForm.svelte:63",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Code blocks and quotes in a question have no look of their own. In the light and dark screenshots a code block has no background or border, and a long line stops at the edge of the card with no sign that it scrolls sideways, so a cut command looks complete. A quote is only an indent of 40 px on each side, which takes 80 px of a phone's width. Fix: give `pre` a background and padding, and give `blockquote` a small left margin with a `--line` border.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/lib/components/DecisionMessages.svelte:63",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "During a send, Dismiss and the field look active although they are off. In WebKit both matched `:disabled` with the same colour and an opacity of 1, and only the pressed button changes its text to \"Working...\". Fix: one `:disabled` rule in `app.css` for the field and `.plain`.",
+    "file": "src/tools/waypoint/adapters/web/frontend/src/app.css:137",
+    "reason": "single-voice"
+  }
+]
