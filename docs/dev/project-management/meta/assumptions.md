@@ -235,3 +235,7 @@ Orchestrator:
 ## 9: Match the current Herdr plan rules
 
 - The source note uses one HTML comment. The packaged spec already used this form.
+
+## 12: Report fixture hook failures
+
+- Treat a TAP line that starts with `not ok ` after indentation as a failure. Node can report a failed hook and still exit 0.

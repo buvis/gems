@@ -261,6 +261,62 @@ Of five low findings, the two extra rejection cases matched in a separate check 
 inputs. The other four concerned group lookup, number formatting, the rule table and import placement.
 They need no change. The suggested rule table form triggers the mechanical assertion check.
 
+### Tasks 10 to 12 review
+
+Each task used the full pipeline on attempt 1. Tess, Devon and Ivan ran in separate
+native Codex gpt-6.3-astra sessions at high effort. Tess received the adversarial
+results in her own session. Pat used tool-free Kiro claude-sonnet-5.6 at high effort.
+The dispatch IDs below refer to the Autopilot dispatch log.
+
+| Task | Tess | Devon | Tess follow-up | Ivan | Pat | Kiro session |
+| --- | --- | --- | --- | --- | --- | --- |
+| 10 | /root/tess10 ea1ae7b5 | /root/devon10 72f03455 | 18c2b965 | /root/ivan10 75105f29 | 27c556f5 | sess_0e0cf4c6-70cd-434b-89ec-8b8dc189b0e9 |
+| 11 | /root/tess11 5a8fb099 | /root/devon11 eb2cb13d | 38a53412 | /root/ivan11 a6a8d9ad | 41470a4b | sess_4bfdab74-b894-4ae1-9e36-de65a25c6f85 |
+| 12 | /root/tess12 28391432 | /root/devon12 83c501c9 | cf7c2fb3 | /root/ivan12 eb7648ee | 05b11757 | sess_689465a6-811c-4846-8593-77f03d5c8dcc |
+
+Task 10. Two tests failed before c1b1b90e, then all 50 passed. Eight mutations led to
+checks for thrown results, exit codes, output, boolean verdicts and integer limits.
+Pat confirmed the wait text, public constants and documented input types.
+
+Task 11. The standalone comparison check reported a false match and exited 1 before
+9006ea78. It printed `ok` and exited 0 after the change. Eight mutations led to checks
+for field types, row order, both sides of the comparison and complete output. The
+mechanical pytest scanner found no tests in this standalone script. Manual review
+and the developer check covered it. Pat confirmed the fix. The only other comment
+suggested a broader name for the test helper. We kept the name.
+
+Task 12. Five failed and four passed before a9b68a28. All nine passed after it.
+Eight mutations led to checks for delayed, non-ASCII and changing errors, independent
+exit codes and incomplete or extra output with failed hooks. Pat confirmed closure.
+We kept the nonzero exit assertion and checked the missing-output branch separately.
+With no TAP failure line the generator still forwarded the diagnostic. With an
+indented failure line it returned 1. In a separate synthetic run with Node 26.15.1
+the actual driver produced no stdout, reported zero failures and exited 0 after a
+hook failed. The generator returned 1 and reported the missing export by name.
+
+Final checks found lint failures in both developer checks. Ivan used native Codex
+gpt-6.3-astra high on attempt 2. Task 11 used /root/repair11 (eaad9a3b) and task 12
+used /root/repair12 (4279e1a7). The fixes in d9b7966b and 0363e695 preserved the
+checks. The comparison printed `ok`. Run the other check explicitly with
+`uv run pytest -q tests/dev/check_gen_waypoint_plan_fixtures.py` (9 passed).
+Ruff lint and format passed on all 77 files. Mypy passed on all 640 source files.
+All 20 comparisons of the four local plans matched. The reference check passed
+all 75 tests with identical fixture bytes.
+
+| Task | style_gate | split_hygiene |
+| --- | --- | --- |
+| 10 | clean | clean |
+| 11 | clean | skipped:no-tests (standalone script) |
+| 12 | clean | clean |
+
+See [assumptions for this PRD](../meta/assumptions.md#assumptions-ledger-prd-00291-waypoint-plan-format).
+The first full run at a9b68a28 had one failure. Lint took 3.023 s for 400,000 rows
+against a limit of 3 s. The test passed alone. A separate measurement took 2.361 s.
+The Waypoint run passed 3,800 tests with 12,088 deselected. The limit did not change.
+At 0363e695 Autopilot recorded 15,871 passes, zero failures and 17 skips
+(16 skipped and one expected failure). The suite helper disables the cache plugin
+and pytest warned about the unused `cache_dir` setting.
+
 ## Consolidated Findings
 
 | Ref | Consensus | Severity | Issue | File | Found By |
