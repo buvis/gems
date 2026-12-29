@@ -12,3 +12,10 @@ if TYPE_CHECKING:
 @dataclass(frozen=True)
 class PlanParams:
     folder: Path
+
+
+@dataclass(frozen=True)
+class EditParams:
+    folder: Path
+    args: tuple[str, ...] = ()
+    sum: str | None = None

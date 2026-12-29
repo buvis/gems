@@ -20,6 +20,9 @@ if TYPE_CHECKING:
 # A text may start with a dash, as a Markdown list does.
 _TEXT_WITH_DASH = {"ignore_unknown_options": True}
 _plan_folder = click.option("--folder", type=click.Path(path_type=Path), default=".", help="Folder in the checkout")
+_plan_sum = click.option("--sum", "digest", default=None, help="Sum of the plan text that you read (from view --json)")
+# The words after the command name go to the command class as typed: --check and --before are theirs.
+_EDIT_WORDS = {"ignore_unknown_options": True}
 
 
 def _print_result(ctx: click.Context, result: CommandResult) -> None:
@@ -114,11 +117,83 @@ def check(ctx: click.Context, folder: Path) -> None:
 @click.pass_context
 def view(ctx: click.Context, folder: Path, as_json: bool) -> None:
     from waypoint.commands.plan.read import CommandView
-    from waypoint.dependencies import get_plan_locator, get_plan_reader
+    from waypoint.dependencies import get_plan_freshness, get_plan_locator, get_plan_reader
     from waypoint.params.plan import PlanParams
 
-    result = CommandView(PlanParams(folder), get_plan_locator(), get_plan_reader()).execute()
+    result = CommandView(PlanParams(folder), get_plan_locator(), get_plan_reader(), get_plan_freshness()).execute()
     _print_plan(ctx, result, compact=as_json)
+
+
+def _edit_plan(ctx: click.Context, command: str, folder: Path, digest: str | None, words: tuple[str, ...]) -> None:
+    from waypoint.commands.plan import edit
+    from waypoint.dependencies import get_plan_locator, get_plan_reader, get_plan_writer, get_runner_guard
+    from waypoint.params.plan import EditParams
+
+    params = EditParams(folder, words, digest)
+    result = getattr(edit, f"Command{command.capitalize()}")(
+        params, get_plan_locator(), get_plan_reader(), get_plan_writer(), get_runner_guard()
+    ).execute()
+    _print_plan(ctx, result)
+
+
+@cli.command("fix", help="Move each >>> before its marker and put the labels in order")
+@_plan_folder
+@_plan_sum
+@click.pass_context
+def fix(ctx: click.Context, folder: Path, digest: str | None) -> None:
+    _edit_plan(ctx, "fix", folder, digest, ())
+
+
+@cli.command("done", help="Tick step N (default: the current step)", context_settings=_EDIT_WORDS)
+@_plan_folder
+@_plan_sum
+@click.argument("words", nargs=-1)
+@click.pass_context
+def done(ctx: click.Context, folder: Path, digest: str | None, words: tuple[str, ...]) -> None:
+    _edit_plan(ctx, "done", folder, digest, words)
+
+
+@cli.command("point", help="Make step N the current one", context_settings=_EDIT_WORDS)
+@_plan_folder
+@_plan_sum
+@click.argument("words", nargs=-1)
+@click.pass_context
+def point(ctx: click.Context, folder: Path, digest: str | None, words: tuple[str, ...]) -> None:
+    _edit_plan(ctx, "point", folder, digest, words)
+
+
+@cli.command("add", help='Add an open step: add "text" [--before N]', context_settings=_EDIT_WORDS)
+@_plan_folder
+@_plan_sum
+@click.argument("words", nargs=-1)
+@click.pass_context
+def add_step(ctx: click.Context, folder: Path, digest: str | None, words: tuple[str, ...]) -> None:
+    _edit_plan(ctx, "add", folder, digest, words)
+
+
+@cli.command(
+    "wait", help="Make step N wait, or end its wait (see the usage in the plan rules)", context_settings=_EDIT_WORDS
+)
+@_plan_folder
+@_plan_sum
+@click.argument("words", nargs=-1)
+@click.pass_context
+def wait_step(ctx: click.Context, folder: Path, digest: str | None, words: tuple[str, ...]) -> None:
+    _edit_plan(ctx, "wait", folder, digest, words)
+
+
+@cli.command("waits", help="Run the check of each step that waits, in the agent sandbox")
+@_plan_folder
+@click.pass_context
+def waits(ctx: click.Context, folder: Path) -> None:
+    from waypoint.commands.plan.edit import Checks, CommandWaits
+    from waypoint.dependencies import get_check_runner, get_plan_locator, get_plan_reader, get_sandbox_route
+    from waypoint.params.plan import EditParams
+
+    settings = get_settings(ctx, WaypointSettings)
+    route = get_sandbox_route(settings)
+    checks = Checks(route, settings.sandbox_launcher, get_check_runner(route))
+    _print_plan(ctx, CommandWaits(EditParams(folder), get_plan_locator(), get_plan_reader(), checks).execute())
 
 
 @cli.command("spec", help="Print the rules for worktree plans")

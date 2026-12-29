@@ -37,7 +37,8 @@ def plan(tmp_path):
 
 def execute(command, plan):
     folder = plan.root / "docs"
-    return command(PlanParams(folder), {folder: plan}.__getitem__, read_plan).execute()
+    extra = (lambda _: None,) if command is CommandView else ()
+    return command(PlanParams(folder), {folder: plan}.__getitem__, read_plan, *extra).execute()
 
 
 def view(plan):
@@ -119,6 +120,7 @@ class TestView:
             "faults": [],
             "fixable": False,
             "waits": [],
+            "freshness": None,
         }
 
     @pytest.mark.parametrize(
@@ -161,7 +163,7 @@ class TestView:
     @pytest.mark.parametrize("outside", [False, True])
     def test_view_of_missing_plan_says_exists_false(self, plan, outside):
         projects = {} if outside else {plan.root: plan}
-        result = CommandView(PlanParams(plan.root), projects.get, read_plan).execute()
+        result = CommandView(PlanParams(plan.root), projects.get, read_plan, lambda _: None).execute()
         assert result.success is True
         assert result.metadata["value"] == {
             "file": None if outside else str(plan.file),
@@ -172,6 +174,7 @@ class TestView:
             "faults": [],
             "fixable": False,
             "waits": [],
+            "freshness": None,
         }
         assert not plan.file.exists()
 
@@ -182,7 +185,8 @@ class TestReadErrors:
         def refuse_lookup(folder):
             raise ValueError(f"cannot determine branch at {folder}")
 
-        result = command(PlanParams(plan.root), refuse_lookup, read_plan).execute()
+        extra = (lambda _: None,) if command is CommandView else ()
+        result = command(PlanParams(plan.root), refuse_lookup, read_plan, *extra).execute()
         assert result == CommandResult(success=False, error=f"cannot determine branch at {plan.root}")
 
     @pytest.mark.parametrize("command", [CommandShow, CommandCheck, CommandView])
@@ -192,7 +196,8 @@ class TestReadErrors:
             assert path == plan.file
             raise error
 
-        result = command(PlanParams(plan.root), lambda _: plan, refuse_read).execute()
+        extra = (lambda _: None,) if command is CommandView else ()
+        result = command(PlanParams(plan.root), lambda _: plan, refuse_read, *extra).execute()
         assert result == CommandResult(success=False, error=str(error))
 
     def test_params_refuse_a_change_of_folder(self, tmp_path):

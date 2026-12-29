@@ -11,6 +11,8 @@ const [major, minor] = process.versions.node.split(".").map(Number);
 if (major < 22 || (major === 22 && minor < 15)) throw Error("Node 22.15 or later required");
 const source = "mods/tab-notes/plan.js";
 const suite = "mods/tab-notes/plan.test.mjs";
+// Their rule names only: these suites need the Herdr host harness, so they are read, never run.
+const named = ["bin/plan.test.mjs", "mods/tab-notes/edit.test.mjs", "mods/tab-notes/save.test.mjs", "mods/tab-notes/run.test.mjs"];
 const spec = "docs/worktree-plan.md";
 const url = (file) => pathToFileURL(resolve(home, file)).href;
 const moduleSource = (code) => ({ url: "data:text/javascript," + encodeURIComponent(code), shortCircuit: true });
@@ -146,6 +148,9 @@ async function record() {
     process.stdout.write(JSON.stringify([...names].sort()) + "\n");
     process.stdout.write('{"header":' + JSON.stringify(header) + ',"entries":[\n' + [...entries].sort().join(",\n") + "\n]}\n");
   });
+  for (const file of named) {
+    for (const [, literal] of readFileSync(resolve(home, file), "utf8").matchAll(/^test\(("(?:[^"\\\n]|\\.)*")/gm)) names.add(JSON.parse(literal));
+  }
   await import(url(suite));
   hooks.deregister();
 }

@@ -635,7 +635,22 @@ class TestManifest:
     def test_manifest_lists_each_command_with_its_description(self):
         manifest = ToolManifest.from_toml(Path(waypoint.__file__).parent / "manifest.toml")
 
-        expected = {"check", "decision", "inbox", "serve", "show", "spec", "token", "view"}
+        expected = {
+            "add",
+            "check",
+            "decision",
+            "done",
+            "fix",
+            "inbox",
+            "point",
+            "serve",
+            "show",
+            "spec",
+            "token",
+            "view",
+            "wait",
+            "waits",
+        }
         assert set(manifest.commands) == set(cli.commands) == expected
         assert manifest.commands["decision"] == "Ask the person a question and get the reply"
         assert all(text.strip() for text in manifest.commands.values())

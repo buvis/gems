@@ -128,7 +128,13 @@ class TestReference:
         spec = Path(__file__).resolve().parents[5] / "src" / "tools" / "waypoint" / "spec" / "worktree-plan.md"
         comment, body = spec.read_bytes().split(b"\n", 1)
         assert re.fullmatch(rb"<!--.*-->", comment)
-        assert hashlib.sha256(body).hexdigest() == corpus["header"]["sha256"]["docs/worktree-plan.md"]
+        # PRD 00293 renamed the command: undo the two long forms, then the bare word, to get the recorded source.
+        source = body.replace(b"`waypoint check`, commit", b"`node ~/.config/herdr-app/bin/plan.mjs check`, commit")
+        source = source.replace(
+            b"\n`waypoint <command>` changes", b"\n`node ~/.config/herdr-app/bin/plan.mjs <command>` changes"
+        )
+        source = source.replace(b"waypoint", b"plan.mjs")
+        assert hashlib.sha256(source).hexdigest() == corpus["header"]["sha256"]["docs/worktree-plan.md"]
 
     def test_records_the_node_version_source_digests_and_pure_exports(self, corpus):
         header = corpus["header"]
@@ -150,7 +156,7 @@ class TestReference:
 
     def test_keeps_unique_sorted_rule_names_including_branch_and_format_checks(self):
         names = json.loads((REFERENCE / "rules.json").read_text(encoding="utf-8"))
-        assert len(names) == 75
+        assert len(names) == 166
         assert all(isinstance(name, str) and name.strip() for name in names)
         assert names == sorted(set(names))
         assert "a plan file is named after its branch, so two branches never edit the same file" in names

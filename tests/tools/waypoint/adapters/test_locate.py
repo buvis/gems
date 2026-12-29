@@ -49,12 +49,14 @@ class TestLocate:
         assert locate(root) == PlanRef(root=root, branch=None, git=True, file=root / PLANS / "next.md")
 
     def test_folder_outside_git_uses_project_tree_above(self, tmp_path):
+        """outside git the plan belongs to the nearest folder with the project-management tree"""
         root = make_tree(tmp_path / "project")
         folder = make_folder(root / "src" / "deep")
 
         assert locate(folder) == PlanRef(root=root, branch=None, git=False, file=root / PLANS / "next.md")
 
     def test_worktree_uses_its_own_branch(self, tmp_path):
+        """the plan of a folder is the file of its checkout and branch"""
         root = make_checkout(tmp_path / "project", "trunk")
         linked = add_worktree(root, tmp_path / "linked", "feature/read")
         plans = make_folder(linked / PLANS)

@@ -12,14 +12,20 @@ tui = false
 web = true
 
 [tool.commands]
+add = "Add an open step: add \"text\" [--before N]"
 check = "Check the worktree plan for faults"
 decision = "Ask the person a question and get the reply"
+done = "Tick step N (default: the current step)"
+fix = "Move each >>> before its marker and put the labels in order"
 inbox = "List what needs the person"
+point = "Make step N the current one"
 serve = "Run the web server in the agent sandbox"
 show = "Show the current step of the worktree plan"
 spec = "Print the rules for worktree plans"
 token = "Show or replace the login token of the web server"
 view = "Print the worktree plan as JSON"
+wait = "Make step N wait, or end its wait"
+waits = "Run the check of each step that waits, in the agent sandbox"
 
 [tool.requirements]
 python = ">=3.11"

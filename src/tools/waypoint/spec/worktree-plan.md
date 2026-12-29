@@ -141,7 +141,7 @@ follows them and says if it succeeded.
    is the parenthesis that closes the line: close each `(` in the name with
    a `)`. Before the end of the line of a step the words are a fault. To
    quote them, put them in a code span.
-2. One line of the details is `Wait check: <command>`. `plan.mjs wait` writes
+2. One line of the details is `Wait check: <command>`. `waypoint wait` writes
    it as the first line of the details, as a code span. The command is one
    line of at most 300 characters, in printable ASCII. Herdr never runs a
    check that is longer, or that holds another character (a tab, a hidden
@@ -165,7 +165,7 @@ follows them and says if it succeeded.
    a decision that the person gives in the chat. Say what to do or look at,
    and what shows that the wait is over. The person reads only this line: name
    the page, the file or the button. It is one line in any language, it never
-   runs, and rule 2 does not limit its length or its letters. `plan.mjs wait N
+   runs, and rule 2 does not limit its length or its letters. `waypoint wait N
    "<who or what>" --ask "<instructions>"` writes it. The panel treats it as
    it treats a command: the same icon starts the check, the person answers
    "Succeeded" or "Not yet", and "Succeeded" ends the wait. Prefer a command:
@@ -173,7 +173,7 @@ follows them and says if it succeeded.
    or a line in the plan. `Wait check: false` is the older form, with no
    instructions. Do not write it. Replace it when you revise the waits.
 6. A step has one wait and one check. Join two commands with `&&`.
-7. When the wait is over, remove both parts with `plan.mjs wait N --end`.
+7. When the wait is over, remove both parts with `waypoint wait N --end`.
    Then do the step, or leave it as a step to do. Herdr does not judge the
    wait of a finished step.
 
@@ -242,7 +242,7 @@ Keep PRDs, waits, decisions, deployment, pushes and work in other repos outside 
    in a fresh checkout. The runner repeats it with the other changes present.
    A check must leave tracked and untracked work clean. Never use a check that
    publishes or spends money. Keep the existing agent selection rules.
-4. Run `node ~/.config/herdr-app/bin/plan.mjs check`, commit the plan and use
+4. Run `waypoint check`, commit the plan and use
    the header play button. A group uses the runner. Do not start a member
    from its row or by hand. Older runners may ignore `parallel:`.
 
@@ -263,7 +263,7 @@ precedence over the editing duties below. See [recovery](plan-runner.md#parallel
    not reorder, renumber or reword the steps of other authors. Add a
    follow-up as a new step in execution order: before the step that needs
    it, and before the step that opens the pull request. A step that waits for
-   another step comes after it. Use `plan.mjs add "text" --before N` to
+   another step comes after it. Use `waypoint add "text" --before N` to
    insert the step before N. Then run `check`. If you move a step, correct
    each "step N" reference that the move changes.
    Scope check, on every change that adds a step or names a PRD: read the
@@ -291,10 +291,10 @@ precedence over the editing duties below. See [recovery](plan-runner.md#parallel
 7. Only the session that does the work of the plan changes the plan. A
    subagent, a reviewer lane or a helper reads it and leaves it as it is.
 8. Waits. When a step starts to wait, write its wait in the same edit:
-   `plan.mjs wait N "<who or what>" --check "<command>"`. Each time you
+   `waypoint wait N "<who or what>" --check "<command>"`. Each time you
    revise the plan, revise its waits too: before the final report, at a
    hand-off, in a follow-up run, and when Herdr reports the plan as old. Run
-   `plan.mjs waits`. End each wait that is over (`wait N --end`) and do its
+   `waypoint waits`. End each wait that is over (`wait N --end`) and do its
    step, or tell the person that it can go on. For each wait that still
    holds, read it again: correct who or what it waits for, and correct a
    command that no longer tests the right fact. A check that a person makes
@@ -307,7 +307,7 @@ precedence over the editing duties below. See [recovery](plan-runner.md#parallel
 
 ## The plan command
 
-`node ~/.config/herdr-app/bin/plan.mjs <command>` changes the plan with the
+`waypoint <command>` changes the plan with the
 parser of the panel, so that you never write a mark by hand. Run it inside the
 checkout. It never creates a plan.
 

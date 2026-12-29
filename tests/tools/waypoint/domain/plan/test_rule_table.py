@@ -11,6 +11,7 @@ from tests.tools.waypoint.domain.plan.test_corpus import PURE_EXPORTS, PYTHON_NA
 
 ROOT = Path(__file__).resolve().parents[5]
 REFERENCE = ROOT / "tests" / "tools" / "waypoint" / "fixtures" / "reference"
+LEFT_OUT = "left out: "
 LATER = "later: 00293"
 
 
@@ -46,8 +47,13 @@ def docstring_of(node_id, root=ROOT):
     return None
 
 
+def left_out_rows(table):
+    return sorted(name for name, value in table.items() if value.startswith(LEFT_OUT))
+
+
 def wrong_ported_rows(table, root=ROOT):
-    return sorted(name for name, value in table.items() if value != LATER and docstring_of(value, root) != name)
+    ported = {name: value for name, value in table.items() if not value.startswith(LEFT_OUT) and value != LATER}
+    return sorted(name for name, value in ported.items() if docstring_of(value, root) != name)
 
 
 def export_gaps(expected, found):
@@ -63,33 +69,42 @@ class TestRuleTable:
     def test_has_no_row_for_a_rule_that_the_reference_lacks(self):
         assert unexpected_rows(load_rules(), load_table()) == []
 
-    def test_names_a_python_test_or_the_later_task_in_each_row(self):
+    def test_names_a_python_test_or_a_reason_in_each_row(self):
         table = load_table()
-        later = {name for name, value in table.items() if value == LATER}
-        for name in table.keys() - later:
-            value = table[name]
+        for name, value in table.items():
             assert isinstance(value, str), name
-            assert value.startswith("tests/tools/waypoint/"), name
+            if value.startswith(LEFT_OUT):
+                reason = value.removeprefix(LEFT_OUT)
+                assert reason.strip() and "\n" not in reason, name
+            else:
+                assert value.startswith("tests/tools/waypoint/"), name
+
+    def test_no_row_is_later(self):
+        """Each rule that PRD 00293 owned has a pytest or a reason: no row keeps the value later."""
+        assert [name for name, value in load_table().items() if value.startswith("later")] == []
 
     def test_each_ported_row_names_a_real_test(self):
         table = load_table()
-        ported = {name: value for name, value in table.items() if value != LATER}
-        assert len(ported) >= 60
+        ported = {name: value for name, value in table.items() if not value.startswith(LEFT_OUT)}
+        assert len(ported) >= 85
         assert wrong_ported_rows(table) == []
         assert len(set(ported.values())) == len(ported)
 
-    def test_keeps_the_rows_for_a_write_a_commit_a_process_or_the_herdr_home_for_the_later_task(self):
-        later = sorted(name for name, value in load_table().items() if value == LATER)
-        assert len(later) == 11
-        assert "plan.mjs refuses an insertion that would already be finished" in later
-        assert "a plan is stale when commits came after its last change, and not while it has an open edit" in later
+    def test_leaves_out_only_rules_that_are_about_the_herdr_panel_or_that_waypoint_never_does(self):
+        left_out = left_out_rows(load_table())
+        assert 50 <= len(left_out) < len(load_table())
+        for name in left_out:
+            assert name not in {
+                "plan.mjs refuses an insertion that would already be finished",
+                "a plan is stale when commits came after its last change, and not while it has an open edit",
+            }
 
     def test_reports_a_missing_and_an_unexpected_row(self):
         rules = ["a", "b"]
-        assert missing_rows(rules, {"a": LATER}) == ["b"]
-        assert unexpected_rows(rules, {"a": LATER, "b": LATER, "c": LATER}) == ["c"]
-        assert missing_rows(rules, {"a": LATER, "b": LATER}) == []
-        assert unexpected_rows(rules, {"a": LATER, "b": LATER}) == []
+        assert missing_rows(rules, {"a": LEFT_OUT}) == ["b"]
+        assert unexpected_rows(rules, {"a": LEFT_OUT, "b": LEFT_OUT, "c": LEFT_OUT}) == ["c"]
+        assert missing_rows(rules, {"a": LEFT_OUT, "b": LEFT_OUT}) == []
+        assert unexpected_rows(rules, {"a": LEFT_OUT, "b": LEFT_OUT}) == []
 
     def test_reports_a_row_whose_test_or_docstring_is_wrong(self, tmp_path):
         tests = tmp_path / "t"
@@ -108,7 +123,7 @@ class TestRuleTable:
             "rule five": "t/test_x.py::TestGone::test_y",
             "rule six": "t/test_gone.py::TestX::test_y",
             "rule seven": "t/test_x.py::test_y",
-            "rule eight": LATER,
+            "rule eight": LEFT_OUT + "a reason",
         }
         assert wrong_ported_rows(table, tmp_path) == [
             "rule five",

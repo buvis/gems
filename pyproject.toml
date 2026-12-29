@@ -246,5 +246,7 @@ combine-as-imports = true
 "tests/tools/engram/test_backfill_empty_transition.py" = ["RUF005"]
 "tests/tools/engram/test_cli_pack_diff.py" = ["S324"]
 "tests/tools/engram/test_diffmap.py" = ["E501"]
+"tests/tools/waypoint/adapters/test_cli_plan_edit.py" = ["E501"]
+"tests/tools/waypoint/commands/test_plan_edit.py" = ["E501"]
 "tests/tools/engram/test_findings_store.py" = ["S324"]
 "tests/tools/engram/test_transcripts.py" = ["RUF001"]

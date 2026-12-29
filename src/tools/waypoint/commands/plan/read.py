@@ -24,12 +24,16 @@ class _ReadPlan:
     locate: Callable[[Path], PlanRef | None]
     read_plan: Callable[[Path], tuple[str | None, str | None]]
 
-    def _read(self) -> tuple[Path | None, str | None, str | None]:
+    def _snapshot(self) -> tuple[PlanRef | None, str | None, str | None]:
         plan = self.locate(self.params.folder)
         if plan is None:
             return None, None, None
         text, digest = self.read_plan(plan.file)
-        return plan.file, text, digest
+        return plan, text, digest
+
+    def _read(self) -> tuple[Path | None, str | None, str | None]:
+        plan, text, digest = self._snapshot()
+        return (plan.file if plan else None), text, digest
 
     def _require_plan(self) -> tuple[Path, str]:
         path, text, _ = self._read()
@@ -62,10 +66,14 @@ class CommandCheck(_ReadPlan):
             return CommandResult(success=False, error=str(exc))
 
 
+@dataclass(frozen=True)
 class CommandView(_ReadPlan):
+    freshness: Callable[[PlanRef], dict[str, object] | None]
+
     def execute(self) -> CommandResult:
         try:
-            path, text, digest = self._read()
+            plan, text, digest = self._snapshot()
+            path = plan.file if plan else None
             steps = outline(text) if text is not None else []
             value = {
                 "file": str(path) if path is not None else None,
@@ -76,6 +84,7 @@ class CommandView(_ReadPlan):
                 "faults": lint(text) if text is not None else [],
                 "fixable": text is not None and repair(text) != text,
                 "waits": [wait.to_json() for wait in waits(text)] if text is not None else [],
+                "freshness": self.freshness(plan) if plan is not None else None,
             }
             return CommandResult(success=True, metadata={"value": value})
         except (OSError, ValueError) as exc:

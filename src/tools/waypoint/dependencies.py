@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from waypoint.adapters.store import DecisionStore
     from waypoint.adapters.token_file import TokenFile
     from waypoint.domain.inbox import ProjectRef
+    from waypoint.domain.plan import Verdict
     from waypoint.settings import WaypointSettings
 
 
@@ -39,6 +40,31 @@ def get_plan_reader() -> Callable[[Path], tuple[str | None, str | None]]:
     from waypoint.adapters.planfile import read_plan
 
     return read_plan
+
+
+def get_plan_writer() -> Callable[[Path, str, str | None], str]:
+    from waypoint.adapters.planfile import write_plan
+
+    return write_plan
+
+
+def get_plan_freshness() -> Callable[[PlanRef], dict[str, object] | None]:
+    from waypoint.adapters.gitrepo import freshness
+
+    return freshness
+
+
+def get_runner_guard() -> Callable[[Path], str | None]:
+    from waypoint.adapters.runner_guard import owning_group
+
+    return owning_group
+
+
+def get_check_runner(route: Route) -> Callable[[Path, str], Verdict]:
+    """Give the function that runs one wait check by the sandbox rule of ``route``."""
+    from waypoint.adapters.checks import run_check
+
+    return lambda root, command: run_check(root, command, route)
 
 
 def get_project_describer() -> Callable[[Path], ProjectRef]:

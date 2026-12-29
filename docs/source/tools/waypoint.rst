@@ -29,6 +29,10 @@ Usage
     waypoint check [--folder PATH]             # check the plan for faults
     waypoint view [--folder PATH] [--json]     # print the plan as JSON
     waypoint spec                              # print the plan format rules
+    waypoint fix | done [N] | point N          # change the plan
+    waypoint add TEXT [--before N]             # add a step
+    waypoint wait N WHO --check CMD | --ask TEXT | --end   # make a step wait, or end its wait
+    waypoint waits                             # run the checks of the steps that wait
     waypoint inbox [--json]                    # list what needs the person
     waypoint serve [OPTIONS]                   # run the web server
     waypoint token show                        # print the login token of the web server
@@ -171,7 +175,7 @@ Read a worktree plan
 
 Run ``waypoint show`` in the checkout to see what to do next. To read another
 checkout, use ``--folder`` with ``show``, ``check`` or ``view``. These commands
-never change the plan or run wait checks. ``waypoint spec`` prints the bundled
+never change the plan or run wait checks (see "Change a worktree plan"). ``waypoint spec`` prints the bundled
 plan rules even outside a checkout.
 
 Waypoint looks in ``docs/dev/project-management/plans/`` under the project root.
@@ -200,6 +204,46 @@ lists the waits.
 If the plan is missing, ``view`` succeeds with ``exists`` and ``fixable`` false,
 ``sum`` and ``current`` null, and empty lists. ``file`` gives the absolute path
 or ``null`` outside a project. An empty file counts as an existing plan.
+
+Change a worktree plan
+~~~~~~~~~~~~~~~~~~~~~~
+
+Agents change the plan with ``waypoint`` and never write a mark by hand. Each
+command works in the current checkout, or in the one that ``--folder`` names. It
+never creates a plan and never makes a commit.
+
+.. code-block:: console
+
+    waypoint done [N]                  # tick step N, default the current step
+    waypoint point N                   # make step N the current one
+    waypoint add "text" [--before N]   # add an open step; later labels move up
+    waypoint fix                       # put each >>> before its marker and the labels in order
+    waypoint wait N "who" --check "command"   # step N waits until the command exits 0
+    waypoint wait N "who" --ask "instructions"  # a person makes the check
+    waypoint wait N --end              # end the wait
+    waypoint waits                     # run the checks and print what each says
+
+``N`` is a label (``2``) or a line (``L52``). A label that names several steps
+lists their lines and changes nothing. After a change the command prints the
+current step, the labels that moved and the faults of the plan. An error goes to
+stderr with exit code 1.
+
+An edit command takes ``--sum``, the ``sum`` that ``waypoint view --json``
+printed. When the file has changed since, the command writes nothing and prints
+``the plan changed``. Without ``--sum`` the command uses the file it read. The
+file is replaced atomically, keeps its mode and must be UTF-8. A saved parallel
+group of the Herdr plan runner owns the plan: each edit then refuses.
+
+``waypoint view --json`` also has ``freshness``: ``behind`` (commits since the
+plan last changed), ``dirty`` (changes that no commit holds), ``head`` and
+``stale``. It is ``null`` outside Git.
+
+``waypoint waits`` runs a check only in the agent sandbox. In a shell outside
+the sandbox it runs the check through the launcher of the
+``sandbox_launcher`` setting (``~/bin/run-agent``), and without that launcher it
+runs nothing. A check that a person makes (``--ask``) never runs. Each check
+gets 30 seconds, no terminal and a short list of environment variables. The
+check line is one line of at most 300 printable ASCII characters.
 
 Show the inbox
 ~~~~~~~~~~~~~~
