@@ -130,6 +130,7 @@ class TestView:
                 ['line 2: write ">>> 2. text", not "2. >>> text" (">>>" goes before the marker)'],
                 True,
             ),
+            ("1. Review (waiting for CI)\n", [CHECK_FAULT], False),
             (
                 MISSING_CHECK + "2. Review (waiting for Pat)\n",
                 [CHECK_FAULT, CHECK_FAULT.replace("line 1:", "line 2:")],
@@ -143,12 +144,6 @@ class TestView:
         assert value["faults"] == faults
         assert value["fixable"] is fixable
         assert plan.file.read_bytes() == text.encode()
-
-    def test_missing_check_is_a_fault_that_repair_cannot_fix(self, plan):
-        plan.file.write_bytes(b"1. Review (waiting for CI)\n")
-        value = view(plan)
-        assert len(value["faults"]) == 1
-        assert value["fixable"] is False
 
     def test_view_lists_waits_without_running_them(self, plan):
         marker = plan.root / "ran"
