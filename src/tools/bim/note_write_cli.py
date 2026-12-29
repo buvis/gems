@@ -14,6 +14,7 @@ from bim.params.archive_note import ArchiveNoteParams
 from bim.params.delete_note import DeleteNoteParams
 from bim.params.edit_note import EditNoteParams
 from bim.settings import BimSettings
+from bim.shared.note_files import note_file_problem
 from bim.shared.query_paths import resolve_paths
 
 if TYPE_CHECKING:
@@ -59,7 +60,8 @@ def import_note(
         bim_settings = get_settings(ctx, BimSettings)
         from bim.shared.import_helpers import interactive_import
 
-        interactive_import(Path(paths[0]), path_zettelkasten, bim_settings)
+        if not interactive_import(Path(paths[0]), path_zettelkasten, bim_settings):
+            ctx.exit(1)
         return
 
     from bim.commands.import_note.import_note import CommandImportNote
@@ -189,7 +191,7 @@ def _split_create_pairs(
         if as_json:
             _fail_json(ctx, str(exc))
         else:
-            console.panic(str(exc))
+            console.panic(escape(str(exc)))
         return None
 
 
@@ -203,12 +205,12 @@ def _parse_create_options(
     return split_pairs(answer, "--answer"), collect_pairs(backmatter, "--backmatter"), sections
 
 
-def _read_section_file(file: str) -> str:
-    """Read one --section file as UTF-8; a bad home or encoding names the file."""
+def _read_section_file(file: str, option: str = "--section file") -> str:
+    """Read one option file as UTF-8; a bad home or encoding names the option and the file."""
     try:
         return Path(file).expanduser().read_text(encoding="utf-8")
     except (RuntimeError, UnicodeError) as exc:
-        msg = f"cannot read --section file {file}: {exc}"
+        msg = f"cannot read {option} {file}: {exc}"
         raise ValueError(msg) from exc
 
 
@@ -273,10 +275,11 @@ def _check_interactive_answers(params: CreateNoteParams) -> bool:
     declared = {question.key for question in template.questions()}
     for key in params.extra_answers:
         if key not in declared:
-            console.panic(
+            message = (
                 f"template '{params.zettel_type}' has no question '{key}'; "
                 f"use --backmatter {key}=... for a backmatter link"
             )
+            console.panic(escape(message))
             return False
     return True
 
@@ -328,7 +331,7 @@ def _create_note_scripted(
     def fail(message: str) -> None:
         if as_json:
             _fail_json(ctx, message)
-        console.panic(message)
+        console.panic(escape(message))
 
     if body_file is not None and params.source is not None:
         fail("--body-file and --source are mutually exclusive")
@@ -337,8 +340,8 @@ def _create_note_scripted(
         fail("--summary-file is only for the article template")
         return
     try:
-        params.body = _read_create_input(body_file, stdin=True)
-        params.summary = _read_create_input(summary_file)
+        params.body = _read_create_input(body_file, stdin=True, option="--body-file")
+        params.summary = _read_create_input(summary_file, option="--summary-file")
         if params.source is not None:
             params.source = params.source.expanduser()
         cmd = CommandCreateNote(
@@ -351,16 +354,18 @@ def _create_note_scripted(
             path_daily=path_daily,
             path_articles=path_articles,
         )
-    except (OSError, UnicodeError, RuntimeError) as exc:
+    except (OSError, ValueError, RuntimeError) as exc:
         fail(str(exc))
         return
     _render_create_result(ctx, cmd.execute(), as_json=as_json)
 
 
-def _read_create_input(path: str | None, *, stdin: bool = False) -> str | None:
+def _read_create_input(path: str | None, *, stdin: bool = False, option: str = "--body-file") -> str | None:
+    if path is None:
+        return None
     if stdin and path == "-":
         return sys.stdin.read()
-    return Path(path).expanduser().read_text(encoding="utf-8") if path is not None else None
+    return _read_section_file(path, option)
 
 
 def _render_create_result(ctx: click.Context, result: Any, *, as_json: bool) -> None:
@@ -445,8 +450,8 @@ def _run_edit_tui(ctx: click.Context, resolved: list[Path]) -> None:
         ctx.exit(1)
         return
     path = resolved[0]
-    if not path.is_file():
-        console.failure(f"{path} doesn't exist")
+    if (problem := note_file_problem(path)) is not None:
+        console.failure(escape(problem))
         ctx.exit(1)
         return
     from bim.tui.edit_note import EditNoteApp
@@ -544,7 +549,9 @@ def delete_note(
             return
         confirmed_paths = resolved
     elif not params.force and not batch:
-        confirmed_paths = [path for path in resolved if console.confirm(f"Permanently delete {path.name}?")]
+        confirmed_paths = [path for path in resolved if console.confirm(f"Permanently delete {escape(path.name)}?")]
+        if not confirmed_paths:
+            return
     else:
         confirmed_paths = resolved
 

@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 1. If your notes are not written in Prague time, set `id_naive_timezone` in `~/.config/buvis/buvis-bim.yaml` to your IANA zone (for example `America/New_York`). bim reads every date without an offset in this zone. The default is `Europe/Prague`.
 2. Expect new note ids to be the UTC digits of the note date, not the local-time digits of 0.20.0 and 0.21.0. Ids already stored in notes do not change.
 3. Expect the first bim run to rebuild the note metadata cache.
-4. Before you downgrade, remove `id_naive_timezone` from `buvis-bim.yaml`. Older releases stop on an unknown key.
+4. Before you downgrade, remove `id_naive_timezone` from `buvis-bim.yaml`, and `elevation` and each step's `sudo` from `buvis-sysup.yaml`. Older releases stop on an unknown key.
 
 ### Added
 
@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: `bim edit --backmatter-add key=value` adds a value to a backmatter field without repeating one it holds, `bim edit --backmatter-del key` removes a field, and a repeated `--backmatter key=...` writes one line per value
 - **bim**: `bim create --section NAME=FILE` fills a named template section, for example a project's `## Description` and `## Plan`
 - **bim**: `bim create --json` reports a project's resources folder as `resources`
+- **config**: `--debug` now names each config file that was read and its layer (`explicit`, `override`, `local`, `shared`) on stderr, and tools that run commands through the shell adapter (`dot`) log each command and its working directory, with the user part of a URL shown as `***`.
 - **waypoint**: new tool; `waypoint decision` lets an agent ask the person a question, wait for the reply and add a follow-up, on the same store format as the Herdr decision inbox
 - **waypoint**: each `waypoint decision` command prints one JSON line on stdout (a lone surrogate that another program stored appears as its JSON escape), or one sentence on stderr with exit code 1; a text may start with `-`, and a wrong number of arguments exits 2
 - **waypoint**: `state_dir` and `decision_store` in `buvis-waypoint.yaml` choose the state folder and the SQLite file of the decisions; both must be absolute paths, and `decision_store` may be a link to a file that does not exist yet
@@ -46,7 +47,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **bim**: `bim doc rules test` prints a matching rule's regexes in full, instead of a traceback or missing bracketed text
+- **bim**: `bim create` errors show bracketed text such as file names and unknown `-a` keys in full, instead of dropping it or crashing
+- **bim**: `bim doc migrate-layout` skips a legacy note that is not UTF-8, and `bim show`, `delete`, `format`, `archive`, `edit`, `import` and `sync` skip a note whose folder cannot be searched, with a warning instead of a traceback; on Python 3.14 and later the warning names the permission error instead of saying that the note doesn't exist
+- **bim**: `bim doc migrate-layout` skips a note whose per-issuer target folder cannot be searched, instead of stopping the run with a traceback
+- **console**: a failure, warning or success message that holds square brackets (a file name such as `a[/b].txt` or `Album [live]`) prints as written, instead of a traceback or a message with the bracketed part missing. This covers every command that reports through the shared result printer (`fren`, `puc`, `morph`, `bim` and others).
+- **bim**: `bim doc rules validate` and `bim doc rules test` now print an error that contains square brackets in full. Before, the bracketed part of a YAML error for a malformed `issuers.yml` was dropped.
+- **bim**: interactive `bim import` (no `--tags`, `--force` or `--remove-original`) now exits 1 when the path does not exist, the note has no ID, or the note cannot be read or formatted. Before, it printed the failure and exited 0. A cancelled import still exits 0. The message for a note with no ID prints square brackets in the path as written.
+- **bim**: `bim sync -t jira` now prints one error line and exits 1 when Jira is unreachable, answers an HTTP error, or the Jira adapter config is incomplete, instead of a stack trace. The web UI's sync action returns a failed result instead of a 500. The message names the server and the cause and never the token, also when the server echoes it. A long answer from the server, such as an HTML error page, is cut after 500 characters. An incomplete config error names each missing field, including the ones under `defaults` that the project needs.
+- **config**: a log record printed under `--debug` or `log_level` is no longer hard-wrapped at the terminal width, so a long path stays in one piece.
+- **console**: status messages (success, warning, failure, info) and config warnings no longer pass terminal control characters from file names, query keys or config keys to the terminal; each such character is shown as `?`, and tab and newline are kept.
+- **console**: confirmation and choice prompts and progress spinners show terminal control characters as `?` too, for example in the file name of the `bim delete` prompt.
+- **bim**: answering `n` to the `bim delete` prompt keeps the note and exits 0, instead of stopping with a traceback, and the prompt shows square brackets in the file name as written.
+- **fren**, **morph**, **puc**: `fren slug`, `morph pdf2png` and `puc strip` warn about a missing input path and go on with the rest, instead of stopping before any file is processed. A run where every input failed still fails. `fren slug` reports a missing path through the console instead of Click's `Usage:` error.
+- **fren**, **morph**, **puc**: `fren slug`, `morph pdf2png` and `puc strip` go on with the rest when one input has no read permission or sits in a folder that cannot be searched, instead of stopping with Click's `Usage:` error or, on Python 3.11 to 3.13, a traceback. `fren slug` warns about a mail file it cannot read and keeps its name.
 - **bim**: `bim import --force` no longer lets two inputs with the same id overwrite each other; the second is left unchanged, also with `--remove-original`
+- **bim**: the metadata cache refresh counts a note that fails to parse once, as an error, and no longer rewrites the cache each run; the cache is rebuilt once after the upgrade
 - **bim**: interactive `bim import` writes the new id into the note after you accept an id change
 - **bim**: the query and kanban screens show square brackets in a file name as written after delete or format
 - **bim**: archive and undo batches report destination symlink loops and continue with other notes on Python 3.11 and 3.12.
@@ -61,6 +77,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: the serve patch action rejects a non-string `field` or a missing `value`, and the create action rejects a `null` backmatter value, with HTTP 422 instead of 500
 - **bim**: a project note keeps the indentation of nested list items and code blocks; saving it no longer moves every line to the left margin
 - **bim**: `bim create --section` reports a file under an unknown home or in a wrong encoding as one error that names the file, instead of a traceback
+- **bim**: `bim create --body-file` and `--summary-file` report a file under an unknown home or in a wrong encoding as one error that names the file
 - **bim**: `edit`, `archive` and `delete` warn when a note cannot be saved or removed and continue the batch. Archive and undo preserve existing destination notes and roll back a new copy if source removal fails. The destination filesystem must support hard links.
 - **bim**: the serve `patch` action rejects an empty, multi-line or badly keyed backmatter value, as `bim edit` does, instead of writing it into the note
 - **bim**: `bim edit`, `bim archive`, `bim delete` and `bim show` skip a note they cannot read (for example one that is not UTF-8) with a warning and go on with the other notes, instead of stopping with a traceback after the earlier notes were already changed
@@ -97,6 +114,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **config**: an environment variable for one nested key (for example `BUVIS_BIM_ADAPTERS__JIRA__SERVER`) now overrides only that key; YAML values beside it are kept. Before, the whole field was replaced, so bim lost the Jira `token` and fctracker showed the default currency symbol. A variable that sets the whole field still replaces it.
 - **config**: preserve numeric mapping keys when merging YAML files.
 - **config**: an environment variable for a nested key that the settings model lacks now logs a warning that names the setting. The YAML values for that setting are then ignored, as before, but no longer silently.
+- **dot**: `dot setup` with a token in the remote URL no longer prints the token in its `cloned` line; the user part of the URL is shown as `***`.
 - **dot**: print `dot run` output with bracketed paths and emoji codes intact, without a Rich markup crash.
 - **sysup**: print step labels, step messages, and attention lines with `[bracketed]` text intact.
 - **sysup**: a run entry with a skipped sudo step says that its other steps ran, so a skipped cask upgrade no longer hides a successful formula upgrade.
@@ -108,7 +126,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bim**: editing or archiving a note whose date is not a date no longer fails with "Invalid date format"; the note keeps its text and gets no id
 - **bim**: keep the explicit offset of a saved date at midnight; only values written as a date stay date-only, also on a day that skips midnight for a clock change
 - **bim**: rebuild the note metadata cache when a release ships new timezone data, so cached ids of offset-free dates follow the new rules
-- **zettel**: a note whose back matter has a key that is not text (for example a number) is reported as a parse error instead of stopping the scan
+- **zettel**: a note whose back matter has a key that is not text (for example a number) no longer stops the scan
 - **bim**: skip a note if its backmatter fails to parse, contains several YAML documents or has prose in place of a list of fields
 - **bim**: a note with Windows line endings loads its front matter and back matter instead of ignoring both
 - **bim**: a note date written with an explicit !!timestamp tag follows the same date-text rule as untagged text, and an invalid one no longer stops the note from loading
@@ -161,7 +179,7 @@ Scripts that ran a failed command now see a non-zero exit code.
 - **sysup**: preserve literal `[run]` and `[use:...]` kind labels in `--list` output by escaping them before console markup rendering (audit finding 13).
 - **bim docs**: document saved-query lookup and listing precedence, including `~/.local/.config/buvis/queries/` and direct file paths (audit finding 12).
 - **config docs**: describe the actual directory and filename merge order, per-key precedence, and list directives instead of claiming the first discovered file wins (audit finding 11).
-- **bim serve**: remove the private token file when the server stops on SIGTERM or SIGHUP, not only on Ctrl-C; SIGHUP shuts down gracefully like SIGTERM, without a traceback, on loopback binds too.
+- **bim serve**: remove the private token file when the server stops on SIGTERM or SIGHUP, not only on Ctrl-C; SIGHUP shuts down gracefully like SIGTERM, without a traceback, on loopback binds too. A server started under `nohup` (SIGHUP ignored) keeps running on SIGHUP.
 - **config**: a config path that exists but cannot be read (an entry in an unreadable directory, a dangling symlink, a directory) stops the tool with `<path>: cannot read config` instead of being skipped silently.
 - **config**: a missing, directory or unreadable `--config FILE`, and an empty, missing or non-directory `--config-dir`, are reported through the console with the tool's config-error exit code instead of Click's `Usage:` error.
 - **config docs**: say that a discovered config file linked to a target outside the search directories is skipped with a warning, and that linking the whole directory works.

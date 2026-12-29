@@ -38,6 +38,7 @@ import yaml
 from buvis.pybase.result import CommandResult
 
 from bim.commands.doc.shared.naming import SLUG_REGEX
+from bim.shared.note_files import note_file_problem
 
 __all__ = ["CommandMigrateLayout", "MigratePlanItem", "MigrateServices", "MigrateSkip"]
 
@@ -144,11 +145,13 @@ class CommandMigrateLayout:
     @staticmethod
     def _read_frontmatter(source: Path) -> dict[str, object] | str:
         """Return the parsed frontmatter mapping, or an error string to skip on."""
-        if not source.is_file():
-            return "legacy zettel not found on disk"
+        problem = note_file_problem(source)
+        if problem is not None:
+            missing = problem.endswith("doesn't exist")
+            return "legacy zettel not found on disk" if missing else f"could not read: {problem}"
         try:
             raw_text = source.read_text(encoding="utf-8")
-        except OSError as exc:
+        except (OSError, UnicodeError) as exc:
             return f"could not read: {exc}"
         match = _FRONTMATTER_RE.match(raw_text)
         if match is None:
@@ -166,9 +169,11 @@ class CommandMigrateLayout:
         """Return a skip reason if the per-issuer target is unusable, else ``None``."""
         if target == source:
             return "already at the per-issuer path"
-        if target.exists():
-            return f"per-issuer target already exists: {target}"
-        return None
+        try:
+            exists = target.exists()
+        except OSError as exc:
+            return f"could not check per-issuer target: {exc}"
+        return f"per-issuer target already exists: {target}" if exists else None
 
     @staticmethod
     def _derive_issuer_slug(file_path_value: str) -> str | None:

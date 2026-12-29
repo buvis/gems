@@ -4,15 +4,19 @@ from pathlib import Path
 from unittest.mock import ANY, MagicMock, call
 
 import pytest
+import requests
 from bim.commands.sync_note.sync_note import CommandSyncNote, _extract_issue_key
 from bim.dependencies import get_formatter
 from bim.params.sync_note import SyncNoteParams
+from buvis.pybase.adapters.jira import JiraNotFoundError
 from buvis.pybase.result import CommandResult
 from buvis.pybase.zettel.domain.entities import ProjectZettel
 from buvis.pybase.zettel.infrastructure.persistence.markdown_zettel_repository.markdown_zettel_repository import (
     MarkdownZettelRepository,
 )
 from buvis.pybase.zettel.naive_timezone import get_naive_timezone, set_naive_timezone
+from jira.exceptions import JIRAError
+from pydantic import BaseModel, ValidationError
 
 from tests.tools.bim.date_range_cases import DATE_RANGE_THREE_ZONES, with_date
 from tests.tools.bim.unreadable_note_helpers import fail_on_b
@@ -423,6 +427,214 @@ class TestCommandSyncNote:
             cmd.execute()
 
         assert zettel_file.read_text(encoding="utf-8") == original_content
+
+    @pytest.mark.parametrize(
+        ("config", "error", "named"),
+        [
+            ({"server": "http://127.0.0.1:9"}, requests.ConnectionError("a\nb"), "http://127.0.0.1:9"),
+            ({"server": "https://other.example"}, requests.Timeout("slow"), "https://other.example"),
+            ({}, requests.ConnectionError(), "unknown server"),
+            ({"server": ""}, requests.ConnectionError(), "unknown server"),
+        ],
+    )
+    def test_unreachable_jira_is_a_failed_result_naming_the_server(
+        self, zettel_file: Path, jira: MagicMock, config: dict, error: Exception, named: str
+    ) -> None:
+        jira.side_effect = error
+
+        result = _sync([zettel_file], config)
+
+        assert result.success is False
+        assert result.error == f"Jira sync failed for {named}: connection failed ({type(error).__name__})"
+        assert result.warnings == []
+
+    @pytest.mark.parametrize(
+        ("config", "fields"),
+        [({}, "server, token"), ({"token": "t"}, "server"), ({"server": "https://jira.example.com"}, "token")],
+    )
+    def test_invalid_jira_config_is_a_failed_result_naming_the_fields(
+        self, zettel_file: Path, monkeypatch: pytest.MonkeyPatch, config: dict, fields: str
+    ) -> None:
+        monkeypatch.delenv("BUVIS_JIRA_SERVER", raising=False)
+        monkeypatch.delenv("BUVIS_JIRA_TOKEN", raising=False)
+
+        result = _sync([zettel_file], config)
+
+        assert result.success is False
+        assert result.error == f"Jira adapter config is invalid: {fields}"
+
+    def test_invalid_jira_config_joins_nested_field_locations(self, zettel_file: Path, jira: MagicMock) -> None:
+        with pytest.raises(ValidationError) as invalid:
+            _NestedConfig.model_validate({"outer": [{}]})
+        jira.side_effect = invalid.value
+
+        result = _sync([zettel_file])
+
+        assert result.error == "Jira adapter config is invalid: outer.0.inner, last"
+
+    @pytest.mark.parametrize(
+        ("server", "status", "text", "suffix"),
+        [
+            ("https://jira.example.com", 401, "Unauthorized", "HTTP 401: Unauthorized"),
+            ("https://other.example", 503, " Service\r\n\t down\n\nnow ", "HTTP 503: Service down now"),
+            ("https://jira.example.com", 400, "", "HTTP 400"),
+            ("https://jira.example.com", 500, None, "HTTP 500"),
+        ],
+    )
+    def test_jira_http_error_is_a_failed_result_with_status_and_text(
+        self, tmp_path: Path, minimal_zettel: str, jira: MagicMock, server: str, status: int, text, suffix: str
+    ) -> None:
+        missing = tmp_path / "missing.md"
+        first = _project_note(tmp_path, minimal_zettel, "a.md", _NEAR_MISS, _LINK_1)
+        second = _project_note(tmp_path, minimal_zettel, "b.md", _NEAR_MISS, _LINK_2)
+        jira.return_value.update_description_from_project.side_effect = JIRAError(status_code=status, text=text)
+
+        result = _sync([missing, first, second], {"server": server})
+
+        assert result.success is False
+        assert result.error == f"Jira sync failed for {server}: {suffix}"
+        assert result.warnings == [f"{missing} doesn't exist"]
+        assert jira.return_value.method_calls == [call.update_description_from_project("PROJ-1", ANY)]
+
+    def test_missing_linked_issue_is_a_failed_result_naming_the_issue(
+        self, tmp_path: Path, minimal_zettel: str, jira: MagicMock
+    ) -> None:
+        note = _project_note(tmp_path, minimal_zettel, "a.md", _NEAR_MISS, _LINK_1)
+        jira.return_value.update_description_from_project.side_effect = JiraNotFoundError("PROJ-1")
+
+        result = _sync([note], {"server": "https://jira.example.com"})
+
+        assert result.success is False
+        assert result.error == "Jira sync failed for https://jira.example.com: HTTP 404: Issue not found: PROJ-1"
+
+    def test_jira_error_message_never_contains_the_token(
+        self, tmp_path: Path, minimal_zettel: str, jira: MagicMock
+    ) -> None:
+        note = _project_note(tmp_path, minimal_zettel, "a.md", _NEAR_MISS)
+        config = {"server": "https://jira.example.com", "token": "TOKEN-MARKER"}
+        request = MagicMock(headers={"Authorization": "Bearer TOKEN-MARKER"})
+        http_error = JIRAError(status_code=403, text="Forbidden", request=request)
+        assert "TOKEN-MARKER" in str(http_error)
+        jira.return_value.create_from_project.side_effect = http_error
+
+        errors = [_sync([note], config).error]
+        jira.side_effect = requests.ConnectionError("Bearer TOKEN-MARKER")
+        errors.append(_sync([note], config).error)
+        with pytest.raises(ValidationError) as invalid:
+            _NestedConfig.model_validate({"outer": "TOKEN-MARKER", "last": 1})
+        jira.side_effect = invalid.value
+        errors.append(_sync([note], config).error)
+
+        assert errors == [
+            "Jira sync failed for https://jira.example.com: HTTP 403: Forbidden",
+            "Jira sync failed for https://jira.example.com: connection failed (ConnectionError)",
+            "Jira adapter config is invalid: outer",
+        ]
+
+    @pytest.mark.parametrize(
+        ("length", "shown"),
+        [(500, "x" * 500), (501, "x" * 500 + "..."), (5000, "x" * 500 + "...")],
+    )
+    def test_long_server_text_is_cut_in_the_error(
+        self, tmp_path: Path, minimal_zettel: str, jira: MagicMock, length: int, shown: str
+    ) -> None:
+        note = _project_note(tmp_path, minimal_zettel, "a.md", _NEAR_MISS)
+        jira.return_value.create_from_project.side_effect = JIRAError(status_code=502, text="x" * length)
+
+        result = _sync([note], {"server": "https://jira.example.com"})
+
+        assert result.error == f"Jira sync failed for https://jira.example.com: HTTP 502: {shown}"
+
+    def test_token_across_the_cut_of_a_long_server_text_does_not_show_in_part(
+        self, tmp_path: Path, minimal_zettel: str, jira: MagicMock
+    ) -> None:
+        note = _project_note(tmp_path, minimal_zettel, "a.md", _NEAR_MISS)
+        text = "x" * 495 + "TOKEN-MARKER" + "y" * 100
+        jira.return_value.create_from_project.side_effect = JIRAError(status_code=401, text=text)
+
+        result = _sync([note], {"server": "https://jira.example.com", "token": "TOKEN-MARKER"})
+
+        assert result.error == f"Jira sync failed for https://jira.example.com: HTTP 401: {'x' * 495}***yy..."
+
+    @pytest.mark.parametrize("source", ["config", "BUVIS_JIRA_TOKEN", "buvis_jira_token"])
+    def test_token_echoed_by_the_server_is_masked(
+        self, tmp_path: Path, minimal_zettel: str, jira: MagicMock, monkeypatch: pytest.MonkeyPatch, source: str
+    ) -> None:
+        note = _project_note(tmp_path, minimal_zettel, "a.md", _NEAR_MISS)
+        config = {"server": "https://jira.example.com"}
+        monkeypatch.delenv("BUVIS_JIRA_TOKEN", raising=False)
+        if source == "config":
+            config["token"] = "TOKEN-MARKER"
+        else:
+            monkeypatch.setenv(source, "TOKEN-MARKER")
+        text = "Bad header: Bearer TOKEN-MARKER (TOKEN-MARKER)"
+        jira.return_value.create_from_project.side_effect = JIRAError(status_code=401, text=text)
+
+        result = _sync([note], config)
+
+        assert result.error == "Jira sync failed for https://jira.example.com: HTTP 401: Bad header: Bearer *** (***)"
+
+
+_ISSUE = {"issue_type": "Bug", "feature": "F", "labels": "a,b", "priority": "High"}
+_DEFAULTS = {"project": "PROJ", "region": "EU", "user": "alice", "team": "alpha", "bugs": _ISSUE}
+
+
+class TestSyncNoteIncompleteDefaults:
+    """The real ZettelJiraAdapter, with only its network client replaced."""
+
+    @pytest.mark.parametrize("us", [None, "[PROJ-1](https://jira.example/browse/PROJ-1)"], ids=["create", "update"])
+    @pytest.mark.parametrize(
+        ("defaults", "fields"),
+        [
+            (None, "defaults"),
+            ("text", "defaults"),
+            ({}, "defaults.project, defaults.region, defaults.user, defaults.team, defaults.bugs"),
+            ({**_DEFAULTS, "team": ""}, "defaults.team"),
+            ({**_DEFAULTS, "bugs": None}, "defaults.bugs"),
+            ({**_DEFAULTS, "bugs": {**_ISSUE, "labels": ["a", "b"]}}, "defaults.bugs.labels"),
+            (
+                {**_DEFAULTS, "bugs": {"labels": "a"}},
+                "defaults.bugs.issue_type, defaults.bugs.feature, defaults.bugs.priority",
+            ),
+        ],
+    )
+    def test_incomplete_defaults_are_a_failed_result_naming_the_fields(
+        self, tmp_path: Path, minimal_zettel: str, mocker, defaults, fields: str, us: str | None
+    ) -> None:
+        client = mocker.patch("buvis.pybase.adapters.jira.jira.JIRA").return_value
+        note = _project_note(tmp_path, minimal_zettel, "a.md", _NEAR_MISS, us)
+        before = note.read_bytes()
+        config = {"server": "https://jira.example.com", "token": "t", "defaults": defaults}
+
+        result = _sync([note], config)
+
+        assert result.success is False
+        assert result.error == f"Jira adapter config is invalid: {fields}"
+        assert client.method_calls == []
+        assert note.read_bytes() == before
+
+    def test_a_section_that_the_note_does_not_use_may_be_missing(
+        self, tmp_path: Path, minimal_zettel: str, mocker
+    ) -> None:
+        client = mocker.patch("buvis.pybase.adapters.jira.jira.JIRA").return_value
+        issue = client.issue.return_value
+        issue.key, issue.permalink.return_value = "PROJ-8", "https://jira.example/browse/PROJ-8"
+        note = _project_note(tmp_path, minimal_zettel, "a.md", _NEAR_MISS)
+        config = {"server": "https://jira.example.com", "token": "t", "defaults": _DEFAULTS}
+
+        result = _sync([note], config)
+
+        assert result.success is True
+        assert client.create_issue.call_args.kwargs["fields"]["issuetype"] == {"name": "Bug"}
+
+
+class _NestedItem(BaseModel):
+    inner: str
+
+
+class _NestedConfig(BaseModel):
+    outer: list[_NestedItem]
+    last: int
 
 
 _LINK_1 = "[PROJ-1](https://jira.example/browse/PROJ-1)"

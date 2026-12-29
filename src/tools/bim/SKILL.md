@@ -45,9 +45,9 @@ query in their place: `-Q NAME` runs a saved query, `-q 'YAML'` an inline one.
 A query is a YAML spec with `filter`, `columns`, `sort` and `output`:
 
 ```bash
-bim query -q '{filter: {field: type, op: eq, value: project}, columns: [{field: id}, {field: title}], output: {format: json}}'
+bim query -q '{filter: {type: {eq: project}}, columns: [{field: id}, {field: title}], output: {format: json}}'
 bim query -Q recent
-bim show -q '{filter: {field: title, op: contains, value: cache}}'
+bim show -q '{filter: {title: {contains: cache}}}'
 ```
 
 Use `output: {format: json}` or `jsonl` when you parse the result; `table` is
@@ -57,7 +57,8 @@ lookups: https://github.com/buvis/gems/blob/master/docs/source/bim-query-example
 
 ## Read
 
-`bim show PATH` prints the note as stored, frontmatter included.
+`bim show PATH` prints the note as `bim format` would write it, frontmatter
+included. Read the file itself for the exact stored text.
 
 ## Create
 
@@ -169,7 +170,7 @@ bim edit PATH -s "priority=high"
 bim edit PATH --backmatter web=https://example.com/post
 bim edit PATH --backmatter-add us=PROJ-2
 bim edit PATH --backmatter-del psd
-bim edit -q '{filter: {field: type, op: eq, value: note}}' --processed
+bim edit -q '{filter: {type: {eq: note}}}' --processed
 ```
 
 `--backmatter key=value` sets a backmatter field and replaces its values.
@@ -188,8 +189,8 @@ keeps the keys after `processed` in the note's own order.
 ## Import
 
 `bim import FILE --tags "a,b"` copies a Markdown note into the zettelkasten as
-`<id>.md`, normalised. The file needs an `id` in its frontmatter; otherwise it
-is skipped with a warning. `--force` overwrites an existing target and
+`<id>.md`, normalised. A file without an `id` in its frontmatter gets a new one
+from its date. `--force` overwrites an existing target and
 `--remove-original` deletes the source. Any flag makes the run non-interactive;
 a bare `bim import FILE` prompts.
 
@@ -217,7 +218,9 @@ pipeline; both have their own `--help`.
   English (ASD-STE100): one instruction per sentence, imperative mood, present
   tense, at most 20 words per sentence, one word for one meaning, no idioms.
   State the expected result of a step when the reader needs it to continue.
-- Every note command exits 1 on failure. Human-facing lines are prefixed with
+- Every note command exits 1 on failure. `bim sync`, and `bim format` with two
+  or more notes, are the exception: they skip an unreadable note with a warning
+  and exit 0, also when they skipped every note, so read the warnings. Human-facing lines are prefixed with
   status markers such as `✓` and `✘`; with `--json` read the `error` key.
 
 ## The BIM vault

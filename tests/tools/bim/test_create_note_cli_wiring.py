@@ -41,11 +41,14 @@ class TestCreateNoteCli:
             )
             result = runner.invoke(create_note, args, catch_exceptions=False)
 
+        message = "Could not determine home directory."
+        if option in ("--body-file", "--summary-file"):
+            message = f"cannot read {option} ~missing/input.md: {message}"
         assert result.exit_code == 1
         if as_json:
-            assert json.loads(result.output) == {"error": "Could not determine home directory."}
+            assert json.loads(result.output) == {"error": message}
         else:
-            assert "Could not determine home directory." in result.output
+            assert message in " ".join(result.output.split())
             assert "Traceback" not in result.output
         assert list(tmp_path.iterdir()) == []
 
@@ -265,3 +268,47 @@ class TestCreateJsonStdoutContract:
         assert proc.returncode == 1, proc.stdout + proc.stderr
         assert proc.stdout == b""
         assert b"YAML syntax error" in proc.stderr
+
+
+class TestCreatePlainErrorsPrintBracketsLiterally:
+    @pytest.mark.parametrize(
+        "args",
+        [
+            ["-t", "note", "--title", "T", "--body-file", "notes [final].md"],
+            ["-t", "project", "--title", "P", "--section", "Plan=notes [final].md"],
+        ],
+        ids=["body-file", "section"],
+    )
+    def test_missing_file_error_names_the_bracketed_file_in_full(
+        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, args: list[str]
+    ) -> None:
+        monkeypatch.chdir(tmp_path)
+        with patch("bim.note_write_cli.get_settings", autospec=True) as settings:
+            settings.return_value = MagicMock(
+                path_zettelkasten=str(tmp_path),
+                path_projects=str(tmp_path),
+                path_daily=str(tmp_path),
+                path_articles=str(tmp_path),
+            )
+            result = runner.invoke(create_note, args, catch_exceptions=False)
+
+        assert result.exit_code == 1
+        assert "notes [final].md" in " ".join(result.output.split())
+
+    def test_unknown_answer_key_error_names_the_bracketed_key_in_full(
+        self, runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.chdir(tmp_path)
+        args = ["-t", "project", "-a", "k[/x]=1"]
+        with patch("bim.note_write_cli.get_settings", autospec=True) as settings:
+            settings.return_value = MagicMock(
+                path_zettelkasten=str(tmp_path),
+                path_projects=str(tmp_path),
+                path_daily=str(tmp_path),
+                path_articles=str(tmp_path),
+            )
+            result = runner.invoke(create_note, args, catch_exceptions=False)
+
+        assert result.exit_code == 1
+        assert "has no question 'k[/x]'" in " ".join(result.output.split())
+        assert "--backmatter k[/x]=..." in " ".join(result.output.split())

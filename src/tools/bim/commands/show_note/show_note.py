@@ -6,6 +6,7 @@ from buvis.pybase.result import CommandResult
 from buvis.pybase.zettel.application.use_cases.print_zettel_use_case import PrintZettelUseCase
 
 from bim.params.show_note import ShowNoteParams
+from bim.shared.note_files import note_file_problem
 
 if TYPE_CHECKING:
     from buvis.pybase.zettel.domain.interfaces.zettel_formatter import ZettelFormatter
@@ -29,8 +30,8 @@ class CommandShowNote:
         use_case = PrintZettelUseCase(self.formatter)
 
         for path in self.params.paths:
-            if not path.is_file():
-                warnings.append(f"{path} doesn't exist")
+            if (problem := note_file_problem(path)) is not None:
+                warnings.append(problem)
                 continue
 
             try:

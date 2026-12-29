@@ -1,0 +1,66 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The version-6 rejection test duplicates the header table and manually serializes another cache body. Use `save_cache`, change the first byte to 6, and exercise `load_cached` to assert that the cold scan reports a malformed note and writes version 7.",
+    "file": "src/rust/src/scanner_cache_zone_tests.rs:203",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The extension and invalid-directory tests exercise unchanged behavior and pass against the previous implementation. Keep these separate from the regression tests for this PRD.",
+    "file": "src/rust/src/scanner_tests.rs:225",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The title persistence test exercises only successful parses and passes against the previous implementation. Include a malformed note and assert the refresh summaries alongside the persisted titles.",
+    "file": "src/rust/src/scanner_cache_zone_tests.rs:227",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`save_cache` silently discards directory creation, serialization and write failures. This predates the change, and the PRD explicitly preserves the existing save behavior.",
+    "file": "src/rust/src/scanner.rs:159",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "`refresh_cache` is about 93 lines, over the 50-line limit. This predates the diff, which makes it slightly shorter, so no rework is needed for this PRD",
+    "file": "src/rust/src/scanner.rs:286",
+    "reason": "predates the PRD, the diff made the function shorter, and both reviewers ask for no rework"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "cache_with_old_version_is_discarded is in scanner_cache_zone_tests.rs, not in scanner_tests.rs as the PRD's test module section says. It runs and passes there, and load_cache is private to scanner, so there is no behaviour impact",
+    "file": "src/rust/src/scanner_cache_zone_tests.rs:204",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Six scanner tests repeat the same lock acquisition and poison recovery. Add a test-only `lock_naive_timezone()` helper returning `MutexGuard<'static, ()>` and keep the mutex private. Retain each guard for the full test.",
+    "file": "src/rust/src/types.rs:216",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The docs say the run that rebuilds the cache lists an unparseable note, but the cold rebuild does not follow symlinks (src/rust/src/scanner.rs:240). Probed with a bad note behind a symlinked folder: cold filtered run 0 errors, background refresh \"1 errors\" (count only), unfiltered read 1 error. The walk behaviour predates this spec; only the sentence overstates it.",
+    "file": "docs/source/tools/bim.rst:143",
+    "reason": "single-voice"
+  }
+]

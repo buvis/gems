@@ -140,7 +140,10 @@ prints formatted Markdown. Use spaces and align all top-level list items.
 The batch commands (``edit``, ``archive``, ``delete``, ``show``, ``format``, ``import``, ``sync``) warn
 ``<file>: <error>`` and go on with the other notes, and the file stays
 unchanged. Per-file commands show the YAML error. Bulk reads such as ``query``
-list only the skipped paths. To remove such a note, fix or delete it outside bim.
+list only the skipped paths. A warm filtered query reads the metadata cache and
+can leave out a note that fails to parse, while a ``bim`` read with no filter,
+and the run that rebuilds the cache, list it. To remove such a note, fix or
+delete it outside bim.
 
 bim create
 ~~~~~~~~~~
@@ -368,7 +371,9 @@ Exit codes
 Every note command (``create``, ``import``, ``edit``, ``archive``,
 ``delete``, ``format``, ``sync``, ``show``, and ``query`` without a spec)
 exits 1 when it fails. Earlier releases exited 0 and only printed the ``✘``
-line.
+line. Interactive ``bim import`` exits 1 for a missing path, a note with no
+ID, and a note that cannot be read or formatted. It still exits 0 when you
+cancel.
 
 bim query
 ~~~~~~~~~
@@ -383,7 +388,7 @@ Query zettels with a YAML filter/sort/output spec.
     # filter by type, pick columns
     bim query -q '{
       columns: [{field: title}, {field: tags}],
-      filter: {field: type, op: eq, value: project},
+      filter: {type: {eq: project}},
       output: {format: table}
     }'
 
@@ -394,7 +399,7 @@ Query zettels with a YAML filter/sort/output spec.
     bim query -l
 
     # pick result with fzf, open in nvim
-    bim query -q '{filter: {field: type, op: eq, value: note}}' -e
+    bim query -q '{filter: {type: {eq: note}}}' -e
 
     # interactive TUI
     bim query -q '{output: {limit: 20}}' --tui
@@ -501,13 +506,13 @@ ignores ``-o``.
 
     bim format ~/bim/notes/my-note.md
     bim format ~/bim/notes/my-note.md -d    # show diff
-    bim format ~/bim/notes/my-note.md -h    # highlight output
+    bim format ~/bim/notes/my-note.md --highlight    # highlight output
     bim format ~/bim/notes/my-note.md -o formatted.md
     bim format ~/bim/notes/my-note.md -o ~/bim/notes/my-note.md   # rewrite in place
 
 Options:
 
-- ``-h, --highlight`` — highlight formatted content
+- ``--highlight`` — highlight formatted content
 - ``-d, --diff`` — show side-by-side diff if content changed
 - ``-o, --output FILE`` — write the formatted note to FILE; give the note's own path to rewrite it in place
 
@@ -583,9 +588,9 @@ Synchronize a note with an external system (currently Jira).
 
 .. code-block:: bash
 
-    bim sync ~/bim/notes/project-note.md jira
+    bim sync ~/bim/notes/project-note.md -t jira
 
-Arguments: ``PATH_TO_NOTE``, ``TARGET_SYSTEM``.
+Argument: ``PATHS`` (one or more notes). Option: ``-t, --target TEXT`` (required) — the target system.
 
 bim serve
 ~~~~~~~~~
@@ -718,10 +723,11 @@ Options:
   ``scan``, ``download``, ``issuer-inbox``, ``backfill-canonical``,
   ``backfill-noncanonical``. Default: ``download``.
 - ``--issuer`` — pre-pin an issuer slug. Honoured when ``--source issuer-inbox``.
-- ``--strict`` — exit 1 on pipeline failure (for scripting). Default exit
-  code is 0 even on ``success=False``, matching the rest of the bim CLI.
-  Triaged and duplicate outcomes are not failures and remain exit 0
-  regardless of this flag.
+- ``--strict`` — exit 1 on pipeline failure (for scripting). Without it, a
+  pipeline failure exits 0. A failure before the pipeline starts exits 1 with
+  or without this flag: a missing file, a missing ``doc`` config section, an
+  unreachable model server, or a bad ``issuers.yml``. Triaged and duplicate
+  outcomes are not failures and remain exit 0 regardless of this flag.
 
 Outcomes (printed to console and recorded in ``state.db``):
 
@@ -814,8 +820,10 @@ whose sibling ``<basename>.pdf`` exists.
 
 Options:
 
-- ``--strict`` — exit 1 on promote failure (for scripting). Default exit
-  code is 0 on failure to match the rest of the bim CLI.
+- ``--strict`` — exit 1 on promote failure (for scripting). Without it, a
+  promote failure exits 0. A failure before the promote starts exits 1 with or
+  without this flag: a missing file, a missing ``doc`` config section, or a
+  failed dependency check.
 
 The proposal must have ``approved: true`` and a slug present in the issuer
 registry (or ``register_issuer: true`` to add a new issuer entry under flock).
@@ -1058,9 +1066,10 @@ Options:
 Behaviour:
 
 - **Dry-run by default.** Nothing is moved unless ``--apply`` is passed.
-- **Atomic per file.** Each zettel is written to its per-issuer target via
-  the atomic-write helper (tempfile + fsync + replace), then the legacy file
-  is removed — never a truncate-in-place.
+- **Atomic per file.** Each zettel is hard-linked to its per-issuer target,
+  then the legacy name is removed. An existing target is never overwritten. The
+  vault's filesystem must support hard links; without them, each zettel is
+  skipped with a ``move failed`` warning and stays in place.
 - **Skip and report, never partial.** A legacy zettel whose frontmatter is
   unparseable, whose ``file-path`` is missing so the issuer slug cannot be
   derived, or whose per-issuer target already exists, is skipped and reported

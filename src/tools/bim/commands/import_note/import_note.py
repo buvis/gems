@@ -10,6 +10,7 @@ from buvis.pybase.zettel import ReadZettelUseCase
 from buvis.pybase.zettel.application.use_cases.print_zettel_use_case import PrintZettelUseCase
 
 from bim.params.import_note import ImportNoteParams
+from bim.shared.note_files import note_file_problem
 
 if TYPE_CHECKING:
     from os import stat_result
@@ -77,9 +78,8 @@ class CommandImportNote:
         unreadable_paths: set[Path],
         written_paths: set[Path],
     ) -> tuple[list[str], list[str], int]:
-        # Not Path.is_file: before Python 3.14 it raises when the stat fails, which would end the whole batch.
-        if not isfile(path):
-            return [], [f"{path} doesn't exist"], 0
+        if (problem := note_file_problem(path)) is not None:
+            return [], [problem], 0
 
         # Read now, not in the pre-scan: the file may have changed since, and it may be removed below.
         try:
