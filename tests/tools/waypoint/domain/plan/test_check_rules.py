@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from waypoint.domain.plan import literal, nudge, unfit, unhidden, unpointed, verdict, visible
+from waypoint.domain.plan import lint, literal, nudge, outline, unfit, unhidden, unpointed, verdict, visible, waits
 from waypoint.domain.plan.checks import CHECK_MAX, WAIT_MS, Verdict
 
 
@@ -162,3 +162,138 @@ class TestNudge:
 class TestConstants:
     def test_gives_a_wait_check_30_seconds(self):
         assert WAIT_MS == 30000
+
+
+class TestReferenceRules:
+    def test_shows_a_pointer_that_is_text_as_written(self):
+        """a >>> that is text is shown as written, never as the quotes of Markdown"""
+        assert literal(">>> Verify the server") == "\\>\\>\\> Verify the server"
+        assert literal("Verify > the server") == "Verify > the server"
+        assert literal("> a quote") == "> a quote"
+        details = ">>> - [ ] a1\n- >>> a2\n1. [ ] >>> a3\n- > quote\ntext > more"
+        assert unpointed(details) == "- [ ] a1\n- \\>\\>\\> a2\n1. [ ] \\>\\>\\> a3\n- > quote\ntext > more"
+        assert unpointed("Try it:\n>>> print(1)\n  >>>> deep\n>> two") == (
+            "Try it:\n\\>\\>\\> print(1)\n  \\>\\>\\>\\> deep\n>> two"
+        )
+        fenced = "```\n>>> print(1)\n- >>> x\n>>> - [ ] a\n```"
+        assert unpointed(fenced) == fenced
+        assert unpointed("~~~\n>>> a\n~~~\n>>> b") == "~~~\n>>> a\n~~~\n\\>\\>\\> b"
+        assert unpointed(">>>\n- item") == "\\>\\>\\>\n- item"
+
+    def test_shows_details_without_the_pointer_of_a_sub_step(self):
+        """details are shown without the pointer of a sub-step, because Markdown draws >>> as quotes"""
+        assert unpointed(">>> - [ ] a1\n  >>> 1. a2\ntext > more") == "- [ ] a1\n  1. a2\ntext > more"
+
+    def test_reads_a_pointer_in_the_preview_inside_one_line_only(self):
+        """the preview of details reads a pointer inside one line only: a >>> near a marker on another line \
+is shown as written"""
+        lone_dash = outline("1. A\n   -\n\n   >>> print(1)\n2. B")[0].details
+        lone_prompt = outline("1. A\n   >>>\n   - item\n2. B")[0].details
+        assert [lone_dash, lone_prompt] == ["-\n\n>>> print(1)", ">>>\n- item"]
+        assert [unpointed(lone_dash), unpointed(lone_prompt)] == [
+            "-\n\n\\>\\>\\> print(1)",
+            "\\>\\>\\>\n- item",
+        ]
+        assert unpointed("- item\n\n>>> print(1)\n>>> - sub") == "- item\n\n\\>\\>\\> print(1)\n- sub"
+        assert unpointed("```\n~~~\n>>> a\n```\n>>> b") == "```\n~~~\n>>> a\n```\n\\>\\>\\> b"
+
+    def test_gives_the_words_for_an_agent_in_one_line(self):
+        """the words for an agent are one line, so a terminal cannot send them in parts"""
+        plan = {"file": "/r/plans/next-master.md"}
+        found = lint("1. >>> a\n>>> 2. b DONE.")
+        for words in (nudge(plan), nudge(plan, found, False), nudge(plan, found, True)):
+            assert "\n" not in words
+            assert plan["file"] in words
+            assert "AGENTS.md" in words
+        assert "older than HEAD" in nudge(plan)
+        assert "older than HEAD" not in nudge(plan, found, False)
+        for problem in found:
+            assert problem in nudge(plan, found, True)
+        assert "older than HEAD" in nudge(plan, found, True)
+        assert not any(char in "".join(lint("2.\t>>> x\r")) for char in "\t\r\n")
+        assert not any(char in nudge(plan, ["a\tb\r\nc"], False) for char in "\t\r\n")
+        assert "commit" in nudge(plan, found, False)
+        assert "commit" not in nudge({**plan, "git": False}, found, False)
+        for words in (nudge(plan), nudge(plan, found, True)):
+            assert '"node ~/.config/herdr-app/bin/plan.mjs waits"' in words, words
+        for words in (nudge(plan, found, False), nudge(plan, [], False, True)):
+            assert "plan.mjs waits" not in words, words
+
+    def test_asks_for_a_commit_only_for_a_plan_with_edits_that_no_commit_holds(self):
+        """a plan with edits that no commit holds asks for a commit only"""
+        plan = {"file": "/r/plans/next-master.md"}
+        found = lint("1. >>> a\n>>> 2. b DONE.")
+        words = nudge(plan, [], False, True)
+        assert "no commit holds" in words
+        assert "older than HEAD" not in words
+        assert "\n" not in words
+        assert "no commit holds" not in nudge(plan, found, False, True)
+        assert "older than HEAD" in nudge(plan, [], True, True)
+
+    def test_ends_a_wait_only_when_its_check_exits_zero_and_gives_the_reason_otherwise(self):
+        """a wait is over only when its check exits 0: each other result leaves the step waiting, with the \
+reason"""
+        assert verdict({"code": 0, "stdout": "", "stderr": ""}).to_json() == {"over": True, "text": "the wait is over"}
+        assert verdict({"code": 1, "stdout": "", "stderr": ""}).to_json() == {
+            "over": False,
+            "text": "still waiting (exit 1)",
+        }
+        assert verdict({"code": 127, "stdout": "", "stderr": "sh: gh:\n command not found\n"}).to_json() == {
+            "over": False,
+            "text": "still waiting (exit 127: sh: gh: command not found)",
+        }
+        assert verdict(Exception("timed out")).text == "still waiting (no result: timed out)"
+        assert verdict({"code": None, "stdout": "", "stderr": ""}).text == "still waiting (no result)"
+        assert verdict(None).text == "still waiting (no result)"
+        assert verdict("boom").text == "still waiting (no result: boom)"
+        assert verdict({"code": 2, "stderr": "x" * 400}).text == f"still waiting (exit 2: {'x' * 160})"
+        assert verdict({"code": 0, "message": "killed"}, True).to_json() == {
+            "over": False,
+            "text": "still waiting (no result: killed)",
+        }
+        timeout = Exception("spawnSync /bin/sh ETIMEDOUT")
+        assert verdict(timeout, True).to_json() == {
+            "over": False,
+            "text": "still waiting (no result: spawnSync /bin/sh ETIMEDOUT)",
+        }
+        assert WAIT_MS == 30000
+        assert verdict({"code": 1, "stderr": "\x1b[2Ano\u200b file"}).text == (
+            "still waiting (exit 1: <U+001B>[2Ano<U+200B> file)"
+        )
+        assert verdict(Exception("gone\x1bc"), True).text == "still waiting (no result: gone<U+001B>c)"
+
+    def test_refuses_a_check_that_a_person_cannot_read_before_the_click(self):
+        """a check that a person cannot read before the click never runs: it is too long, or it holds a \
+character that is not printable ASCII"""
+        odd = "holds a character that is not printable ASCII"
+        assert CHECK_MAX == 300
+        assert unfit("test -f " + "a" * (CHECK_MAX - 8)) is None
+        assert unfit("test -f " + "a" * (CHECK_MAX - 7)) == "is longer than 300 characters"
+        assert unfit("".join(chr(32 + i) for i in range(95))) is None
+        for code in (9, 13, 0x7F, 0xAD, 0x200B, 0x202E, 0x2066, 0xFEFF, 0xE0041):
+            assert unfit(f"test -f a{chr(code)}b") == odd, hex(code)
+        assert unfit(f"test -f ok{chr(0xA0)}#{chr(0xA0)}note; touch ran.txt") == odd
+        for code in (0xA0, 0x34F, 0x1680, 0x2000, 0x2003, 0x200A, 0x202F, 0x205F, 0x3000):
+            assert unfit(f"test -f a{chr(code)}b") == odd, hex(code)
+        look = f"curl https://g{chr(0x456)}thub.com/x"
+        assert [unfit(look), visible(look)] == [odd, "curl https://g<U+0456>thub.com/x"]
+        assert unfit(f"test -f caf{chr(0xE9)}.txt") == odd
+        assert visible(f"a{chr(0xA0)}b{chr(0x1D173)}c{chr(0xD834)}") == "a<U+00A0>b<U+1D173>c<U+D834>"
+        assert unhidden(f"Tom{chr(0xE1)}{chr(0x161)}{chr(0x1B)}[2J{chr(0x200B)}") == (
+            f"Tom{chr(0xE1)}{chr(0x161)}<U+001B>[2J<U+200B>"
+        )
+        for code in range(0xA0):
+            if code < 0x20 or code >= 0x7F:
+                assert unhidden(f"a{chr(code)}b") == f"a<U+{code:04X}>b", hex(code)
+        plan = (
+            f"1. a (waiting for b)\n   Wait check: `test -f a{chr(0x202E)}b`\n"
+            f"2. c (waiting for d)\n   Wait check: `{'x' * 301}`"
+        )
+        assert [w.unfit for w in waits(plan)] == [odd, "is longer than 300 characters"]
+        faults = lint(plan)
+        assert len(faults) == 2
+        assert faults[0].startswith(
+            "line 2: the wait check holds a character that is not printable ASCII: "
+            "write one short command in printable ASCII characters"
+        )
+        assert faults[1].startswith("line 4: the wait check is longer than 300 characters: write one short command")

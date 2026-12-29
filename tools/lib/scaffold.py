@@ -1,4 +1,5 @@
 """Scaffold a new buvis-gems tool skeleton."""
+
 from __future__ import annotations
 
 import argparse
@@ -18,24 +19,24 @@ def _to_kebab(name: str) -> str:
     return _to_snake(name).replace("_", "-")
 
 
-INIT_TEMPLATE = '''\
+INIT_TEMPLATE = """\
 __version__ = "0.1.0"
 __all__: list[str] = []
-'''
+"""
 
-MAIN_SIMPLE_TEMPLATE = '''\
+MAIN_SIMPLE_TEMPLATE = """\
 from {snake}.cli import cli
 
 cli()
-'''
+"""
 
-MAIN_MULTI_TEMPLATE = '''\
+MAIN_MULTI_TEMPLATE = """\
 from {snake}.adapters.cli import cli
 
 cli()
-'''
+"""
 
-SETTINGS_TEMPLATE = '''\
+SETTINGS_TEMPLATE = """\
 from __future__ import annotations
 
 from buvis.pybase.configuration import GlobalSettings
@@ -50,9 +51,9 @@ class {pascal}Settings(GlobalSettings):
         frozen=True,
         extra="forbid",
     )
-'''
+"""
 
-CLI_TEMPLATE = '''\
+CLI_TEMPLATE = """\
 from __future__ import annotations
 
 import click
@@ -90,9 +91,9 @@ def example(ctx: click.Context, text: str) -> None:
 
 if __name__ == "__main__":
     cli()
-'''
+"""
 
-PARAMS_TEMPLATE = '''\
+PARAMS_TEMPLATE = """\
 from __future__ import annotations
 
 from pydantic import BaseModel, Field
@@ -100,9 +101,9 @@ from pydantic import BaseModel, Field
 
 class ExampleParams(BaseModel):
     text: str = Field(..., description="Text to process")
-'''
+"""
 
-COMMAND_TEMPLATE = '''\
+COMMAND_TEMPLATE = """\
 from __future__ import annotations
 
 from buvis.pybase.result import CommandResult
@@ -119,9 +120,9 @@ class CommandExample:
             success=True,
             output=f"Processed: {{self.params.text}}",
         )
-'''
+"""
 
-MANIFEST_TEMPLATE = '''\
+MANIFEST_TEMPLATE = """\
 [tool]
 name = "{kebab}"
 display_name = "{pascal}"
@@ -141,9 +142,9 @@ example = "Example command"
 [tool.requirements]
 python = ">=3.11"
 extras = []
-'''
+"""
 
-TEST_CLI_TEMPLATE = '''\
+TEST_CLI_TEMPLATE = """\
 from click.testing import CliRunner
 
 from {cli_import}.cli import cli
@@ -158,9 +159,9 @@ class TestCli:
         result = CliRunner().invoke(cli, ["example", "hello"])
         assert result.exit_code == 0
         assert "hello" in result.output
-'''
+"""
 
-CONFTEST_TEMPLATE = '''\
+CONFTEST_TEMPLATE = """\
 from __future__ import annotations
 
 import pytest
@@ -170,7 +171,7 @@ from click.testing import CliRunner
 @pytest.fixture
 def runner() -> CliRunner:
     return CliRunner()
-'''
+"""
 
 EMPTY = ""
 
@@ -233,7 +234,11 @@ def _insert_sorted_line(lines: list[str], section_re: str, new_line: str, end_re
 
 
 def _wire_pyproject(
-    snake: str, kebab: str, *, multi_interface: bool, extras: list[str] | None,
+    snake: str,
+    kebab: str,
+    *,
+    multi_interface: bool,
+    extras: list[str] | None,
 ) -> None:
     """Add tool entries to pyproject.toml if it exists in cwd."""
     pyproject = Path("pyproject.toml")
@@ -256,7 +261,7 @@ def _wire_pyproject(
 
     if extras:
         deps_str = ", ".join(f'"{d}"' for d in extras)
-        extras_line = f'{kebab} = [{deps_str}]'
+        extras_line = f"{kebab} = [{deps_str}]"
         # Insert before the 'all' extra line
         for i, line in enumerate(lines):
             if line.strip().startswith("all = "):

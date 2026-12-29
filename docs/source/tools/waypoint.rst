@@ -716,3 +716,41 @@ points:
 4. For a text that is exactly ``--help``, ``--`` or ``--update``, waypoint needs
    the ``--`` form: ``waypoint decision ask -- TITLE QUESTION``. The reference
    does not need it.
+
+Reference tools for the plan readers
+------------------------------------
+
+The plan readers of ``waypoint.domain.plan`` copy ``mods/tab-notes/plan.js`` of
+Herdr byte for byte. Three developer tools in ``tools/lib`` keep the copy
+exact. They need Node 22.15 or later and a Herdr home, for example
+``~/.config/herdr-app``. None of them is part of the test suite.
+
+``gen_waypoint_plan_fixtures.py``
+   Runs the test suite of Herdr's plan.js through the driver and records its
+   rule names and every call it makes in ``tests/tools/waypoint/fixtures/reference``.
+   Use a trusted checkout: the suite creates scratch Git repos and runs shell
+   probes. With ``--check`` it writes nothing and exits 1 when the committed
+   files differ from a fresh recording.
+
+   .. code-block:: bash
+
+       uv run python tools/lib/gen_waypoint_plan_fixtures.py --herdr-home ~/.config/herdr-app --check
+
+``waypoint_reference_driver.mjs``
+   Loads Herdr's plan.js with a stand-in for the ``herdr`` module. The mode
+   ``--record`` makes the recording, with extra trap inputs. The mode
+   ``--compare`` reads a plan text on stdin and prints the JSON of ``parse``,
+   ``lint``, ``current``, ``outline`` and ``waits``. The compare tool uses it.
+
+``compare_waypoint_reference.py``
+   Checks real plan files on the machine of the person. For each file it runs
+   the five functions in the driver and in the library. It prints one line per
+   file and function, ``equal`` or ``different``, and no plan text. It exits 1
+   on any difference. It writes no file.
+
+   .. code-block:: bash
+
+       uv run python tools/lib/compare_waypoint_reference.py --herdr-home ~/.config/herdr-app docs/dev/project-management/plans/*.md
+
+   ``check_compare_waypoint_reference.py`` pins the output and the exit code of
+   this tool on a made-up plan.

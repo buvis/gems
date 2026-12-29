@@ -143,6 +143,8 @@ def verdict(result: Any, threw: bool = False) -> Verdict:
     Returns:
         Whether the wait is over, and the words for it.
     """
+    if isinstance(result, BaseException):
+        result = {"message": str(result)}
     record = result if isinstance(result, Mapping) else {}
     code = None if threw else record.get("code")
     number = isinstance(code, int | float) and not isinstance(code, bool)

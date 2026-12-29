@@ -1,4 +1,5 @@
 """Validate that every tool under src/tools/ is wired in pyproject.toml."""
+
 from __future__ import annotations
 
 import re
@@ -20,11 +21,7 @@ def _find_tool_dirs(root: Path) -> list[str]:
     tools_dir = root / "src" / "tools"
     if not tools_dir.is_dir():
         return []
-    return sorted(
-        d.name
-        for d in tools_dir.iterdir()
-        if d.is_dir() and (d / "__init__.py").exists()
-    )
+    return sorted(d.name for d in tools_dir.iterdir() if d.is_dir() and (d / "__init__.py").exists())
 
 
 def _parse_scripts(text: str) -> set[str]:
@@ -39,7 +36,7 @@ def _parse_scripts(text: str) -> set[str]:
         if in_section:
             if stripped.startswith("[") and stripped.endswith("]"):
                 break
-            m = re.match(r'^(\S+)\s*=', stripped)
+            m = re.match(r"^(\S+)\s*=", stripped)
             if m:
                 keys.add(m.group(1))
     return keys
@@ -81,13 +78,9 @@ def check(root: Path) -> list[str]:
         expected_package = f"src/tools/{snake}"
 
         if expected_script_key not in scripts and expected_script_key not in DEFERRED_SCRIPTS:
-            errors.append(
-                f'Missing [project.scripts] entry: {kebab} = "{snake}.cli:cli"'
-            )
+            errors.append(f'Missing [project.scripts] entry: {kebab} = "{snake}.cli:cli"')
         if expected_package not in packages:
-            errors.append(
-                f'Missing [tool.hatch.build.targets.wheel] package: "src/tools/{snake}"'
-            )
+            errors.append(f'Missing [tool.hatch.build.targets.wheel] package: "src/tools/{snake}"')
 
     return errors
 
