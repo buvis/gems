@@ -1,0 +1,66 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "2 touched test(s) pass against the pre-change code: test_help_lists_the_commands_and_options",
+    "file": "tests/tools/waypoint/adapters/test_cli_serve.py:609",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "If `git rev-parse --show-toplevel` hits the 5 s limit or cannot start, `_git` returns None and a checkout with a project tree is treated as outside Git. `show`, `check` and `view` then silently use `next.md` instead of `next-<branch>.md`. A failure of the branch query raises an error instead.",
+    "file": "src/tools/waypoint/adapters/gitrepo.py:102",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The new handlers import from `waypoint.commands.plan.read`, while the decision and inbox handlers import from the command package. Import from `waypoint.commands.plan`, which already exports all four classes",
+    "file": "src/tools/waypoint/adapters/cli.py:93",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "`view.current` points to the enclosing outline row when `>>>` is on a sub-step, while `show` prints the sub-step. A consumer of the JSON cannot identify the current sub-step from `current`. This follows from using `outline` for `steps`, and the rst documents it, so it is a contract gap to settle before PRDs 00294 and 00295.",
+    "file": "src/tools/waypoint/commands/plan/read.py:76",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The PRD lists `faults` under \"New symbols\", but no function or class of that name exists in the read module. Only local variables and the JSON key use the name.",
+    "file": "src/tools/waypoint/commands/plan/read.py",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The PRD says a clean `check` exits 0 \"with the reference's sentence\", but `plan.mjs check` prints nothing. The code is also silent, which matches the reference, so the PRD wording is what is wrong.",
+    "file": "src/tools/waypoint/commands/plan/read.py:61",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Not verified: pytest, mypy, ruff, `uv run waypoint spec` and the wheel contents were not run. This session had no shell and the inputs had no `## Test gate` block. The named tests exist, and B15 and B16 fail only because they could not be evaluated.",
+    "file": "N/A",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "In a non-Git project tree, the root comes from `os.path.realpath`. The reference uses the shell's `$PWD`. Under a symlinked path (on macOS, `/tmp` and `/var` are symlinks), the `file:` line and the \"no plan at\" path can differ from Herdr. smoke.py lists no symlinked case.",
+    "file": "src/tools/waypoint/adapters/gitrepo.py:39",
+    "reason": "single-voice"
+  }
+]
