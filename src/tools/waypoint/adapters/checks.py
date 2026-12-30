@@ -90,6 +90,10 @@ def run_check(root: Path, command: str, route: Route, *, timeout: float = WAIT_M
     except subprocess.TimeoutExpired:
         _end_group(child)
         return verdict(TimeoutError(f"the check ran longer than {timeout:g} seconds"), threw=True)
+    except BaseException:
+        # A caller that cancels (Ctrl-C) must not leave a check running in its own session.
+        _end_group(child)
+        raise
     # A descendant that keeps the pipe open must not hold this call: the text is what came until then.
     said.finish()
     # A death by signal has a negative code: it gives no exit code.

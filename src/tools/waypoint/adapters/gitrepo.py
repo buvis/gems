@@ -153,7 +153,7 @@ def commit_plan(plan: PlanRef) -> bool:
     if branch is None or branch.returncode != 0 or os.fsdecode(branch.stdout).strip() != plan.branch:
         raise RuntimeError("the checkout is on another branch now, so the plan is not committed")
     steps = (
-        ("add", ("add", "--", relative)),
+        ("add", ("-c", "core.hooksPath=/dev/null", "add", "--", relative)),
         (
             "commit",
             ("-c", "core.hooksPath=/dev/null", "commit", "-q", "--no-verify", "-m", COMMIT_MESSAGE, "--", relative),

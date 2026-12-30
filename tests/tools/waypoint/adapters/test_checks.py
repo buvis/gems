@@ -181,6 +181,28 @@ caller"""
             time.sleep(0.05)
         assert not _alive(pid)
 
+    def test_check_is_ended_when_the_caller_is_interrupted(self, root, monkeypatch):
+        real = subprocess.Popen.wait
+
+        def interrupted(self, timeout=None):
+            if timeout == 30:
+                deadline = time.monotonic() + 3
+                while not (root / "pid").exists() and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                raise KeyboardInterrupt
+            return real(self, timeout)
+
+        monkeypatch.setattr(subprocess.Popen, "wait", interrupted)
+
+        with pytest.raises(KeyboardInterrupt):
+            run_check(root, "sleep 30 & echo $! > pid; wait", DIRECT)
+
+        pid = int((root / "pid").read_text(encoding="utf-8"))
+        deadline = time.monotonic() + 3
+        while _alive(pid) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert not _alive(pid)
+
     def test_check_output_is_bounded(self, root):
         verdict = run_check(root, "yes xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx | head -c 50000000 >&2; exit 4", DIRECT)
 

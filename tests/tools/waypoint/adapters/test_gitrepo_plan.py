@@ -182,7 +182,7 @@ next switch"""
     def test_commit_runs_no_hook(self, plan):
         hooks = plan.root / ".git" / "hooks"
         marker = plan.root / "hook-ran"
-        for name in ("pre-commit", "commit-msg", "prepare-commit-msg", "post-commit"):
+        for name in ("pre-commit", "commit-msg", "prepare-commit-msg", "post-commit", "post-index-change"):
             hook = hooks / name
             hook.write_text(f"#!/bin/sh\ntouch '{marker}'\n", encoding="utf-8")
             hook.chmod(0o755)
