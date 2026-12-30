@@ -1,0 +1,196 @@
+{
+  "phase": "done",
+  "next_phase": "",
+  "schema_version": 1,
+  "batch": {
+    "id": "202612110007",
+    "mode": "autopilot",
+    "completed_prds": [
+      {
+        "filename": "00256-bim-backmatter-operations-v1.md",
+        "cycles": 2,
+        "autonomous_decisions": 10,
+        "escalated_decisions": 0,
+        "tasks_completed": 7,
+        "tasks_total": 7,
+        "lane": "full",
+        "lane_reason": "uncardable",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00257-bim-create-sections-and-resources-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 7,
+        "escalated_decisions": 0,
+        "tasks_completed": 4,
+        "tasks_total": 4,
+        "lane": "full",
+        "lane_reason": "uncardable",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00260-bim-unreadable-note-stops-batch-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 1,
+        "escalated_decisions": 0,
+        "tasks_completed": 1,
+        "tasks_total": 1,
+        "lane": "fast-track",
+        "lane_reason": "card_sized",
+        "lane_effective": "fast-track",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00264-bim-unreadable-note-remaining-read-sites-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 2,
+        "escalated_decisions": 0,
+        "tasks_completed": 7,
+        "tasks_total": 7,
+        "lane": "full",
+        "lane_reason": "unparsed",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00261-bim-serve-patch-validates-backmatter-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 0,
+        "escalated_decisions": 0,
+        "tasks_completed": 1,
+        "tasks_total": 1,
+        "lane": "fast-track",
+        "lane_reason": "card_sized",
+        "lane_effective": "fast-track",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00265-bim-malformed-front-matter-note-rewritten-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 1,
+        "escalated_decisions": 0,
+        "tasks_completed": 8,
+        "tasks_total": 8,
+        "lane": "full",
+        "lane_reason": "unparsed",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00262-bim-project-indentation-and-section-file-errors-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 0,
+        "escalated_decisions": 0,
+        "tasks_completed": 4,
+        "tasks_total": 4,
+        "lane": "fast-track",
+        "lane_reason": "uncardable",
+        "lane_effective": "full",
+        "lane_escalated": null
+      }
+    ],
+    "plugin_versions": {
+      "aegis@buvis-plugins": "0.4.1",
+      "warden@buvis-plugins": "0.14.2"
+    },
+    "parks_consecutive": 0,
+    "catchup_completed_at": "2026-12-13T22:02:22Z",
+    "catchup_head_sha": "e04decd591d39b622403d71a493813a53b1e47de",
+    "minted_stubs": [
+      "00267-triage-scripted-bim-import-force-can-overwrite-v1.md"
+    ]
+  },
+  "prd": "00262-bim-project-indentation-and-section-file-errors-v1.md",
+  "catchup_mode": "run",
+  "doubt_reviewer": "codex",
+  "consensus_engine": "legacy",
+  "session_model": "sonnet",
+  "rework_cap": 2,
+  "lane": "fast-track",
+  "lane_reason": "uncardable",
+  "lane_effective": "full",
+  "tasks_total": 0,
+  "tasks_completed": 0,
+  "phases_completed": [
+    "review"
+  ],
+  "cycle": 1,
+  "replan_count": 0,
+  "qwen_breaker": {
+    "tripped": false,
+    "after_task": null,
+    "failed_tasks": [],
+    "batch_id": "202612102115"
+  },
+  "qwen_gate_failures_consecutive": 0,
+  "qwen_preflight": {
+    "batch_id": "202612102115",
+    "verdict": "healthy",
+    "detail": null,
+    "checked_at": "2026-12-10T21:01:59Z"
+  },
+  "codex_probe": {
+    "batch_id": "202612102115",
+    "verdict": "unhealthy",
+    "backend": "codex",
+    "detail": "codex sandbox failed to start: sandbox-exec: sandbox_apply: Operation not permitted (probe file not written)",
+    "hook_doctor": "stale: _common.py",
+    "checked_at": "2026-12-10T22:02:23+00:00"
+  },
+  "applied_review_batches": [
+    "/Users/bob/git/src/worktrees/gems/feature-bim-source-links/docs/dev/project-management/reviews/00250-bim-backmatter-flags-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/feature-bim-source-links/docs/dev/project-management/reviews/00250-bim-backmatter-flags-v1-review-1.md::tail-sweep",
+    "/Users/bob/git/src/worktrees/gems/feature-bim-source-links/docs/dev/project-management/reviews/00256-bim-backmatter-operations-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/feature-bim-source-links/docs/dev/project-management/reviews/00256-bim-backmatter-operations-v1-review-2.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/feature-bim-source-links/docs/dev/project-management/reviews/00256-bim-backmatter-operations-v1-review-2.md::tail-sweep",
+    "/Users/bob/git/src/worktrees/gems/feature-bim-source-links/docs/dev/project-management/reviews/00257-bim-create-sections-and-resources-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/feature-bim-source-links/docs/dev/project-management/reviews/00264-bim-unreadable-note-remaining-read-sites-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/feature-bim-source-links/docs/dev/project-management/reviews/00264-bim-unreadable-note-remaining-read-sites-v1-review-1.md::tail-sweep",
+    "/Users/bob/git/src/worktrees/gems/feature-bim-source-links/docs/dev/project-management/reviews/00265-bim-malformed-front-matter-note-rewritten-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/worktrees/gems/feature-bim-source-links/docs/dev/project-management/reviews/00265-bim-malformed-front-matter-note-rewritten-v1-review-1.md::tail-sweep",
+    "/Users/bob/git/src/worktrees/gems/feature-bim-source-links/docs/dev/project-management/reviews/00262-bim-project-indentation-and-section-file-errors-v1-review-1.md::decision-gate"
+  ],
+  "catchup_probe": {
+    "batch_id": "202612110007",
+    "gh": "ok",
+    "engram": "ok",
+    "checked_at": "2026-12-10T23:08:10Z"
+  },
+  "contract_card": "step: 00262 review cycle 1 converged (0 CRITICAL/HIGH, 4 single-voice low discarded, no sweep) | invariants: keep pause-requested, run only named PRDs (00262 now), never drain; _core rebuilt locally (untracked .so) | next: done gate for 00262 in a fresh session (Phase 9); then 00263/00266 by explicit filename only",
+  "prd_budget_since": "2026-12-20T18:42:33Z",
+  "design_mode": "skip",
+  "tasks": [],
+  "work_start_sha": "2792f4247dd8552e18100b12d34de6de4b269fc6",
+  "repo_root": "/Users/bob/git/src/worktrees/gems/feature-bim-source-links",
+  "review_lenses": {
+    "consensus": "done",
+    "blind": "done",
+    "doubt": "done",
+    "ui": "failed",
+    "fable": "lost"
+  },
+  "doubts_rubric_verdicts": [
+    {
+      "rule_id": "D1",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D2",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D3",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D4",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D5",
+      "verdict": "pass"
+    }
+  ]
+}
