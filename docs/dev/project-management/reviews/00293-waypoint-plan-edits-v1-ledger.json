@@ -1,0 +1,162 @@
+[
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "`commit_plan` reads the status before the branch. It returns False with no error when the plan file has no change, even if the checkout is on another branch. The PRD says the branch error applies \"when the branch is not the plan's\", so move the branch check first or note the order in the docstring.",
+  "file": "src/tools/waypoint/adapters/gitrepo.py:141",
+  "reason": "single-voice"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "Simplification: `_edit_plan` finds the command class with `getattr(edit, f\"Command{command.capitalize()}\")`, built from a string. Passing the class from each handler is simpler and lets mypy and grep see the link.",
+  "file": "src/tools/waypoint/adapters/cli.py:127",
+  "reason": "single-voice"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "Simplification: `CommandFix._edit` ends with `del rows`, and the abstract `_edit(text, rows)` signature makes the other subclasses return `(text, None)` tuples too. This is small, and the `fixes_labels` flag plus the `added` tuple element repeat the same pattern. I would not change it unless a later PRD touches this file.",
+  "file": "src/tools/waypoint/commands/plan/edit.py:135",
+  "reason": "single-voice"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "`waypoint fix`, `done`, `point`, `add` and `wait` refuse to write when `owning_group` reports a runner-owned parallel group (\"the runner owns parallel group ...\"). The PRD does not list this guard.",
+  "file": "src/tools/waypoint/commands/plan/edit.py:136",
+  "reason": "single-voice"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "`write_plan` has a check-then-replace window. `_check_base` compares the file's sum, then `os.replace` runs, so an agent that writes in between is overwritten. The PRD accepts this and rejects a lock file. A new file is protected with `os.link`.",
+  "file": "src/tools/waypoint/adapters/planfile.py:68",
+  "reason": "single-voice"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "When a descendant keeps stderr open, `_Said.finish()` stops waiting after two seconds, but the daemon thread retains the pipe until EOF. Repeated checks can accumulate threads and file descriptors. Stop the drain at a deadline and close the read end before returning.",
+  "file": "src/tools/waypoint/adapters/checks.py:116",
+  "reason": "single-voice"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "`write_plan` calls `chmod` after the final digest comparison. An agent write during that call can be overwritten. Set the temporary file mode before the final comparison and add a test that writes the target during `chmod`.",
+  "file": "src/tools/waypoint/adapters/planfile.py:36",
+  "reason": "single-voice"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "A failed `git status` is treated as a clean plan. With a positive commit count, the JSON view can mark a plan stale without knowing whether it has uncommitted changes. Return `null` when status fails and test that failure independently.",
+  "file": "src/tools/waypoint/adapters/gitrepo.py:109",
+  "reason": "single-voice"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "`waypoint done` uses only an explicit pointer. A plain checklist without `>>>` has a current step under the reference rules, but `done` reports `no open step`. Reuse the library's current-step selection and test an unmarked checklist.",
+  "file": "src/tools/waypoint/commands/plan/edit.py:186",
+  "reason": "single-voice; refuted: behavior equals plan.mjs"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "`done` and `point` ignore extra operands. `done 2 3` changes step 2 even though the command accepts at most one step. Validate arity before editing and test that invalid calls leave the file unchanged.",
+  "file": "src/tools/waypoint/commands/plan/edit.py:186",
+  "reason": "single-voice; refuted: behavior equals plan.mjs"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "The ambiguous-label error prints step titles verbatim, allowing control characters from the plan to reach the terminal. Use `unhidden` on those titles, as `waits` does, and cover the error path.",
+  "file": "src/tools/waypoint/commands/plan/edit.py:99",
+  "reason": "single-voice"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "The freshness failure test stubs every Git call and accepts either `None` or a missing HEAD. It never reaches the `rev-list` failure branch. Fail only `rev-list` and assert that freshness is `None`.",
+  "file": "tests/tools/waypoint/adapters/test_gitrepo_plan.py:105",
+  "reason": "single-voice"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "The rule table credits a test with proving that simultaneous ticks are serialized and committed. The test makes two sequential writes and no commits. Treat the panel's sequencing and commit behavior as out of scope and describe what the adapter test covers.",
+  "file": "tests/tools/waypoint/adapters/test_planfile.py:98",
+  "reason": "single-voice"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "The lazy-import test discards the CLI result, so it can pass when `view` fails before loading the code under test. Assert a successful view of an existing plan before checking the imports.",
+  "file": "tests/tools/waypoint/adapters/test_cli_start_time.py:41",
+  "reason": "single-voice"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "`_edit_plan` constructs command class names from strings and resolves them with `getattr`. Pass the class from each handler using a lazy import so type checking can catch a rename.",
+  "file": "src/tools/waypoint/adapters/cli.py:127",
+  "reason": "single-voice"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "🟡",
+  "issue": "An external writer can still replace an existing plan between the final comparison and `os.replace`. The PRD accepts this residual race because independent editors do not share a lock.",
+  "file": "src/tools/waypoint/adapters/planfile.py:36",
+  "reason": "single-voice"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "⚪",
+  "issue": "`commit_plan` calls `plan.file.relative_to(plan.root)` outside the `RuntimeError` contract. A plan file that does not sit under its root raises a bare `ValueError`, which the docstring does not list. PRD 00295's server would have to catch it separately.",
+  "file": "src/tools/waypoint/adapters/gitrepo.py:134",
+  "reason": "single-voice"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "⚪",
+  "issue": "`write_plan` with `base_sum=None` uses `os.link`. A filesystem without hard links (FAT, some network mounts) fails with a plain `OSError`, so the new-plan path has no fallback. The failure is reported, not hidden, so this only matters for PRD 00295's new-plan use.",
+  "file": "src/tools/waypoint/adapters/planfile.py:77",
+  "reason": "single-voice"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "⚪",
+  "issue": "`run_check` refuses an unfit check on every route. The PRD's wording for that refusal could be read as limited to \"no launcher or outside the sandbox\", so this reads as stricter than the text. I judge it safe and consistent with `waits`.",
+  "file": "src/tools/waypoint/adapters/checks.py:93",
+  "reason": "single-voice"
+ },
+ {
+  "cycle": 1,
+  "disposition": "discarded",
+  "severity": "⚪",
+  "issue": "I did not run any tests (read-only constraint). I did not compare the output text against the reference `plan.mjs`. I did not check `RUN` and `KEEP` against `plan.js`, because that file is outside the allowed reads.",
+  "file": "N/A",
+  "reason": "single-voice"
+ }
+]

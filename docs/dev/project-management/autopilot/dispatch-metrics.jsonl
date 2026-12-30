@@ -4038,3 +4038,10 @@
 {"kind":"handoff","site":"done","edge":"leave","at":1798585957,"phase":"build","prd":"00292-waypoint-plan-read-v1.md"}
 {"kind":"handoff","site":"build","edge":"resume","at":1798587101,"phase":"build","prd":"00293-waypoint-plan-edits-v1.md"}
 {"kind":"handoff","site":"build","edge":"leave","at":1798588209,"phase":"review","prd":"00293-waypoint-plan-edits-v1.md"}
+{"id":"986b8696","kind":"bob","task":"review-c10050","queued_at":1798588601,"prompt_bytes":13527}
+{"id":"c688c592","kind":"carl","task":"review-c10050","queued_at":1798588601,"prompt_bytes":6612}
+{"id":"986b8696","ended_at":1798588736,"elapsed_s":135,"outcome":"ok","detail":null}
+{"id":"c688c592","ended_at":1798588736,"elapsed_s":135,"outcome":"error","detail":"exit 1: model unavailable (retry: exit 1)"}
+{"id":"986b8696","ended_at":1798588792,"elapsed_s":191,"outcome":"ok","detail":null}
+{"id":"c688c592","ended_at":1798588792,"elapsed_s":191,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798589379,"phase":"review","prd":"00293-waypoint-plan-edits-v1.md"}
