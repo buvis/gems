@@ -1,0 +1,18 @@
+[
+  {
+    "cycle": 2,
+    "finding": "Prior R9 remains open. Confirm `uv run mypy src/lib/ src/tools/` exits 0.",
+    "file": null,
+    "command": "uv run --no-sync mypy src/lib/ src/tools/",
+    "source": "bob",
+    "result": {"exit": 0}
+  },
+  {
+    "cycle": 2,
+    "finding": "Prior R10 remains open. Confirm `sphinx-build -b html docs/source docs/build/html` exits 0 with the revised wording.",
+    "file": "docs/source/tools/bim.rst:144",
+    "command": "uv run --no-sync sphinx-build -b html docs/source docs/build/html",
+    "source": "bob",
+    "result": {"exit": 0}
+  }
+]

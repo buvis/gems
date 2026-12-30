@@ -4,6 +4,7 @@ import shlex
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from buvis.pybase.adapters.shell.shell import mask_url_credentials
 from buvis.pybase.result import CommandResult
 
 from dot.commands.materialize.materialize import CommandMaterialize
@@ -33,7 +34,7 @@ class CommandSetup:
         )
         if err:
             return CommandResult(success=False, error=f"clone failed: {err}")
-        info = [f"cloned {self.remote_url}"]
+        info = [f"cloned {mask_url_credentials(self.remote_url)}"]
         warnings: list[str] = []
         service = DotGitService(self._shell, self.dotfiles_root)  # alias, refspec, hooksPath
         err, _out = self._shell.exe("cfg config status.showUntrackedFiles no", service.wd)

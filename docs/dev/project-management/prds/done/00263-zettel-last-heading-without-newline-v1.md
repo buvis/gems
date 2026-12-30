@@ -109,3 +109,19 @@ Fix to apply in both splitters (tried in Python only): keep the `""` section whe
 - Change the asserts for `### Only` and `\n## Solution`. Add a test that runs the consistency step and the formatter. Rebuild `_core`.
 
 The parity test is in `tests/lib/zettel/parity/test_rust_python_parity_sections.py`, because the named file is at the 800-line limit.
+
+## Result (2026-12-27)
+
+Done on the branch. The open HIGH loss is fixed in both splitters. Review: `docs/dev/project-management/reviews/00263-zettel-last-heading-without-newline-v1-review-1.md`.
+
+The review found a second loss that this change made possible, so the scope grew by three files:
+- `normalize_sections_order` (Python and Rust): an empty repeat of `## Description`, `## Log` or `## Actions buffer` merges with the one that holds text. Two that hold text are both kept.
+- `ProjectZettel.add_log_entry` and `UpdateZettelUseCase`: they change only the first section with the heading.
+
+## Follow-ups (no PRD yet)
+
+1. A first heading is always replaced by the title (`align_h1_to_title`, Python and Rust). A note that starts with `## Call Bob` and a newline loses that line. This is older than the PRD. A note whose only line is a level 1 heading that differs from the title now loses it without a final newline too. Proposed: insert the title before the first heading when that heading is not the title.
+2. The splitter pattern is not anchored to the start of a line, and text before the first heading is dropped. `I like C# very much` as the whole body is lost on the second save. This is older than the PRD.
+3. When a project holds a filled `## Log`, a migrated legacy log line goes to a second `## Log`. Its task is not in `tasks`. Proposed: merge the two in `migrate_loop_log`.
+4. `src/tools/bim/commands/query/active_projects.yaml` names its sections without `## `. The web UI editors do not find them, and a save adds the text as a new section.
+5. `add_log_entry` drops the entry without a message when the project has no `## Log`.

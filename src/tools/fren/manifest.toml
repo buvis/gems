@@ -18,5 +18,5 @@ flatten = "Copy nested files into flat destination"
 normalize = "NFC-normalize directory names"
 
 [tool.requirements]
-python = ">=3.10"
+python = ">=3.11"
 extras = ["fren"]

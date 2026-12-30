@@ -609,3 +609,103 @@ class TestConfigResolverSourcesProperty:
         resolver = ConfigResolver()
 
         assert resolver.sources == {}
+
+
+def _write_config(directory: Path, text: str = "debug: false\n", name: str = "config.yaml") -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / name
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+class TestConfigResolverFilesRead:
+    """files_read reports each YAML file the last resolve() loaded, with its layer."""
+
+    @pytest.fixture(autouse=True)
+    def _isolate(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        for name in list(os.environ):
+            if name.upper().startswith("BUVIS_"):
+                monkeypatch.delenv(name)
+        monkeypatch.setenv("HOME", str(tmp_path / "home"))
+        monkeypatch.chdir(tmp_path)
+
+    def test_files_read_lists_each_loaded_file_with_its_layer_lowest_first(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        home = tmp_path / "home"
+        local = _write_config(home / ".local" / ".config" / "buvis")
+        shared = _write_config(home / ".config" / "buvis")
+        shared_second = _write_config(home / ".config" / "buvis", name="buvis.yaml")
+        _write_config(home / ".config" / "buvis", name="config.yaml.bak")
+        resolver = ConfigResolver()
+
+        resolver.resolve(GlobalSettings)
+
+        expected = [(shared, "shared"), (shared_second, "shared"), (local, "local")]
+        assert resolver.files_read == expected
+
+        override = _write_config(tmp_path / "override")
+        monkeypatch.setenv("BUVIS_CONFIG_DIR", str(override.parent))
+        resolver.resolve(GlobalSettings)
+
+        assert resolver.files_read == [*expected, (override, "override")]
+
+    def test_files_read_labels_config_dir_as_override_and_a_lookalike_cwd_as_cwd(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        env_dir = _write_config(tmp_path / "from-env").parent
+        chosen = _write_config(tmp_path / "override")
+        work = _write_config(tmp_path / "override-work")
+        monkeypatch.chdir(work.parent)
+        monkeypatch.setenv("BUVIS_CONFIG_DIR", str(env_dir))
+        resolver = ConfigResolver()
+
+        resolver.resolve(_CwdOptInSettings, config_dir=str(chosen.parent))
+
+        labels = dict(resolver.files_read)
+        assert labels[chosen] == "override"
+        assert labels[work] == "cwd"
+        assert env_dir / "config.yaml" not in labels
+
+    def test_files_read_labels_a_relative_config_dir_as_override(self, tmp_path: Path) -> None:
+        chosen = _write_config(tmp_path / "conf")
+        resolver = ConfigResolver()
+
+        resolver.resolve(GlobalSettings, config_dir="conf")
+
+        assert [(path.resolve(), label) for path, label in resolver.files_read] == [(chosen.resolve(), "override")]
+
+    def test_files_read_labels_an_explicit_config_file(self, tmp_path: Path) -> None:
+        shared = _write_config(tmp_path / "home" / ".config" / "buvis")
+        elsewhere = _write_config(tmp_path / "elsewhere", name="mine.yaml")
+        resolver = ConfigResolver()
+
+        resolver.resolve(GlobalSettings, config_path=elsewhere)
+        assert resolver.files_read == [(elsewhere, "explicit")]
+
+        resolver.resolve(GlobalSettings, config_path=shared)
+        assert resolver.files_read == [(shared, "explicit")]
+
+    def test_files_read_is_an_empty_copy_until_a_file_is_loaded(self, tmp_path: Path) -> None:
+        resolver = ConfigResolver()
+        assert resolver.files_read == []
+
+        config = _write_config(tmp_path / "home" / ".config" / "buvis")
+        resolver.resolve(GlobalSettings)
+        resolver.files_read.clear()
+        assert resolver.files_read == [(config, "shared")]
+
+        config.unlink()
+        resolver.resolve(GlobalSettings)
+        assert resolver.files_read == []
+
+    def test_files_read_keeps_the_files_loaded_before_a_failed_resolve(self, tmp_path: Path) -> None:
+        home = tmp_path / "home"
+        shared = _write_config(home / ".config" / "buvis")
+        _write_config(home / ".local" / ".config" / "buvis", "debug: [unclosed\n")
+        resolver = ConfigResolver()
+
+        with pytest.raises(ConfigurationError):
+            resolver.resolve(GlobalSettings)
+
+        assert resolver.files_read == [(shared, "shared")]

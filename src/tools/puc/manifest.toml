@@ -15,5 +15,5 @@ web = false
 strip = "Strip EXIF metadata from photos, keeping copyright and dates"
 
 [tool.requirements]
-python = ">=3.10"
+python = ">=3.11"
 extras = []

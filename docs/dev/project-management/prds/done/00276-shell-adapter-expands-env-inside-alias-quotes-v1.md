@@ -33,8 +33,8 @@ The argument is not a hidden default change: a body with `${VAR}` and `expand_en
 ### Must have
 - `ShellAdapter.alias("cfg", body, expand_env=False)` followed by `exe("cfg x")` sends the body to the shell with a `$NAME` inside single quotes unchanged.
 - `ShellAdapter.alias("cfg", body)` still expands `${VAR}` in the body, as the existing tests in `tests/lib/pybase/adapters/test_shell_adapter.py` pin.
-- With a real shell and a real bare repository at a root named `x$EVIL` (`EVIL` set to `a';touch pwned_env;'`), building `DotGitService` creates no file in the root's parent directory.
-- With the same root and a real shell, `dot run` (`CommandRun`) creates no file in the root's parent directory.
+- With a real shell and a real bare repository at a root named `x$EVIL` (`EVIL` set to `a';touch pwned_env;'`), building `DotGitService` creates no extra file in the root.
+- With the same root and a real shell, `dot run` (`CommandRun`) creates no extra file in the root.
 - `CHANGELOG.md` gains a `### Fixed` line under `[Unreleased]`: `- **dot**: a dollar sign in the dotfiles root path is no longer expanded inside the quoted git alias, which let an environment value run as a command.`
 
 ### Nice to have
@@ -46,7 +46,7 @@ The argument is not a hidden default change: a body with `${VAR}` and `expand_en
 - **Location**: `src/lib/buvis/pybase/adapters/shell/shell.py`, `src/tools/dot/git/service.py`, `src/tools/dot/commands/run/run.py`, `tests/lib/pybase/adapters/test_shell_adapter.py`, `tests/tools/dot/test_git_service_root_quoting.py`, `tests/tools/dot/test_run_root_quoting.py`, `CHANGELOG.md`
 - **Responsibility**: let a caller register an alias body that is final text
 - **Exports**: none
-- New symbols: `expand_env`, `test_alias_without_expansion_keeps_dollar_names_inside_quotes`, `test_root_with_a_dollar_name_runs_no_extra_command`, `test_run_at_a_dollar_name_root_runs_no_extra_command`
+- New symbols: `expand_env`, `test_alias_without_expansion_keeps_dollar_names_literal`, `test_root_holding_a_dollar_name_is_used_literally`, `test_run_at_a_root_holding_a_dollar_name_uses_it_literally`
 - **Risk**: `ShellAdapter` keeps aliases in a dict of name to body. Store a small record, or a second dict of names that opt out, whichever changes fewer lines; tests read `aliases` directly in places (`tests/lib/pybase/adapters/test_shell_adapter.py` lines 44-84), so keep `aliases` a name-to-body dict and add the opt-out as a separate set. The library stays interface-agnostic: no new import.
 
 ### Dependencies

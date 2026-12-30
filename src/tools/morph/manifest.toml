@@ -17,5 +17,5 @@ deblank = "Remove blank pages from PDFs"
 pdf2png = "Convert PDF pages into one stacked PNG"
 
 [tool.requirements]
-python = ">=3.10"
+python = ">=3.11"
 extras = ["morph"]

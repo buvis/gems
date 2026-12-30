@@ -35,7 +35,7 @@ class DotGitService(FilterDriverMixin):
         self.wd = Path(dotfiles_root)
         git_dir = shlex.quote(f"{dotfiles_root}/.buvis/")
         self._git = f"git --git-dir={git_dir} --work-tree={shlex.quote(dotfiles_root)}"
-        self.shell.alias("cfg", self._git)
+        self.shell.alias("cfg", self._git, expand_env=False)
         if not self.is_repository():
             return
         self._ensure_fetch_refspec()
@@ -329,7 +329,7 @@ class DotGitService(FilterDriverMixin):
         try:
             os.write(fd, patch.encode())
             os.close(fd)
-            err, _out = self.shell.exe(f"cfg apply {flags} {tmpfile}", self.wd)
+            err, _out = self.shell.exe(f"cfg apply {flags} {shlex.quote(tmpfile)}", self.wd)
             if err:
                 return CommandResult(success=False, error=err)
             return CommandResult(success=True)
@@ -381,7 +381,9 @@ class DotGitService(FilterDriverMixin):
             name = out.strip()
         err, out = self.shell.exe("cfg rev-list --count --left-right @{u}...HEAD", self.wd)
         if err:
-            err, out = self.shell.exe(f"cfg rev-list --count --left-right origin/{name}...HEAD", self.wd)
+            err, out = self.shell.exe(
+                f"cfg rev-list --count --left-right {shlex.quote(f'origin/{name}...HEAD')}", self.wd
+            )
         if not err and out and out.strip():
             parts = out.strip().split("\t")
             if len(parts) == 2:

@@ -86,12 +86,14 @@ class _ConsoleWarningHandler(logging.Handler):
         self._seen: set[str] = set()
 
     def emit(self, record: logging.LogRecord) -> None:
-        message = record.getMessage()
+        from buvis.pybase.adapters import console
+        from buvis.pybase.adapters.console.console import replace_control_chars
+        from rich.markup import escape
+
+        message = replace_control_chars(record.getMessage())
         if message in self._seen:
             return
         self._seen.add(message)
-        from buvis.pybase.adapters import console
-        from rich.markup import escape
 
         # stderr: stdout may be a machine-read payload (dot filter, bim create --json).
         console.err_console.print(console.format_warning(escape(message)), soft_wrap=True)
@@ -130,7 +132,7 @@ def _apply_log_settings(ctx: click.Context, settings: BaseModel, *, level_is_exp
     from buvis.pybase.adapters import console
     from buvis.pybase.adapters.console.capturing_rich_handler import CapturingRichHandler
 
-    handler = CapturingRichHandler(console=console.err_console, show_time=False, show_path=False)
+    handler = CapturingRichHandler(console=console.err_console, show_time=False, show_path=False, soft_wrap=True)
     handler.setFormatter(logging.Formatter("%(name)s: %(message)s"))
     handler.addFilter(_not_already_bridged)
     root = logging.getLogger()
@@ -451,6 +453,11 @@ def _create_buvis_options(settings_class: type[T], config_error_exit_code: int =
                 settings,
                 level_is_explicit=resolver.sources.get("log_level", ConfigSource.DEFAULT) is not ConfigSource.DEFAULT,
             )
+            # Logged here: records from the load itself precede the log handler.
+            for path, layer in resolver.files_read:
+                logger.debug("config file read: %s (layer: %s)", path, layer)
+            if not resolver.files_read:
+                logger.debug("no config file read")
 
             ctx.ensure_object(dict)
             ctx.obj[settings_class] = settings

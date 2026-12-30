@@ -1,3 +1,4 @@
+import logging
 import os
 import shlex
 import subprocess
@@ -106,11 +107,11 @@ class TestShellAdapterExpandEnvironmentVariables:
         result = shell_adapter._expand_environment_variables("cd ${HOME}/documents")
         assert result == "cd /home/user/documents"
 
+    @patch.dict(os.environ, {}, clear=True)
     def test_expand_env_var_nonexistent(self, shell_adapter: ShellAdapter) -> None:
-        """Test expanding non-existent environment variables."""
+        """An unset variable stays in the command as written."""
         result = shell_adapter._expand_environment_variables("echo $NONEXISTENT_VAR")
-        # Should leave the variable unexpanded or empty based on os.path.expandvars behavior
-        assert "$NONEXISTENT_VAR" in result or result == "echo "
+        assert result == "echo $NONEXISTENT_VAR"
 
     def test_expand_env_var_no_variables(self, shell_adapter: ShellAdapter) -> None:
         """Test command with no environment variables."""
@@ -273,9 +274,8 @@ class TestShellAdapterExe:
     ) -> None:
         """Env vars in the ALIAS BODY still expand; caller text after it does not.
 
-        This is the one legitimate use of expansion (e.g. dot's ``cfg`` alias whose
-        body carries ``${DOTFILES_ROOT}``). The alias body expands; a ``$OTHER`` in
-        the caller-supplied remainder is left literal.
+        This is the one legitimate use of expansion. The alias body expands; a
+        ``$OTHER`` in the caller-supplied remainder is left literal.
         """
         mock_result = Mock()
         mock_result.stdout = ""
@@ -585,3 +585,156 @@ class TestShellAdapterQuotingHolds:
             err, out = shell_adapter_no_logging.exe("cfg", None)
         assert err == ""
         assert out == "/tmp/dotfiles"
+
+    def test_alias_without_expansion_keeps_dollar_names_literal(
+        self,
+        shell_adapter_no_logging: ShellAdapter,
+        tmp_path: Path,
+    ) -> None:
+        """``expand_env=False`` makes the body final text, for that alias only."""
+        adapter = shell_adapter_no_logging
+        out_file = tmp_path / "interact.txt"
+        body = "printf '%s|' '$TEST_INJECT' '${TEST_INJECT}'"
+        adapter.alias("final", body, expand_env=False)
+        adapter.alias("open", body)
+
+        with patch.dict(os.environ, {"TEST_INJECT": "PWNED"}):
+            final = adapter.exe("final '$TEST_INJECT'", None)
+            expanded = adapter.exe("open", None)
+            adapter.interact(f"final > {shlex.quote(str(out_file))}", None)
+
+        assert final == ("", "$TEST_INJECT|${TEST_INJECT}|$TEST_INJECT|")
+        assert expanded == ("", "PWNED|PWNED|")
+        assert out_file.read_text() == "$TEST_INJECT|${TEST_INJECT}|"
+
+    def test_alias_registered_again_without_the_flag_expands_again(
+        self,
+        shell_adapter_no_logging: ShellAdapter,
+    ) -> None:
+        """Registering an alias again drops its earlier ``expand_env=False``."""
+        adapter = shell_adapter_no_logging
+        body = "printf '%s|' '$TEST_INJECT' '${TEST_INJECT}'"
+        adapter.alias("final", body, expand_env=False)
+        adapter.alias("final", body)
+
+        with patch.dict(os.environ, {"TEST_INJECT": "PWNED"}):
+            redefined = adapter.exe("final", None)
+
+        assert redefined == ("", "PWNED|PWNED|")
+
+
+_SHELL_LOGGER = "buvis.pybase.adapters.shell.shell"
+
+
+def _debug_messages(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [r.getMessage() for r in caplog.records if r.name == _SHELL_LOGGER and r.levelno == logging.DEBUG]
+
+
+class TestShellAdapterDebugRecords:
+    """Each command run is logged at DEBUG with its working directory."""
+
+    @pytest.fixture(autouse=True)
+    def _capture(self, caplog: pytest.LogCaptureFixture):
+        with caplog.at_level(logging.DEBUG, logger=_SHELL_LOGGER):
+            yield
+
+    @patch("subprocess.run")
+    def test_exe_logs_the_command_and_cwd_at_debug(
+        self, mock_run: Mock, shell_adapter: ShellAdapter, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        seen_before_run: list[list[str]] = []
+
+        def run(*_args: object, **_kwargs: object) -> Mock:
+            seen_before_run.append(_debug_messages(caplog))
+            return Mock(stdout="", stderr="")
+
+        mock_run.side_effect = run
+
+        shell_adapter.exe("echo hi", tmp_path)
+        shell_adapter.exe("ls -a", tmp_path / "missing")
+
+        first = f"running command: echo hi (cwd: {tmp_path})"
+        second = f"running command: ls -a (cwd: {Path.cwd()})"
+        assert seen_before_run == [[first], [first, second]]
+        assert _debug_messages(caplog) == [first, second]
+
+    @patch("subprocess.run")
+    def test_interact_logs_the_command_and_cwd_at_debug(
+        self, mock_run: Mock, shell_adapter: ShellAdapter, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        seen_before_run: list[list[str]] = []
+        mock_run.side_effect = lambda *_args, **_kwargs: seen_before_run.append(_debug_messages(caplog))
+        shell_adapter.alias("py", "python3")
+
+        shell_adapter.interact("py -V", tmp_path)
+        shell_adapter.interact("echo py", None)
+
+        first = f"running command: python3 -V (cwd: {tmp_path})"
+        second = f"running command: echo py (cwd: {Path.cwd()})"
+        assert seen_before_run == [[first], [first, second]]
+        assert _debug_messages(caplog) == [first, second]
+
+    @pytest.mark.parametrize("method", ["exe", "interact"])
+    @patch("subprocess.run")
+    @patch.dict(os.environ, {"ROOT_7C1E": "/secret-root"})
+    def test_debug_record_keeps_alias_env_variables_unexpanded(
+        self, mock_run: Mock, method: str, shell_adapter: ShellAdapter, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        mock_run.return_value = Mock(stdout="", stderr="")
+        shell_adapter.alias("cfg", "git --git-dir=${ROOT_7C1E}/.buvis/")
+
+        getattr(shell_adapter, method)("cfg status", None)
+
+        assert _debug_messages(caplog) == [
+            f"running command: git --git-dir=${{ROOT_7C1E}}/.buvis/ status (cwd: {Path.cwd()})"
+        ]
+        assert "/secret-root" not in caplog.text
+        assert mock_run.call_args[0][0] == "git --git-dir=/secret-root/.buvis/ status"
+
+    @pytest.mark.parametrize("method", ["exe", "interact"])
+    @patch("subprocess.run")
+    def test_command_is_logged_when_console_echo_is_suppressed(
+        self,
+        mock_run: Mock,
+        method: str,
+        shell_adapter_no_logging: ShellAdapter,
+        tmp_path: Path,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        mock_run.return_value = Mock(stdout="out", stderr="")
+
+        getattr(shell_adapter_no_logging, method)("git log", tmp_path)
+
+        assert _debug_messages(caplog) == [f"running command: git log (cwd: {tmp_path})"]
+
+    @pytest.mark.parametrize("method", ["exe", "interact"])
+    @pytest.mark.parametrize(
+        ("url", "logged"),
+        [
+            ("https://TOKEN-MARKER@git.test/me/dots.git", "https://***@git.test/me/dots.git"),
+            ("https://me:TOKEN-MARKER@git.test/me/dots.git", "https://***@git.test/me/dots.git"),
+            ("https://me:TOKEN-MARKER@x@git.test/d.git", "https://***@git.test/d.git"),
+            ("https://me:it's-TOKEN-MARKER@git.test/d.git", "https://***@git.test/d.git"),
+            ("https://git.test/me/dots.git", "https://git.test/me/dots.git"),
+            ("git@git.test:me/dots.git", "git@git.test:me/dots.git"),
+        ],
+    )
+    @patch("subprocess.run")
+    def test_debug_record_masks_the_credentials_of_a_url(
+        self,
+        mock_run: Mock,
+        url: str,
+        logged: str,
+        method: str,
+        shell_adapter_no_logging: ShellAdapter,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        mock_run.return_value = Mock(stdout="", stderr="")
+        command = f"git clone --bare -- {shlex.quote(url)} /dots/.buvis"
+
+        getattr(shell_adapter_no_logging, method)(command, None)
+
+        assert "TOKEN-MARKER" not in caplog.text
+        assert logged in caplog.text
+        assert "/dots/.buvis" in caplog.text
+        assert mock_run.call_args[0][0] == command

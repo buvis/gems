@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import logging
+import re
 import sys
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
@@ -18,6 +19,7 @@ from buvis.pybase.adapters.console.capturing_rich_handler import CapturingRichHa
 from rich.columns import Columns
 from rich.console import Console, Group, RenderableType
 from rich.markdown import Markdown
+from rich.markup import escape
 from rich.panel import Panel
 from rich.prompt import Confirm, Prompt
 from rich.text import Text
@@ -28,6 +30,13 @@ CROSSMARK = "[bold indian_red]\u2718[/bold indian_red]"
 STYLE_SUCCESS_MSG = "spring_green1"
 STYLE_WARNING_MSG = "light_goldenrod3"
 STYLE_FAILURE_MSG = "bold light_salmon3"
+# C0 (except TAB and newline), DEL and C1: a terminal can act on these.
+_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+
+
+def replace_control_chars(text: str) -> str:
+    """Replace terminal control characters with ``?``, keeping TAB and newline."""
+    return _CONTROL_CHARS.sub("?", text)
 
 
 class ConsoleAdapter:
@@ -69,7 +78,7 @@ class ConsoleAdapter:
         Returns:
             str: Rich markup string with checkmark and green styling.
         """
-        return f" {CHECKMARK} [{STYLE_SUCCESS_MSG}]{message}[/{STYLE_SUCCESS_MSG}]"
+        return f" {CHECKMARK} [{STYLE_SUCCESS_MSG}]{replace_control_chars(message)}[/{STYLE_SUCCESS_MSG}]"
 
     def success(self: ConsoleAdapter, message: str) -> None:
         """Print a green checkmark status message.
@@ -88,7 +97,7 @@ class ConsoleAdapter:
         Returns:
             str: Rich markup string with warning symbol and orange styling.
         """
-        return f" {WARNING} [{STYLE_WARNING_MSG}]{message}[/{STYLE_WARNING_MSG}]"
+        return f" {WARNING} [{STYLE_WARNING_MSG}]{replace_control_chars(message)}[/{STYLE_WARNING_MSG}]"
 
     def warning(self: ConsoleAdapter, message: str) -> None:
         """Print an orange warning status message.
@@ -108,10 +117,10 @@ class ConsoleAdapter:
         Returns:
             str: Rich markup string with crossmark and red styling.
         """
-        formatted_message = f" {CROSSMARK} [{STYLE_FAILURE_MSG}]{message}[/{STYLE_FAILURE_MSG}]"
+        formatted_message = f" {CROSSMARK} [{STYLE_FAILURE_MSG}]{replace_control_chars(message)}[/{STYLE_FAILURE_MSG}]"
 
         if details:
-            formatted_message += f" \n\n Details:\n\n {details}"
+            formatted_message += f" \n\n Details:\n\n {replace_control_chars(details)}"
 
         return formatted_message
 
@@ -165,7 +174,7 @@ class ConsoleAdapter:
         Returns:
             Status: Context manager for long-running operations.
         """
-        return self.console.status(message, spinner="arrow3")
+        return self.console.status(replace_control_chars(message), spinner="arrow3")
 
     def capture(self: ConsoleAdapter) -> Capture:
         """Return a Rich Capture context manager for console output.
@@ -184,7 +193,7 @@ class ConsoleAdapter:
         Returns:
             bool: Result of the confirmation.
         """
-        return Confirm.ask(question)
+        return Confirm.ask(replace_control_chars(question))
 
     def choose(
         self: ConsoleAdapter,
@@ -202,6 +211,7 @@ class ConsoleAdapter:
         Returns:
             The user's selection.
         """
+        question = replace_control_chars(question)
         if default is not None:
             return Prompt.ask(question, choices=choices, default=default)
         return Prompt.ask(question, choices=choices)
@@ -226,7 +236,7 @@ class ConsoleAdapter:
 
     def info(self: ConsoleAdapter, message: str) -> None:
         """Print dimmed informational text."""
-        self.console.print(f"[dim]{message}[/dim]")
+        self.console.print(f"[dim]{replace_control_chars(message)}[/dim]")
 
     def print_side_by_side(  # noqa: PLR0913  # side-by-side display needs both panels' title+text+mode
         self: ConsoleAdapter,
@@ -300,16 +310,17 @@ class ConsoleAdapter:
             failure_msg: Fallback message on failure (default: "Failed").
             on_success: Custom handler called instead of default success output.
             on_failure: Custom handler called instead of default failure output.
-            literal: Preserve markup and emoji codes in standard messages.
-                Custom callbacks still receive the original result.
+            literal: Keep emoji codes (``:name:``) as text in standard messages.
+                Square brackets print as written in both modes. Custom callbacks
+                still receive the original result.
             exit_on_failure: Exit with code 1 after reporting a failed result.
         """
 
         def emit(message: str, reporter: Callable[[str], None], marker: str, style: str) -> None:
             if literal:
-                self.render(Text.from_markup(f" {marker} ").append(message, style=style))
+                self.render(Text.from_markup(f" {marker} ").append(replace_control_chars(message), style=style))
             else:
-                reporter(message)
+                reporter(escape(message))
 
         warnings = result.warnings
         failures = [result.error or failure_msg]

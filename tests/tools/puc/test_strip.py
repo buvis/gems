@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import subprocess
+from pathlib import Path
 
 import pytest
 from buvis.pybase.result import FatalError
@@ -23,6 +24,50 @@ class TestCommandStrip:
         assert result.success is False
         assert result.error == "No file could be processed"
         assert any("not a file" in w for w in result.warnings)
+
+    def test_a_missing_input_is_a_warning_and_the_rest_is_stripped(self, mocker, tmp_path) -> None:
+        missing = tmp_path / "nosuch.jpg"
+        photo = tmp_path / "test.jpg"
+        photo.touch()
+        mocker.patch("puc.commands.strip.strip.sys.platform", "linux")
+        mocker.patch("puc.commands.strip.strip.shutil.which", return_value="/usr/bin/exiftool")
+        run_mock = mocker.patch(
+            "puc.commands.strip.strip.subprocess.run",
+            return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""),
+        )
+
+        result = CommandStrip(files=(str(missing), str(photo)), keep_tags=KEEP_TAGS).execute()
+
+        assert result.success is True
+        assert result.output == "Processed 1 file(s)"
+        assert result.warnings == [f"Skipping {missing}: not a file"]
+        assert [run.args[0][-1] for run in run_mock.call_args_list] == [str(photo)]
+
+    def test_an_input_that_cannot_be_checked_is_a_warning_and_the_rest_is_stripped(self, mocker, tmp_path) -> None:
+        locked = tmp_path / "locked" / "secret.jpg"
+        photo = tmp_path / "test.jpg"
+        photo.touch()
+        mocker.patch("puc.commands.strip.strip.sys.platform", "linux")
+        mocker.patch("puc.commands.strip.strip.shutil.which", return_value="/usr/bin/exiftool")
+        mocker.patch(
+            "puc.commands.strip.strip.subprocess.run",
+            return_value=subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr=""),
+        )
+        real_is_file = Path.is_file
+
+        def is_file(path: Path, **kwargs: bool) -> bool:
+            # Python 3.11 to 3.13 raise here when a parent folder cannot be searched.
+            if path == locked:
+                raise PermissionError(13, "Permission denied", str(path))
+            return real_is_file(path, **kwargs)
+
+        mocker.patch.object(Path, "is_file", is_file)
+
+        result = CommandStrip(files=(str(locked), str(photo)), keep_tags=KEEP_TAGS).execute()
+
+        assert result.success is True
+        assert result.output == "Processed 1 file(s)"
+        assert result.warnings == [f"secret.jpg: [Errno 13] Permission denied: '{locked}'"]
 
     def test_successful_strip_macos(self, mocker, tmp_path) -> None:
         photo = tmp_path / "test.jpg"

@@ -24,7 +24,7 @@ class UpdateZettelUseCase:
                 replaced = False
                 new_sections: list[tuple[str, str]] = []
                 for h, old_body in data.sections:
-                    if h == heading:
+                    if h == heading and not replaced:
                         new_sections.append((h, value))
                         replaced = True
                     else:

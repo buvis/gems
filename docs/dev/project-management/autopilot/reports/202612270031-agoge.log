@@ -1,0 +1,27 @@
+Partly done. The agoge run on `buvis/gems`, branch `bugfix/backlog-small-fixes`, gave 45 findings. The security and browser lanes gave no results, and the integrity check failed.
+
+**Findings:** 2 CRITICAL, 9 HIGH, 20 MEDIUM, 14 LOW (33 verified, 11 seen only against stand-ins, 1 unverified). I reproduced both CRITICAL ones myself:
+1. **Wrong folder deleted:** `bim delete -q` and `bim archive -q` can act on a different folder than the query names. In my test the vault was emptied and the named folder was not touched. The same code is in 0.21.0.
+2. **Text lost on save:** saving a note deletes the text above its first heading. It also deletes that heading if it is not an H1. 0.21.0 also loses the text above the heading.
+
+Finding 3 is a slowdown that is not released yet: importing 1000 notes takes 42-48 s, and 0.21.0 needs about 1 s.
+
+**Lanes:**
+- Journeys, integration, release and performance ran.
+- **Security is not a pass:** an API safety filter stopped that lane before it returned anything.
+- **Browser was skipped:** neither frontend has `@playwright/test` installed.
+
+**Integrity:** `master`, `origin/master` and the `dot-quoting` branches moved while the lanes ran. This branch's HEAD and tracked files did not change. The evidence points to your other sessions, but I did not trace who moved `master`. No tests were authored because this check failed.
+
+**Not saved:** the write fence blocked a memory note about this run. The same facts are in the report.
+
+## Call to action
+
+**Required** (you):
+1. Do not push this repository before step 2.
+2. Read "Target integrity" in the report. Reject the restore commands, unless you do not recognize a change.
+3. Run `kill 57435 57458 57460`. This stops a hung test script; the command guard refused it to the agent.
+4. Run `/run-agoge --resume /Users/bob/git/src/worktrees/gems/bugfix-backlog-small-fixes/docs/dev/project-management/audit-results/agoge-2026-12-27.md`. Accept, defer or reject each finding. Only accepted findings become PRDs.
+5. Copy `agoge-2026-12-27.md` and `agoge-2026-12-27.json` out of `audit-results/` before you remove this worktree. Git ignores both files.
+
+**Follow-up:** the security lane is still open; see "Not covered" in the report.

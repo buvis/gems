@@ -42,6 +42,7 @@ class _Plan:
     original: str = ""
     backmatter: dict[str, str | list[str]] = field(default_factory=dict)
     sections: dict[str, str] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
 
     @property
     def web(self) -> str:
@@ -98,6 +99,7 @@ class CommandCreateNote:
         texts, plan.linked = self._link_contacts(template, [*plan.sections.values(), plan.body or ""])
         plan.sections = dict(zip(plan.sections, texts[:-1], strict=True))
         plan.body = texts[-1] if plan.body is not None else None
+        plan.warnings = _check_fences(template, plan.answers, [*plan.sections.values(), plan.body or ""])
         use_case = CreateZettelUseCase(self.path_zettelkasten, self.repo, hook_runner=self.hook_runner)
         if self.params.dry_run:
             return self._dry_run(use_case, plan)
@@ -119,7 +121,7 @@ class CommandCreateNote:
         if self.params.daily_log and self.path_daily is not None:
             entry = daily_log_entry(to_naive_timezone(zettel.date or plan.now), metadata["wikilink"])
             metadata["daily_log"] = {"status": "not written (dry run)", "entry": entry}
-        return CommandResult(success=True, metadata=metadata)
+        return CommandResult(success=True, metadata=metadata, warnings=plan.warnings)
 
     def _create(self, use_case: CreateZettelUseCase, plan: _Plan) -> CommandResult:
         if plan.archive is not None:
@@ -143,7 +145,9 @@ class CommandCreateNote:
             metadata["linked_contacts"] = plan.linked
         # The parsed date comes back in UTC; the daily note and its log line use the configured zone.
         self._after_save(metadata, to_naive_timezone(saved.date or plan.now), plan.source)
-        return CommandResult(success=True, output=f"Created {path}", metadata=metadata, warnings=use_case.warnings)
+        return CommandResult(
+            success=True, output=f"Created {path}", metadata=metadata, warnings=[*plan.warnings, *use_case.warnings]
+        )
 
     def _after_save(self, metadata: dict[str, Any], now: datetime, source: Path | None) -> None:
         """Daily log and source cleanup: the note exists, so problems become ``errors``, not failures."""
@@ -301,6 +305,51 @@ class CommandCreateNote:
                 raise OSError(f"Could not remove {source} after linking to {destination}: {exc}") from exc
             return destination
         raise FileExistsError(f"No available trash destination for {source} after {MAX_TRASH_ATTEMPTS} attempts")
+
+
+# Any indentation and blockquote markers: fences also sit in list items and quotes.
+_FENCE = re.compile(r"^[ \t]*(?:>[ \t]*)*(`{3,}|~{3,})(.*)$")
+
+
+def _fence_languages(text: str) -> list[str]:
+    """Return the language of each fenced code block in ``text``; ``""`` marks a bare fence."""
+    languages: list[str] = []
+    opening = ""
+    for line in text.splitlines():
+        match = _FENCE.match(line)
+        if match is None:
+            continue
+        marker, info = match.groups()
+        if not opening:
+            if marker[0] == "`" and "`" in info:
+                continue
+            opening = marker
+            languages.append(info.split()[0] if info.strip() else "")
+        elif marker[0] == opening[0] and len(marker) >= len(opening) and not info.strip():
+            opening = ""
+    return languages
+
+
+def _check_fences(template: Any, answers: dict[str, Any], texts: list[str]) -> list[str]:
+    """Fill an empty ``language`` answer from the fences and warn about fences without a language."""
+    languages = [language for text in texts for language in _fence_languages(text)]
+    warnings: list[str] = []
+    bare = languages.count("")
+    if bare:
+        warnings.append(f"{bare} code block(s) have no language after the opening fence")
+    first_spelling: dict[str, str] = {}
+    for language in languages:
+        if language:
+            first_spelling.setdefault(language.lower(), language)
+    named = sorted(first_spelling.values(), key=str.lower)
+    asks_language = any(q.key == "language" for q in template.questions())
+    if asks_language and not str(answers.get("language") or "").strip():
+        if len(named) == 1:
+            answers["language"] = named[0]
+        else:
+            found = ", ".join(named) if named else "none"
+            warnings.append(f"language is empty: pass -a language=<lang> (code block languages: {found})")
+    return warnings
 
 
 def _clean(text: str) -> str:

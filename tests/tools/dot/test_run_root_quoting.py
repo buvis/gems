@@ -34,6 +34,22 @@ class TestRunRootQuoting:
         assert result.success, result.error
         assert str(root / ".buvis") in result.output
 
+    @pytest.mark.parametrize("name", ["x$EVIL", "y${EVIL}"])
+    def test_run_at_a_root_holding_a_dollar_name_uses_it_literally(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+    ) -> None:
+        monkeypatch.setenv("EVIL", "a';touch pwned_env;'")
+        root = tmp_path / name
+        root.mkdir()
+        subprocess.run(["git", "init", "--quiet", "--bare", str(root / ".buvis")], check=True, cwd=root)
+        monkeypatch.setenv("DOTFILES_ROOT", str(root))
+
+        result = CommandRun(shell=ShellAdapter(suppress_logging=True), args=("rev-parse", "--git-dir")).execute()
+
+        assert result.success, result.error
+        assert str(root / ".buvis") in result.output
+        assert list(root.iterdir()) == [root / ".buvis"]
+
     def test_run_at_a_metacharacter_root_runs_no_extra_command(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -42,10 +58,10 @@ class TestRunRootQuoting:
         monkeypatch.setenv("DOTFILES_ROOT", str(root))
         before = sorted(p.name for p in tmp_path.iterdir())
 
-        CommandRun(shell=ShellAdapter(suppress_logging=True), args=("status",)).execute()
+        result = CommandRun(shell=ShellAdapter(suppress_logging=True), args=("status",)).execute()
 
+        assert not result.success
+        assert str(root) in result.error
         assert sorted(p.name for p in tmp_path.iterdir()) == before
         # The shell runs with the root as cwd, so a smuggled command writes there.
         assert list(root.iterdir()) == []
-        assert not (tmp_path / "pwned_run").exists()
-        assert not (tmp_path / "status").exists()

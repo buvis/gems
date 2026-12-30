@@ -1,17 +1,23 @@
 from __future__ import annotations
 
+import os
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 import tzlocal
+from buvis.pybase.adapters.jira import JiraNotFoundError
 from buvis.pybase.filesystem import atomic_write_text
 from buvis.pybase.result import CommandResult
 from buvis.pybase.zettel import ReadZettelUseCase
 from buvis.pybase.zettel.application.use_cases.print_zettel_use_case import PrintZettelUseCase
 from buvis.pybase.zettel.domain.entities import ProjectZettel
+from jira.exceptions import JIRAError
+from pydantic import ValidationError
+from requests.exceptions import RequestException
 
 from bim.integrations.jira_adapter import ZettelJiraAdapter
 from bim.params.sync_note import SyncNoteParams
+from bim.shared.note_files import note_file_problem
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -21,6 +27,7 @@ if TYPE_CHECKING:
     from buvis.pybase.zettel.domain.interfaces.zettel_repository import ZettelRepository
 
 DEFAULT_JIRA_IGNORE_US_LABEL = "do-not-track"
+_MAX_SERVER_TEXT = 500  # keeps a Jira error for several fields whole, cuts an HTML error page
 
 
 def _extract_issue_key(md_link: str) -> str | None:
@@ -46,23 +53,42 @@ class CommandSyncNote:
         self.formatter = formatter
 
     def execute(self) -> CommandResult:
-        match self.params.target_system:
-            case "jira":
-                target = ZettelJiraAdapter(self.jira_adapter_config)
-            case _:
-                return CommandResult(
-                    success=False,
-                    error=f"Target system '{self.params.target_system}' not supported",
-                )
         messages: list[str] = []
         warnings: list[str] = []
         synced_count = 0
+        server = self.jira_adapter_config.get("server") or "unknown server"
 
-        for path in self.params.paths:
-            msgs, warns, count = self._sync_path(path, target)
-            messages.extend(msgs)
-            warnings.extend(warns)
-            synced_count += count
+        # Never put str(exc) into these messages: it can carry the Jira token.
+        try:
+            match self.params.target_system:
+                case "jira":
+                    target = ZettelJiraAdapter(self.jira_adapter_config)
+                case _:
+                    return CommandResult(
+                        success=False,
+                        error=f"Target system '{self.params.target_system}' not supported",
+                    )
+
+            for path in self.params.paths:
+                msgs, warns, count = self._sync_path(path, target)
+                messages.extend(msgs)
+                warnings.extend(warns)
+                synced_count += count
+        except ValidationError as exc:
+            fields = ", ".join(".".join(str(part) for part in error["loc"]) for error in exc.errors())
+            return CommandResult(success=False, error=f"Jira adapter config is invalid: {fields}", warnings=warnings)
+        except RequestException as exc:
+            error = f"Jira sync failed for {server}: connection failed ({type(exc).__name__})"
+            return CommandResult(success=False, error=error, warnings=warnings)
+        except JIRAError as exc:
+            text = self._mask_token(" ".join((exc.text or "").split()))  # before the cut, which can split a token
+            if len(text) > _MAX_SERVER_TEXT:
+                text = f"{text[:_MAX_SERVER_TEXT]}..."
+            error = f"Jira sync failed for {server}: HTTP {exc.status_code}" + (f": {text}" if text else "")
+            return CommandResult(success=False, error=error, warnings=warnings)
+        except JiraNotFoundError as exc:
+            error = f"Jira sync failed for {server}: HTTP 404: Issue not found: {exc.issue_key}"
+            return CommandResult(success=False, error=error, warnings=warnings)
 
         return CommandResult(
             success=True,
@@ -71,14 +97,21 @@ class CommandSyncNote:
             metadata={"synced_count": synced_count},
         )
 
+    def _mask_token(self, text: str) -> str:
+        """Hide the Jira token in text from the server, which can echo a request header."""
+        token = self.jira_adapter_config.get("token") or next(  # JiraSettings ignores the case of the name
+            (value for name, value in os.environ.items() if name.upper() == "BUVIS_JIRA_TOKEN"), None
+        )
+        return text.replace(str(token), "***") if token else text
+
     def _sync_path(
         self,
         path: Path,
         target: ZettelJiraAdapter,
     ) -> tuple[list[str], list[str], int]:
         """Return (messages, warnings, synced_count) for the given path."""
-        if not path.is_file():
-            return [], [f"{path} doesn't exist"], 0
+        if (problem := note_file_problem(path)) is not None:
+            return [], [problem], 0
 
         try:
             note = ReadZettelUseCase(self.repo).execute(str(path))

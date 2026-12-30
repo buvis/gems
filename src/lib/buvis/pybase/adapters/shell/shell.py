@@ -1,11 +1,23 @@
 from __future__ import annotations
 
+import logging
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
 
 from buvis.pybase.adapters.console import console
+
+logger = logging.getLogger(__name__)
+
+# The user part of a URL, up to the last "@" before the path. It can hold a token.
+_URL_CREDENTIALS = re.compile(r"(?<=://)[^\s/]+@")
+
+
+def mask_url_credentials(text: str) -> str:
+    """Replace the user part of each ``scheme://user:token@host`` URL with ``***``."""
+    return _URL_CREDENTIALS.sub("***@", text)
 
 
 class ShellAdapter:
@@ -21,16 +33,25 @@ class ShellAdapter:
         Initialize the ShellCommandExecutor and set up the logger.
         """
         self.aliases: dict[str, str] = {}
+        self._literal_aliases: set[str] = set()
         self.is_logging = not suppress_logging
 
-    def alias(self: ShellAdapter, alias: str, command: str) -> None:
+    def alias(self: ShellAdapter, alias: str, command: str, *, expand_env: bool = True) -> None:
         """Define a command alias.
 
         Args:
             alias: The alias name to define.
             command: The command string that the alias maps to.
+            expand_env: Substitute env vars in the command when the alias is used.
+                Pass False when the command is final text, e.g. it holds quoted paths.
+                False turns off the adapter expansion only; the shell still expands
+                unquoted and double-quoted variables.
         """
         self.aliases[alias] = command
+        if expand_env:
+            self._literal_aliases.discard(alias)
+        else:
+            self._literal_aliases.add(alias)
 
     def exe(
         self: ShellAdapter,
@@ -53,6 +74,8 @@ class ShellAdapter:
         expanded_command = self._expand_alias(command)
 
         cwd = Path(working_dir) if working_dir and Path(working_dir).is_dir() else Path.cwd()
+
+        self._log_command(command, cwd)
 
         try:
             result = subprocess.run(  # noqa: S602 - shell=True required for alias/env expansion
@@ -83,6 +106,8 @@ class ShellAdapter:
 
         cwd = Path(working_dir) if working_dir and Path(working_dir).is_dir() else Path.cwd()
 
+        self._log_command(command, cwd)
+
         try:
             subprocess.run(  # noqa: S602
                 expanded_command,
@@ -110,7 +135,8 @@ class ShellAdapter:
         """Expand an aliased prefix, substituting env vars in the alias body only.
 
         Only the alias *body* (the registered command an alias maps to) is passed
-        through environment-variable expansion. Caller-supplied text — including the
+        through environment-variable expansion, and only if the alias was not
+        registered with ``expand_env=False``. Caller-supplied text — including the
         arguments that follow the alias — is left byte-for-byte intact, so a value a
         caller has already quoted with :func:`shlex.quote` survives to the shell
         unchanged. Expanding the whole command instead would reach inside those quotes
@@ -121,20 +147,33 @@ class ShellAdapter:
             command: The command string potentially beginning with an alias.
 
         Returns:
-            The command with a leading alias replaced by its env-expanded body; the
-            original string when no alias matches.
+            The command with a leading alias replaced by its body (env-expanded unless
+            the alias opted out); the original string when no alias matches.
         """
         for alias, cmd in self.aliases.items():
             if command.startswith(alias):
-                return command.replace(alias, self._expand_environment_variables(cmd), 1)
+                body = cmd if alias in self._literal_aliases else self._expand_environment_variables(cmd)
+                return command.replace(alias, body, 1)
         return command
+
+    def _log_command(self: ShellAdapter, command: str, cwd: Path) -> None:
+        """Log the command at DEBUG with its alias replaced but env vars unexpanded.
+
+        Env values and the user part of a URL may be secrets, so they never reach a
+        log record.
+        """
+        for alias, cmd in self.aliases.items():
+            if command.startswith(alias):
+                command = command.replace(alias, cmd, 1)
+                break
+        logger.debug("running command: %s (cwd: %s)", mask_url_credentials(command), cwd)
 
     def _expand_environment_variables(self: ShellAdapter, command: str) -> str:
         """Expand environment variables in an alias body.
 
         Applied only to a registered alias body via :meth:`_expand_alias`, never to a
-        whole caller-supplied command, so it cannot expand ``$VAR`` inside quoting a
-        caller added.
+        whole caller-supplied command. Expansion ignores quoting, so a body that holds
+        quoted values needs ``expand_env=False``.
 
         Args:
             command: The alias body, potentially containing ``${VAR}`` references.

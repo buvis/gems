@@ -30,8 +30,13 @@ class CommandStrip:
 
         for file_path_str in self.files:
             path = Path(file_path_str)
-            if not path.is_file():
-                warnings.append(f"Skipping {path}: not a file")
+            try:
+                # is_file() raises on Python 3.11 to 3.13 when a parent folder cannot be searched.
+                problem = None if path.is_file() else f"Skipping {path}: not a file"
+            except OSError as exc:
+                problem = f"{path.name}: {exc}"
+            if problem is not None:
+                warnings.append(problem)
                 continue
 
             if is_macos and setfile_path is not None:
