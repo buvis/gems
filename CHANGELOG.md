@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **dot**: `dot pull` applies global mise tool updates after pulling dotfiles on hosts with mise and a shared mise config. Use `--skip-mise` to pull only.
+- **sysup**: on macOS, pull installed dotfiles before upgrading global mise tools so newly pulled pins take effect in the same run.
 - **bim**: `create` fills an empty snippet `language` from the note's code blocks and warns about code blocks without a language.
 - **dot**: seed missing host-specific files from tracked defaults without overwriting existing settings.
 - **engram**: engram extra with the ported Engram library; the engram command arrives with the cutover release

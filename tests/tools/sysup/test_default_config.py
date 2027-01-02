@@ -1,5 +1,10 @@
 from __future__ import annotations
 
+import os
+import subprocess
+
+import pytest
+
 from sysup.config import applicable_commands, load_config
 
 
@@ -121,6 +126,29 @@ class TestDefaultConfigEquivalence:
         mocker.patch("sysup.config.ConfigurationLoader.find_config_files_ranked", return_value=[])
         cfg = load_config()
         assert cfg.commands["mise"].steps[0].label == "mise self-update --yes"
+
+    @pytest.mark.parametrize(("has_dotfiles", "dot_exit"), [(False, 0), (True, 0), (True, 7)])
+    def test_mise_pulls_dotfiles_first_and_stops_on_pull_failure(
+        self, mocker, tmp_path, has_dotfiles, dot_exit
+    ) -> None:
+        mocker.patch("sysup.config.ConfigurationLoader.find_config_files_ranked", return_value=[])
+        cfg = load_config()
+        _, pull, upgrade = cfg.commands["mise"].steps
+        assert upgrade.label == "mise upgrade --global"
+        root = tmp_path / "host with spaces"
+        root.mkdir()
+        if has_dotfiles:
+            (root / ".buvis").mkdir()
+        dot = tmp_path / "dot"
+        dot.write_text(f'#!/bin/sh\nprintf "%s\\n" "$*"\nexit {dot_exit}\n')
+        dot.chmod(0o755)
+        env = {**os.environ, "DOTFILES_ROOT": str(root), "PATH": f"{tmp_path}{os.pathsep}{os.defpath}"}
+
+        result = subprocess.run(pull.argv, env=env, capture_output=True, text=True, check=False)
+
+        assert result.stdout.splitlines() == (["pull --skip-mise"] if has_dotfiles else [])
+        assert result.returncode == dot_exit
+        assert not cfg.commands["mise"].continue_on_error
 
     def test_rustup_updates_before_mise_builds_cargo_tools(self, mocker) -> None:
         mocker.patch("sysup.config.ConfigurationLoader.find_config_files_ranked", return_value=[])

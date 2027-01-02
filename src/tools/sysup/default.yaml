@@ -71,7 +71,8 @@ commands:
     when: { os: darwin, check: mise }
     steps:
       - mise self-update --yes
-      - mise upgrade
+      - if [ -d "${DOTFILES_ROOT:-$HOME}/.buvis" ]; then dot pull --skip-mise; fi
+      - mise upgrade --global
 
   # Moves mise pipx tools pinned with `--managed-python --python X.Y` onto the
   # global mise python minor. After `mise upgrade` so it sees the new global
