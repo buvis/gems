@@ -334,6 +334,12 @@ dot<span class="w"> </span>delete<span class="w"> </span>.config/secrets.yaml<sp
 <section id="dot-pull">
 <h3>dot pull<a class="headerlink" href="#dot-pull" title="Link to this heading"></a></h3>
 <p>Pull dotfiles and update submodules. Reveals git-secret files if available.</p>
+<p>After restoring host links, <code class="docutils literal notranslate"><span class="pre">dot</span> <span class="pre">pull</span></code> runs <code class="docutils literal notranslate"><span class="pre">mise</span> <span class="pre">up</span> <span class="pre">--global</span> <span class="pre">--no-prune</span></code>
+when mise is on PATH and the dotfiles root has <code class="docutils literal notranslate"><span class="pre">.config/mise/config.toml</span></code>.
+This applies newly pulled pins and keeps previous tool installs. If mise fails,
+dot reports the error and exits with a failure status. Run <code class="docutils literal notranslate"><span class="pre">dot</span> <span class="pre">pull</span></code> again
+to retry, even if the dotfiles are already up to date.
+Use <code class="docutils literal notranslate"><span class="pre">dot</span> <span class="pre">pull</span> <span class="pre">--skip-mise</span></code> to pull without the mise update.</p>
 <p>Before merging, <code class="docutils literal notranslate"><span class="pre">dot</span> <span class="pre">pull</span></code> detects incoming deletions of host-link targets
 and rescues your local bytes. When the upstream manifest defines a target that
 incoming commits delete, dot moves your local target to the source location

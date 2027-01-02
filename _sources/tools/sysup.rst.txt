@@ -463,3 +463,7 @@ what ``sysup mac`` did on macOS (brew → npm-check → pip → uv → helm → 
 last) and what ``sysup wsl`` did on Linux (apt → snap), host-selected via
 ``when``. Replace ``sysup mac`` with ``sysup``; to run a subset use ``--only``
 or ``--tag`` (e.g. ``sysup --only brew`` to run just Homebrew).
+
+On macOS, the mise entry runs ``dot pull --skip-mise`` before upgrading global
+mise tools if ``.buvis`` exists under ``DOTFILES_ROOT`` (your home directory by
+default). If the pull fails, the entry stops before the tool upgrade.

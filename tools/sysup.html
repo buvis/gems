@@ -581,6 +581,9 @@ what <code class="docutils literal notranslate"><span class="pre">sysup</span> <
 last) and what <code class="docutils literal notranslate"><span class="pre">sysup</span> <span class="pre">wsl</span></code> did on Linux (apt → snap), host-selected via
 <code class="docutils literal notranslate"><span class="pre">when</span></code>. Replace <code class="docutils literal notranslate"><span class="pre">sysup</span> <span class="pre">mac</span></code> with <code class="docutils literal notranslate"><span class="pre">sysup</span></code>; to run a subset use <code class="docutils literal notranslate"><span class="pre">--only</span></code>
 or <code class="docutils literal notranslate"><span class="pre">--tag</span></code> (e.g. <code class="docutils literal notranslate"><span class="pre">sysup</span> <span class="pre">--only</span> <span class="pre">brew</span></code> to run just Homebrew).</p>
+<p>On macOS, the mise entry runs <code class="docutils literal notranslate"><span class="pre">dot</span> <span class="pre">pull</span> <span class="pre">--skip-mise</span></code> before upgrading global
+mise tools if <code class="docutils literal notranslate"><span class="pre">.buvis</span></code> exists under <code class="docutils literal notranslate"><span class="pre">DOTFILES_ROOT</span></code> (your home directory by
+default). If the pull fails, the entry stops before the tool upgrade.</p>
 </section>
 </section>
 

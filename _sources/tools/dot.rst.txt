@@ -239,6 +239,13 @@ dot pull
 
 Pull dotfiles and update submodules. Reveals git-secret files if available.
 
+After restoring host links, ``dot pull`` runs ``mise up --global --no-prune``
+when mise is on PATH and the dotfiles root has ``.config/mise/config.toml``.
+This applies newly pulled pins and keeps previous tool installs. If mise fails,
+dot reports the error and exits with a failure status. Run ``dot pull`` again
+to retry, even if the dotfiles are already up to date.
+Use ``dot pull --skip-mise`` to pull without the mise update.
+
 Before merging, ``dot pull`` detects incoming deletions of host-link targets
 and rescues your local bytes. When the upstream manifest defines a target that
 incoming commits delete, dot moves your local target to the source location
