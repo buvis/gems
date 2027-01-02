@@ -140,7 +140,8 @@ def delete(file_path: str) -> None:
 
 
 @cli.command("pull", help="Pull dotfiles and update submodules")
-def pull() -> None:
+@click.option("--skip-mise", is_flag=True, help="Skip the global mise tool update")
+def pull(skip_mise: bool) -> None:
     import sys
 
     from dot.commands.pull.pull import CommandPull
@@ -175,7 +176,7 @@ def pull() -> None:
     if cmd.dot_git_service.uses_git_secret():
         console.info("GPG passphrase required to decrypt secret files")
 
-    result = cmd.execute(plan=plan, resolutions=resolutions, passphrase=passphrase)
+    result = cmd.execute(plan=plan, resolutions=resolutions, passphrase=passphrase, update_mise=not skip_mise)
     console.report_result(result, exit_on_failure=True)
 
 

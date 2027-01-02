@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 
 class CommandPull:
-    """Pull dotfiles with host-link rescue."""
+    """Pull dotfiles with host-link rescue and update global mise tools."""
 
     def __init__(
         self,
@@ -54,6 +54,8 @@ class CommandPull:
         plan: RescuePlan | None = None,
         resolutions: dict[str, Resolution] | None = None,
         passphrase: str | None = None,
+        *,
+        update_mise: bool = True,
     ) -> CommandResult:
         """Execute the pull with rescue.
 
@@ -61,6 +63,7 @@ class CommandPull:
             plan: Pre-computed rescue plan; computed fresh if None.
             resolutions: Collision resolutions keyed by target.
             passphrase: GPG passphrase for secret reveal.
+            update_mise: Apply global mise tool updates after pulling.
 
         Returns:
             CommandResult with combined info/warnings from rescue, pull, and materialize.
@@ -124,12 +127,24 @@ class CommandPull:
         if plan.skipped:
             warnings.append(plan.skipped)
 
+        mise_error = self._update_mise() if update_mise else ""
+        if mise_error:
+            return CommandResult(
+                success=False, error=f"Dotfiles pulled, but mise up failed: {mise_error}", info=info, warnings=warnings
+            )
+
         return CommandResult(
             success=True,
             output=pull_result.output,
             info=info,
             warnings=warnings,
         )
+
+    def _update_mise(self) -> str:
+        if (self._root / ".config/mise/config.toml").is_file() and self._shell.is_command_available("mise"):
+            error, _ = self._shell.exe("mise up --global --no-prune", self._root)
+            return error
+        return ""
 
     @staticmethod
     def _restore_links(saved_links: list[tuple[Path, Path]]) -> list[str]:

@@ -97,6 +97,19 @@ class TestDotCommands:
         assert "planning failed" in result.output
         mock_cmd_cls.return_value.execute.assert_not_called()
 
+    def test_pull_skip_mise_passes_update_control_to_command(self, mocker, runner) -> None:
+        from dot.hostlinks.rescue import RescuePlan
+
+        mocker.patch("dot.cli.ShellAdapter")
+        command = mocker.patch("dot.commands.pull.pull.CommandPull").return_value
+        command.plan.return_value = RescuePlan()
+        command.execute.return_value = CommandResult(success=True)
+
+        result = runner.invoke(cli, ["pull", "--skip-mise"])
+
+        assert result.exit_code == 0
+        assert command.execute.call_args.kwargs["update_mise"] is False
+
     def test_pull_failure_reaching_execute_exits_nonzero(self, mocker, runner) -> None:
         from dot.hostlinks.rescue import RescuePlan
 

@@ -14,6 +14,7 @@ from unittest.mock import MagicMock
 
 from buvis.pybase.adapters.shell.shell import ShellAdapter
 from buvis.pybase.result import CommandResult
+from dot.cli import cli
 from dot.commands.pull.pull import CommandPull
 from dot.hostlinks.manifest import HostLink
 from dot.hostlinks.rescue import RescuePlan, Resolution
@@ -22,6 +23,37 @@ from tests.tools.dot.conftest import _disable_git_secret, _git, _run
 
 
 class TestTwoHostLocalizeAndPull:
+    def test_pull_updates_mise_from_new_config_and_retries_after_failure(self, two_host_setup, monkeypatch, runner):
+        _origin, host_a, host_b = two_host_setup
+        path = ".config/mise/config.toml"
+        config = host_a / path
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text('[tools]\nnode = "26.15.0"\n')
+        git_a = _git(host_a / ".buvis", host_a)
+        _run([*git_a, "add", path])
+        _run([*git_a, "commit", "-m", "chore(mise): change tool pin"])
+        _run([*git_a, "push"])
+
+        calls = []
+
+        def upgrade(shell, command, cwd):
+            if command != "mise up --global --no-prune":
+                return shell_exe(shell, command, cwd)
+            assert cwd == host_b
+            assert (host_b / path).read_text() == config.read_text()
+            calls.append(command)
+            return ("download failed" if len(calls) == 1 else ""), ""
+
+        shell_exe = ShellAdapter.exe
+        monkeypatch.setattr(ShellAdapter, "exe", upgrade)
+        monkeypatch.setattr(ShellAdapter, "is_command_available", lambda _shell, name: name == "mise")
+        monkeypatch.setenv("DOTFILES_ROOT", str(host_b))
+        failed = runner.invoke(cli, ["pull"])
+        assert failed.exit_code == 1
+        assert "Dotfiles pulled, but mise up failed: download failed" in failed.output
+        assert runner.invoke(cli, ["pull"]).exit_code == 0
+        assert len(calls) == 2
+
     def test_failed_pull_restores_existing_relative_link(self, tmp_path: Path) -> None:
         target = tmp_path / "settings"
         target.symlink_to("local-settings")

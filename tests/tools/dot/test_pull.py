@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 from unittest.mock import MagicMock, patch
 
+import pytest
 from buvis.pybase.result import CommandResult
 from dot.commands.pull.pull import CommandPull
 
@@ -85,6 +86,50 @@ class TestCommandPullExecute:
         shell.exe.assert_not_called()
         shell.interact.assert_not_called()
         shell.alias.assert_not_called()
+
+    @pytest.mark.parametrize(
+        ("has_mise", "pull_succeeded", "update_mise", "mise_error", "expected_error"),
+        [
+            (True, True, True, "", None),
+            (False, True, True, "", None),
+            (True, False, True, "", "merge conflict"),
+            (True, True, False, "", None),
+            (True, True, True, "download failed", "Dotfiles pulled, but mise up failed: download failed"),
+        ],
+    )
+    @patch("dot.commands.pull.pull.CommandMaterialize")
+    def test_updates_global_mise_after_successful_pull_and_materialize(
+        self, mock_mat_cls, dotfiles_root, has_mise, pull_succeeded, update_mise, mise_error, expected_error
+    ) -> None:
+        config = dotfiles_root / ".config/mise/config.toml"
+        config.parent.mkdir(parents=True)
+        config.touch()
+        git = MagicMock()
+        git.fetch.return_value = ""
+        git.has_upstream.return_value = False
+        git.pull.return_value = CommandResult(
+            success=pull_succeeded, error=None if pull_succeeded else "merge conflict"
+        )
+        materialize = mock_mat_cls.return_value.execute
+        materialize.return_value = CommandResult(success=True)
+        shell = MagicMock()
+        shell.is_command_available.return_value = has_mise
+
+        def upgrade(command, cwd):
+            git.pull.assert_called_once()
+            materialize.assert_called_once()
+            return mise_error, ""
+
+        shell.exe.side_effect = upgrade
+        result = CommandPull(shell, str(dotfiles_root), git_service=git).execute(update_mise=update_mise)
+
+        assert result.success is (expected_error is None)
+        assert result.error == expected_error
+        if has_mise and pull_succeeded and update_mise:
+            shell.is_command_available.assert_called_once_with("mise")
+            shell.exe.assert_called_once_with("mise up --global --no-prune", dotfiles_root)
+        else:
+            shell.exe.assert_not_called()
 
 
 class TestCommandPullRescue:
